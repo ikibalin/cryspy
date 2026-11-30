@@ -223,6 +223,25 @@ def test_category_of_a_request_is_found():
     assert form_matching_methods_text(crystal, "Refine the structure") == ""
 
 
+def test_request_with_a_data_block_of_no_known_type():
+    """A data block of no known type (only a cell) is a plain DataN that
+    keeps its classes on the object, not on the class: the categories of a
+    request were taken from the class and failed with AttributeError
+    (CrysPy Editor tests with cryspy 0.21.0)."""
+    from cryspy.procedure_assistant.methods import (
+        form_matching_methods_text, take_block_categories)
+    obj = cryspy.str_to_globaln(
+        "global_\n\ndata_cell\n_cell_length_a 5.0\n_cell_length_b 5.0\n"
+        "_cell_length_c 5.0\n_cell_angle_alpha 90\n_cell_angle_beta 90\n"
+        "_cell_angle_gamma 90\n")
+    block = obj.items[0]
+    assert type(block) is cryspy.DataN
+    assert [cls.PREFIX for cls in take_block_categories(block)] == ["cell"]
+    assert take_block_categories(cryspy.DataN) == []
+    assert isinstance(form_matching_methods_text(obj, "what is loaded?"), str)
+    assert isinstance(form_matching_methods_text(obj, "change the cell length"), str)
+
+
 def test_description_without_numpydoc_sections():
     from cryspy.procedure_assistant.methods import take_description
 
