@@ -510,7 +510,7 @@ def find_matching_categories(cryspy_object, request: str, max_categories: int = 
     flag_report = asks_for_report(request)
     d_found = {}
     for block in iterate_data_blocks(cryspy_object):
-        for item_class in take_block_categories(type(block)):
+        for item_class in take_block_categories(block):
             name = item_class.PREFIX
             if name in d_found:
                 d_found[name]["paths"].append(block.get_name())
@@ -537,11 +537,19 @@ def iterate_data_blocks(cryspy_object) -> Iterator[DataN]:
         yield cryspy_object
 
 
-def take_block_categories(data_class: type) -> List[type]:
+def take_block_categories(data) -> List[type]:
     """Item classes of the items and of the rows of the loops that a data
-    block of the class may have."""
+    block may have.
+
+    Parameters
+    ----------
+    data : DataN or type
+        A data block or a data block class. A plain ``DataN`` block (a data
+        block of no known type) keeps its classes on the object only, so the
+        object is preferred over its class.
+    """
     l_class = []
-    for block_class in data_class.CLASSES:
+    for block_class in getattr(data, "CLASSES", ()):
         if issubclass(block_class, LoopN):
             block_class = getattr(block_class, "ITEM_CLASS", None)
         if (isinstance(block_class, type) and issubclass(block_class, ItemN)
