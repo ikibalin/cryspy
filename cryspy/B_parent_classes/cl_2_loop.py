@@ -6,7 +6,6 @@ It should be used ass parent to describe new loop classes.
 import os
 import os.path
 from typing import NoReturn, Union
-import numpy
 from pycifstar import Data, to_data
 
 from cryspy.A_functions_base.function_1_markdown import md_to_html
@@ -14,7 +13,10 @@ from cryspy.A_functions_base.function_1_strings import find_prefix
 from cryspy.A_functions_base.function_1_objects import \
     get_functions_of_objet, get_table_html_for_variables
 
-from cryspy.B_parent_classes.cl_1_item import ItemN, value_error_mark_from_cif
+from cryspy.B_parent_classes.cif_attributes import install_loop_descriptors
+from cryspy.B_parent_classes.cl_1_item import (
+    GenericCategoryType, ItemN, make_item_class, take_float_format, take_value_type,
+    value_error_mark_from_cif)
 from cryspy.exceptions import RcifFileNotFoundError
 
 
@@ -78,99 +80,43 @@ class LoopN(object):
         """
         return self.to_cif()
 
-    def __getattr__(self, name):
-        """
-        Magic method __getattr__ is slightly changed for special attributes.
+    def __init_subclass__(cls, **kwargs):
+        """The columns of the attributes of the items become descriptors of
+        the loop class: ``loop.fract_x`` (list), ``loop.numpy_fract_x``
+        (numpy array, kept until numpy_to_items)."""
+        super().__init_subclass__(**kwargs)
+        install_loop_descriptors(cls)
 
-        Parameters
-        ----------
-        name : TYPE
-            DESCRIPTION.
+    @property
+    def items(self) -> list:
+        """Items of the loop (objects of ITEM_CLASS); others given to it
+        are left out."""
+        try:
+            return self.__dict__["items"]
+        except KeyError:
+            raise AttributeError(
+                f"'{type(self).__name__:}' object has no attribute 'items'") from None
 
-        Raises
-        ------
-        AttributeError
-            DESCRIPTION.
-
-        Returns
-        -------
-        res : TYPE
-            DESCRIPTION.
-
-        """
+    @items.setter
+    def items(self, value):
         item_class = self.ITEM_CLASS
-        if item_class is ItemN:
-            item_class = self.items[0]
-        if name.startswith("numpy_"):
-            name_sh = name[6:]
-            if name_sh in (item_class.ATTR_NAMES + item_class.ATTR_SIGMA +
-                           item_class.ATTR_CONSTR_FLAG +
-                           item_class.ATTR_REF_FLAG + item_class.ATTR_CONSTR_MARK):
-                l_val = [getattr(item, name_sh) for item in self.items]
-                if name_sh in item_class.ATTR_NAMES:
-                    type_array = item_class.ATTR_TYPES[
-                        item_class.ATTR_NAMES.index(name_sh)]
-                elif name_sh in (item_class.ATTR_CONSTR_FLAG +
-                                 item_class.ATTR_REF_FLAG):
-                    type_array = bool
-                elif name_sh in item_class.ATTR_CONSTR_MARK:
-                    type_array = str
-                else:
-                    type_array = float
-                res = numpy.array(l_val, dtype=type_array)
-                self.__dict__[name] = res
-                return res
-            elif name_sh in (item_class.ATTR_INT_NAMES +
-                             item_class.ATTR_INT_PROTECTED_NAMES):
-                l_val = [getattr(item, name_sh) for item in self.items]
-                type_array = type(l_val[0])
-                res = numpy.array(l_val, dtype=type_array)
-                self.__dict__[name] = res
-                return res
-        elif name in (item_class.ATTR_NAMES + item_class.ATTR_SIGMA +
-                      item_class.ATTR_CONSTR_FLAG + item_class.ATTR_REF_FLAG +
-                      item_class.ATTR_CONSTR_MARK):
-            res = [getattr(item, name) for item in self.items]
-            return res
-        elif name in (item_class.ATTR_INT_NAMES +
-                      item_class.ATTR_INT_PROTECTED_NAMES):
-            res = [getattr(item, name) for item in self.items]
-            return res
-        raise AttributeError(
-            f"'{type(self).__name__:}' object has no attribute '{name:}'")
+        if not all(isinstance(item, item_class) for item in value):
+            value = [item for item in value if isinstance(item, item_class)]
+        self.__dict__["items"] = value
 
-    def __setattr__(self, name, value) -> NoReturn:
-        """
-        Rules to set attribute.
+    @property
+    def loop_name(self) -> str:
+        """Name of the loop (the part after the category in the CIF tags of
+        a loop given several times, '' for a single one)."""
+        try:
+            return self.__dict__["loop_name"]
+        except KeyError:
+            raise AttributeError(
+                f"'{type(self).__name__:}' object has no attribute 'loop_name'") from None
 
-        Parameters
-        ----------
-        name : TYPE
-            DESCRIPTION.
-        value : TYPE
-            DESCRIPTION.
-
-        Returns
-        -------
-        NoReturn
-            DESCRIPTION.
-
-        """
-        flag_direct = True
-        if name == "items":
-            flag = all([isinstance(val, self.ITEM_CLASS) for val in value])
-            if not(flag):
-                flag_direct = False
-                val_new = [val for val in value if isinstance(val,
-                                                              self.ITEM_CLASS)]
-        elif name == "loop_name":
-            flag_direct = False
-            val_new = str(value).strip()
-
-        if flag_direct:
-            self.__dict__[name] = value
-        else:
-            self.__dict__[name] = val_new
+    @loop_name.setter
+    def loop_name(self, value):
+        self.__dict__["loop_name"] = str(value).strip()
 
     def is_attribute(self, name: str):
         """Give True if all attributes are defined."""
@@ -225,13 +171,10 @@ class LoopN(object):
         flag = all([type(item) is item_class for item in l_item])
         if not(flag):
             raise ValueError("There are different types of given items")
-        obj = cls()
         if cls is LoopN:
-            obj.__dict__["ITEM_CLASS"] = item_class
-            obj.__dict__["ATTR_INDEX"] = None
-            obj.__dict__["items"] = l_item
-            obj.__dict__["loop_name"] = loop_name
-        elif obj.ITEM_CLASS is item_class:
+            return make_loop_class(item_class)(loop_name=loop_name, items=l_item)
+        obj = cls()
+        if obj.ITEM_CLASS is item_class:
             obj.items = l_item
         else:
             raise ValueError("Type of items does not correspond to loop class")            
@@ -258,8 +201,16 @@ class LoopN(object):
         """
         cif_data = Data()
         cif_data.take_from_string(string)
+        return cls.from_cif_data(cif_data)
+
+    @classmethod
+    def from_cif_data(cls, cif_data: Data):  # noqa: C901, PLR0912, PLR0915
+        """Object from CIF data already read by pycifstar (Data with the
+        loops); None when there is no loop of this class. Reading a file
+        goes this way without writing the data back to text and reading it
+        again."""
         obj = None
-        if cls is LoopN:
+        if cls is LoopN:  # a category unknown to CrysPy: a class for it
             loop = cif_data.loops[0]
             l_name = loop.names
             prefix = find_prefix(*tuple(l_name))
@@ -267,20 +218,20 @@ class LoopN(object):
             l_cif_attr = [_.lower() for _ in l_attr]
             if "" in l_attr:
                 l_attr[l_attr.index("")] = "label"
-            prefix = prefix.strip("_").strip("_")
-            obj = cls()
-            obj.__dict__["ITEM_CLASS"] = ItemN
-            obj.__dict__["ATTR_INDEX"] = None
-            item_class = ItemN
-            obj.__dict__["items"] = []
-            obj.__dict__["loop_name"] = loop.name
-        else:
-            item_class = cls.ITEM_CLASS
-            l_attr = item_class.ATTR_NAMES
-            l_cif_attr = item_class.ATTR_CIF
+            d_type = {attr: take_value_type(loop[name]) for attr, name in zip(l_attr, l_name)}
+            item_class = make_item_class(
+                prefix.strip("_").strip("_"), tuple(l_cif_attr), tuple(l_attr),
+                attr_ref=tuple(attr for attr in l_attr if d_type[attr] is float),
+                attr_int=tuple(attr for attr in l_attr if d_type[attr] is int),
+                formats=tuple((attr, take_float_format(loop[name]))
+                              for attr, name in zip(l_attr, l_name)))
+            return make_loop_class(item_class).from_cif_data(cif_data)
+        item_class = cls.ITEM_CLASS
+        l_attr = item_class.ATTR_NAMES
+        l_cif_attr = item_class.ATTR_CIF
 
-            l_cif_attr = [_.lower() for _ in l_cif_attr]
-            prefix = item_class.PREFIX
+        l_cif_attr = [_.lower() for _ in l_cif_attr]
+        prefix = item_class.PREFIX
 
         for cif_loop in cif_data.loops:
             # cond = ("_" + prefix.lower()) == cif_loop.prefix.lower()
@@ -289,18 +240,22 @@ class LoopN(object):
             #       cif_loop.prefix.lower().startswith("_" + prefix.lower()))
             # if ("_" + prefix.lower()) == cif_loop.prefix.lower():
             if (cif_loop.prefix.lower().startswith("_" + prefix.lower())):
-                prefix = f"_{prefix:}"
-                # prefix = cif_loop.prefix
                 l_name = cif_loop.names
                 loop_name = cif_loop.name
-                l_name_short = [_[(len(prefix) + 1):] for _ in l_name]
+                l_name_short = [_[(len(prefix) + 2):] for _ in l_name]
+                l_name_short_obj = [
+                    l_attr[l_cif_attr.index(_.lower())] if _.lower() in l_cif_attr else _.lower()
+                    for _ in l_name_short]
+                if not any(_.strip("_").strip(".") in l_attr for _ in l_name_short_obj):
+                    # a loop of another category with a longer name (for
+                    # example atom_site_aniso for atom_site): not this loop
+                    continue
 
-                if obj is None:
-                    obj = cls(loop_name=loop_name)
+                obj = cls(loop_name=loop_name)
                 _i = 0
                 for _name, _name_short in zip(l_name, l_name_short):
                     if _name_short.lower() in l_cif_attr:
-                        _name_short_obj = l_attr[l_cif_attr.index(_name_short)]
+                        _name_short_obj = l_attr[l_cif_attr.index(_name_short.lower())]
                     else:
                         _name_short_obj = _name_short.lower()
 
@@ -308,13 +263,7 @@ class LoopN(object):
                         if _i == 0:
                             items = []
                             for _val in cif_loop[_name]:
-                                if item_class is ItemN:
-                                    item = item_class()
-                                    item._base_attributes_itemn(
-                                        prefix.strip("_").strip("."),
-                                        tuple(l_cif_attr), tuple(l_attr))
-                                else:
-                                    item = item_class()
+                                item = item_class()
 
                                 if _name_short_obj in item.ATTR_REF:
                                     value, error, mark = value_error_mark_from_cif(_val, _name)
@@ -354,7 +303,7 @@ class LoopN(object):
 
         return obj
 
-    def to_cif(self, separator: str = "_") -> str:
+    def to_cif(self, separator: str = "_") -> str:  # noqa: PLR0912
         """
         Give data in CIF/STAR format.
 
@@ -377,7 +326,7 @@ class LoopN(object):
             ls_out.append(f"loop_{self.loop_name:}")
 
         if len(self.items) == 0:
-            if item_class == ItemN:
+            if getattr(item_class, "IS_GENERIC", False):
                 return ""
             prefix = item_class.PREFIX
             for name_cif in item_class.ATTR_CIF:
@@ -395,7 +344,7 @@ class LoopN(object):
                     ls_out.append(f"_{prefix:}")
                 else:
                     ls_out.append(f"_{prefix:}{separator:}{name_cif:}")
-                list_value = [getattr(item, f"{name}_as_string")
+                list_value = [item.take_value_as_string(name)
                               for item in self.items]
                 if len(ls_out_2) == 0:
                     n_max = max(map(len, [str(h) for h in list_value])) + 2
@@ -423,15 +372,7 @@ class LoopN(object):
         """Representation of defined parameters in HTML format.
         """
         ls_html = ["<table>"]
-        item_class = self.ITEM_CLASS
-        if item_class is ItemN:
-            if len(self.items) != 0:
-                item_n = self.items[0]
-                attribute_names = item_n.ATTR_NAMES
-            else:
-                return ""
-        else:
-            attribute_names = item_class.ATTR_NAMES
+        attribute_names = self.ITEM_CLASS.ATTR_NAMES
         flags = [False for name in attribute_names]
         for item in self.items:
             for ind_name, name in enumerate(attribute_names):
@@ -449,7 +390,7 @@ class LoopN(object):
                 if flag:
                     flag_value = item.is_attribute(name)
                     if flag_value:
-                        value = getattr(item, f"{name}_as_string")
+                        value = item.take_value_as_string(name)
                         ls_line.append(f"<td>{value:}</td>")
                     else:
                         ls_line.append("<td>.</td>")
@@ -522,13 +463,7 @@ class LoopN(object):
 
     def get_name(self) -> str:
         """Get name."""
-        if self.ITEM_CLASS is ItemN:
-            if len(self.items) > 0:
-                name = self.items[0].PREFIX
-            else:
-                return ""
-        else:
-            name = self.ITEM_CLASS.PREFIX
+        name = self.ITEM_CLASS.PREFIX
         loop_name = self.loop_name
         if ((loop_name is None) | (loop_name == "")):
             name = f"{name:}"
@@ -548,14 +483,7 @@ class LoopN(object):
             List of names of variable.
 
         """
-        item_class = self.ITEM_CLASS
-        if item_class is ItemN:
-            if len(self.items) != 0:
-                prefix = self.items[0].PREFIX
-            else:
-                return []
-        else:
-            prefix = item_class.PREFIX
+        prefix = self.ITEM_CLASS.PREFIX
         loop_name = self.loop_name
         if isinstance(loop_name, str):
             loop_name = loop_name.lower()
@@ -589,14 +517,7 @@ class LoopN(object):
             DESCRIPTION.
 
         """
-        item_class = self.ITEM_CLASS
-        if item_class is ItemN:
-            if len(self.items) != 0:
-                prefix = self.items[0].PREFIX
-            else:
-                return
-        else:
-            prefix = item_class.PREFIX
+        prefix = self.ITEM_CLASS.PREFIX
         prefix_t = name[0]
         if isinstance(prefix_t[1], str):
             prefix_t_2 = prefix_t[1].lower()
@@ -638,17 +559,16 @@ class LoopN(object):
             DESCRIPTION.
 
         """
-        item_class = self.ITEM_CLASS
-        if item_class is ItemN:
-            if len(self.items) != 0:
-                prefix = self.items[0].PREFIX
-            else:
-                return
-        else:
-            prefix = item_class.PREFIX
+        prefix = self.ITEM_CLASS.PREFIX
         
         prefix_t, attr_t = name
-        if prefix_t != (prefix, self.loop_name):
+        loop_name = self.loop_name
+        if isinstance(loop_name, str):
+            loop_name = loop_name.lower()
+        if isinstance(prefix_t[1], str):
+            prefix_t = (prefix_t[0], prefix_t[1].lower())
+        # names of get_variable_names are in lower case
+        if prefix_t != (prefix, loop_name):
             return
         attr_name, item_index = attr_t
         setattr(self.items[item_index], attr_name, value)
@@ -715,14 +635,7 @@ class LoopN(object):
         Index parameters is used only for objects given as a matrix.
         """
         name_sh = name.strip(".").lower()
-        item_class = self.ITEM_CLASS
-        if item_class is ItemN:
-            if len(self.items) != 0:
-                att_ref = self.items[0].ATTR_REF
-            else:
-                return
-        else:
-            att_ref = item_class.ATTR_REF
+        att_ref = self.ITEM_CLASS.ATTR_REF
 
         if name_sh in att_ref:
             if index is None:
@@ -745,11 +658,35 @@ class LoopN(object):
 def get_prefix_of_loop(item: LoopN):
     if not(isinstance(item, LoopN)):
         return ""
-    if item.ITEM_CLASS is ItemN:
-        if len(item.items) > 0:
-            prefix = item.items[0].PREFIX
-        else:
-            return ""
-    else:
-        prefix = item.ITEM_CLASS.PREFIX
-    return prefix
+    return item.ITEM_CLASS.PREFIX
+
+
+# classes of the loops of the CIF/STAR categories unknown to CrysPy
+GENERIC_LOOP_CLASSES = {}
+
+
+def make_loop_class(item_class: type) -> type:
+    """Class derived from LoopN for the items of item_class (made by
+    make_item_class for a category unknown to CrysPy); the same object for
+    the same item class, pickled by the description of the items."""
+    loop_class = GENERIC_LOOP_CLASSES.get(item_class)
+    if loop_class is not None:
+        return loop_class
+
+    def __init__(self, loop_name: str = None, items: list = None, **kwargs):
+        self.__dict__["items"] = list(items) if items is not None else []
+        self.__dict__["loop_name"] = loop_name
+
+    namespace = {
+        "__doc__": f"Loop of the CIF category _{item_class.PREFIX:} (not described in CrysPy).",
+        "__module__": __name__,
+        "__init__": __init__,
+        "IS_GENERIC": True,
+        "REBUILD": (make_loop_class, (item_class, )),
+        "ITEM_CLASS": item_class,
+        "ATTR_INDEX": None,
+    }
+    loop_class = GenericCategoryType(
+        item_class.__name__.replace("ItemN_", "LoopN_", 1), (LoopN,), namespace)
+    GENERIC_LOOP_CLASSES[item_class] = loop_class
+    return loop_class

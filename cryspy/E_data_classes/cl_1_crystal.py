@@ -4,6 +4,7 @@ __author__ = "ikibalin"
 __version__ = "2020_08_19"
 import dataclasses
 import logging
+import warnings
 import numpy
 
 from typing import NoReturn
@@ -22,7 +23,8 @@ from cryspy.A_functions_base.structure_factor import (
 )
 
 from cryspy.A_functions_base.structure_scene import (
-    calc_atoms_in_unit_cell, calc_structure_scene, calc_tensors_xyz_by_symmetry)
+    calc_atoms_in_unit_cell, calc_flags_non_positive_definite,
+    calc_structure_scene, calc_tensors_xyz_by_symmetry, calc_xyz_by_fract)
 from cryspy.D_functions_item_loop.function_1_view_structure import (
     ATOM_DISPLAY_ADP, ATOM_DISPLAY_SUSCEPTIBILITY,
     StructureViewSettings,
@@ -38,6 +40,12 @@ from cryspy.A_functions_base.symmetry_elements import (
     calc_full_mag_elems,
 )
 
+from cryspy.D_functions_item_loop.function_1_structure_geometry import (
+    GeometryInput, calc_bonds_and_angles, calc_geometry, find_hbonds,
+    form_chain_cif, form_geometry_loops, report_bonds_and_angles, report_chain,
+    report_hbonds, GEOMETRY_KINDS, RESTRAINT_CLASSES, calc_restraint_item_value,
+    form_restraint_item, report_restraints, take_restraint_arrays)
+from cryspy.A_functions_base.structure_geometry import calc_restraint_difference
 from cryspy.B_parent_classes.cl_3_data import DataN
 
 from cryspy.C_item_loop_classes.cl_1_atom_local_axes import AtomLocalAxesL
@@ -66,6 +74,33 @@ from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration import (
     AtomElectronConfigurationL,
 )
 from cryspy.C_item_loop_classes.cl_1_cell import Cell
+from cryspy.C_item_loop_classes.cl_1_geom import (
+    GeomAngleL, GeomBondL, GeomHbondL, GeomTorsionL)
+from cryspy.C_item_loop_classes.cl_1_restr import (
+    RestrAngleL, RestrDistanceL, RestrTorsionL, RestrWeight)
+from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import AtomSiteMomentFourierL
+from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import CellWaveVectorL
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
+    SpaceGroupSymopMagnSsgOperationL)
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
+    SpaceGroupSymopMagnSsgCenteringL)
+from cryspy.C_item_loop_classes.cl_1_atom_site_fourier_wave_vector import (
+    AtomSiteFourierWaveVectorL)
+from cryspy.C_item_loop_classes.cl_1_parent_space_group import ParentSpaceGroup
+from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+    calc_magnetic_domain_matrices, calc_magnetic_domain_operations,
+    form_magnetic_domain_operations, report_magnetic_models, take_magnetic_models,
+    take_model_candidates, calc_site_symmform, take_atom_positions,
+    convert_magnetic_space_group, form_fourier_items, form_parent_space_group,
+    form_irrep_name, form_start_fourier, form_superspace_by_irrep,
+    report_moment_modulation,
+    form_superspace_items, format_symmform, report_irreps, split_atoms,
+    split_labels, take_irrep_numbers, take_k_group, take_number_of_irreps,
+    take_parent_space_group, add_magnetic_scattering)
+from cryspy.A_functions_base.magnetic_k_symmetry import (
+    snap_k_vector, form_operation_xyz, calc_supercell_magnetic_space_group)
+from cryspy.exceptions import CrysPyError
+from cryspy.D_functions_item_loop.function_1_multipoles import add_multipole_form_factor
 from cryspy.C_item_loop_classes.cl_1_refln import ReflnL
 from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import (
     SpaceGroupSymopMagnCenteringL,
@@ -111,6 +146,16 @@ class Crystal(DataN):
 
     To define the magnetic form factor in the dipolar approximation, use the atom_site_scat loop.
 
+    A magnetic structure with a propagation vector k is given as in msCIF
+    (Bilbao MAGNDATA, Jana2006): the cell_wave_vector loop (k), the magnetic
+    superspace group (space_group_symop_magn_ssg_operation and
+    space_group_symop_magn_ssg_centering loops), the atom_site_moment_fourier
+    loop (cos and sin components of the moments with their symmforms) and,
+    optionally, parent_space_group. The superspace group replaces
+    space_group: one set of symmetry elements describes the nuclear and the
+    magnetic structure together. A magnetic space group with atom_site_moment
+    is the special case k = 0 (see convert_to_superspace).
+
     The anisotropic magnetic form factor can be defined using the multipole model.
      In this case, use the atom_rho_multipole loop and the atom_local_axes loop.
      The latter is necessary to define the local coordinate system in which the multipole functions are defined.
@@ -136,6 +181,20 @@ class Crystal(DataN):
         SpaceGroupSymopMagnOperationL,
         SpaceGroupSymopMagnCenteringL,
         AtomRhoMultipoleL,
+        CellWaveVectorL,
+        AtomSiteMomentFourierL,
+        AtomSiteFourierWaveVectorL,
+        SpaceGroupSymopMagnSsgOperationL,
+        SpaceGroupSymopMagnSsgCenteringL,
+        ParentSpaceGroup,
+        GeomBondL,
+        GeomAngleL,
+        GeomTorsionL,
+        GeomHbondL,
+        RestrDistanceL,
+        RestrAngleL,
+        RestrTorsionL,
+        RestrWeight,
     )
     # CLASSES_INTERNAL = ()
 
@@ -220,10 +279,7 @@ class Crystal(DataN):
         cell = self.cell
         for item_a_s in a_s.items:
             label_atom = item_a_s.label
-            try:
-                adp_type = item_a_s.adp_type
-            except AttributeError:
-                adp_type = None
+            adp_type = item_a_s.get_adp_type()
             b_iso = 0.0
             beta = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
             if adp_type == "Uiso":
@@ -667,6 +723,12 @@ class Crystal(DataN):
         atom_tensor = None
         if settings.atom_display == ATOM_DISPLAY_ADP:
             atom_tensor = self.calc_adp_tensors_xyz()
+            npd_labels = self.take_non_positive_adp_labels(atom_tensor)
+            if npd_labels:
+                warnings.warn(
+                    "Non-positive definite displacement parameters of "
+                    f"{', '.join(npd_labels)}: drawn with |U| as "
+                    f"{settings.npd_display}.", stacklevel=2)
         elif settings.atom_display == ATOM_DISPLAY_SUSCEPTIBILITY:
             atom_tensor = self.calc_susceptibility_tensors_xyz()
         if atom_site.is_attribute("type_symbol"):
@@ -688,17 +750,50 @@ class Crystal(DataN):
             n_cells=settings.n_cells,
             flag_boundary=settings.show_boundary_atoms,
             flag_inner_edges=settings.show_inner_cells)
+        if atom_moment is None and self.is_attribute("atom_site_moment_fourier"):
+            scene["moment_xyz"] = self.take_scene_moments_xyz(scene["atom_fract_xyz"])
         scene["atom_element"] = [take_element(symbol) for symbol in symbols[flags]]
         scene["atom_label"] = list(atom_label[flags])
         return scene
 
+    def take_scene_moments_xyz(self, fract_xyz):
+        """Moments of a structure with a propagation vector at the shown
+        atom positions (fractional, any cell): Cartesian, μB, NaN for
+        non-magnetic atoms. The moment differs from cell to cell."""
+        from cryspy.A_functions_base.structure_factor_magnetic_k import (
+            calc_moment_modulation_by_dictionary, calc_moments_at_positions)
+        dict_crystal = self.get_dictionary()
+        modulation = calc_moment_modulation_by_dictionary(dict_crystal)
+        moment = calc_moments_at_positions(
+            fract_xyz, modulation["fract_xyz"], modulation["amplitude"],
+            modulation["k_vector"])
+        unit_cell_parameters = self.cell.get_unit_cell_parameters()
+        return calc_xyz_by_fract(unit_cell_parameters,
+                                 moment / numpy.asarray(unit_cell_parameters[:3])[:, numpy.newaxis])
+
     def get_full_symm_elems(self):
         """Symmetry elements with centring for the atoms of the cell.
 
-        From the magnetic space group (mcif operations and centrings, 14
-        rows with time reversal), else from the space group (13 rows), else
-        the identity.
+        From the magnetic superspace group (the x1, x2, x3 part of the
+        operations times the centrings, 14 rows), else from the magnetic
+        space group (mcif operations and centrings, 14 rows with time
+        reversal), else from the space group (13 rows), else the identity.
         """
+        if self.is_attribute("space_group_symop_magn_ssg_operation"):
+            from cryspy.A_functions_base.structure_factor_magnetic_k import (
+                calc_full_symm_elems_by_k_operations,
+                calc_superspace_operation_arrays)
+            l_centring = [
+                item.algebraic for item in
+                self.space_group_symop_magn_ssg_centering.items] \
+                if self.is_attribute("space_group_symop_magn_ssg_centering") else []
+            from cryspy.E_data_classes.cl_1_crystal_dictionary import take_wave_vectors
+            arrays = calc_superspace_operation_arrays(
+                [item.algebraic for item in
+                 self.space_group_symop_magn_ssg_operation.items],
+                l_centring, take_wave_vectors(self))
+            return calc_full_symm_elems_by_k_operations(
+                arrays["rotation"], arrays["translation"], numpy.zeros((3, 1)))
         if (self.is_attribute("space_group_symop_magn_operation") and
                 self.is_attribute("space_group_symop_magn_centering")):
             return calc_full_mag_elems(
@@ -793,22 +888,36 @@ class Crystal(DataN):
         -------
         Crystal
         """
-        from cryspy.H_functions_global.function_1_cryspy_objects import str_to_globaln
         if data_name is None:
             data_name = f"{self.data_name}_p1"
-        cell, atom_site = self.cell, self.atom_site
-        ucp = cell.get_unit_cell_parameters()
-        atoms = self.calc_atoms_in_unit_cell()
+        return self.form_p1_crystal(
+            data_name, self.calc_atoms_in_unit_cell(),
+            self.cell.get_unit_cell_parameters(), self.cell.to_cif())
+
+    def form_p1_crystal(self, data_name: str, atoms: dict, ucp, cell_text: str,  # noqa: C901, PLR0912, PLR0915
+                        operations: list = None):
+        """Crystal in the (magnetic) group P1 with the given atoms.
+
+        ``atoms`` has the keys of :meth:`calc_atoms_in_unit_cell`
+        (positions in the new cell, Cartesian tensors, moments along the
+        unit vectors of a, b, c); ``ucp`` are the parameters of the new
+        cell (Å, radians) and ``cell_text`` its cell item in CIF.
+        ``operations`` ('x,y,z,+1', ...) replace P1 for a magnetic crystal;
+        the atoms are then its asymmetric unit.
+        """
+        from cryspy.H_functions_global.function_1_cryspy_objects import str_to_globaln
+        atom_site = self.atom_site
         index, labels = atoms["atom_index"], atoms["label"]
         m_m = calc_m_m_by_unit_cell_parameters(ucp)[0].reshape(3, 3)
         inv_m = numpy.linalg.inv(m_m)
         rec = calc_reciprocal_by_unit_cell_parameters(ucp)[0][:3]
 
-        ls_out = [f"data_{data_name}", "", cell.to_cif(), ""]
+        ls_out = [f"data_{data_name}", "", cell_text, ""]
         magnetic = atoms["moment_crystalaxis"] is not None
         if magnetic:
             ls_out += ["loop_", "_space_group_symop_magn_operation.xyz",
-                       "_space_group_symop_magn_operation.id", "x,y,z,+1 1", "",
+                       "_space_group_symop_magn_operation.id"] + [
+                f"{text} {i_op + 1}" for i_op, text in enumerate(operations or ["x,y,z,+1"])] + ["",
                        "loop_", "_space_group_symop_magn_centering.xyz",
                        "_space_group_symop_magn_centering.id", "x,y,z,+1 1", ""]
         else:
@@ -827,7 +936,7 @@ class Crystal(DataN):
             item = atom_site.items[i_atom]
             occupancy = item.occupancy if item.is_attribute("occupancy") else 1.
             type_symbol = item.type_symbol if item.is_attribute("type_symbol") else item.label
-            adp_type = item.adp_type if item.is_attribute("adp_type") else "Biso"
+            adp_type = item.get_adp_type()
             if adp_type in ("Uani", "Bani") and not numpy.any(numpy.isnan(u_xyz)):
                 sigma = inv_m @ u_xyz @ inv_m.transpose()
                 u_cif = sigma / (rec[:, numpy.newaxis] * rec[numpy.newaxis, :])
@@ -863,6 +972,21 @@ class Crystal(DataN):
                     ((0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2))))
         if len(ls_chi) > 9:
             ls_out += ls_chi + [""]
+        if self.is_attribute("atom_electron_configuration"):
+            conf_items = self.atom_electron_configuration.items
+            d_conf = {item.label: item for item in conf_items}
+            names = [name for name in ("core", "valence")
+                     if any(item.is_attribute(name) for item in conf_items)]
+            l_conf = []
+            for label, i_atom in zip(labels, index):
+                item = d_conf.get(atom_site.items[i_atom].label)
+                if item is not None:
+                    l_conf.append(f"{label} " + " ".join(
+                        f"'{getattr(item, name)}'" if item.is_attribute(name) else "."
+                        for name in names))
+            if len(l_conf) > 0 and len(names) > 0:
+                ls_out += ["loop_", "_atom_electron_configuration_label"] + [
+                    f"_atom_electron_configuration_{name}" for name in names] + l_conf + [""]
         if self.is_attribute("atom_site_scat"):
             scat = self.atom_site_scat
             d_scat = {item.label: item for item in scat.items}
@@ -882,7 +1006,566 @@ class Crystal(DataN):
         obj = str_to_globaln("\n".join(ls_out))
         return obj.items[0]
 
-    def report_ellipsoids(self, kind: str = "ADP", flag_unit_cell: bool = False,
+    def make_magnetic_supercell(self, data_name: str = None, use_symmetry: bool = False):
+        """A new crystal: the commensurate structure with k written in its magnetic supercell.
+
+        Every atom of the supercell (the cell multiplied by the
+        denominators of k along a, b, c) gets its ordered moment
+        ``Re(A exp(-2 pi i k.L))`` (atom_site_moment, μB along a, b, c),
+        its position, occupancy, displacement parameters (anisotropic ones
+        rotated), atom_site_scat and atom_electron_configuration. In the
+        magnetic group P1 (x,y,z,+1) every atom is written, as in mcif
+        files of other programs; with ``use_symmetry`` the crystal gets the
+        magnetic space group of the supercell (the operations of the
+        superspace group combined with the parent lattice translations
+        which keep the structure, see
+        ``calc_supercell_magnetic_space_group``) and only the atoms of its
+        asymmetric unit (the first copy of an atom keeps its label). The
+        crystal itself is not changed. Use it for the procedures which need
+        a structure periodic in the cell, such as MEM.
+
+        Parameters
+        ----------
+        data_name : str
+            Data name of the new crystal; the old one with '_supercell' if None.
+        use_symmetry : bool
+            Write the magnetic space group of the supercell instead of P1.
+
+        Returns
+        -------
+        Crystal
+        """
+        from cryspy.A_functions_base.structure_factor_magnetic_k import (
+            calc_moment_modulation_by_dictionary, calc_moments_at_positions)
+        from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+            take_supercell_multipliers)
+        if not self.is_attribute("atom_site_moment_fourier"):
+            raise CrysPyError(
+                "The crystal has no atom_site_moment_Fourier: there is no "
+                "structure with a propagation vector to write in a supercell.")
+        if data_name is None:
+            data_name = f"{self.data_name}_supercell"
+        modulation = calc_moment_modulation_by_dictionary(self.get_dictionary())
+        n_cell = take_supercell_multipliers(modulation["k_vector"])
+        atoms = self.calc_atoms_in_unit_cell()
+        lattice = numpy.stack(numpy.meshgrid(
+            *[numpy.arange(n) for n in n_cell], indexing="ij"), axis=0).reshape(3, -1)
+        n_lattice = lattice.shape[1]
+        # atom i of cell L is column L * n_atom + i
+        fract_xyz = (atoms["fract_xyz"][:, na, :] + lattice[:, :, na]).reshape(3, -1)
+        moment = calc_moments_at_positions(
+            fract_xyz, modulation["fract_xyz"], modulation["amplitude"],
+            modulation["k_vector"])
+        label = [f"{name}_{i_lattice + 1}" if n_lattice > 1 else name
+                 for i_lattice in range(n_lattice) for name in atoms["label"]]
+        atoms_super = {
+            "label": label,
+            "atom_index": numpy.tile(atoms["atom_index"], n_lattice),
+            "fract_xyz": fract_xyz / n_cell[:, na],
+            "moment_crystalaxis": moment,
+            "u_xyz": numpy.tile(atoms["u_xyz"], (1, 1, n_lattice)),
+            "chi_xyz": numpy.tile(atoms["chi_xyz"], (1, 1, n_lattice))}
+        ucp = numpy.array(self.cell.get_unit_cell_parameters(), dtype=float)
+        ucp[:3] = ucp[:3] * n_cell
+        angles = numpy.degrees(ucp[3:])
+        cell_text = "\n".join(
+            [f"_cell_length_{axis} {value:.6f}" for axis, value in zip("abc", ucp[:3])]
+            + [f"_cell_angle_{axis} {value:.5f}" for axis, value in
+               zip(("alpha", "beta", "gamma"), angles)])
+        if not use_symmetry:
+            return self.form_p1_crystal(data_name, atoms_super, ucp, cell_text)
+        dict_crystal = self.get_dictionary()
+        group = calc_supercell_magnetic_space_group(
+            dict_crystal["magnetic_k_op_rotation"],
+            dict_crystal["magnetic_k_op_translation"], n_cell,
+            atoms_super["fract_xyz"], atoms_super["atom_index"],
+            atoms_super["moment_crystalaxis"], ucp[:3])
+        flag = group["representative"]
+        l_label, d_count = [], {}
+        for i_atom in atoms_super["atom_index"][flag]:
+            name = self.atom_site.items[i_atom].label
+            d_count[name] = d_count.get(name, 0) + 1
+            l_label.append(name if d_count[name] == 1 else f"{name}_{d_count[name]}")
+        atoms_unique = {
+            "label": l_label,
+            "atom_index": atoms_super["atom_index"][flag],
+            "fract_xyz": atoms_super["fract_xyz"][:, flag],
+            "moment_crystalaxis": atoms_super["moment_crystalaxis"][:, flag],
+            "u_xyz": atoms_super["u_xyz"][:, :, flag],
+            "chi_xyz": atoms_super["chi_xyz"][:, :, flag]}
+        operations = [
+            f"{form_operation_xyz(rotation, translation)},{theta:+d}" for rotation, translation, theta in
+            zip(group["rotation"].transpose(), group["translation"].transpose(), group["theta"])]
+        return self.form_p1_crystal(data_name, atoms_unique, ucp, cell_text, operations=operations)
+
+    def report_irreps_of_k(self, k_1: float, k_2: float, k_3: float,
+                           magnetic_atoms: str = "",
+                           use_minus_k_operations: bool = True) -> str:
+        """Group of the propagation vector k, its representations and their
+        magnetic superspace groups.
+
+        Lists the operations of the space group which keep k, the
+        characters of the irreducible small representations (Γ1, Γ2, ...;
+        the one-dimensional ones first) and, for every one-dimensional
+        representation and every isotropy subgroup (mode) of a
+        multidimensional one, the superspace group and the Fourier
+        components of every magnetic atom allowed by it (symmforms, as in
+        MAGNDATA). Use it to choose ``irrep`` and ``mode`` of
+        :meth:`add_propagation_vector`; the crystal is not changed. For a
+        crystal that has a propagation vector already, the operations are
+        those of its superspace group (a second k). A
+        component of k within 0.001 of a fraction with a denominator up to
+        12 is taken as that fraction (0.3333 as 1/3).
+
+        Parameters
+        ----------
+        k_1 : float
+            First component of the propagation vector (reciprocal lattice units).
+        k_2 : float
+            Second component of the propagation vector (reciprocal lattice units).
+        k_3 : float
+            Third component of the propagation vector (reciprocal lattice units).
+        magnetic_atoms : str
+            Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+        use_minus_k_operations : bool
+            Add the operations mapping k to -k when the representation allows it.
+
+        Returns
+        -------
+        str
+            Markdown report.
+        """
+        k_vector, l_note = snap_k_vector([k_1, k_2, k_3])
+        k_group = self.take_group_of_k(k_vector)
+        atoms = take_atom_positions(self, split_labels(magnetic_atoms))
+        report = report_irreps(k_group, k_vector, atoms, use_minus_k_operations)
+        if l_note:
+            report = ("k is taken as commensurate: " + ", ".join(l_note) + ".\n\n"
+                      + report)
+        return report
+
+    def report_magnetic_models(self, k_1: float, k_2: float, k_3: float,
+                               magnetic_atoms: str = "",
+                               use_minus_k_operations: bool = True,
+                               try_superpositions: bool = True) -> str:
+        """List every magnetic model of a propagation vector, without data.
+
+        The models are the one-dimensional representations of the group of
+        k, the modes (isotropy subgroups) of the multidimensional ones and,
+        with try_superpositions, the sums of two one-dimensional ones,
+        numbered as in rhochi_rank_magnetic_representations. For every model
+        the table gives its superspace group, the number of free Fourier
+        parameters of every magnetic atom and the magnetic domains
+        (operations "x,y,z,+1" of the paramagnetic group that are not in the
+        magnetic group). The crystal is not changed; add_magnetic_model
+        gives it the chosen model.
+
+        Parameters
+        ----------
+        k_1 : float
+            First component of the propagation vector (reciprocal lattice units).
+        k_2 : float
+            Second component of the propagation vector (reciprocal lattice units).
+        k_3 : float
+            Third component of the propagation vector (reciprocal lattice units).
+        magnetic_atoms : str
+            Labels of the magnetic atoms separated by commas, as Fe1, Fe2;
+            empty: the atoms of atom_site_scat, else those of the magnetic
+            elements.
+        use_minus_k_operations : bool
+            Add the operations mapping k to -k when the representation allows it.
+        try_superpositions : bool
+            List the sums of two one-dimensional representations too.
+
+        Returns
+        -------
+        str
+            Markdown table of the models.
+        """
+        k_vector, l_note = snap_k_vector([k_1, k_2, k_3])
+        l_model = take_magnetic_models(self, k_vector, magnetic_atoms,
+                                       use_minus_k_operations, try_superpositions)
+        report = report_magnetic_models(l_model, k_vector)
+        if l_note:
+            report = "k is taken as commensurate: " + ", ".join(l_note) + ".\n\n" + report
+        return report
+
+    def add_magnetic_model(self, k_1: float, k_2: float, k_3: float,
+                           magnetic_atoms: str, model: int = 1,
+                           moment: float = 0.0,
+                           use_minus_k_operations: bool = True,
+                           magnetic_ion: str = "", lande: float = 0.0) -> str:
+        """Give the crystal the magnetic model number ``model`` of
+        report_magnetic_models (the same numbers as in
+        rhochi_rank_magnetic_representations).
+
+        The model is converted by add_propagation_vector with its
+        representation and mode. Diffrn.define_magnetic_domains then writes
+        its magnetic domains in a single-crystal experiment.
+
+        Parameters
+        ----------
+        k_1 : float
+            First component of the propagation vector (reciprocal lattice units).
+        k_2 : float
+            Second component of the propagation vector (reciprocal lattice units).
+        k_3 : float
+            Third component of the propagation vector (reciprocal lattice units).
+        magnetic_atoms : str
+            Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+        model : int
+            Number of the model in report_magnetic_models.
+        moment : float
+            Start amplitude of the Fourier components in μB (0 keeps them zero).
+        use_minus_k_operations : bool
+            Add the operations mapping k to -k when the representation allows it.
+        magnetic_ion : str
+            Magnetic ion of the form factor (as Tb3+), used for the magnetic
+            atoms without atom_site_scat; empty takes the type_symbol of the
+            atom when it has a charge.
+        lande : float
+            Lande factor of the added atom_site_scat rows; 0 takes g_J of
+            Hund's rules for a 4f ion and 2 otherwise.
+
+        Returns
+        -------
+        str
+            Markdown report of the conversion.
+
+        Needs
+        -----
+        atom_site : label = magnetic_atoms
+            The magnetic atoms.
+
+        Adds
+        ----
+        cell_wave_vector
+            The propagation vector k (a second one when the crystal has one).
+        space_group_symop_magn_ssg_operation
+            The operations of the magnetic superspace group.
+        atom_site_moment_fourier
+            The Fourier components of the moments of the magnetic atoms.
+        """
+        k_vector = snap_k_vector([k_1, k_2, k_3])[0]
+        l_candidate = take_model_candidates(self.take_group_of_k(k_vector), k_vector, True)
+        model = int(model)
+        if not 1 <= model <= len(l_candidate):
+            raise CrysPyError(f"model must be from 1 to {len(l_candidate)} "
+                              "(the rows of report_magnetic_models).")
+        irrep, mode = l_candidate[model - 1]
+        report = self.add_propagation_vector(
+            k_1, k_2, k_3, magnetic_atoms, irrep, moment, use_minus_k_operations,
+            mode or 1, magnetic_ion, lande)
+        name = form_irrep_name(irrep.split(","), mode)
+        return f"Model {model} ({name}).\n\n" + report
+
+    def take_group_of_k(self, k_vector) -> dict:
+        """Group of k (take_k_group) of the paramagnetic space group or, for
+        a crystal that has a propagation vector already, of the x1, x2, x3
+        part of its superspace group (a further propagation vector)."""
+        if not self.is_attribute("space_group_symop_magn_ssg_operation"):
+            return take_k_group(take_parent_space_group(self), k_vector)
+        from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+            take_k_group_by_operations, take_operations_of_superspace)
+        from cryspy.E_data_classes.cl_1_crystal_dictionary import take_wave_vectors
+        l_centring = [item.algebraic for item in
+                      self.space_group_symop_magn_ssg_centering.items] \
+            if self.is_attribute("space_group_symop_magn_ssg_centering") else []
+        return take_k_group_by_operations(*take_operations_of_superspace(
+            [item.algebraic for item in self.space_group_symop_magn_ssg_operation.items],
+            l_centring, take_wave_vectors(self)), k_vector)
+
+    def add_propagation_vector(self, k_1: float, k_2: float, k_3: float,
+                               magnetic_atoms: str, irrep: str = "1",
+                               moment: float = 0.0,
+                               use_minus_k_operations: bool = True,
+                               mode: int = 1, magnetic_ion: str = "",
+                               lande: float = 0.0) -> str:
+        """Describe the magnetic structure by a propagation vector k.
+
+        The space group is replaced by the magnetic superspace group of the
+        chosen representation (for a multidimensional one, of its isotropy
+        subgroup ``mode``; mCIF/MAGNDATA categories
+        ``cell_wave_vector``, ``space_group_symop_magn_ssg_operation`` and
+        ``_centering``); it describes the nuclear and the magnetic structure
+        together, so the atoms whose orbit splits become several atoms
+        ('O1', 'O1_2', ...; anisotropic ADP rotated). The space group stays
+        as ``parent_space_group`` (cell metric, domains). The magnetic
+        atoms, which need ``atom_site_scat`` (form factor), get
+        ``atom_site_moment_fourier`` rows ``M = cos cos(2 pi k.r) + sin
+        sin(2 pi k.r)`` with the symmetry constraints (symmform). The report
+        lists the representations (see :meth:`report_irreps_of_k`). A
+        component of k within 0.001 of a fraction with a denominator up to
+        12 is taken as that fraction (0.3333 as 1/3). A crystal that has
+        a propagation vector already gets a second one (3+2 superspace
+        group): the operations of its superspace group that keep the new k
+        with the phases of the chosen representation; the moments are the
+        sum of the waves of both vectors.
+
+        Parameters
+        ----------
+        k_1 : float
+            First component of the propagation vector (reciprocal lattice units).
+        k_2 : float
+            Second component of the propagation vector (reciprocal lattice units).
+        k_3 : float
+            Third component of the propagation vector (reciprocal lattice units).
+        magnetic_atoms : str
+            Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+        irrep : str
+            Number of the irreducible representation (1 for Γ1; the
+            one-dimensional ones come first), or several numbers of
+            one-dimensional ones separated by commas (1,2 for Γ1 ⊕ Γ2:
+            cycloids and helices made of two modes).
+        moment : float
+            Start amplitude of the Fourier components in μB (0 keeps them zero).
+        use_minus_k_operations : bool
+            Add the operations mapping k to -k when the representation
+            allows it (the highest superspace group: the phases of different
+            orbits are then fixed); False keeps the group of k only.
+        mode : int
+            Isotropy subgroup (order-parameter direction) of a
+            multidimensional representation, numbered as in
+            report_irreps_of_k (1: the most symmetric); ignored for
+            one-dimensional ones.
+        magnetic_ion : str
+            Magnetic ion of the form factor (as Tb3+), used for the magnetic
+            atoms without atom_site_scat; empty takes the type_symbol of the
+            atom when it has a charge.
+        lande : float
+            Lande factor of the added atom_site_scat rows; 0 takes g_J of
+            Hund's rules for a 4f ion and 2 otherwise.
+
+        Returns
+        -------
+        str
+            Markdown report of the conversion.
+
+        Needs
+        -----
+        atom_site : label = magnetic_atoms
+            The magnetic atoms.
+
+        Adds
+        ----
+        cell_wave_vector
+            The propagation vector k (a second one when the crystal has one).
+        space_group_symop_magn_ssg_operation
+            The operations of the magnetic superspace group.
+        atom_site_moment_fourier
+            The Fourier components of the moments of the magnetic atoms.
+        """
+        if self.is_attribute("space_group_symop_magn_ssg_operation"):
+            return self._add_second_propagation_vector(
+                [k_1, k_2, k_3], magnetic_atoms, irrep, moment,
+                use_minus_k_operations, mode, magnetic_ion, lande)
+        if self.is_attribute("space_group_symop_magn_operation"):
+            raise CrysPyError(
+                "The crystal is described by a magnetic space group (mcif); "
+                "start from the paramagnetic crystal with space_group.")
+        if not self.is_attribute("space_group"):
+            raise CrysPyError("The crystal needs space_group (the paramagnetic group).")
+        k_vector, l_note = snap_k_vector([k_1, k_2, k_3])
+        l_magnetic = split_labels(magnetic_atoms)
+        l_label = list(self.atom_site.label)
+        l_unknown = [label for label in l_magnetic if label not in l_label]
+        if not l_magnetic or l_unknown:
+            raise CrysPyError(
+                f"Unknown magnetic atoms {l_unknown}; the atoms are {l_label}.")
+        l_scat_added = add_magnetic_scattering(self, l_magnetic, magnetic_ion, lande)
+        space_group = self.space_group
+        k_group = take_k_group(space_group, k_vector)
+        try:
+            numbers = take_irrep_numbers(irrep, take_number_of_irreps(k_group),
+                                         len(k_group["irreps"]))
+            irrep_name = form_irrep_name(
+                numbers, mode if numbers[0] > len(k_group["irreps"]) else None)
+        except CrysPyError as error:
+            raise CrysPyError(
+                f"{error}\n\n"
+                + report_irreps(k_group, k_vector, {}, use_minus_k_operations)) from None
+        atoms = take_atom_positions(self, l_magnetic)
+        report = report_irreps(k_group, k_vector, atoms, use_minus_k_operations)
+        try:
+            ssg = form_superspace_by_irrep(k_group, k_vector, irrep, use_minus_k_operations, mode)
+        except CrysPyError as error:
+            raise CrysPyError(f"{error}\n\n{report}") from None
+        arrays = ssg["arrays"]
+        # the orbits are split by the positions part of the superspace group
+        d_split = split_atoms(self, dict(
+            k_group, rotation=arrays["rotation"], translation=arrays["translation"]))
+
+        rows, l_text = [], []
+        new_atom_site = d_split["atom_site"]
+        for label in l_magnetic:
+            for new_label in d_split["labels"][label]:
+                item = new_atom_site[new_label]
+                xyz = numpy.array([item.fract_x, item.fract_y, item.fract_z], dtype=float)
+                symmform, projector = calc_site_symmform(xyz, k_vector, arrays)
+                cell_angles = (self.cell.angle_alpha, self.cell.angle_beta,
+                               self.cell.angle_gamma)
+                rows.append((new_label, form_start_fourier(projector, moment, cell_angles),
+                             symmform))
+                l_text.append(f"{new_label}: {format_symmform(symmform)}")
+        l_new = form_superspace_items(k_vector, ssg)
+        l_new.append(form_fourier_items(rows))
+        l_new.append(form_parent_space_group(space_group))
+
+        self.items[:] = [item for item in self.items
+                         if not isinstance(item, SpaceGroup)]
+        for loop_name in ("atom_site", "atom_site_aniso", "atom_site_scat"):
+            if loop_name in d_split:
+                l_new.append(d_split[loop_name])
+        self.add_items(l_new)
+
+        l_split = [f"{label} → {', '.join(labels)}"
+                   for label, labels in d_split["labels"].items() if len(labels) > 1]
+        n_domain = calc_magnetic_domain_matrices(self).shape[1]
+        if l_note:
+            report = "k is taken as commensurate: " + ", ".join(l_note) + ".\n\n" + report
+        ls_out = [report, "", f"# Conversion ({irrep_name})", "",
+                  f"space_group {space_group.name_hm_alt} replaced by the "
+                  f"superspace group of {irrep_name} ({len(ssg['operations'])} "
+                  f"operations, {len(ssg['centrings'])} centrings"
+                  + (", with the operations mapping k to -k" if ssg["minus_k"] else "")
+                  + "; the space group is kept as parent_space_group).",
+                  "Atoms split by the superspace group: "
+                  + ("; ".join(l_split) if l_split else "none") + ".",
+                  "Fourier components (atom_site_moment_fourier, "
+                  f"{'start ' + str(moment) + ' μB' if moment else 'zero'}; "
+                  "refine cos and sin): " + "; ".join(l_text) + ".",
+                  f"Magnetic domains (Friedel pairs merged): {n_domain}; "
+                  "Diffrn.define_magnetic_domains adds them to a single-crystal experiment."]
+        if l_scat_added:
+            ls_out.append("atom_site_scat added (magnetic form factor): "
+                          + "; ".join(l_scat_added) + ".")
+        return "\n".join(ls_out)
+
+    def _add_second_propagation_vector(self, k_vector, magnetic_atoms, irrep, moment,
+                                       use_minus_k_operations, mode, magnetic_ion="",
+                                       lande=0.) -> str:
+        """add_propagation_vector for a crystal that has a superspace group:
+        a (3+d+1) group with the waves of all propagation vectors."""
+        from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+            add_wave_to_superspace)
+        k_vector, l_note = snap_k_vector(k_vector)
+        l_magnetic = split_labels(magnetic_atoms)
+        l_label = list(self.atom_site.label)
+        l_unknown = [label for label in l_magnetic if label not in l_label]
+        if not l_magnetic or l_unknown:
+            raise CrysPyError(
+                f"Unknown magnetic atoms {l_unknown}; the atoms are {l_label}.")
+        l_scat_added = add_magnetic_scattering(self, l_magnetic, magnetic_ion, lande)
+        n_old = len(self.cell_wave_vector.items)
+        n_operation_old = len(self.space_group_symop_magn_ssg_operation.items)
+        l_new, d_labels, report, irrep_name, ssg, text_new = add_wave_to_superspace(
+            self, k_vector, l_magnetic, irrep, moment, use_minus_k_operations, mode)
+        for loop_name in ("atom_site_fourier_wave_vector", "atom_site_moment_fourier"):
+            if self.is_attribute(loop_name):
+                self.items.remove(getattr(self, loop_name))
+        self.add_items(l_new)
+        l_split = [f"{label} → {', '.join(labels)}"
+                   for label, labels in d_labels.items() if len(labels) > 1]
+        if l_note:
+            report = "k is taken as commensurate: " + ", ".join(l_note) + ".\n\n" + report
+        return "\n".join([
+            report, "", f"# Conversion: propagation vector k{n_old + 1} ({irrep_name})", "",
+            f"The superspace group (3+{n_old}, {n_operation_old} operations) becomes "
+            f"a (3+{n_old + 1}) group with {len(ssg['operations'])} operations and "
+            f"{len(ssg['centrings'])} centrings: the operations of the present group "
+            f"that keep k{n_old + 1} (or map it to -k) with the phases of {irrep_name}. "
+            f"The moments are the sum of the waves of all propagation vectors.",
+            "Atoms split by the superspace group: "
+            + ("; ".join(l_split) if l_split else "none") + ".",
+            f"Fourier components of k{n_old + 1} (wave_vector_seq_id {n_old + 1}, "
+            f"{'start ' + str(moment) + ' μB' if moment else 'zero'}): {text_new}."]
+            + (["atom_site_scat added (magnetic form factor): "
+                + "; ".join(l_scat_added) + "."] if l_scat_added else []))
+
+    def report_magnetic_moments(self) -> str:
+        """Real-space magnetic moments of a structure with a propagation vector.
+
+        Every magnetic atom of the cell (generated by the superspace group)
+        is listed with its complex amplitude A along a, b, c, the smallest
+        and the largest moment over all cells (μB) and the kind of the
+        modulation: collinear amplitude-modulated, helix (rotation plane
+        perpendicular to k), cycloid (k in the rotation plane), elliptic or
+        circular, commensurate with its period. The moment in the cell L is
+        ``Re(A exp(-2 pi i k.L))``.
+
+        Returns
+        -------
+        str
+            Markdown table.
+        """
+        if not self.is_attribute("atom_site_moment_fourier"):
+            raise CrysPyError(
+                "The crystal has no atom_site_moment_Fourier: add a propagation "
+                "vector first (add_propagation_vector) or convert a magnetic "
+                "space group (convert_to_superspace).")
+        from cryspy.A_functions_base.structure_factor_magnetic_k import (
+            calc_moment_modulation_by_dictionary)
+        dict_crystal = self.get_dictionary()
+        return report_moment_modulation(
+            calc_moment_modulation_by_dictionary(dict_crystal),
+            dict_crystal["unit_cell_parameters"])
+
+    def convert_to_superspace(self) -> str:
+        """Write the symmetry operations as a magnetic superspace group (ssg).
+
+        The commensurate description (space_group_symop_magn_operation,
+        _centering and atom_site_moment) is a special case of the
+        superspace description with k = 0: the operations ``x,y,z,+1``
+        become ``x1,x2,x3,x4,+1`` and the moments become the cos components
+        of atom_site_moment_fourier (sin = 0). A crystal with only
+        space_group gets its symmetry operations as superspace operations
+        (k = 0) and keeps the space group as parent_space_group. The old
+        loops are removed. Use it to continue with the tools for
+        propagation vectors; flip ratios and MEM give the same results as
+        with the magnetic space group.
+
+        Returns
+        -------
+        str
+            Markdown report of the conversion.
+        """
+        self.get_dictionary()  # checks the input and fixes the cell type
+        l_new, report = convert_magnetic_space_group(self)
+        self.items[:] = [item for item in self.items if not isinstance(item, (
+            SpaceGroupSymopMagnOperationL, SpaceGroupSymopMagnCenteringL,
+            AtomSiteMomentL, SpaceGroup))]
+        self.add_items(l_new)
+        return report
+
+    def report_magnetic_domains(self) -> str:
+        """Magnetic domains of a magnetic structure (k = 0 or a propagation
+        vector).
+
+        The domains are the cosets of the magnetic group in the paramagnetic
+        grey group (``space_group`` or ``parent_space_group`` with time
+        reversal); a domain "R, theta" gives at H the intensity of the first
+        domain at M·H, M = R^T, with the moments multiplied by theta. Domains
+        related by the inversion give the same unpolarized intensities
+        (Friedel's law) and are merged. ``Diffrn.define_magnetic_domains``
+        writes them as the loop ``magnetic_domain``.
+
+        Returns
+        -------
+        str
+            Markdown table of the magnetic operations and the matrices M.
+        """
+        rotation, translation, time_reversal = calc_magnetic_domain_operations(self)
+        l_operation = form_magnetic_domain_operations(self)
+        ls_out = [f"# Magnetic domains: {rotation.shape[1]}", "",
+                  "| Domain | Operation | M (rows) |", "|---|---|---|"]
+        for i_domain in range(rotation.shape[1]):
+            matrix = rotation[:, i_domain].reshape(3, 3).transpose().flatten()
+            rows = "; ".join(" ".join(f"{int(value):d}" for value in matrix[3 * i:3 * i + 3])
+                             for i in range(3))
+            ls_out.append(f"| {i_domain + 1} | {l_operation[i_domain]} | {rows} |")
+        return "\n".join(ls_out)
+
+    def report_ellipsoids(self, kind: str = "ADP", flag_unit_cell: bool = False,  # noqa: PLR0912
                           field: float = 1.) -> str:
         """Principal axes of the atomic ellipsoids in markdown.
 
@@ -902,7 +1585,9 @@ class Crystal(DataN):
         -------
         str
             Directions are unit vectors in Cartesian axes (x || a*, z || c)
-            and in the crystal axes [u v w] (fractions of a, b, c).
+            and in the crystal axes [u v w] (fractions of a, b, c). Atoms
+            with non-positive definite U (negative Biso, Uiso or U_i) are
+            named with the usual causes.
         """
         kind_low = kind.strip().lower()
         if kind_low.startswith("adp") or kind_low.startswith("u") or kind_low.startswith("therm"):
@@ -964,7 +1649,305 @@ class Crystal(DataN):
         if flag_adp:
             ls_out.append("")
             ls_out.append("A negative U_i means non-positive definite displacement parameters.")
+            npd_labels = self.take_non_positive_adp_labels()
+            if npd_labels:
+                ls_out.append(
+                    f"Non-positive definite: {', '.join(npd_labels)}. Usual causes: "
+                    "wrong atom type or occupancy, no absorption or extinction "
+                    "correction, wrong scale or background, correlations with "
+                    "other parameters, too few high-angle reflections. Check them, "
+                    "or fix a small positive Biso and refine again. The 3D view "
+                    "draws these atoms with |U| as cubes or ellipsoids with bars "
+                    "(npd_display).")
         return "\n".join(ls_out)
+
+    def take_non_positive_adp_labels(self, u_xyz=None) -> list:
+        """Labels of atoms with non-positive definite displacement tensors."""
+        if u_xyz is None:
+            u_xyz = self.calc_adp_tensors_xyz()
+        finite = numpy.all(numpy.isfinite(u_xyz), axis=(0, 1))
+        flags = numpy.zeros(finite.size, dtype=bool)
+        if numpy.any(finite):
+            flags[finite] = calc_flags_non_positive_definite(u_xyz[:, :, finite])
+        return [label for label, flag in zip(self.atom_site.label, flags) if flag]
+
+    def take_geometry_input(self) -> GeometryInput:
+        return GeometryInput(self.cell, self.atom_site, self.get_full_symm_elems())
+
+    def calc_distance_or_angle(self, atoms: str) -> dict:
+        """Calculate the distance, bond angle or torsion angle of atoms of atom_site.
+
+        Two atoms give the distance, three the angle at the middle atom,
+        four the torsion angle (IUPAC sign). The first atom (the middle one
+        for an angle) stays where atom_site puts it; every other atom is
+        its equivalent position (symmetry element and lattice translation)
+        closest to the previous atom of the chain. The standard
+        uncertainty comes from the sigmas of the coordinates and of the
+        cell, taken as independent.
+
+        Parameters
+        ----------
+        atoms : str
+            Labels of 2, 3 or 4 atoms of atom_site, e.g. 'N1 C1' or
+            'O1 Fe1 O2'.
+
+        Returns
+        -------
+        dict
+            ``kind`` ('distance', 'angle', 'torsion angle'), ``value`` and
+            ``sigma`` (Å or degrees), ``unit``, ``labels``, ``symmetry``
+            (operation of every atom, '-x+1,y,z') and ``cif_symmetry``
+            (codes 'n_klm' of the core CIF dictionary).
+        """
+        return calc_geometry(self.take_geometry_input(), atoms)
+
+    def report_distances_and_angles(self, atoms: str = "", max_distance: float = 3.,
+                                    flag_angles: bool = True, flag_cif: bool = False) -> str:
+        """Calculate interatomic distances, bond angles and torsion angles (Markdown or CIF).
+
+        With 2, 3 or 4 atoms: their distance (and all other distances
+        between these two atoms up to max_distance), angle at the middle
+        atom or torsion angle, with standard uncertainties and the symmetry
+        operations of the atoms (see :meth:`calc_distance_or_angle`). With one
+        atom: all its bonds (neighbours up to max_distance) and the angles
+        between them. Without atoms: the bonds and angles of all atoms of
+        atom_site, every bond once, as the geometry tables of a
+        publication CIF. Nothing in the crystal is changed (add_distances_and_angles
+        stores them).
+
+        Parameters
+        ----------
+        atoms : str
+            Labels of the atoms of atom_site ('N1 C1' gives the distance,
+            'N1 C1 C2' the angle at C1, 'Fe1' the neighbours of Fe1);
+            empty for all atoms.
+        max_distance : float
+            Largest bond length, Å.
+        flag_angles : bool
+            Give the angles between the bonds of an atom.
+        flag_cif : bool
+            Give CIF loops _geom_bond, _geom_angle, _geom_torsion with the
+            loop _space_group_symop they refer to, instead of Markdown.
+
+        Returns
+        -------
+        str
+        """
+        geometry = self.take_geometry_input()
+        l_label = geometry.split_labels(atoms)
+        if len(l_label) in (2, 3, 4):
+            if flag_cif:
+                return form_chain_cif(geometry, calc_geometry(geometry, l_label))
+            return report_chain(geometry, l_label, max_distance)
+        if len(l_label) == 0:
+            l_center = list(range(len(geometry.labels)))
+        else:
+            l_center = [geometry.take_atom_index(label) for label in l_label]
+        return report_bonds_and_angles(geometry, l_center, max_distance,
+                                       flag_angles=flag_angles, flag_cif=flag_cif)
+
+    def report_hydrogen_bonds(self, acceptors: str = "N O F Cl S", max_distance_dh: float = 1.2,
+                              max_distance_ha: float = 2.6, min_angle_dha: float = 120.) -> str:
+        """Hydrogen bonds D–H···A of the hydrogen (deuterium) atoms in Markdown.
+
+        For every H or D atom of atom_site (by type_symbol) the donor D is
+        the closest other atom within max_distance_dh, the acceptors A are
+        the atoms of the given elements within max_distance_ha of H with
+        the angle D–H···A not smaller than min_angle_dha. Distances D–H,
+        H···A, D···A and the angle with standard uncertainties and the
+        symmetry operations of D and A, as in the CIF loop _geom_hbond.
+
+        Parameters
+        ----------
+        acceptors : str
+            Elements of the acceptor atoms, separated by spaces.
+        max_distance_dh : float
+            Largest donor–hydrogen distance, Å.
+        max_distance_ha : float
+            Largest hydrogen–acceptor distance, Å.
+        min_angle_dha : float
+            Smallest angle D–H···A, degrees.
+
+        Returns
+        -------
+        str
+        """
+        geometry = self.take_geometry_input()
+        return report_hbonds(geometry, find_hbonds(
+            geometry, [item.type_symbol for item in self.atom_site.items], acceptors,
+            max_distance_dh, max_distance_ha, min_angle_dha))
+
+    def add_distances_and_angles(self, max_distance: float = 3., flag_angles: bool = True,
+                                 torsions: str = "", flag_hbonds: bool = True) -> str:
+        """Store the interatomic distances, angles, torsion angles and hydrogen bonds in the crystal.
+
+        Makes the CIF loops geom_bond (all bonds up to max_distance,
+        every bond once), geom_angle (bond angles at every
+        atom), geom_torsion (the given chains of four atoms) and geom_hbond
+        (hydrogen bonds with the criteria of report_hydrogen_bonds) and puts them
+        into the crystal, replacing the old ones, so that they are saved
+        in the rcif file and can be copied into a publication CIF. The
+        values carry standard uncertainties; call it again after a
+        refinement. They are not parameters of the refinement.
+
+        Parameters
+        ----------
+        max_distance : float
+            Largest bond length, Å.
+        flag_angles : bool
+            Calculate the bond angles at every atom.
+        torsions : str
+            Torsion angles to calculate: chains of four atom labels
+            separated by ';'; empty for none.
+        flag_hbonds : bool
+            Calculate the hydrogen bonds (when the crystal has H or D atoms).
+
+        Returns
+        -------
+        str
+            What was stored.
+        """
+        geometry = self.take_geometry_input()
+        l_bond, l_angle = calc_bonds_and_angles(
+            geometry, list(range(len(geometry.labels))), max_distance, flag_angles)
+        l_torsion = [calc_geometry(geometry, chain) for chain in torsions.split(";")
+                     if chain.strip()]
+        l_hbond = (find_hbonds(geometry, [item.type_symbol for item in self.atom_site.items])
+                   if flag_hbonds else [])
+        d_loop = form_geometry_loops(geometry, l_bond, l_angle, l_torsion, l_hbond)
+        for name in ("geom_bond", "geom_angle", "geom_torsion", "geom_hbond"):
+            if name not in d_loop and self.is_attribute(name):
+                self.items.remove(getattr(self, name))
+        self.add_items(list(d_loop.values()))
+        return (f"Crystal {self.data_name:}: {len(l_bond):} distances (up to "
+                f"{max_distance:g} Å), {len(l_angle):} angles, {len(l_torsion):} "
+                f"torsion angles, {len(l_hbond):} hydrogen bonds are stored "
+                "(loops geom_bond, geom_angle, geom_torsion, geom_hbond).")
+
+    def get_restraints(self) -> list:
+        """Restraints for the dictionary of the refinement: (block name,
+        atom indices, rotations, offsets, target, sigma) of every item of
+        restr_distance, restr_angle and restr_torsion."""
+        l_loop = [getattr(self, name) for name in ("restr_distance", "restr_angle", "restr_torsion")
+                  if self.is_attribute(name)]
+        if len(l_loop) == 0:
+            return []
+        geometry = self.take_geometry_input()
+        factor, flag_scale = 1., False
+        if self.is_attribute("restr_weight"):
+            factor = float(self.restr_weight.factor)
+            flag_scale = self.restr_weight.scale == "chi_sq_per_n"
+        l_out = []
+        for loop in l_loop:
+            for item in loop.items:
+                l_out.append((self.get_name(), *take_restraint_arrays(geometry, item),
+                              float(item.target), float(item.target_weight_param),
+                              factor, flag_scale))
+        return l_out
+
+    def define_restraint_weight(self, factor: float = 1., scale: str = "none") -> str:
+        """Weight of all restraints of the crystal relative to the data in the refinement.
+
+        The refinement adds factor * ((value - target) / sigma)^2 of every
+        restraint to chi_sq. With scale 'chi_sq_per_n' the sum is also
+        multiplied by chi_sq/n of the data at the start of the refinement:
+        use it when chi_sq/n of the data is much larger than 1, so that the
+        restraints get the weight they would have with the data sigmas
+        scaled to chi_sq/n = 1. Stored in the item restr_weight.
+
+        Parameters
+        ----------
+        factor : float
+            Multiplier of the restraint terms; 1 keeps their own sigmas.
+        scale : str
+            'none' or 'chi_sq_per_n'.
+
+        Returns
+        -------
+        str
+        """
+        if scale not in ("none", "chi_sq_per_n"):
+            raise ValueError(f"scale is '{scale:}', not 'none' or 'chi_sq_per_n'.")
+        if not factor >= 0.:
+            raise ValueError("factor must not be negative.")
+        self.add_items([RestrWeight(factor=float(factor), scale=scale)])
+        s_scale = " times chi_sq/n of the data" if scale == "chi_sq_per_n" else ""
+        return (f"Crystal {self.data_name:}: the restraints are weighted by "
+                f"{factor:g}{s_scale:} in the refinement.")
+
+    def add_restraint(self, atoms: str, target: str = "", sigma: float = 0.) -> str:
+        """Restrain a distance, bond angle or torsion angle in the refinement (soft constraint).
+
+        Adds a row to the loop restr_distance (2 atoms), restr_angle (3
+        atoms, the vertex in the middle) or restr_torsion (4 atoms). The
+        atoms are the equivalent positions closest to each other, as in
+        calc_distance_or_angle. The refinement adds
+        ((value - target) / sigma)^2 to chi_sq (as DFIX and DANG of SHELX);
+        the target and sigma are kept as given, only diff is updated.
+
+        Parameters
+        ----------
+        atoms : str
+            Labels of 2, 3 or 4 atoms of atom_site, e.g. 'N1 C3'.
+        target : str
+            Target value, Å or degrees; empty for the present value.
+        sigma : float
+            Standard uncertainty of the target, Å or degrees; 0 gives
+            0.01 Å for a distance, 1° for an angle, 2° for a torsion angle.
+
+        Returns
+        -------
+        str
+        """
+        geometry = self.take_geometry_input()
+        item = form_restraint_item(geometry, atoms,
+                                   None if str(target).strip() == "" else float(target), sigma)
+        n_atom = len(item.get_labels())
+        _, loop_class, name = RESTRAINT_CLASSES[n_atom]
+        if self.is_attribute(name):
+            loop = getattr(self, name)
+            loop.items = [old for old in loop.items
+                          if old.get_labels() != item.get_labels()
+                          or old.get_site_symmetry() != item.get_site_symmetry()] + [item]
+        else:
+            loop = loop_class()
+            loop.items = [item]
+            self.add_items([loop])
+        unit = GEOMETRY_KINDS[n_atom][1]
+        return (f"Restraint {'–'.join(item.get_labels()):} = {item.target:.4f} {unit:} "
+                f"(sigma {item.target_weight_param:g} {unit:}) is in {name:}; the present "
+                f"value differs by {item.diff:.4f} {unit:}.")
+
+    def update_restraints(self) -> str:
+        """Present values of the restrained distances and angles: update diff and report them.
+
+        Writes diff = value - target into restr_distance, restr_angle and
+        restr_torsion (the refinement does it at its end too) and gives a
+        table with the targets, sigmas, values and their contribution
+        ((value - target) / sigma)^2 to chi_sq.
+
+        Returns
+        -------
+        str
+        """
+        l_loop = [getattr(self, name) for name in ("restr_distance", "restr_angle", "restr_torsion")
+                  if self.is_attribute(name)]
+        if len(l_loop) == 0:
+            return (f"Crystal {self.data_name:} has no restraints (add_restraint "
+                    "adds one).")
+        geometry = self.take_geometry_input()
+        for loop in l_loop:
+            for item in loop.items:
+                item.diff = calc_restraint_difference(
+                    calc_restraint_item_value(geometry, item), item.target,
+                    len(item.get_labels()))
+        text = report_restraints(geometry, l_loop)
+        if self.is_attribute("restr_weight"):
+            s_scale = (" times chi_sq/n of the data" if self.restr_weight.scale == "chi_sq_per_n"
+                       else "")
+            text += (f"\nThe sum is weighted by {self.restr_weight.factor:g}{s_scale:} "
+                     "(restr_weight).")
+        return text
 
     def calc_adp_tensors_xyz(self):
         """Atomic displacement tensors U of the atoms in Cartesian axes.
@@ -976,7 +1959,8 @@ class Crystal(DataN):
         -------
         numpy.ndarray, shape (3, 3, n_atom)
             U in Å², x || a*, z || c; NaN for atoms without displacement
-            parameters.
+            parameters (B = 0). Non-positive definite U (negative Biso,
+            Uiso or a negative eigenvalue of Uani) is kept as it is.
         """
         b_iso, beta = self.calc_b_iso_beta()
         m_m = calc_m_m_by_unit_cell_parameters(
@@ -989,7 +1973,8 @@ class Crystal(DataN):
                                       [bb[4], bb[5], bb[2]]], dtype=float)
                 # exp(-h^T beta h): beta = 2 pi^2 Sigma_fract
                 res[:, :, i_atom] = m_m @ beta_m @ m_m.transpose() / (2. * numpy.pi**2)
-            elif b > 0.:
+            elif b != 0.:
+                # a negative B stays: the view and the reports mark it
                 res[:, :, i_atom] = numpy.eye(3) * b / (8. * numpy.pi**2)
         return res
 
@@ -1143,6 +2128,59 @@ class Crystal(DataN):
     ):
         return take_crystal_parameters_from_dictionary(
             self, ddict_crystal=ddict_crystal, l_parameter_name=l_parameter_name, l_sigma=l_sigma)
+
+    def add_multipole_form_factor(self, atom_label: str, magnetic_ion: str = "",
+                                  orbital: str = "", coefficients: str = "",
+                                  kappa: float = 1.0) -> str:
+        """Describe the magnetic form factor of atoms by multipoles.
+
+        Adds a row of ``atom_rho_multipole`` for every atom (Hansen-Coppens
+        model: Slater radial function of the orbital, kappa, coefficients
+        P_lm of the real spherical harmonics up to l = 4; P00 = 1) and,
+        when the atom has none, a row of ``atom_local_axes``: a dummy atom
+        of atom_site near the atom (put there before) gives one axis, new
+        dummy atoms the others (z || c, x || a*). Atoms with multipoles
+        already are not changed. The multipoles replace the dipole form
+        factor (atom_site_scat) of a magnetic atom, for magnetic space
+        groups and for propagation vectors (magnetic superspace groups)
+        alike: the form factor of every generated atom is rotated by its
+        symmetry operation. The ion is ``magnetic_ion``, else the ion of
+        atom_site_scat, else the type_symbol of the atom (Cu2+); the
+        orbital is the open shell of the ion in the knowledge base (3d,
+        4f). When the ion of atom_site_scat is of another element than
+        the atom, or the ion is not magnetic (spin transferred to O2-,
+        F1-: 2p), the ion or the orbital is asked from the user with the
+        possible values. Give only the coefficients allowed by the site
+        symmetry: they are not checked.
+
+        Parameters
+        ----------
+        atom_label : str
+            Labels of the magnetic atoms (atom_site), one or several separated by commas.
+        magnetic_ion : str
+            Ion (as Cu2+), or ions of the atoms as "Mn: Mn2+, F: F1-"; empty takes it from atom_site_scat or atom_site.
+        orbital : str
+            Orbital of the radial function (as 3d or 4f), or orbitals of the atoms as "Mn: 3d, F: 2p"; empty takes the open shell of the ion.
+        coefficients : str
+            Multipole coefficients besides P00 = 1, as "P20 0.1, P22 -0.05"; empty gives a spherical density.
+        kappa : float
+            Expansion-contraction coefficient of the radial function.
+
+        Returns
+        -------
+        str
+            Markdown report of the rows added.
+
+        Adds
+        ----
+        atom_rho_multipole : atom_label = atom_label
+            The radial function and the multipole coefficients of the atom.
+        atom_local_axes : atom_label = atom_label
+            The local axes of the multipoles, when the atom has none (dummy atoms in atom_site).
+        """
+        return add_multipole_form_factor(
+            self, atom_label, magnetic_ion=magnetic_ion, orbital=orbital,
+            coefficients=coefficients, kappa=kappa)
 
     def save_atom_rho_multipole_density_to_den(
         self,

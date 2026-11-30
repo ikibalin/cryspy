@@ -1,5 +1,6 @@
 import numpy
 
+from cryspy.exceptions import CrysPyError
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
 from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t
 
@@ -25,6 +26,7 @@ from cryspy.A_functions_base.powder_diffraction_tof_zcode import \
 
 from .rhochi_diffrn import get_flags
 from .rhochi_pd import calc_background
+from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
 
@@ -68,7 +70,7 @@ def calc_spectrum_incident(time, coefficients, type: str = "Maxwell", flag_coeff
     return res, dder
 
 
-def calc_chi_sq_for_tof_by_dictionary(
+def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_tof, dict_crystals, dict_in_out: dict = None, flag_use_precalculated_data: bool = False,
         flag_calc_analytical_derivatives: bool = False):
     """Calculate chi_sq for diffrn experiment.
@@ -221,6 +223,14 @@ def calc_chi_sq_for_tof_by_dictionary(
             numpy.any(dict_tof["flags_profile_sigmas"]) or
             numpy.any(dict_tof["flags_profile_size_g"]) or
             numpy.any(dict_tof["flags_profile_strain_g"]))
+    elif profile_peak_shape == "Ikeda-Carpenter":
+        profile_alphas = dict_tof["profile_alphas"]
+        profile_betas = dict_tof["profile_betas"]
+        profile_sigmas = dict_tof["profile_sigmas"]
+        profile_gammas = dict_tof["profile_gammas"]
+        flag_profile_shape = any(numpy.any(dict_tof[f"flags_profile_{name}"]) for name in (
+            "alphas", "betas", "kappa", "sigmas", "gammas",
+            "size_g", "strain_g", "size_l", "strain_l"))
     elif profile_peak_shape == "type0m":
         profile_alphas = dict_tof["profile_alphas"]
         profile_betas = dict_tof["profile_betas"]
@@ -265,6 +275,12 @@ def calc_chi_sq_for_tof_by_dictionary(
 
         ind_phase = phase_name.index(p_name)
         dict_crystal = dict_crystals[ind_phase]
+        if "atom_fourier_index" in dict_crystal.keys():
+            raise CrysPyError(
+                f"Phase {p_name}: magnetic structures with a propagation vector "
+                "(atom_site_moment_Fourier) are not supported in time-of-flight powder experiments yet; the "
+                "magnetic satellites would be missing. Use the 1D powder (pd) or "
+                "single-crystal (diffrn_refln) experiments.")
         dict_in_out_keys = dict_in_out.keys()
         if f"dict_in_out_{p_name:}" in dict_in_out_keys:
             dict_in_out_phase = dict_in_out[f"dict_in_out_{p_name:}"]
@@ -347,7 +363,7 @@ def calc_chi_sq_for_tof_by_dictionary(
 
         flag_iint_plus_minus = flag_f_nucl or flag_tensor_sigma or flags_beam_polarization or flags_flipper_efficiency
 
-        if (("iint_plus" in dict_in_out_phase_keys) and ("iint_minu" in dict_in_out_phase_keys) and
+        if (("iint_plus" in dict_in_out_phase_keys) and ("iint_minus" in dict_in_out_phase_keys) and
                 flag_use_precalculated_data and not(flag_iint_plus_minus)):
             iint_plus, iint_minus = dict_in_out_phase["iint_plus"], dict_in_out_phase["iint_minus"]
         else:
@@ -375,6 +391,20 @@ def calc_chi_sq_for_tof_by_dictionary(
                     flag_texture_g2=flag_texture_g2 and flag_calc_analytical_derivatives,
                     flag_texture_axis=flag_texture_axis and flag_calc_analytical_derivatives)
                 dict_in_out_phase["preferred_orientation"] = preferred_orientation
+
+        texture_sh_correction = calc_texture_sh_for_phase(
+            dict_tof, dict_crystal, dict_in_out_phase, p_name, index_hkl,
+            unit_cell_parameters, 0.5 * ttheta_bank, 0.,
+            flag_use_precalculated_data=flag_use_precalculated_data)
+        intensity_texture = None
+        if flag_phase_texture:
+            intensity_texture = preferred_orientation
+        if texture_sh_correction is not None:
+            if flag_phase_texture:
+                raise ValueError(
+                    f"Phase '{p_name:}' has both the March-Dollase texture and "
+                    "the spherical harmonics texture (texture_sh): keep one.")
+            intensity_texture = texture_sh_correction
 
         flag_profile_tof = (
             flag_unit_cell_parameters or flag_time or flag_profile_shape)
@@ -408,6 +438,17 @@ def calc_chi_sq_for_tof_by_dictionary(
                     strain_l=dict_tof.get("profile_strain_l", 0.),
                     peak_shape=profile_peak_shape,
                     cutoff_fwhm=dict_tof.get("profile_cutoff_fwhm", 0.))
+            elif profile_peak_shape == "Ikeda-Carpenter":
+                profile_tof = calc_peak_shape_function(
+                    profile_alphas, profile_betas, profile_sigmas,
+                    d, time, time_hkl,
+                    gammas=profile_gammas, size_g=dict_tof.get("profile_size_g", 0.),
+                    size_l=dict_tof.get("profile_size_l", 0.),
+                    strain_g=dict_tof.get("profile_strain_g", 0.),
+                    strain_l=dict_tof.get("profile_strain_l", 0.),
+                    peak_shape=profile_peak_shape,
+                    cutoff_fwhm=dict_tof.get("profile_cutoff_fwhm", 0.),
+                    kappa=float(dict_tof["profile_kappa"][0]), ttheta_bank=ttheta_bank)
             elif profile_peak_shape == "type0m":
                 time_2d = numpy.expand_dims(time, axis=1)
                 time_hkl_2d = numpy.expand_dims(time_hkl, axis=0)
@@ -432,16 +473,16 @@ def calc_chi_sq_for_tof_by_dictionary(
             p_scale * iint_m_plus*lorentz_factor*d_4_hkl
         dict_in_out_phase["iint_minus_with_factors"] = 0.5 * \
             p_scale * iint_m_minus*lorentz_factor*d_4_hkl
-        if flag_texture:
+        if intensity_texture is not None:
             # 0.5 to have the same meaning for the scale factor as in FullProf
             signal_plus = 0.5 * p_scale * lorentz_factor * \
                 (profile_tof * (iint_m_plus * d_4_hkl *
-                 preferred_orientation)[na, :]).sum(axis=1)  # sum over hkl
+                 intensity_texture)[na, :]).sum(axis=1)  # sum over hkl
             signal_minus = 0.5 * p_scale * lorentz_factor * \
                 (profile_tof * (iint_m_minus * d_4_hkl *
-                 preferred_orientation)[na, :]).sum(axis=1)
-            dict_in_out_phase["iint_plus_with_factors"] *= preferred_orientation
-            dict_in_out_phase["iint_minus_with_factors"] *= preferred_orientation
+                 intensity_texture)[na, :]).sum(axis=1)
+            dict_in_out_phase["iint_plus_with_factors"] *= intensity_texture
+            dict_in_out_phase["iint_minus_with_factors"] *= intensity_texture
         else:
             signal_plus = 0.5 * p_scale * lorentz_factor * \
                 (profile_tof * (iint_m_plus * d_4_hkl)

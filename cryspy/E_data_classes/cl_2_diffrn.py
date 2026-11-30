@@ -33,11 +33,14 @@ from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2
 from cryspy.C_item_loop_classes.cl_1_setup import Setup
 from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import DiffrnRadiation
 from cryspy.C_item_loop_classes.cl_1_jana_twin import JanaTwinL
+from cryspy.C_item_loop_classes.cl_1_magnetic_domain import (
+    MagneticDomain, MagneticDomainL)
 from cryspy.C_item_loop_classes.cl_2_diffrn_orient_matrix import (
     DiffrnOrientMatrix,
 )
 from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnReflnL
 from cryspy.C_item_loop_classes.cl_1_extinction import Extinction
+from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import ExptlAbsorpt, ExptlCrystal
 from cryspy.C_item_loop_classes.cl_1_phase import Phase
 from cryspy.C_item_loop_classes.cl_1_refln import ReflnL
 from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
@@ -46,6 +49,8 @@ from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
 from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs
 
 from cryspy.E_data_classes.cl_1_crystal import Crystal
+from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+    calc_magnetic_domain_matrices, form_magnetic_domain_operations)
 
 # from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
 
@@ -81,6 +86,7 @@ class Diffrn(DataN):
         - diffrn_orient_matrix (mandatory)
         - diffrn_refln (mandatory)
         - extinction
+        - exptl_absorpt, exptl_crystal (absorption correction)
         - phase
         - refln_#phase_name
         - refln_susceptibility_#phase_name
@@ -97,6 +103,9 @@ class Diffrn(DataN):
         RefineLs,
         Chi2,
         JanaTwinL,
+        MagneticDomainL,
+        ExptlAbsorpt,
+        ExptlCrystal,
     )
     # CLASSES_INTERNAL = ()
 
@@ -118,7 +127,7 @@ class Diffrn(DataN):
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def estimate_FM(
+    def estimate_FM(  # noqa: C901, PLR0912, PLR0915
         self,
         crystal: Crystal,
         max_abs_f_mag: float = 5,
@@ -375,6 +384,79 @@ class Diffrn(DataN):
         """Apply constraints."""
         pass
 
+    def define_magnetic_domains(self, crystal: Crystal,
+                                flag_refine: bool = False) -> str:
+        """Add the magnetic domains of a magnetic crystal.
+
+        The domains are the cosets of the magnetic group in the
+        paramagnetic grey group (``parent_space_group`` or ``space_group``
+        with time reversal; Friedel pairs merged, see
+        ``Crystal.report_magnetic_domains``). They are written as the loop
+        ``magnetic_domain``: one magnetic operation ("x,y,z,-1") per domain
+        except the first one, equal fractions. The structural twins of
+        ``jana_twin`` are kept: the intensity is summed over every twin
+        with every magnetic domain. The nuclear intensities do not change,
+        since every domain operation is a symmetry of the paramagnetic
+        crystal.
+
+        Parameters
+        ----------
+        crystal : Crystal
+            Magnetic crystal: a superspace group (propagation vector) or a
+            magnetic space group (k = 0).
+        flag_refine : bool
+            Refine the domain fractions?
+
+        Returns
+        -------
+        str
+            Short report.
+        """
+        l_operation = form_magnetic_domain_operations(crystal)
+        n_domain = len(l_operation)
+        self.items[:] = [item for item in self.items if not isinstance(item, MagneticDomainL)]
+        text_removed = self._remove_domains_from_jana_twin(crystal)
+        if n_domain == 1:
+            return "One magnetic domain: no magnetic_domain loop is needed." + text_removed
+        l_domain = []
+        for i_domain, operation_xyz in enumerate(l_operation[1:]):
+            domain = MagneticDomain(id=str(i_domain + 2), operation_xyz=operation_xyz,
+                                    fraction=round(1. / n_domain, 6))
+            domain.fraction_refinement = bool(flag_refine)
+            l_domain.append(domain)
+        loop_domain = MagneticDomainL()
+        loop_domain.items = l_domain
+        self.add_items([loop_domain])
+        n_twin = len(self.jana_twin.items) + 1 if self.is_attribute("jana_twin") else 1
+        text_twins = (f" They are combined with {n_twin - 1} structural twins of jana_twin "
+                      f"({n_twin * n_domain} domains in total)." if n_twin > 1 else "")
+        return (f"{n_domain} magnetic domains of {crystal.data_name} added as magnetic_domain "
+                f"({', '.join(l_operation[1:])}; equal fractions"
+                + (", refined)." if flag_refine else ").") + text_twins + text_removed)
+
+    def _remove_domains_from_jana_twin(self, crystal: Crystal) -> str:
+        """Remove from jana_twin the twins that are magnetic domains (written
+        there by older versions); the text for the report."""
+        if not self.is_attribute("jana_twin"):
+            return ""
+        matrices = calc_magnetic_domain_matrices(crystal)[:, 1:]
+        l_kept = []
+        for item in self.jana_twin.items:
+            matrix = numpy.array([[getattr(item, f"matrix_{i}{j}") for j in (1, 2, 3)]
+                                  for i in (1, 2, 3)], dtype=float).flatten()
+            if not numpy.any(numpy.all(numpy.isclose(
+                    matrices, matrix[:, numpy.newaxis], atol=1e-6), axis=0)):
+                l_kept.append(item)
+        n_removed = len(self.jana_twin.items) - len(l_kept)
+        if n_removed == 0:
+            return ""
+        if l_kept:
+            self.jana_twin.items[:] = l_kept
+        else:
+            self.items[:] = [item for item in self.items if not isinstance(item, JanaTwinL)]
+        return (f" {n_removed} twins of jana_twin equal to magnetic domains were removed "
+                "(magnetic domains are now in magnetic_domain).")
+
     def plots(self):
         l_res = []
         if self.is_attribute("diffrn_refln"):
@@ -404,7 +486,7 @@ class Diffrn(DataN):
                 l_res.append(fig_ax)
         return l_res
     
-    def plot_circles_fm(self):
+    def plot_circles_fm(self):  # noqa: PLR0915
         flag = self.is_attribute("diffrn_refln")
         if not flag:
             return None
@@ -528,7 +610,7 @@ class Diffrn(DataN):
 
         return ddict
 
-    def take_parameters_from_dictionary(
+    def take_parameters_from_dictionary(  # noqa: C901, PLR0912, PLR0915
         self, ddict_diffrn, l_parameter_name: list = None, l_sigma: list = None
     ):
         keys = ddict_diffrn.keys()
@@ -562,6 +644,11 @@ class Diffrn(DataN):
             self.extinction.radius = ddict_diffrn["extinction_radius"]
         if "phase_scale" in keys:
             self.phase.scale = ddict_diffrn["phase_scale"]
+        if "c_lambda2" in keys and self.is_attribute("setup"):
+            ratio_lambdaover2 = float(numpy.atleast_1d(ddict_diffrn["c_lambda2"])[0])
+            # NaN stands for a ratio not given in the setup ("."): keep it undefined
+            if not numpy.isnan(ratio_lambdaover2):
+                self.setup.ratio_lambdaover2 = ratio_lambdaover2
 
         if len(parameter_label) > 0:
             for name, sigma in zip(l_parameter_name, l_sigma):
@@ -589,6 +676,8 @@ class Diffrn(DataN):
                     self.extinction.q_kl_sigma = float(sigma)
                 if name[0] == "phase_scale":
                     self.phase.scale_sigma = float(sigma)
+                if name[0] == "c_lambda2":
+                    self.setup.ratio_lambdaover2_sigma = float(sigma)
                 if name[0] == "twin_fraction":
                     self.jana_twin.items[name[1][0]].fraction_sigma = float(
                         sigma
@@ -596,6 +685,17 @@ class Diffrn(DataN):
                     self.jana_twin.items[name[1][0]].fraction = float(
                         ddict_diffrn["twin_fraction"][name[1][0]]
                     )
+                if name[0] == "magnetic_domain_fraction":
+                    item = self.magnetic_domain.items[name[1][0]]
+                    item.fraction_sigma = float(sigma)
+                    item.fraction = float(
+                        ddict_diffrn["magnetic_domain_fraction"][name[1][0]])
+
+        for name in ("exptl_absorpt", "exptl_crystal"):
+            if self.is_attribute(name):
+                getattr(self, name).take_parameters_from_dictionary(
+                    ddict_diffrn, l_parameter_name=list(l_parameter_name or []),
+                    l_sigma=list(l_sigma) if l_sigma is not None else [])
 
         if ("iint_plus" in keys) and ("iint_minus" in keys):
             diffrn_refln = self.diffrn_refln

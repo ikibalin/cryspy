@@ -16,6 +16,10 @@ from cryspy.A_functions_base.structure_factor import (
     calc_f_m_perp_ordered_by_dictionary,
 )
 
+from cryspy.A_functions_base.structure_factor_magnetic_k import (
+    calc_powder_iint_magnetic_k_by_dictionary,
+)
+
 from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
     calc_powder_iint_1d_para,
     calc_powder_iint_1d_ordered,
@@ -26,12 +30,23 @@ from cryspy.A_functions_base.preferred_orientation import (
     calc_preferred_orientation_pd,
 )
 
+from cryspy.A_functions_base.powder_diffraction_axial_divergence import (
+    take_axial_divergence_by_dictionary,
+)
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_profile_pseudo_voight,
+    calc_profile_pseudo_voight_extra_lorentz,
     calc_lorentz_factor,
 )
 
 from .rhochi_diffrn import get_flags
+from .rhochi_texture import calc_texture_sh_for_phase
+from .rhochi_magnetic_broadening import form_y_mag_by_hkl
+from .rhochi_stacking_fault import (
+    take_stacking_fault_of_phase, calc_stacking_fault_profile, calc_stacking_fault_scale)
+from .rhochi_pd_matching import (
+    take_matching_mode, calc_matching_phase, fit_matching_intensities,
+    calc_matching_signal)
 
 na = numpy.newaxis
 
@@ -81,7 +96,91 @@ def calc_background(
     return intensity, dder
 
 
-def calc_chi_sq_for_pd_by_dictionary(
+def calc_signal_magnetic_k(  # noqa: PLR0913
+        dict_crystal, dict_in_out_phase, sthovl_min, sthovl_max,
+        unit_cell_parameters, wavelength, ttheta_zs, offset_ttheta,
+        offset_sycos, offset_sysin, u, v, w, p_ig, x, y, p_1, p_2, p_3, p_4,
+        p_scale, lorentz_factor, k, cthm, cutoff_fwhm, y_mag_by_hkl=None,
+        axial_divergence=None):
+    """Unpolarized powder signal of the magnetic satellites H = h +- k.
+
+    The satellites are written to ``dict_in_out_phase`` under the keys
+    ``index_hkl_magnetic_k``, ``ttheta_hkl_magnetic_k``,
+    ``iint_magnetic_k`` and ``k_index_magnetic_k``. The scale factor has the
+    same meaning as for the nuclear reflections. y_mag_by_hkl (from
+    form_y_mag_by_hkl) gives the extra Lorentzian width of the satellites
+    (magnetic_broadening); None for none. axial_divergence: (S/L, H/L,
+    2theta_max) of the Finger-Cox-Jephcoat asymmetry or None.
+    """
+    index_hkl, iint, k_index = calc_powder_iint_magnetic_k_by_dictionary(
+        dict_crystal, sthovl_min, sthovl_max, unit_cell_parameters)
+    sthovl_hkl = calc_sthovl_by_unit_cell_parameters(
+        index_hkl, unit_cell_parameters)[0]
+    ttheta_hkl = 2 * numpy.arcsin(sthovl_hkl * wavelength)
+    ttheta_hkl_shift = (
+        offset_ttheta
+        + numpy.radians(offset_sycos) * numpy.cos(ttheta_hkl)
+        + numpy.radians(offset_sysin) * numpy.sin(ttheta_hkl)
+    )
+    dict_in_out_phase["index_hkl_magnetic_k"] = index_hkl
+    dict_in_out_phase["ttheta_hkl_magnetic_k"] = ttheta_hkl + ttheta_hkl_shift
+    dict_in_out_phase["iint_magnetic_k"] = iint
+    dict_in_out_phase["k_index_magnetic_k"] = k_index
+    if iint.size == 0:
+        return numpy.zeros_like(ttheta_zs)
+    lf = calc_lorentz_factor(ttheta_hkl, k=k, cthm=cthm, flag_ttheta=None)[0]
+    dict_in_out_phase["iint_magnetic_k_with_factors"] = p_scale * lf * iint
+    # Satellites listed with multiplicity 1 share their 2theta with the
+    # symmetry-equivalent ones: the profile is computed once per position.
+    if y_mag_by_hkl is None:
+        ttheta_unique, index_unique = numpy.unique(
+            numpy.round(ttheta_hkl, 12), return_inverse=True)
+        iint_unique = numpy.bincount(index_unique, weights=iint, minlength=ttheta_unique.size)
+        profile_pv = calc_profile_pseudo_voight(
+            ttheta_zs, ttheta_unique, u, v, w, p_ig, x, y, p_1, p_2, p_3, p_4,
+            cutoff_fwhm=cutoff_fwhm, axial_divergence=axial_divergence)[0]
+    else:
+        # a width depending on hkl gives satellites at the same
+        # 2theta different widths: merge only equal positions and widths
+        y_mag_hkl = y_mag_by_hkl(index_hkl)
+        position_width = numpy.stack([numpy.round(ttheta_hkl, 12),
+                                      numpy.round(y_mag_hkl, 12)], axis=1)
+        unique_pw, index_unique = numpy.unique(
+            position_width, axis=0, return_inverse=True)
+        index_unique = numpy.ravel(index_unique)
+        iint_unique = numpy.bincount(index_unique, weights=iint, minlength=unique_pw.shape[0])
+        profile_pv = calc_profile_pseudo_voight_extra_lorentz(
+            ttheta_zs, unique_pw[:, 0], u, v, w, p_ig, x, y, unique_pw[:, 1],
+            p_1, p_2, p_3, p_4, cutoff_fwhm=cutoff_fwhm,
+            axial_divergence=axial_divergence)[0]
+    return p_scale * lorentz_factor * (profile_pv * iint_unique[na, :]).sum(axis=1)
+
+
+def calc_index_hkl_multiplicity_for_phase(
+        dict_crystal: dict, sthovl_min: float, sthovl_max: float,
+        unit_cell_parameters: numpy.ndarray, flag_p1: bool = False):
+    """Reflections of a phase in the range of sin(theta)/lambda (1/Å).
+
+    flag_p1: all reflections of the P1 group (a texture breaks the
+    equivalence of the symmetry-related reflections). Returns index_hkl
+    (3, n_hkl) and multiplicity_hkl (n_hkl,).
+    """
+    flag_only_nuclear = dict_crystal.get('flag_only_nuclear', False)
+    translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
+    if flag_p1:
+        reduced_symm_elems_p1 = numpy.array([[0], [0], [0], [1], [1], [0], [0], [0], [1], [0], [0], [0], [1]], dtype=int)
+        return calc_index_hkl_multiplicity_in_range(
+            sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems_p1, translation_elems_p1, False, flag_only_nuclear=flag_only_nuclear)
+    if "reduced_symm_elems" in dict_crystal.keys():
+        return calc_index_hkl_multiplicity_in_range(
+            sthovl_min, sthovl_max, unit_cell_parameters, dict_crystal["reduced_symm_elems"],
+            dict_crystal["translation_elems"], dict_crystal["centrosymmetry"], flag_only_nuclear=flag_only_nuclear)
+    return calc_index_hkl_multiplicity_in_range(
+        sthovl_min, sthovl_max, unit_cell_parameters, dict_crystal["full_mcif_elems"][:13],
+        translation_elems_p1, False, flag_only_nuclear=flag_only_nuclear)
+
+
+def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     dict_pd,
     dict_crystals,
     dict_in_out: dict = None,
@@ -199,6 +298,7 @@ def calc_chi_sq_for_pd_by_dictionary(
     else:
         p_1, p_2, p_3, p_4 = 0.0, 0.0, 0.0, 0.0
         flag_asymmetry_parameters = False
+    axial_divergence = take_axial_divergence_by_dictionary(dict_pd)
 
     flags_resolution_parameters = dict_pd["flags_resolution_parameters"]
 
@@ -224,6 +324,8 @@ def calc_chi_sq_for_pd_by_dictionary(
 
     total_signal_plus = numpy.zeros_like(ttheta_zs)
     total_signal_minus = numpy.zeros_like(ttheta_zs)
+    matching_mode = take_matching_mode(dict_pd)
+    l_matching_phase = []
     for (
         p_name,
         p_scale,
@@ -266,12 +368,6 @@ def calc_chi_sq_for_pd_by_dictionary(
         dict_in_out_phase_keys = dict_in_out_phase.keys()
         dict_crystal_keys = dict_crystal.keys()
 
-        if "reduced_symm_elems" in dict_crystal_keys:
-            reduced_symm_elems = dict_crystal["reduced_symm_elems"]
-            translation_elems = dict_crystal["translation_elems"]
-        elif "full_mcif_elems" in dict_crystal_keys:
-            full_mcif_elems = dict_crystal["full_mcif_elems"]
-
         unit_cell_parameters = dict_crystal["unit_cell_parameters"]
         flags_unit_cell_parameters = dict_crystal["flags_unit_cell_parameters"]
         flag_unit_cell_parameters = numpy.any(flags_unit_cell_parameters)
@@ -283,6 +379,37 @@ def calc_chi_sq_for_pd_by_dictionary(
                 numpy.dot(sc_uc, unit_cell_parameters) + v_uc
             )
 
+        if matching_mode != "off":
+            # matching mode: free (or fixed) integrated intensities instead
+            # of the structure factors
+            index_hkl, multiplicity_hkl = None, None
+            if matching_mode == "refine_intensities":
+                index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_for_phase(
+                    dict_crystal, sthovl_min, sthovl_max, unit_cell_parameters)
+            matching_phase = calc_matching_phase(
+                matching_mode, dict_pd, dict_in_out_phase, p_name, index_hkl,
+                multiplicity_hkl, unit_cell_parameters, wavelength, ttheta_zs,
+                lorentz_factor, resolution_parameters + p_resolution, p_ig,
+                (p_1, p_2, p_3, p_4), k, cthm)
+            row_fault = take_stacking_fault_of_phase(dict_pd, p_name)
+            if row_fault is not None:
+                # stacking faults: the spread reflections get their own lines
+                index_matching = dict_in_out_phase["index_hkl"]
+                u, v, w, x, y = resolution_parameters + p_resolution
+                flag_faulted, profile_faulted = calc_stacking_fault_profile(
+                    row_fault, dict_crystal, index_matching, unit_cell_parameters,
+                    wavelength, ttheta_zs, (u, v, w, p_ig, x, y, p_1, p_2, p_3, p_4),
+                    dict_cache=dict_in_out_phase,
+                    flag_xrays=radiation[0].startswith("X-rays"), lorentz_parameters=(k, cthm))[:2]
+                if numpy.any(flag_faulted):
+                    # the lines of the rods already have the Lorentz factor
+                    # relative to the one of the reflection
+                    matching_phase.column[:, flag_faulted] = profile_faulted
+                    dict_in_out_phase["profile_pv"][:, flag_faulted] = profile_faulted
+                dict_in_out_phase["stacking_fault_flag_hkl"] = flag_faulted
+            l_matching_phase.append(matching_phase)
+            continue
+
         if (
             flag_use_precalculated_data
             and ("index_hkl" in dict_in_out_phase_keys)
@@ -292,21 +419,9 @@ def calc_chi_sq_for_pd_by_dictionary(
             index_hkl = dict_in_out_phase["index_hkl"]
             multiplicity_hkl = dict_in_out_phase["multiplicity_hkl"]
         else:
-            flag_only_nuclear = dict_crystal.get('flag_only_nuclear', False)
-            if flag_phase_texture:
-                reduced_symm_elems_p1 = numpy.array([[0], [0], [0], [1], [1], [0], [0], [0], [1], [0], [0], [0], [1]], dtype=int)
-                translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
-                index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                    sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems_p1, translation_elems_p1, False, flag_only_nuclear=flag_only_nuclear)
-            else:
-                if "reduced_symm_elems" in dict_crystal_keys:
-                    centrosymmetry = dict_crystal["centrosymmetry"]
-                    index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                        sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems, translation_elems, centrosymmetry, flag_only_nuclear=flag_only_nuclear)
-                else:
-                    translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
-                    index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                        sthovl_min, sthovl_max, unit_cell_parameters, full_mcif_elems[:13], translation_elems_p1, False, flag_only_nuclear=flag_only_nuclear)
+            index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_for_phase(
+                dict_crystal, sthovl_min, sthovl_max, unit_cell_parameters,
+                flag_p1=flag_phase_texture)
 
             if (("index_hkl" in dict_in_out_phase_keys) and flag_use_precalculated_data):
                 if index_hkl.shape != dict_in_out_phase["index_hkl"].shape:
@@ -403,7 +518,7 @@ def calc_chi_sq_for_pd_by_dictionary(
                 )
                 if (
                     ("iint_plus" in dict_in_out_phase_keys)
-                    and ("iint_minu" in dict_in_out_phase_keys)
+                    and ("iint_minus" in dict_in_out_phase_keys)
                     and flag_use_precalculated_data
                     and not (flag_iint_plus_minus)
                 ):
@@ -463,7 +578,7 @@ def calc_chi_sq_for_pd_by_dictionary(
                 )
                 if (
                     ("iint_plus" in dict_in_out_phase_keys)
-                    and ("iint_minu" in dict_in_out_phase_keys)
+                    and ("iint_minus" in dict_in_out_phase_keys)
                     and flag_use_precalculated_data
                     and not (flag_iint_plus_minus)
                 ):
@@ -547,6 +662,20 @@ def calc_chi_sq_for_pd_by_dictionary(
                     preferred_orientation
                 )
 
+        texture_sh_correction = calc_texture_sh_for_phase(
+            dict_pd, dict_crystal, dict_in_out_phase, p_name, index_hkl,
+            unit_cell_parameters, 0.5 * ttheta_hkl, 0.,
+            flag_use_precalculated_data=flag_use_precalculated_data)
+        intensity_texture = None
+        if flag_phase_texture:
+            intensity_texture = preferred_orientation
+        if texture_sh_correction is not None:
+            if flag_phase_texture:
+                raise ValueError(
+                    f"Phase '{p_name:}' has both the March-Dollase texture and "
+                    "the spherical harmonics texture (texture_sh): keep one.")
+            intensity_texture = texture_sh_correction
+
         flag_rp = numpy.any(flags_p_resolution) or numpy.any(
             flags_resolution_parameters
         )
@@ -580,8 +709,42 @@ def calc_chi_sq_for_pd_by_dictionary(
             flag_p_3=flag_asymmetry_parameters,
             flag_p_4=flag_asymmetry_parameters,
             cutoff_fwhm=dict_pd.get("profile_cutoff_fwhm", 0.),
+            axial_divergence=axial_divergence,
         )
+
+        # stacking_fault: the reflections that see the fault shift are
+        # spread along the normal of the layers
+        row_fault = take_stacking_fault_of_phase(dict_pd, p_name)
+        if row_fault is not None:
+            flag_xrays = radiation[0].startswith("X-rays")
+            flag_faulted, profile_faulted, iint_faulted, f2_model = calc_stacking_fault_profile(
+                row_fault, dict_crystal, index_hkl, unit_cell_parameters,
+                wavelength, ttheta_zs, (u, v, w, p_ig, x, y, p_1, p_2, p_3, p_4),
+                dict_cache=dict_in_out_phase, flag_xrays=flag_xrays, lorentz_parameters=(k, cthm))
+            if numpy.any(flag_faulted):
+                profile_pv = numpy.array(profile_pv, copy=True)
+                profile_pv[:, flag_faulted] = profile_faulted
+                # the intensity of a spread reflection is the one of its part
+                # of the rods (the Bragg |F|^2 is replaced, the magnetic part
+                # is kept and spread in the same way)
+                f2_structure = numpy.square(numpy.abs(f_charge if flag_xrays else f_nucl))
+                change = calc_stacking_fault_scale(
+                    f2_structure, f2_model, multiplicity_hkl) * iint_faulted - \
+                    f2_structure[flag_faulted]
+                iint_plus = numpy.array(iint_plus, dtype=float, copy=True)
+                iint_minus = numpy.array(iint_minus, dtype=float, copy=True)
+                iint_plus[flag_faulted] += change
+                iint_minus[flag_faulted] += change
+            dict_in_out_phase["stacking_fault_flag_hkl"] = flag_faulted
         dict_in_out_phase["profile_pv"] = profile_pv
+
+        # magnetic_broadening: the magnetic intensity and the nuclear-magnetic
+        # interference get an extra Lorentzian width (0: the nuclear profile)
+        y_mag_by_hkl = None
+        if radiation[0].startswith("neutrons"):
+            y_mag_by_hkl = form_y_mag_by_hkl(
+                dict_pd, dict_crystal, dict_in_out, dict_in_out_phase, p_name,
+                unit_cell_parameters, wavelength)
 
         # flags_p_scale
         iint_m_plus = iint_plus * multiplicity_hkl
@@ -589,58 +752,69 @@ def calc_chi_sq_for_pd_by_dictionary(
         lf = calc_lorentz_factor(ttheta_hkl, k=k, cthm=cthm, flag_ttheta=None)[
             0
         ]
+        # 0.5 to have the same meaning for the scale factor as in FullProf
+        intensity_factor = 0.5 * p_scale * lf
+        if intensity_texture is not None:
+            intensity_factor = intensity_factor * intensity_texture
         dict_in_out_phase["iint_plus_with_factors"] = (
-            0.5 * p_scale * lf * iint_m_plus
+            intensity_factor * iint_m_plus
         )
         dict_in_out_phase["iint_minus_with_factors"] = (
-            0.5 * p_scale * lf * iint_m_minus
+            intensity_factor * iint_m_minus
         )
-        if flag_texture:
-            # 0.5 to have the same meaning for the scale factor as in FullProf
-            signal_plus = (
-                0.5
-                * p_scale
-                * lorentz_factor
-                * (
-                    profile_pv * (iint_m_plus * preferred_orientation)[na, :]
-                ).sum(axis=1)
-            )  # sum over hkl
-            signal_minus = (
-                0.5
-                * p_scale
-                * lorentz_factor
-                * (
-                    profile_pv * (iint_m_minus * preferred_orientation)[na, :]
-                ).sum(axis=1)
-            )
-            dict_in_out_phase[
-                "iint_plus_with_factors"
-            ] *= preferred_orientation
-            dict_in_out_phase[
-                "iint_minus_with_factors"
-            ] *= preferred_orientation
-        else:
-            signal_plus = (
-                0.5
-                * p_scale
-                * lorentz_factor
-                * (profile_pv * iint_m_plus[na, :]).sum(axis=1)
-            )
-            signal_minus = (
-                0.5
-                * p_scale
-                * lorentz_factor
-                * (profile_pv * iint_m_minus[na, :]).sum(axis=1)
-            )
+        texture_factor = 1. if intensity_texture is None else intensity_texture
+        weight_plus = iint_m_plus * texture_factor
+        weight_minus = iint_m_minus * texture_factor
+
+        if y_mag_by_hkl is not None:
+            # |F_N|^2 keeps the profile of the phase, the rest (|F_M|^2, the
+            # paramagnetic and the interference terms) is broadened
+            weight_nucl = numpy.square(numpy.abs(f_nucl)) * multiplicity_hkl * texture_factor
+            weight_plus_mag = weight_plus - weight_nucl
+            weight_minus_mag = weight_minus - weight_nucl
+            weight_plus, weight_minus = weight_nucl, weight_nucl
+        signal_plus = (
+            0.5
+            * p_scale
+            * lorentz_factor
+            * (profile_pv * weight_plus[na, :]).sum(axis=1)
+        )  # sum over hkl
+        signal_minus = (
+            0.5
+            * p_scale
+            * lorentz_factor
+            * (profile_pv * weight_minus[na, :]).sum(axis=1)
+        )
+        if y_mag_by_hkl is not None and (
+                numpy.any(weight_plus_mag != 0.) or numpy.any(weight_minus_mag != 0.)):
+            y_mag_hkl = y_mag_by_hkl(index_hkl)
+            dict_in_out_phase["y_magnetic_hkl"] = y_mag_hkl
+            profile_magnetic = calc_profile_pseudo_voight_extra_lorentz(
+                ttheta_zs, ttheta_hkl, u, v, w, p_ig, x, y, y_mag_hkl,
+                p_1, p_2, p_3, p_4,
+                cutoff_fwhm=dict_pd.get("profile_cutoff_fwhm", 0.),
+                axial_divergence=axial_divergence)[0]
+            signal_plus = signal_plus + 0.5 * p_scale * lorentz_factor * (
+                profile_magnetic * weight_plus_mag[na, :]).sum(axis=1)
+            signal_minus = signal_minus + 0.5 * p_scale * lorentz_factor * (
+                profile_magnetic * weight_minus_mag[na, :]).sum(axis=1)
+
+        if radiation[0].startswith("neutrons") and (
+                "atom_fourier_index" in dict_crystal_keys):
+            signal_magnetic_k = calc_signal_magnetic_k(
+                dict_crystal, dict_in_out_phase, sthovl_min, sthovl_max,
+                unit_cell_parameters, wavelength, ttheta_zs, offset_ttheta,
+                offset_sycos, offset_sysin, u, v, w, p_ig, x, y,
+                p_1, p_2, p_3, p_4, p_scale, lorentz_factor, k, cthm,
+                dict_pd.get("profile_cutoff_fwhm", 0.),
+                y_mag_by_hkl=y_mag_by_hkl, axial_divergence=axial_divergence)
+            signal_plus = signal_plus + 0.5 * signal_magnetic_k
+            signal_minus = signal_minus + 0.5 * signal_magnetic_k
 
         dict_in_out_phase["signal_plus"] = signal_plus
         dict_in_out_phase["signal_minus"] = signal_minus
         total_signal_plus += signal_plus
         total_signal_minus += signal_minus
-
-    if flag_dict:
-        dict_in_out["signal_plus"] = total_signal_plus
-        dict_in_out["signal_minus"] = total_signal_minus
 
     if ("signal_exp_plus" in dict_pd_keys) and (
         "signal_exp_minus" in dict_pd_keys
@@ -673,10 +847,31 @@ def calc_chi_sq_for_pd_by_dictionary(
         flag_chi_sq_sum = True
         flag_chi_sq_difference = False
 
+    in_points = numpy.logical_not(excluded_points)
+    if matching_mode == "refine_intensities":
+        signal_net_sum, sigma_sum, signal_diff, sigma_diff = None, None, None, None
+        if flag_chi_sq_sum:
+            signal_net_sum = signal_exp - signal_background
+            sigma_sum = signal_sigma
+        if flag_chi_sq_difference:
+            signal_diff = signal_exp_plus[0, :] - signal_exp_minus[0, :]
+            sigma_diff = numpy.sqrt(numpy.square(signal_exp_plus[1, :])
+                                    + numpy.square(signal_exp_minus[1, :]))
+        fit_matching_intensities(
+            l_matching_phase, signal_net_sum, sigma_sum, in_points,
+            signal_diff=signal_diff, sigma_diff=sigma_diff)
+    for matching_phase in l_matching_phase:
+        signal_plus, signal_minus = calc_matching_signal(matching_phase)
+        total_signal_plus += signal_plus
+        total_signal_minus += signal_minus
+
+    if flag_dict:
+        dict_in_out["signal_plus"] = total_signal_plus
+        dict_in_out["signal_minus"] = total_signal_minus
+
     chi_sq = 0.0
     n_point = 0
     if flag_chi_sq_sum:
-        in_points = numpy.logical_not(excluded_points)
         total_signal_sum = (
             total_signal_plus + total_signal_minus + signal_background
         )

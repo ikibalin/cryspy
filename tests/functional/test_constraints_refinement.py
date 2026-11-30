@@ -79,7 +79,8 @@ def test_dict_paths_of_refined_parameters():
 
 def test_log_with_text_values(caplog):
     # loops unknown to the data block (atom_site_susceptibility of a diffrn
-    # block) keep the values written by a refinement as text
+    # block): a value written as text by a refinement becomes a number,
+    # their numerical columns are typed as in the known categories
     f_name = os.path.join(
         os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "examples",
         "rhochi_single_susceptibility_Ho2Ti2O7", "rhochi_single_susceptibility_Ho2Ti2O7.rcif")
@@ -90,10 +91,10 @@ def test_log_with_text_values(caplog):
     setattr(record.item, record.attribute, "3.329")
     d_path = take_dict_paths(obj, dict_global)
     assert "crystal_ho2ti2o7.atom_site_susceptibility[Ho1].chi_11" in d_path.values()
-    assert record.value == "3.329"
+    assert record.value == 3.329
     with caplog.at_level(logging.INFO, logger="cryspy"):
         log_refined_parameters(obj)
-    assert " - diffrn_ho2ti2o7.atom_site_susceptibility[Ho1].chi_11 3.329" in \
+    assert " - diffrn_ho2ti2o7.atom_site_susceptibility[Ho1].chi_11 3.32900 ± 0.04800" in \
         [record.getMessage() for record in caplog.records]
 
 
@@ -113,3 +114,25 @@ def test_report_refined_parameters_is_logged(caplog):
         ["Optimal parameters:"] + l_line
     obj.fix_variables()
     assert cryspy.report_refined_parameters(obj) == ""
+
+
+def test_refinement_with_constraint_on_u_iso(caplog):
+    """u1 + u2 = 0.02 holds for u_iso_or_equiv (b_iso = 8 pi^2 u_iso in the
+    dictionary), also when only u1 is refined by the user."""
+    obj = cryspy.load_file(F_NAME)
+    obj.fix_variables()
+    atom_site = obj.crystal_tbte3.atom_site
+    atom_site["Te1"].u_iso_or_equiv = 0.01
+    atom_site["Te2"].u_iso_or_equiv = 0.005
+    cryspy.add_constraint(obj, "u1 + u2 = 0.02", {
+        "u1": "tbte3.atom_site[Te1].u_iso_or_equiv", "u2": "tbte3.atom_site[Te2].u_iso_or_equiv"})
+    atom_site["Te2"].u_iso_or_equiv_refinement = False
+    with caplog.at_level(logging.INFO, logger="cryspy"):
+        cryspy.rhochi_rietveld_refinement(obj)
+    assert " - crystal_tbte3.atom_site[Te2].u_iso_or_equiv" in \
+        [record.getMessage() for record in caplog.records]
+    assert atom_site["Te2"].u_iso_or_equiv_refinement
+    u_1, u_2 = atom_site["Te1"].u_iso_or_equiv, atom_site["Te2"].u_iso_or_equiv
+    assert numpy.isclose(u_1 + u_2, 0.02, rtol=0., atol=1e-10)
+    assert not numpy.isclose(u_1, 0.01, rtol=0., atol=1e-5)
+    assert numpy.isclose(atom_site["Te1"].u_iso_or_equiv_sigma, atom_site["Te2"].u_iso_or_equiv_sigma)

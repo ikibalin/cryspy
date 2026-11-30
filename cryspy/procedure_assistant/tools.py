@@ -31,7 +31,9 @@ the user calls a tool directly (e.g. '@set_parameter' typed in a chat)
 call_assistant_tool(..., ask_required=True) asks every required argument
 that is not given; a chat model gets an error instead and corrects its call.
 """
+import inspect
 import json
+from fractions import Fraction
 import os
 import re
 from typing import Callable, Dict, List, Optional
@@ -40,7 +42,6 @@ import numpy
 
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
-from cryspy.C_item_loop_classes.cl_1_inversed_hessian import inversed_hessian_to_correlation
 
 from cryspy.procedure_assistant.attributes import (
     explain_allowed_value)
@@ -48,19 +49,32 @@ from cryspy.procedure_assistant.help import get_help
 from cryspy.procedure_assistant.procedures import (
     describe_procedure, describe_procedures, find_cif_objects, take_procedure_parameters,
     take_procedures)
+from cryspy.procedure_assistant.menus import group_methods_for_menu
 from cryspy.procedure_assistant.methods import (
     describe_method, find_method_blocks, find_parameter_blocks, format_method, take_method_parameters,
-    take_methods)
+    take_methods, score_method, take_request_words, count_name_words, score_text,
+    covers_request, take_word_weights)
 from cryspy.procedure_assistant.history import (
-    form_metrics, format_metrics, keep_checkpoint, keep_snapshot, restore_snapshot, take_history)
+    find_stuck_at_zero, form_metrics, format_metrics, keep_checkpoint, keep_snapshot,
+    restore_snapshot, take_history)
 from cryspy.procedure_assistant import recipes
+from cryspy.procedure_assistant.refinement import (
+    CORRELATION_LIMIT as ONE_BY_ONE_CORRELATION_LIMIT, SIGNIFICANCE, refine_one_by_one,
+    take_numerical_correlation)
 from cryspy.procedure_assistant.recipes import recipes_as_text, suggest_recipes, take_recipe
 from cryspy.procedure_assistant import experiments
 from cryspy.procedure_assistant.constraints import (
     add_constraint, take_constraints, take_marked_parameters)
 from cryspy.procedure_assistant.parameters import (
-    explain_value_words, find_parameter_records, suggest_parameter_names, take_parameter_record,
+    explain_value_words, find_parameter_records, is_all_pattern, suggest_parameter_names,
+    take_parameter_record,
     take_parameter_records)
+from cryspy.procedure_assistant.proposals import expand_k_argument, propose_arguments
+from cryspy.exceptions import CrysPyError
+from cryspy.procedure_assistant.requirements import (
+    add_requirement_choices, check_requirements, form_requirements_text, has_requirements)
+from cryspy.procedure_assistant.tools_documents import (
+    tool_index_documents, tool_list_documents, tool_search_documents, tool_search_knowledge)
 from cryspy.procedure_assistant.tool_base import (
     MAX_PARAMETERS_IN_LIST, ArgumentsNeeded, format_value)
 from cryspy.procedure_assistant.tools_model import (
@@ -74,14 +88,18 @@ from cryspy.procedure_assistant.tools_model import (
     tool_remove_item,
     tool_calculate_structure_factor,
     tool_list_atoms_in_unit_cell,
+    tool_report_distances_and_angles,
     tool_convert_to_p1,
     tool_report_ellipsoids,
-    tool_add_crystal_from_cod)
+    tool_add_crystal_from_cod,
+    tool_add_fullprof_files,
+    tool_save_fullprof_files)
 
 CORRELATION_LIMIT = 0.7
 MISSING_KEYS = ("type", "items", "minItems", "maxItems", "enum", "aliases",
                 "minimum", "maximum", "hint", "proposal", "s_proposal")
 NULL_WORDS = ("none", "null", "identity", "-")
+RE_FRACTION = re.compile(r"^\s*[-+]?\d+\s*/\s*\d+\s*$")
 RE_NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
 
@@ -128,6 +146,28 @@ class AssistantTool:
             else:
                 l_argument.append(f"{name:}?: {s_type:}")
         return f"- {self.name:}({', '.join(l_argument):}): {self.description:}"
+
+    @property
+    def flag_core(self) -> bool:
+        """A general tool that the prompt of a model always describes; the
+        other (special) tools are described with the request when they fit
+        it (form_matching_tools_text), so the prompt does not grow with
+        every new tool."""
+        return self.name in CORE_TOOLS
+
+
+# general tools of every analysis: help, parameters, refinement, recipes,
+# questions to the user, items, methods and procedures of the object (the
+# special ones, e.g. absorption, twins, geometry, documents, are found by
+# the words of the request: find_matching_tools)
+CORE_TOOLS = frozenset({
+    "get_help", "summarize_object", "list_parameters", "refine_parameters", "fix_parameters",
+    "set_parameter", "diagnose_fit", "list_attributes", "set_attribute", "show_item",
+    "describe_category", "calculate", "refine", "refine_one_by_one", "undo_refinement",
+    "list_recipes", "get_recipe", "use_recipe", "suggest_recipes", "ask_user",
+    "get_recipe_guide", "check_recipe_text", "save_recipe", "add_item", "remove_item",
+    "list_methods", "call_method", "list_procedures", "run_procedure",
+})
 
 
 def format_dictionary_name(name) -> str:
@@ -299,7 +339,27 @@ def tool_fix_parameters(cryspy_object, pattern: str = "") -> str:
     return "Fixed:\n" + "\n".join(record.path for record in l_record)
 
 
-def tool_set_parameter(cryspy_object, path: str, value: float) -> str:
+def set_zero_parameters(cryspy_object, path: str, value: float) -> str:
+    """Start values: every free parameter matching the pattern that is zero
+    gets the value; the others keep theirs."""
+    l_record = [record for record in find_parameter_records(cryspy_object, path)
+                if not record.flag_constraint]
+    if len(l_record) == 0:
+        return form_no_match_error(cryspy_object, path)
+    l_set = [record for record in l_record if record.value == 0.]
+    for record in l_set:
+        record.set_value(value)
+    s_kept = (f"; {len(l_record) - len(l_set):} non-zero values kept"
+              if len(l_set) < len(l_record) else "")
+    if len(l_set) == 0:
+        return f"No parameter matching '{path:}' is zero: all {len(l_record):} values are kept."
+    return (f"Start value {format_value(value):} set for {len(l_set):} parameters "
+            f"({', '.join(record.path for record in l_set[:10])}){s_kept:}.")
+
+
+def tool_set_parameter(cryspy_object, path: str, value: float, if_zero: bool = False) -> str:
+    if if_zero:
+        return set_zero_parameters(cryspy_object, path, value)
     record = take_parameter_record(cryspy_object, path)
     if record is None:
         l_record = find_parameter_records(cryspy_object, path)
@@ -378,36 +438,62 @@ def form_calculation_text(title: str, result: dict, cryspy_object, d_metrics: di
     return "\n".join(line for line in ls_out if line != "")
 
 
-def take_numerical_correlation(cryspy_object, result: dict) -> dict:
-    """The result with the correlations of the inversed Hessian estimated by
-    numerical derivatives at the minimum (the sigmas of the refined values
-    are from it too); the matrix of BFGS is accumulated along the path of
-    the minimizer and may show |r| = 1 for independent parameters."""
-    if not cryspy_object.is_attribute("inversed_hessian"):
-        return result
-    matrix = getattr(cryspy_object.inversed_hessian, "matrix", None)
-    if matrix is None or len(matrix) != len(result.get("parameter_name", [])):
-        return result
-    matrix = numpy.array(matrix, dtype=float)
-    # the matrix and the result may list the parameters in other orders
-    l_label = [str(label) for label in getattr(cryspy_object.inversed_hessian, "label", [])]
-    l_path = list(result.get("parameter_path", []))
-    if len(l_path) == len(l_label) and sorted(l_path) == sorted(l_label):
-        l_index = [l_label.index(path) for path in l_path]
-        matrix = matrix[l_index, :][:, l_index]
-    correlation_matrix, _ = inversed_hessian_to_correlation(matrix)
-    return dict(result, correlation_matrix=correlation_matrix)
+# parameters proposed when the user asks to refine with nothing marked
+L_REFINE_PROPOSALS = ("scale", "background", "cell", "fract", "b_iso")
 
 
-def tool_refine(cryspy_object) -> dict:
+def take_refine_proposals(cryspy_object) -> List[str]:
+    """Patterns of L_REFINE_PROPOSALS that match parameters of the object."""
+    return [pattern for pattern in L_REFINE_PROPOSALS
+            if len(find_parameter_records(cryspy_object, pattern)) > 0]
+
+
+def tool_refine(cryspy_object, parameters: str = "", *, progress: Optional[Callable] = None) -> dict:
+    """Refinement of the marked parameters. When nothing is marked the
+    user is asked which parameters to refine (options as buttons) and
+    they are marked first. progress(info) is called after every iteration
+    (see rhochi_rietveld_refinement); returning False stops it."""
     from cryspy.procedure_rhochi.rhochi import rhochi_rietveld_refinement
+    s_marked = ""
     if len(cryspy_object.get_variable_names()) == 0:
-        return {"text": "Error: no parameters are marked for refinement. Use refine_parameters first."}
+        if parameters.strip() == "":
+            l_option = take_refine_proposals(cryspy_object)
+            if len(l_option) == 0:
+                return {"text": "Error: no parameters are marked for refinement. "
+                                "Use refine_parameters first."}
+            raise ArgumentsNeeded([{
+                "name": "parameters", "type": "string",
+                "question": "No parameters are marked for refinement. Which ones to refine?",
+                "options": l_option[:MAX_USER_OPTIONS],
+                "hint": "a pattern of the parameter paths, e.g. 'scale' or 'atom_site.fract'"}],
+                "Nothing is marked for refinement.")
+        s_marked = tool_refine_parameters(cryspy_object, parameters)
+        if s_marked.startswith("Error"):
+            return {"text": s_marked}
+    return run_refinement_with_history(
+        cryspy_object, lambda callback: rhochi_rietveld_refinement(cryspy_object, callback=callback),
+        progress=progress, s_marked=s_marked)
+
+
+def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
+                                progress: Optional[Callable] = None, s_marked: str = "",
+                                s_title: str = "Refinement finished.") -> dict:
+    """Refinement run_refinement(callback) of the object with a snapshot for
+    undo_refinement and the metrics compared with the previous calculation."""
     history = take_history(cryspy_object)
     d_last = {}  # the last iteration of the minimizer: chi_sq and the number of points
+    l_value_before = [(record.path, record.value) for record in take_parameter_records(cryspy_object)
+                      if record.flag_refinement]
+
+    def callback(info: dict):
+        d_last.update(info)
+        if progress is not None:
+            return progress(info)
+        return None
+
     keep_snapshot(cryspy_object)
     try:
-        result = rhochi_rietveld_refinement(cryspy_object, callback=d_last.update)
+        result = run_refinement(callback)
     except Exception:
         history.l_snapshot.pop()  # nothing is changed: nothing to undo
         raise
@@ -416,9 +502,188 @@ def tool_refine(cryspy_object) -> dict:
                              d_previous=history.d_metrics)
     if "n_point" in d_metrics:
         result = dict(result, n_point=d_metrics["n_point"])
+    l_stuck = find_stuck_at_zero(l_value_before, cryspy_object)
+    if l_stuck:
+        d_metrics["notes"] = [
+            "These parameters stayed exactly 0: at 0 their effect and its gradient vanish "
+            "(extinction radius and mosaicity, magnetic moments), so the refinement cannot move "
+            "them; set a start value first (set_parameter, e.g. radius 30, mosaicity 60, "
+            "moment 1): " + ", ".join(l_stuck[:10]) + "."]
     keep_checkpoint(cryspy_object, d_metrics)
-    return {"text": form_calculation_text("Refinement finished.", result, cryspy_object, d_metrics),
-            "metrics": d_metrics}
+    if result.get("stopped", False):
+        s_title = "Refinement stopped by the user."
+    text = form_calculation_text(s_title, result, cryspy_object, d_metrics)
+    if s_marked != "":
+        text = f"{s_marked:}\n{text:}"
+    return {"text": text, "metrics": d_metrics}
+
+
+def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
+                          progress: Optional[Callable] = None) -> dict:
+    """Profile matching (rhochi_profile_matching) of the powder patterns
+    with the marked parameters; with nothing marked only the intensities
+    are fitted."""
+    from cryspy.procedure_rhochi.rhochi import rhochi_profile_matching
+    if fixed_intensities:
+        s_title = "Profile matching with the fixed intensities of pd_peak finished."
+    else:
+        s_title = "Profile matching finished: the intensities (>= 0) are written to pd_peak."
+    try:
+        result = run_refinement_with_history(
+            cryspy_object,
+            lambda callback: rhochi_profile_matching(
+                cryspy_object, fixed_intensities=fixed_intensities, callback=callback),
+            progress=progress, s_title=s_title)
+    except ValueError as error:
+        return {"text": f"Error: {error:}"}
+    result["text"] += (
+        "\nThe intensities are not calculated from the structure: the misfit tells about "
+        "the peak positions, widths and the background only (ignore the scale and "
+        "intensity findings of diagnose_fit). The tool 'refine' (or 'calculate') "
+        "returns to the Rietveld model.")
+    return result
+
+
+def format_step_value(d_step: dict) -> str:
+    if d_step.get("sigma", 0.) not in (0., None):
+        return f"{format_value(d_step['value']):} +- {format_value(d_step['sigma']):}"
+    return format_value(d_step["value"])
+
+
+# a longer selection reports the fixed parameters grouped by the reason
+MAX_STEP_LINES = 30
+MAX_PATHS_IN_LINE = 20
+
+
+def form_path_list(l_path: List[str]) -> str:
+    s_more = (f", ... {len(l_path) - MAX_PATHS_IN_LINE:} more" if len(l_path) > MAX_PATHS_IN_LINE else "")
+    return ", ".join(l_path[:MAX_PATHS_IN_LINE]) + s_more
+
+
+def form_step_lines(l_step: List[dict]) -> List[str]:
+    """A line for every step; for many steps the kept ones and the fixed
+    ones grouped by the reason (the text must fit the context of a model)."""
+    if len(l_step) <= MAX_STEP_LINES:
+        return [f"{d_step['path']:}: {d_step['decision']:} = {format_step_value(d_step):}, "
+                f"{d_step['reason']:}" for d_step in l_step]
+    ls_out = [f"{d_step['path']:}: kept = {format_step_value(d_step):}, p = {d_step.get('p_value', 0.):.2g}"
+              for d_step in l_step if d_step["decision"] == "kept"]
+    d_group = {}
+    for d_step in l_step:
+        if d_step["decision"] != "kept":
+            reason = d_step["reason"].split(" (")[0]
+            d_group.setdefault(reason, []).append(d_step["path"])
+    for reason, l_path in d_group.items():
+        ls_out.append(f"Fixed, {reason:} ({len(l_path):}): {form_path_list(l_path):}")
+    return ls_out
+
+
+def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFICANCE,
+                           correlation_limit: float = ONE_BY_ONE_CORRELATION_LIMIT,
+                           start_value: Optional[float] = None,
+                           rejected_value: Optional[float] = None, *,
+                           progress: Optional[Callable] = None) -> dict:
+    """refine_one_by_one with a report; undo_refinement returns the state
+    before the whole selection."""
+    l_free = [record for record in find_parameter_records(cryspy_object, pattern)
+              if not record.flag_constraint]
+    if len(l_free) == 0:
+        return {"text": form_no_match_error(cryspy_object, pattern)}
+    flag_all = is_all_pattern(pattern)
+    if flag_all and rejected_value is not None:
+        return {"text": "Error: rejected_value with all parameters would set the cell, the positions, "
+                        "the scale and every other parameter to it; give it only with the pattern of "
+                        "the parameters for which this value means 'absent' (e.g. "
+                        "'atom_site_moment' with 0), or call without rejected_value."}
+    history = take_history(cryspy_object)
+    l_value_before = [(record.path, record.value) for record in l_free]
+    keep_snapshot(cryspy_object)
+    try:
+        d_out = refine_one_by_one(
+            cryspy_object, pattern, significance=significance,
+            correlation_limit=correlation_limit, start_value=start_value,
+            rejected_value=rejected_value, progress=progress)
+    except Exception:
+        restore_snapshot(cryspy_object)
+        raise
+    result = d_out["result"]
+    d_metrics = form_metrics(result, cryspy_object, n_point=d_out["n_point"],
+                             d_previous=history.d_metrics)
+    keep_checkpoint(cryspy_object, d_metrics)
+    l_kept = [d_step for d_step in d_out["steps"] if d_step["decision"] == "kept"]
+    n_nonzero = sum(1 for _, value in l_value_before if value != 0.)
+    s_pattern = "all parameters" if flag_all else f"parameters matching '{pattern:}'"
+    ls_out = [f"Refined one by one {len(d_out['steps']):} of {len(l_free):} {s_pattern:}: "
+              f"{len(l_kept):} kept refined, {len(d_out['steps']) - len(l_kept):} fixed; "
+              f"chi_sq/n {d_out['chi_sq_per_n_start']:.5g} -> {d_out['chi_sq_per_n']:.5g}."]
+    if d_out["stopped"]:
+        ls_out.append("Stopped by the user: the parameters after the last step are not tried.")
+    if len(d_out["unused"]) > 0:
+        ls_out.append(f"Not tried, the refinement does not use them ({len(d_out['unused']):}): "
+                      + form_path_list(d_out["unused"]))
+    if rejected_value is None and n_nonzero > 0 and not flag_all:
+        ls_out.append(f"{n_nonzero:} candidates were not 0 before and were tried from their values; "
+                      "to compare every candidate with the model without it give rejected_value "
+                      "(e.g. 0 for magnetic moments).")
+    ls_out.extend(form_step_lines(d_out["steps"]))
+    ls_out.append(form_calculation_text("Final model:", result, cryspy_object, d_metrics))
+    ls_out.append("undo_refinement returns all parameters to the state before this action.")
+    return {"text": "\n".join(ls_out), "metrics": d_metrics, "steps": d_out["steps"]}
+
+
+def tool_diagnose_fit(cryspy_object, experiment: str = "") -> str:
+    from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
+    from cryspy.procedure_assistant.diagnostics import diagnose_object
+    rhochi_no_refinement(cryspy_object)  # the calculated data of the present parameters
+    return diagnose_object(cryspy_object, experiment)
+
+
+MAX_SCAN_POINTS = 41
+
+
+def tool_scan_parameter(cryspy_object, path: str, start: float, stop: float,
+                        n_point: int = 21) -> dict:
+    """chi_sq/n on a grid of values of one parameter; the best value is
+    kept (undo_refinement returns the old one). A refinement finds only the
+    nearest minimum: a zero shift or a cell parameter far from the truth,
+    or a start value of the extinction, is found by the scan."""
+    from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
+    from cryspy.procedure_assistant.parameters import take_parameter_record
+    record = take_parameter_record(cryspy_object, path)
+    if record is None:
+        return {"text": form_no_match_error(cryspy_object, path)}
+    n_point = int(min(max(int(n_point), 3), MAX_SCAN_POINTS))
+    history = take_history(cryspy_object)
+    keep_snapshot(cryspy_object)
+    # the present value is a candidate too: the scan never makes the fit worse
+    l_value = numpy.append(numpy.linspace(float(start), float(stop), n_point), float(record.value))
+    l_chi_sq_per_n = []
+    for value in l_value:
+        record.set_value(value)
+        result = rhochi_no_refinement(cryspy_object)
+        l_chi_sq_per_n.append(result["chi_sq"] / max(result["n_point"], 1))
+    chi_sq_per_n = numpy.array(l_chi_sq_per_n, dtype=float)
+    chi_sq_per_n[~numpy.isfinite(chi_sq_per_n)] = numpy.inf
+    i_best = int(numpy.argmin(chi_sq_per_n))
+    record.set_value(l_value[i_best])
+    result = rhochi_no_refinement(cryspy_object)
+    d_metrics = form_metrics(result, cryspy_object, d_previous=history.d_metrics)
+    keep_checkpoint(cryspy_object, d_metrics)
+    l_index = sorted(set(numpy.linspace(0, n_point - 1, 7).round().astype(int)) | {i_best} - {n_point})
+    ls_out = [f"Scan of {record.path:} from {l_value[0]:.6g} to {l_value[n_point - 1]:.6g} ({n_point:} values):",
+              ", ".join(f"{l_value[i]:.6g}: {chi_sq_per_n[i]:.5g}" for i in l_index) + " (value: chi_sq/n)"]
+    if i_best == n_point:
+        ls_out.append(f"The present value {l_value[i_best]:.6g} (chi_sq/n = {chi_sq_per_n[i_best]:.5g}) "
+                      "is better than every value of the scan: it is kept.")
+    else:
+        ls_out.append(f"Best value {l_value[i_best]:.6g} (chi_sq/n = {chi_sq_per_n[i_best]:.5g}) is set; "
+                      "refine it next to find the exact minimum.")
+    if i_best in (0, n_point - 1):
+        ls_out.append("The best value is at the end of the range: scan a wider range in that direction.")
+    s_metrics = format_metrics(d_metrics, flag_undo_hint=False)
+    if s_metrics:
+        ls_out.append(s_metrics)
+    return {"text": "\n".join(ls_out), "metrics": d_metrics}
 
 
 def tool_undo_refinement(cryspy_object) -> dict:
@@ -462,17 +727,61 @@ def tool_use_recipe(cryspy_object, name: str) -> str:
             f"next step of the recipe that uses it.\n{recipe.to_text():}")
 
 
+def take_suggested_recipes(cryspy_object) -> Dict[str, List[str]]:
+    """{name of the best recipe: names of the experiments it is for}."""
+    d_name = {}
+    for name, l_kind in experiments.take_object_kinds(cryspy_object).items():
+        l_recipe = suggest_recipes(l_kind)
+        if l_recipe:
+            d_name.setdefault(l_recipe[0].name, []).append(name)
+    return d_name
+
+
+# simulations proposed for crystals without experiments
+L_SIMULATION_REQUESTS = (
+    ("Simulate a powder pattern", "simulation_unpolarized_neutron_powder_diffraction"),
+    ("Simulate single crystal intensities", "simulation_single_crystal"))
+
+
+def suggest_assistant_requests(cryspy_object=None) -> List[dict]:
+    """Requests proposed to the user as buttons (an empty chat, after an
+    answer), made from the object, not by a model.
+
+    Returns [{"label": text of the button, "request": what is sent when
+    it is clicked}] with at most MAX_USER_OPTIONS items; requests starting
+    with '@' are commands (a recipe or a tool) that run without a model."""
+    l_request = []
+    d_recipe = take_suggested_recipes(cryspy_object) if cryspy_object is not None else {}
+    for recipe_name, l_name in d_recipe.items():
+        recipe = take_recipe(recipe_name)
+        s_title = recipe_name.replace("_", " ")
+        s_title = s_title[0].upper() + s_title[1:]
+        l_request.append({"label": f"{s_title:} ({', '.join(l_name):})",
+                          "request": f"@{recipe.name if recipe else recipe_name:}"})
+    l_crystal = [item for item in getattr(cryspy_object, "items", [])
+                 if type(item).__name__ in ("Crystal", "MagCrystal")]
+    if l_crystal and not d_recipe:
+        for label, procedure in L_SIMULATION_REQUESTS:
+            l_request.append({"label": label, "request": f"@run_procedure {procedure:}"})
+    if cryspy_object is not None and len(getattr(cryspy_object, "items", [])) > 0:
+        l_request.append({"label": "Summarize the data", "request": "@summarize_object"})
+    else:
+        l_request.append({"label": "Load a crystal structure from COD",
+                          "request": "@add_crystal_from_cod"})
+    l_request.append({"label": "What can you do?", "request": "What can you do?"})
+    return l_request[:MAX_USER_OPTIONS]
+
+
 def tool_suggest_recipes(cryspy_object) -> str:
     d_kind = experiments.take_object_kinds(cryspy_object)
     if len(d_kind) == 0:
         return "Error: the object has no experiments."
-    ls_out, d_name = [], {}
+    ls_out = []
     for name, l_kind in d_kind.items():
         l_recipe = suggest_recipes(l_kind)
         s_recipe = ", ".join(recipe.name for recipe in l_recipe) if l_recipe else "no recipe"
         ls_out.append(f"{name:} ({', '.join(l_kind):}): {s_recipe:}")
-        if l_recipe:
-            d_name.setdefault(l_recipe[0].name, []).append(name)
+    d_name = take_suggested_recipes(cryspy_object)
     if d_name:
         ls_out.append("Run: " + "; ".join(f"{recipe:} for {', '.join(l_name):}"
                                           for recipe, l_name in d_name.items())
@@ -515,6 +824,8 @@ def tool_save_recipe(cryspy_object, text: str, **answers) -> str:
 
 ANSWER_PREFIX = "answer_"
 MAX_USER_QUESTIONS = 5
+# answers of one question shown as buttons
+MAX_USER_OPTIONS = 5
 
 
 def take_option(answer, l_option: List[str]):
@@ -546,6 +857,8 @@ def tool_ask_user(cryspy_object, question: str = "", questions: Optional[List[st
             d_missing = {"name": name, "type": "string",
                          "question": text if text.endswith("?") else f"{text:}?"}
             if l_option:
+                # shown as buttons by the programs; the hint for older ones
+                d_missing["options"] = l_option[:MAX_USER_OPTIONS]
                 d_missing["hint"] = "; ".join(f"{number:}: {option:}" for number, option in
                                               enumerate(l_option, start=1)) + "; or your own answer"
             l_missing.append(d_missing)
@@ -556,7 +869,7 @@ def tool_ask_user(cryspy_object, question: str = "", questions: Optional[List[st
     return "\n".join(ls_out)
 
 
-def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",
+def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C901, PLR0912
                                 field: Optional[float] = None,
                                 polarization: Optional[float] = None,
                                 magnetic_atoms: Optional[List[str]] = None,
@@ -645,6 +958,33 @@ def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",
     return {"text": "\n".join(ls_out), "metrics": result["metrics"]}
 
 
+def tool_check_twin_time_reversal(cryspy_object, experiment: str = "", apply: bool = True) -> dict:
+    l_row = experiments.scan_twin_time_reversal(cryspy_object, experiment, flag_apply=apply)
+    if len(l_row) == 0:
+        return {"text": "Error: no flip ratio experiment with twin domains (jana_twin)"
+                        + (f" named '{experiment:}'." if experiment.strip() else ".")}
+    ls_out = ["Time reversal of the twin domains (theta = -1 reverses the ordered moments):",
+              "experiment | twin | chi_sq theta=+1 | chi_sq theta=-1 | chosen"]
+    flag_changed = False
+    for d_row in l_row:
+        if d_row["flag_equal"]:
+            s_chosen = f"{d_row['chosen']:+d} (no difference: the domain does not depend on it)"
+        else:
+            s_chosen = f"{d_row['chosen']:+d}"
+            if d_row["chosen"] != d_row["previous"]:
+                s_chosen += f" (was {d_row['previous']:+d})"
+                flag_changed = True
+        ls_out.append(f"{d_row['experiment']:} | {d_row['id']:} | {d_row['chi_sq_plus']:.6g} | "
+                      f"{d_row['chi_sq_minus']:.6g} | {s_chosen:}")
+    if not apply:
+        ls_out.append("Nothing is changed (apply = no).")
+    elif flag_changed:
+        ls_out.append("The better time reversal is written to _jana_twin_time_reversal.")
+    result = tool_calculate(cryspy_object, flag_model_change=apply and flag_changed)
+    ls_out.append(result["text"])
+    return {"text": "\n".join(ls_out), "metrics": result["metrics"]}
+
+
 def tool_set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> dict:
     l_changed = experiments.set_chi_type(cryspy_object, chi_type, atoms)
     if len(l_changed) == 0:
@@ -657,6 +997,92 @@ def tool_set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> dict:
     return {"text": f"Susceptibility type {chi_type:} is set for:\n" + "\n".join(l_changed)
                     + "\n" + result["text"],
             "metrics": result["metrics"]}
+
+
+def tool_estimate_absorption(cryspy_object, experiment: str = "",
+                             crystal_size: Optional[float] = None) -> str:
+    from cryspy.procedure_rhochi.rhochi_absorption import (
+        D_VERDICT, estimate_absorption_of_diffrn, take_diffrn_experiments)
+    l_diffrn = take_diffrn_experiments(cryspy_object, experiment)
+    if len(l_diffrn) == 0:
+        return ("Error: no single crystal experiment"
+                + (f" named '{experiment:}'." if experiment.strip() else "."))
+    dict_global = cryspy_object.get_dictionary()
+    l_result = [estimate_absorption_of_diffrn(cryspy_object, diffrn, crystal_size or 0., dict_global)
+                for diffrn in l_diffrn]
+    l_unknown = [d_res for d_res in l_result
+                 if d_res["verdict"] == "unknown" and "radius" not in d_res and d_res.get("mu") is not None]
+    if len(l_unknown) > 0 and not crystal_size:
+        raise ArgumentsNeeded([{
+            "name": "crystal_size", "question": "the mean size of the crystal in mm",
+            "type": "number", "minimum": 0., "hint": "a number in mm, e.g. 2"}],
+            "The size of the crystal is needed to estimate the absorption.")
+    ls_out = []
+    for d_res in l_result:
+        ls_out.append(f"{d_res['name']:}: {D_VERDICT[d_res['verdict']]:}.")
+        ls_out.extend(f"  {line:}" for line in d_res["lines"])
+    if any(d_res["verdict"] in ("needed", "small") for d_res in l_result):
+        ls_out.append("Next: apply_absorption_correction with the sizes of the crystal "
+                      "(an ellipsoid when the crystal is not isometric), then refine.")
+    return "\n".join(ls_out)
+
+
+def tool_apply_absorption_correction(cryspy_object, correction_type: str = "",  # noqa: PLR0912
+                                     sizes: Optional[List[float]] = None,
+                                     direction_max: Optional[List[float]] = None,
+                                     direction_mid: Optional[List[float]] = None,
+                                     mu: Optional[float] = None, experiment: str = "") -> dict:
+    from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import ExptlAbsorpt, ExptlCrystal
+    from cryspy.procedure_rhochi.rhochi_absorption import (
+        apply_absorption_correction, take_diffrn_experiments)
+    l_diffrn = take_diffrn_experiments(cryspy_object, experiment)
+    if len(l_diffrn) == 0:
+        return {"text": "Error: no single crystal experiment"
+                        + (f" named '{experiment:}'." if experiment.strip() else ".")}
+    correction_type = correction_type.strip().lower()
+    l_missing = []
+    flag_sizes = all(diffrn.is_attribute("exptl_crystal") and diffrn.exptl_crystal.get_sizes() is not None
+                     for diffrn in l_diffrn)
+    if sizes is None and not flag_sizes and correction_type != "none":
+        l_missing.append({
+            "name": "sizes", "question": "the sizes of the crystal in mm: one number (sphere, "
+                                         "diameter) or three (largest, middle, smallest)",
+            "type": "array", "items": {"type": "number"}, "minItems": 1, "maxItems": 3,
+            "hint": "e.g. 2 or 3 2 1"})
+    if len(l_missing) > 0:
+        raise ArgumentsNeeded(l_missing, "The shape of the crystal is needed for the correction.")
+    keep_snapshot(cryspy_object)
+    ls_change = []
+    for diffrn in l_diffrn:
+        if not diffrn.is_attribute("exptl_crystal"):
+            diffrn.add_items([ExptlCrystal()])
+        exptl_crystal = diffrn.exptl_crystal
+        if sizes is not None:
+            l_size = sorted((abs(float(size)) for size in numpy.atleast_1d(sizes)), reverse=True)
+            if len(l_size) == 1:
+                exptl_crystal.size_rad = 0.5 * l_size[0]
+            else:
+                l_size = (l_size + [l_size[-1]] * 3)[:3]
+                for name, size in zip(("size_max", "size_mid", "size_min"), l_size):
+                    setattr(exptl_crystal, name, size)
+            ls_change.append(f"{diffrn.data_name:}: sizes of the crystal {', '.join(f'{x:g}' for x in l_size)} mm")
+        if direction_max is not None and direction_mid is not None:
+            exptl_crystal.set_axes_by_directions(direction_max, direction_mid)
+            ls_change.append(f"{diffrn.data_name:}: axes of the ellipsoid along {list(direction_max)} and "
+                             f"{list(direction_mid)}")
+        if mu is not None:
+            if not diffrn.is_attribute("exptl_absorpt"):
+                diffrn.add_items([ExptlAbsorpt(correction_type="none")])
+            # replaces mu from the composition (resonant absorbers, measured mu)
+            diffrn.exptl_absorpt.coefficient_mu = float(mu)
+        type_diffrn = correction_type
+        if type_diffrn == "":
+            sizes_diffrn = exptl_crystal.get_sizes()
+            type_diffrn = "gaussian" if sizes_diffrn is not None and not numpy.allclose(
+                sizes_diffrn, sizes_diffrn[0]) else "sphere"
+        ls_change.append(apply_absorption_correction(cryspy_object, type_diffrn, diffrn.data_name))
+    result = tool_calculate(cryspy_object, flag_model_change=True)
+    return {"text": "\n".join(ls_change) + "\n" + result["text"], "metrics": result["metrics"]}
 
 
 def tool_list_procedures(cryspy_object) -> str:
@@ -704,8 +1130,11 @@ def tool_run_procedure(cryspy_object, name: str, **arguments) -> str:
                 + tool_list_procedures(cryspy_object))
     function = d_function[name]
     d_param_type = {param: types for param, _, types, _ in take_procedure_parameters(function)}
+    l_described = describe_procedure(function)["parameters"]
+    l_param = [d_param["name"] for d_param in l_described]
+    arguments = expand_k_argument(arguments, l_param)
     kwargs, l_missing = {}, []
-    for d_param in describe_procedure(function)["parameters"]:
+    for d_param in l_described:
         param, kind = d_param["name"], d_param["kind"]
         d_ask = {"name": param, "question": d_param.get("question", param)}
         if kind == "global":
@@ -726,51 +1155,219 @@ def tool_run_procedure(cryspy_object, name: str, **arguments) -> str:
                 return f"Error: {name:} needs {s_type:} ({param:}), the object has none."
             else:
                 l_missing.append(dict(d_ask, type="string", enum=list(d_found), hint=", ".join(d_found)))
+    l_missing = apply_requirements(
+        cryspy_object, function, None, dict(arguments, **kwargs), l_missing, name)
+    l_missing = propose_arguments(cryspy_object, None, l_param, dict(arguments, **kwargs), l_missing)
     if l_missing:
         raise ArgumentsNeeded(l_missing)
     return form_procedure_result(name, function(**kwargs), cryspy_object)
 
 
+def apply_requirements(cryspy_object, function, block, arguments: dict,
+                       l_missing: list, title: str):
+    """Check the categories a function needs and adds (sections Needs and
+    Adds of its docstring, requirements.py) before it is called: the
+    given values must have the needed categories, the missing ones are
+    asked with the possible values as options. Returns the questions;
+    raises CrysPyError when the call cannot be done."""
+    if not has_requirements(function):
+        return l_missing
+    d_check = check_requirements(cryspy_object, function, block, arguments)
+    if d_check["errors"]:
+        raise CrysPyError(f"{title:} cannot be done yet: " + " ".join(d_check["errors"])
+                          + "\n" + form_requirements_text(d_check, title, flag_short=True))
+    l_missing, error = add_requirement_choices(d_check, l_missing)
+    if error:
+        raise CrysPyError(error.removeprefix("Error: "))
+    return l_missing
+
+
+def tool_check_requirements(cryspy_object, name: str, path: str = "") -> str:
+    """What the object has of the CIF categories that a method or a
+    procedure needs and adds, and the possible values of its parameters."""
+    l_text = []
+    for block_path, block in find_method_blocks(cryspy_object, path, name)[:MAX_METHOD_BLOCKS]:
+        function = take_methods(type(block))[name]
+        l_text.append(form_requirement_report(cryspy_object, function, block,
+                                              f"{name:} of {block_path:}"))
+    if not l_text and name in take_procedures():
+        l_text.append(form_requirement_report(cryspy_object, take_procedures()[name], None, name))
+    if not l_text:
+        l_text = describe_category_requirements(cryspy_object, name, path)
+    if not l_text:
+        return (f"Error: '{name:}' is neither a method of {path or 'the object':}, a "
+                "procedure nor a category; list_methods, list_procedures and "
+                "describe_category give them.")
+    return "\n\n".join(l_text)
+
+
+def describe_category_requirements(cryspy_object, category: str, path: str = "") -> list:
+    """What the data blocks have of a category and of the rows it needs."""
+    from cryspy.procedure_assistant import dependencies, items
+    try:
+        item_class = items.take_category_class(category)
+    except ValueError:
+        return []
+    l_data = [data for data in items.take_data_blocks(cryspy_object)
+              if items.accepts(data, item_class) and path in ("", data.get_name())]
+    return [dependencies.describe_category_rows(cryspy_object, data, item_class) for data in l_data]
+
+
+def form_requirement_report(cryspy_object, function, block, title: str) -> str:
+    if not has_requirements(function):
+        return (f"{title:} does not name the categories it needs and adds; "
+                "describe_category and summarize_object show the object.")
+    d_check = check_requirements(cryspy_object, function, block)
+    return form_requirements_text(d_check, title) + (
+        "\nCall it with the values of the parameters; it adds only what is missing.")
+
+
 MAX_METHOD_BLOCKS = 40
 
 
-def tool_list_methods(cryspy_object, path: str = "", pattern: str = "") -> str:
+# list_methods: methods described in full, and the length of the one-line
+# list of the other methods (characters) that fits the context of small models
+N_METHOD_BEST = 5
+N_CHAR_METHOD_LINES = 4000
+
+
+def format_method_line(function) -> str:
+    """'name: first sentence of the docstring' of a method."""
+    sentence = re.split(r"(?<=[^.][.])\s", describe_method(function)["summary"], maxsplit=1)[0]
+    return f"{function.__name__:}: {sentence:}"
+
+
+def tool_list_methods(cryspy_object, path: str = "", pattern: str = "") -> str:  # noqa: C901, PLR0912, PLR0915
     """The methods of the data blocks, loops and items (methods.py), the
-    same methods of blocks of one class listed once; without path and
-    pattern only their names (the object has many), with them also their
-    arguments and descriptions."""
+    same methods of blocks of one class listed once. The methods matching
+    the pattern best come first with their arguments and descriptions;
+    all other methods follow in one line each ('name: summary', names only
+    when the object has too many), so the model always chooses by meaning
+    from the whole list."""
     l_block = find_method_blocks(cryspy_object, path)
     if len(l_block) == 0:
         return (f"Error: '{path:}' is not a data block, loop or item of the object; "
                 "summarize_object gives them.")
     word = pattern.strip().lower()
-    ls_out, d_class = [], {}
+    d_class = {}
     for block_path, block in l_block:
         d_class.setdefault(type(block), []).append(block_path)
-    flag_short = path.strip() == "" and word == ""
+    d_path = {cls: ", ".join(l_path[:5]) + (f", ... ({len(l_path):})" if len(l_path) > 5 else "")
+              for cls, l_path in d_class.items()}
+    # a pattern of several words (a request) is matched word by word against
+    # the names and the whole docstrings (methods.score_method)
+    l_word = take_request_words(word)
+    l_scored = []
     for cls, l_path in d_class.items():
         s_path = " ".join(l_path).lower()
-        d_method = {name: function for name, function in take_methods(cls).items()
-                    if word == "" or word in name.lower() or word in s_path
-                    or word in describe_method(function)["summary"].lower()}
-        if len(d_method) == 0:
-            continue
-        s_path = ", ".join(l_path[:5]) + (f", ... ({len(l_path):})" if len(l_path) > 5 else "")
-        if flag_short:
-            ls_out.append(f"{s_path:} ({cls.__name__:}): {', '.join(d_method):}")
-            continue
-        ls_out.append(f"{s_path:} ({cls.__name__:}):")
-        ls_out.extend(f"  {format_method(describe_method(function)):}" for function in d_method.values())
-    if len(ls_out) == 0:
-        s_word = f" with '{pattern:}'" if word else ""
-        return f"Error: no methods{s_word:} in {path or 'the object':}."
-    if flag_short:
-        ls_out.append("list_methods with a path or a pattern gives the arguments and descriptions.")
+        for name, function in take_methods(cls).items():
+            if word == "":
+                score = 0
+            elif word in name.lower() or word in s_path:
+                score = len(l_word) + 1
+            else:
+                score = score_method(function, l_word)
+            l_scored.append((score, cls, name, function))
+    if len(l_scored) == 0:
+        return f"Error: no methods in {path or 'the object':}."
+    # menus of the methods as in CrysPy Editor (Calculate, Report, ...): a
+    # long list is shown by menus, a menu name as pattern opens that menu
+    d_menu = {cls: {name: menu for menu, l_name in group_methods_for_menu(take_methods(cls))
+                    if menu is not None for name in l_name}
+              for cls in d_class}
+    l_menu_scored = [item for item in l_scored
+                     if word != "" and d_menu[item[1]].get(item[2], "").lower() == word]
+    if l_menu_scored:
+        menu = d_menu[l_menu_scored[0][1]][l_menu_scored[0][2]]
+        ls_out = [f"Methods of the menu {menu:}:"]
+        for cls in d_class:
+            l_line = [format_method_line(function) for _, cls_menu, _, function in l_menu_scored
+                      if cls_menu is cls]
+            if l_line:
+                ls_out.append(f"{d_path[cls]:} ({cls.__name__:}):")
+                ls_out.extend(f"  {line:}" for line in l_line)
+        ls_out.append("list_methods with the method name as pattern gives its arguments.")
+        ls_out.append("Call one with call_method {\"path\": <block>, \"method\": <name>, <its arguments>}.")
+        return "\n".join(ls_out)
+    score_best = max(item[0] for item in l_scored)
+    l_best = []
+    if score_best > 0:
+        # long requests: also the methods that miss one word
+        score_min = score_best - 1 if len(l_word) > 2 else score_best
+        l_best = sorted((item for item in l_scored if item[0] >= max(score_min, 1)),
+                        key=lambda item: -item[0])[:N_METHOD_BEST]
+    elif path.strip() != "":
+        l_best = l_scored[:N_METHOD_BEST]
+    ls_out = []
+    if l_best:
+        if not word:
+            ls_out.append("Methods:")
+        elif score_best < len(l_word):
+            ls_out.append("Methods with only some words of the request (check that they fit, "
+                          "otherwise choose from the other methods or ask the user):")
+        else:
+            ls_out.append("Best matching methods:")
+        for cls in d_class:
+            l_function = [function for _, cls_best, _, function in l_best if cls_best is cls]
+            if l_function:
+                ls_out.append(f"{d_path[cls]:} ({cls.__name__:}):")
+                ls_out.extend(f"  {format_method(describe_method(function)):}" for function in l_function)
+        l_top = [item[0] for item in l_best]
+        if word and len(l_top) > 1 and l_top[0] == l_top[1] <= len(l_word):
+            ls_out.append("Several methods match equally: if you are not sure which one the user "
+                          "means, ask the user (ask_user with options) before calling one.")
+    elif word:
+        ls_out.append(f"No method has the words of '{pattern:}'. Choose by the descriptions "
+                      "below; if none fits for sure, ask the user (ask_user with options).")
+    l_rest = [item for item in l_scored if not any(item[3] is best[3] for best in l_best)]
+    if l_rest:
+        ls_rest = []
+        for cls in d_class:
+            l_line = [format_method_line(function) for _, cls_rest, _, function in l_rest
+                      if cls_rest is cls]
+            if l_line:
+                ls_rest.append((cls, l_line))
+        n_char = sum(len(line) + 4 for _, l_line in ls_rest for line in l_line)
+        ls_out.append("Other methods:" if l_best else "Methods:")
+        flag_menus = False
+        for cls, l_line in ls_rest:
+            if n_char <= N_CHAR_METHOD_LINES:
+                ls_out.append(f"{d_path[cls]:} ({cls.__name__:}):")
+                ls_out.extend(f"  {line:}" for line in l_line)
+                continue
+            # too many for a small model: the menus with the names of their
+            # methods, the methods out of menus with their summaries
+            ls_out.append(f"{d_path[cls]:} ({cls.__name__:}):")
+            d_in_menu = {}
+            for line in l_line:
+                name = line.split(":")[0]
+                menu = d_menu[cls].get(name)
+                if menu is None:
+                    ls_out.append(f"  {line:}")
+                else:
+                    d_in_menu.setdefault(menu, []).append(name)
+            for menu, l_name in sorted(d_in_menu.items()):
+                flag_menus = True
+                ls_out.append(f"  menu {menu:}: {', '.join(l_name):}")
+        if flag_menus:
+            ls_out.append("list_methods with a menu name (e.g. Calculate, Report) as pattern "
+                          "gives the descriptions of its methods.")
+        ls_out.append("list_methods with the method name as pattern gives its arguments.")
     ls_out.append("Call one with call_method {\"path\": <block>, \"method\": <name>, <its arguments>}.")
     return "\n".join(ls_out)
 
 
-def tool_call_method(cryspy_object, method: str, path: str = "", **arguments) -> str:
+def add_new_data_block(cryspy_object, block) -> str:
+    """Add a data block made by a method (e.g. make_magnetic_supercell) to the
+    object, unless a block with its name is there already."""
+    name = block.get_name()
+    if name in [item.get_name() for item in cryspy_object.items]:
+        return f"The object has a data block {name:} already: the new block is not added."
+    cryspy_object.add_items([block])
+    return f"The new data block {name:} is added to the object."
+
+
+def tool_call_method(cryspy_object, method: str, path: str = "", **arguments) -> str:  # noqa: PLR0912
     """Call a method of the blocks given by the path (every block that has
     it when the path is a class, a category or empty); items of the object
     for its parameters are found by their classes, the other values
@@ -787,20 +1384,23 @@ def tool_call_method(cryspy_object, method: str, path: str = "", **arguments) ->
     for block_path, block in l_block[:MAX_METHOD_BLOCKS]:
         function = take_methods(type(block))[method]
         d_param_type = {param: types for param, _, types, _ in take_method_parameters(function)}
+        l_described = describe_method(function)["parameters"]
+        l_param = [d_param["name"] for d_param in l_described]
+        arguments_block = expand_k_argument(arguments, l_param)
         kwargs, l_missing = {}, []
-        for d_param in describe_method(function)["parameters"]:
+        for d_param in l_described:
             param = d_param["name"]
             d_ask = {"name": param, "question": d_param["question"]}
             if d_param["kind"] == "basic":
-                if param in arguments:
-                    kwargs[param] = convert_argument(arguments[param], d_param)
+                if param in arguments_block:
+                    kwargs[param] = convert_argument(arguments_block[param], d_param)
                 elif "default" not in d_param:
                     l_missing.append(dict(d_ask, type=d_param["type"], hint=d_param["description"] or param))
                 continue
             d_found = find_parameter_blocks(cryspy_object, block, param, d_param_type[param])
             s_type = " or ".join(d_param["classes"])
-            if param in arguments and str(arguments[param]) in d_found:
-                kwargs[param] = d_found[str(arguments[param])]
+            if param in arguments_block and str(arguments_block[param]) in d_found:
+                kwargs[param] = d_found[str(arguments_block[param])]
             elif len(d_found) == 1:
                 kwargs[param] = list(d_found.values())[0]
             elif len(d_found) == 0:
@@ -809,10 +1409,19 @@ def tool_call_method(cryspy_object, method: str, path: str = "", **arguments) ->
                 return f"Error: {method:} of {block_path:} needs {s_type:} ({param:}), the object has none."
             else:
                 l_missing.append(dict(d_ask, type="string", enum=list(d_found), hint=", ".join(d_found)))
+        l_missing = apply_requirements(
+            cryspy_object, function, block, dict(arguments_block, **kwargs), l_missing,
+            f"{method:} of {block_path:}")
+        l_missing = propose_arguments(cryspy_object, block, l_param,
+                                      dict(arguments_block, **kwargs), l_missing)
         if l_missing:
             raise ArgumentsNeeded(l_missing)
         result = getattr(block, method)(**kwargs)
-        l_text.append(form_procedure_result(f"{block_path:}.{method:}", result, cryspy_object))
+        if isinstance(result, DataN) and result is not block:
+            l_text.append(f"{block_path:}.{method:} finished. "
+                          + add_new_data_block(cryspy_object, result))
+        else:
+            l_text.append(form_procedure_result(f"{block_path:}.{method:}", result, cryspy_object))
     if len(l_block) > MAX_METHOD_BLOCKS:
         l_text.append(f"Only the first {MAX_METHOD_BLOCKS:} of {len(l_block):} blocks; give the path.")
     return "\n".join(l_text)
@@ -836,6 +1445,49 @@ L_ASSISTANT_TOOLS: List[AssistantTool] = [
         {"query": {"type": "string",
                    "description": "Question, topic or category name."}},
         required=("query", ), flag_object_needed=False),
+    AssistantTool(
+        "search_knowledge",
+        "Search the knowledge base of CrysPy (Markdown files inside CrysPy) for physics "
+        "data: magnetic ions of an element (usual valence, configuration, Lande factor, "
+        "free-ion moment g·J), the usual charges of ions for the charge balance; answer "
+        "from the fragments found.",
+        tool_search_knowledge,
+        {"query": {"type": "string",
+                   "description": "The question or the key words in English (as 'usual ion "
+                                  "of Tb', 'Lande factor Ho3+')."},
+         "n_results": {"type": "integer", "minimum": 1, "maximum": 10,
+                       "description": "Number of fragments (default 4)."}},
+        required=("query", ), flag_object_needed=False),
+    AssistantTool(
+        "search_documents",
+        "Search the documents of the user (papers, books, reports: PDF, txt, md in their "
+        "folder) for a question about physics, a compound, an experiment or a method; "
+        "answer from the fragments found and cite them as [file, page].",
+        tool_search_documents,
+        {"query": {"type": "string",
+                   "description": "The question or the key words (the words of the documents, "
+                                  "e.g. in English, are found best)."},
+         "n_results": {"type": "integer", "minimum": 1, "maximum": 10,
+                       "description": "Number of fragments (default 4)."},
+         "folder": {"type": "string",
+                    "description": "Folder of the documents, only to change it."}},
+        required=("query", ), flag_object_needed=False),
+    AssistantTool(
+        "list_documents",
+        "List the documents of the user that search_documents reads (files, pages, "
+        "fragments, files that could not be read).",
+        tool_list_documents,
+        {"folder": {"type": "string",
+                    "description": "Folder of the documents, only to change it."}},
+        flag_object_needed=False),
+    AssistantTool(
+        "index_documents",
+        "Read the new and changed documents of the user and make the embedding vectors of "
+        "all fragments for the search by meaning (slow the first time).",
+        tool_index_documents,
+        {"folder": {"type": "string",
+                    "description": "Folder of the documents, only to change it."}},
+        flag_object_needed=False),
     AssistantTool(
         "summarize_object",
         "Short overview of the loaded object: data blocks, their categories "
@@ -865,11 +1517,35 @@ L_ASSISTANT_TOOLS: List[AssistantTool] = [
         flag_object_changed=True),
     AssistantTool(
         "set_parameter",
-        "Set the value of one parameter.",
+        "Set the value of one parameter; with if_zero, a start value for every parameter "
+        "matching the pattern that is zero (e.g. extinction radius, magnetic moments).",
         tool_set_parameter,
         {"path": {"type": "string", "description": S_PATH},
-         "value": {"type": "number", "description": "New value."}},
+         "value": {"type": "number", "description": "New value."},
+         "if_zero": {"type": "boolean", "description":
+                     "Set only the parameters matching the pattern whose value is 0."}},
         required=("path", "value"), flag_object_changed=True),
+    AssistantTool(
+        "diagnose_fit",
+        "What is wrong in the fit, read from the residuals of every experiment, one line per "
+        "finding with a keyword: SHIFT (peak positions: zero shift or cell), WIDTH (profile), "
+        "SCALE, INTENSITY_TREND (displacement parameters), INTENSITY_SCATTER (structure), "
+        "EXTINCTION, BACKGROUND, UNEXPLAINED_PEAK (impurity, magnetic peaks), WORST "
+        "reflections, DATA (reflections per parameter). Use it to choose the next step.",
+        tool_diagnose_fit,
+        {"experiment": {"type": "string", "description": "Name of one experiment; all if empty."}}),
+    AssistantTool(
+        "scan_parameter",
+        "Calculate chi_sq/n for n_point values of one parameter from start to stop "
+        "and keep the best value; for a parameter far from its minimum, where refine "
+        "fails (zero shift, a cell parameter, a start value of extinction radius or "
+        "mosaicity). undo_refinement returns the old value.",
+        tool_scan_parameter,
+        {"path": {"type": "string", "description": "Path of one parameter from list_parameters."},
+         "start": {"type": "number", "description": "First value."},
+         "stop": {"type": "number", "description": "Last value."},
+         "n_point": {"type": "integer", "description": f"Number of values (3 to {MAX_SCAN_POINTS:})."}},
+        required=("path", "start", "stop"), flag_object_changed=True),
     AssistantTool(
         "list_attributes",
         "List all attributes of the object (also text ones such as "
@@ -936,7 +1612,42 @@ L_ASSISTANT_TOOLS: List[AssistantTool] = [
         "chi-square, the change of chi_sq/n (and of R_F2 for single crystals) "
         "since the previous calculation, refined values, strong correlations "
         "and warnings (unphysical values).",
-        tool_refine, flag_object_changed=True),
+        tool_refine,
+        {"parameters": {"type": "string",
+                        "description": "Pattern of the parameters to mark first when none "
+                                       "is marked (optional)."}},
+        flag_object_changed=True),
+    AssistantTool(
+        "profile_matching",
+        "Profile matching (Le Bail fit) of the powder patterns: the integrated intensities of "
+        "the reflections are fitted (>= 0) instead of being calculated from the structure, "
+        "with the parameters marked for refinement (cell, zero shift, peak width, background), "
+        "and written to pd_peak; with fixed_intensities those of pd_peak are kept and only "
+        "the peak positions and shapes are refined.",
+        tool_profile_matching,
+        {"fixed_intensities": {"type": "boolean", "description":
+                               "Keep the intensities of pd_peak fixed (false by default)."}},
+        flag_object_changed=True),
+    AssistantTool(
+        "refine_one_by_one",
+        "Refine the parameters matching the pattern one by one (forward selection): each is "
+        "refined with those kept before it and stays refined only if chi_sq decreases "
+        "significantly (F-test) and "
+        "no high correlation appears, otherwise it is fixed and the next one is tried; "
+        "returns the decision for every parameter.",
+        tool_refine_one_by_one,
+        {"pattern": {"type": "string", "description": S_PATH + " '*' for all parameters."},
+         "significance": {"type": "number", "description":
+                          f"Confidence level of the F-test of the decrease of chi_sq, {SIGNIFICANCE:g} "
+                          "by default; 0 keeps every decrease."},
+         "correlation_limit": {"type": "number", "description":
+                               f"|r| that counts as high correlation, {ONE_BY_ONE_CORRELATION_LIMIT:g} by default."},
+         "start_value": {"type": "number", "description": "Start value for candidates equal to 0."},
+         "rejected_value": {"type": "number", "description":
+                            "Value of a parameter that is not refined, e.g. 0 for moments: all "
+                            "candidates get it first and the rejected ones keep it; by default "
+                            "they keep their values."}},
+        required=("pattern", ), flag_object_changed=True),
     AssistantTool(
         "undo_refinement",
         "Return the parameters and their refinement flags to the state "
@@ -978,8 +1689,9 @@ L_ASSISTANT_TOOLS: List[AssistantTool] = [
                        "description": f"Several questions (at most {MAX_USER_QUESTIONS:}), "
                                       "instead of question."},
          "options": {"type": "array", "items": {"type": "string"},
-                     "description": "Possible answers of a single question; the user may "
-                                    "give another one."}},
+                     "description": f"Possible answers of a single question, at most "
+                                    f"{MAX_USER_OPTIONS:} (the user clicks one or types "
+                                    "another); for a yes/no question [\"yes\", \"no\"]."}},
         flag_object_needed=False, flag_extra_arguments=True),
     AssistantTool(
         "get_recipe_guide",
@@ -1015,6 +1727,48 @@ L_ASSISTANT_TOOLS: List[AssistantTool] = [
          "magnetic_atoms": {"type": "array", "items": {"type": "string"},
                             "description": "Labels of the magnetic atoms."},
          "lande": {"type": "number", "description": "Lande factor of the magnetic atoms."}},
+        flag_object_changed=True),
+    AssistantTool(
+        "check_twin_time_reversal",
+        "For flip ratio experiments with twin domains (jana_twin): calculate chi-square with "
+        "the time reversal +1 and -1 of every domain (-1 reverses its ordered moments, e.g. "
+        "antiferromagnetic or field-selected domains) and keep the better one.",
+        tool_check_twin_time_reversal,
+        {"experiment": {"type": "string",
+                        "description": "Name of the experiment; empty for all with flip ratios."},
+         "apply": {"type": "boolean",
+                   "description": "Write the better time reversal (yes by default); no only reports."}},
+        flag_object_changed=True),
+    AssistantTool(
+        "estimate_absorption",
+        "Estimate whether single crystal data (intensities, flip ratios, data for MEM) need an "
+        "absorption correction: mu from the structure, transmission of the crystal, change of "
+        "chi_sq/n when absorption is ignored and a test of the equivalent reflections; asks the "
+        "size of the crystal when it is not given. Changes nothing.",
+        tool_estimate_absorption,
+        {"experiment": {"type": "string",
+                        "description": "Name of the experiment; empty for all single crystal ones."},
+         "crystal_size": {"type": "number", "description": "Mean size of the crystal, mm."}}),
+    AssistantTool(
+        "apply_absorption_correction",
+        "Switch on the absorption correction of single crystal experiments (exptl_absorpt, "
+        "exptl_crystal): a sphere or an ellipsoid of the given sizes; mu is calculated from the "
+        "measured crystal (phase of the experiment); asks the sizes of the crystal when they are unknown.",
+        tool_apply_absorption_correction,
+        {"correction_type": {"type": "string", "enum": ["gaussian", "sphere", "none"],
+                             "description": "'gaussian' (ellipsoid), 'sphere' or 'none' (switch "
+                                            "off); empty: by the sizes."},
+         "sizes": {"type": "array", "items": {"type": "number"},
+                   "description": "Sizes of the crystal, mm: the diameter or the largest, middle "
+                                  "and smallest dimensions."},
+         "direction_max": {"type": "array", "items": {"type": "number"},
+                           "description": "Direction of the largest dimension, Cartesian x || a*, z || c."},
+         "direction_mid": {"type": "array", "items": {"type": "number"},
+                           "description": "Direction of the middle dimension."},
+         "mu": {"type": "number", "description": "Linear absorption coefficient, 1/mm; only to "
+                                         "replace mu calculated from the crystal (Gd, Sm, Eu, Cd, Dy)."},
+         "experiment": {"type": "string",
+                        "description": "Name of the experiment; empty for all single crystal ones."}},
         flag_object_changed=True),
     AssistantTool(
         "set_chi_type",
@@ -1088,9 +1842,35 @@ L_ASSISTANT_TOOLS: List[AssistantTool] = [
         "list_atoms_in_unit_cell",
         "All atoms of the unit cell made by the symmetry elements (the "
         "structure in P1): fractional coordinates and ordered moments of "
-        "every atom; nothing is changed.",
+        "every atom; nothing is changed. For distances and angles use "
+        "report_distances_and_angles.",
         tool_list_atoms_in_unit_cell,
         {"crystal": {"type": "string",
+                     "description": "Name of the crystal; empty for all."},
+         "atoms": {"type": "string",
+                   "description": "Labels of atom_site to list, e.g. 'N1 C1'; "
+                                  "empty for all atoms."}}),
+    AssistantTool(
+        "report_distances_and_angles",
+        "Interatomic distance (2 atoms, 'N1 C1'), bond angle (3 atoms, the "
+        "vertex in the middle), torsion angle (4 atoms) with standard "
+        "uncertainties and symmetry operations, the closest equivalent atoms "
+        "taken; one atom: its neighbours (bonds) and the angles between them; "
+        "no atoms: all bonds and angles; hydrogen_bonds: the D-H...A bonds. "
+        "Nothing is changed (method add_distances_and_angles stores them).",
+        tool_report_distances_and_angles,
+        {"atoms": {"type": "string",
+                   "description": "Labels of atom_site: 'N1 C1', 'O1 Fe1 O2', 'Fe1' "
+                                  "or empty for all."},
+         "max_distance": {"type": "number",
+                          "description": "Largest bond length, Å; 3 by default."},
+         "angles": {"type": "boolean",
+                    "description": "Angles between the bonds; true by default."},
+         "cif": {"type": "boolean",
+                 "description": "As CIF loops _geom_bond, _geom_angle, _geom_torsion."},
+         "hydrogen_bonds": {"type": "boolean",
+                            "description": "Hydrogen bonds D-H...A instead."},
+         "crystal": {"type": "string",
                      "description": "Name of the crystal; empty for all."}}),
     AssistantTool(
         "convert_to_p1",
@@ -1137,6 +1917,24 @@ L_ASSISTANT_TOOLS: List[AssistantTool] = [
                                  "the formula."}},
         flag_object_changed=True),
     AssistantTool(
+        "add_fullprof_files",
+        "Convert FullProf files (.pcr and the data file) to CrysPy: add the "
+        "crystals and the powder pattern of the .pcr file to the object, to "
+        "cross-check a FullProf refinement in CrysPy (nuclear phases, constant "
+        "wavelength neutrons or X-rays).",
+        tool_add_fullprof_files,
+        {"file_pcr": {"type": "string", "description": "The .pcr file of FullProf."},
+         "file_data": {"type": "string",
+                       "description": "The data file; by default the one named in the .pcr file."}},
+        flag_object_changed=True),
+    AssistantTool(
+        "save_fullprof_files",
+        "Convert the object to FullProf: export the crystals and the powder "
+        "experiments as FullProf files (.pcr and .dat), to cross-check the "
+        "calculation of CrysPy in FullProf.",
+        tool_save_fullprof_files,
+        {"file_pcr": {"type": "string", "description": "The .pcr file to write."}}),
+    AssistantTool(
         "list_methods",
         "List the methods of the data blocks, loops and items of the object (e.g. "
         "define_background_points of a powder experiment, define_points of pd_background) "
@@ -1159,6 +1957,18 @@ L_ASSISTANT_TOOLS: List[AssistantTool] = [
              "Data block, loop or item: 'pnd', 'pnd.pd_background'; or a class or category "
              "('Pd', 'pd_background') or empty to call it for every block that has it.")}},
         required=("method", ), flag_object_changed=True, flag_extra_arguments=True),
+    AssistantTool(
+        "check_requirements",
+        "Check what the object already has and what is missing for a category "
+        "(atom_rho_multipole, texture_sh_coefficient, ...) or for a method or a procedure "
+        "that adds a description (multipoles, texture, magnetic broadening, ...): the CIF "
+        "categories it needs and adds, and the possible values (as the atoms that can get "
+        "multipoles).",
+        tool_check_requirements,
+        {"name": {"type": "string", "description": "Name of the category, the method or the procedure."},
+         "path": {"type": "string", "description": (
+             "Data block of the method ('crystal_mnf2'); empty for all.")}},
+        required=("name", )),
     AssistantTool(
         "list_procedures",
         "List CrysPy procedures that can be run on the object "
@@ -1188,12 +1998,86 @@ def assistant_tools() -> List[dict]:
     return [tool.to_dict() for tool in L_ASSISTANT_TOOLS]
 
 
+# special tools given with a request, and the length of their descriptions
+N_MATCHING_TOOLS = 3
+N_CHAR_TOOL_DESCRIPTION = 300
+
+
+# a word of at most so many tools (names and descriptions) is specific
+N_RARE_WORD_TOOLS = 2
+
+
+def count_tools_with_word(word: str) -> int:
+    """Number of tools with the word (stem) in the name or the description."""
+    return sum(1 for tool in L_ASSISTANT_TOOLS if score_text(tool.name, tool.description, [word]))
+
+
+def find_matching_tools(request: str, max_tools: int = N_MATCHING_TOOLS) -> List[AssistantTool]:
+    """Special tools (not in CORE_TOOLS) that fit a request, best first,
+    with the rules of methods.find_matching_methods: at least two words of
+    the request in the name and the description, at least one meaningful
+    word in the name ('Is an absorption correction needed?' finds
+    estimate_absorption, 'Load the crystal from COD' add_crystal_from_cod),
+    only the tools close to the best one. One word is enough only when it
+    is rare among the descriptions of all tools ('COD'), not a common one
+    ('cell', 'parameter', 'structure'). The found words should weigh
+    enough among the request words (methods.covers_request): 'add' and
+    'atom' do not make add_atom an answer to 'Add the magnetic form factor
+    through multipoles for the atom Cu'."""
+    l_word = take_request_words(request)
+    if len(l_word) == 0:
+        return []
+    l_found = []
+    n_min = 1 if len(l_word) == 1 else 2
+    d_weight = take_word_weights(l_word)
+    for tool in L_ASSISTANT_TOOLS:
+        if tool.flag_core:
+            continue
+        n_name, n_generic = count_name_words(tool.name, l_word)
+        score = score_text(tool.name, tool.description, l_word)
+        if n_name == 0:
+            continue
+        if score < n_min and not any(count_tools_with_word(word) <= N_RARE_WORD_TOOLS
+                                     for word in l_word if score_text(tool.name, "", [word])):
+            continue
+        l_word_found = [word for word in l_word if score_text(tool.name, tool.description, [word])]
+        if not covers_request(l_word_found, l_word, d_weight):
+            continue
+        l_found.append((score + n_name + 0.5 * n_generic, tool.name, tool))
+    if len(l_found) == 0:
+        return []
+    l_found.sort(key=lambda item: (-item[0], item[1]))
+    score_best = l_found[0][0]
+    return [tool for score, _, tool in l_found if score >= score_best - 1][:max_tools]
+
+
+def form_tool_signature(tool: AssistantTool) -> str:
+    """'name(argument, optional?)'."""
+    l_argument = [name if name in tool.required else f"{name:}?" for name in tool.parameters]
+    return f"{tool.name:}({', '.join(l_argument):})"
+
+
+def form_matching_tools_text(request: str, max_tools: int = N_MATCHING_TOOLS) -> str:
+    """Text of find_matching_tools for the prompt of a language model, given
+    with the request ('' when no special tool fits)."""
+    l_tool = find_matching_tools(request, max_tools)
+    if len(l_tool) == 0:
+        return ""
+    ls_out = ["Actions that may do this:"]
+    for tool in l_tool:
+        description = " ".join(tool.description.split())
+        if len(description) > N_CHAR_TOOL_DESCRIPTION:
+            description = description[:N_CHAR_TOOL_DESCRIPTION].rsplit(" ", 1)[0] + " ..."
+        ls_out.append(f"- {form_tool_signature(tool):}: {description:}")
+    return "\n".join(ls_out)
+
+
 def assistant_tools_as_text() -> str:
     """Compact description of the tools for the prompt of a small model."""
     return "\n".join(tool.to_short_text() for tool in L_ASSISTANT_TOOLS)
 
 
-def convert_argument(value, d_param: dict):
+def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
     """Value of the argument of the type given by its JSON schema; raises
     ValueError or TypeError when it does not fit.
 
@@ -1234,6 +2118,9 @@ def convert_argument(value, d_param: dict):
         return value
     if s_type in ("number", "integer"):
         s_kind = "a number" if s_type == "number" else "an integer"
+        if isinstance(value, str) and s_type == "number" and \
+                RE_FRACTION.match(value):  # '1/3', exact for k vectors
+            value = float(Fraction(value.replace(" ", "")))
         if isinstance(value, str):  # '2.36 A': the only number with its unit
             l_number = RE_NUMBER.findall(value)
             if len(l_number) == 1:
@@ -1299,12 +2186,17 @@ def form_missing_text(name: str, l_missing: List[dict],
 
 def call_assistant_tool(cryspy_object, name: str,
                         arguments: Optional[dict] = None, *,
-                        ask_required: bool = False) -> dict:
+                        ask_required: bool = False,
+                        progress: Optional[Callable] = None) -> dict:
     """Run a tool by name with arguments from a chat model.
 
     ask_required: the user called the tool (not a model), so every
     required argument that is not given is asked ('missing'), not only
     those with "question".
+
+    progress: optional progress(info) of long tools (refine: after every
+    iteration, info as in rhochi_rietveld_refinement); returning False
+    stops the tool, which reports that it was stopped.
 
     Never raises: errors are returned as text, so that the model can read
     them and correct the call.
@@ -1318,17 +2210,20 @@ def call_assistant_tool(cryspy_object, name: str,
     "chi_sq_per_n_change", "r_f2" and "r_f2_previous" ({data block: R_F2}
     of single crystals), "n_refined", "max_correlation", "warnings"; see
     history.form_metrics; empty for tools without numbers) and, when the
-    tool raised an exception, 'error_type' (its class name).
+    tool raised an exception, 'error_type' (its class name). Other keys
+    of a tool's result are passed on as they are; the text always says
+    everything the model needs.
     """
-    result = run_assistant_tool(cryspy_object, name, arguments, ask_required=ask_required)
+    result = run_assistant_tool(cryspy_object, name, arguments, ask_required=ask_required,
+                                progress=progress)
     result["flag_error"] = str(result["text"]).startswith("Error")
     result.setdefault("missing", [])
     result.setdefault("metrics", {})
     return result
 
 
-def run_assistant_tool(cryspy_object, name: str,
-                       arguments: Optional[dict] = None, ask_required: bool = False) -> dict:
+def run_assistant_tool(cryspy_object, name: str, arguments: Optional[dict] = None,  # noqa: PLR0912
+                       ask_required: bool = False, progress: Optional[Callable] = None) -> dict:
     tool = take_assistant_tool(name)
     if tool is None:
         return {"text": f"Error: unknown tool '{name:}'. Known tools: "
@@ -1358,6 +2253,8 @@ def run_assistant_tool(cryspy_object, name: str,
         l_missing = [form_missing(key, tool.parameters[key]) for key in l_ask]
         return {"text": form_missing_text(name, l_missing),
                 "flag_object_changed": False, "missing": l_missing}
+    if progress is not None and "progress" in inspect.signature(tool.function).parameters:
+        kwargs["progress"] = progress
     try:
         text = tool.function(cryspy_object, **kwargs)
     except ArgumentsNeeded as error:
@@ -1367,7 +2264,6 @@ def run_assistant_tool(cryspy_object, name: str,
         return {"text": f"Error in {name:}: {type(error).__name__:}: {error:}",
                 "flag_object_changed": tool.flag_object_changed,
                 "error_type": type(error).__name__}
-    if isinstance(text, dict):  # a tool with numbers: {"text", "metrics"}
-        return {"text": text["text"], "flag_object_changed": tool.flag_object_changed,
-                "metrics": text.get("metrics", {})}
+    if isinstance(text, dict):  # a tool with numbers: {"text", "metrics", ...}
+        return dict(text, flag_object_changed=tool.flag_object_changed)
     return {"text": text, "flag_object_changed": tool.flag_object_changed}

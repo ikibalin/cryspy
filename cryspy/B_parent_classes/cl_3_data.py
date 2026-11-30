@@ -103,30 +103,26 @@ class DataN(object):
         """
         return self.to_cif()
 
-    def __getattr__(self, name):
-        """
-        Magic method __getattr__ is slightly changed for special attributes.
-
-        Parameters
-        ----------
-        name : TYPE
-            DESCRIPTION.
-
-        Raises
-        ------
-        AttributeError
-            DESCRIPTION.
-
-        Returns
-        -------
-        res : TYPE
-            DESCRIPTION.
-
-        """
-        for item in self.__getattribute__('items'): # self.items gives an error during the parallelization process
-            if name.lower() == item.get_name():
+    def take_item_by_name(self, name: str):
+        """Item, loop or block of the container by its name
+        (``crystal.cell``, ``crystal.atom_site``); None when there is none."""
+        name = name.lower()
+        for item in self.__dict__.get("items", ()):
+            if name == item.get_name():
                 return item
-        raise AttributeError(f"Attribute '{name:}' is not defined")
+        return None
+
+    def __getattr__(self, name):
+        """The items of a data block are reached by their names
+        (``crystal.cell``). Only names that are not attributes of the
+        object come here; the items are read from __dict__, so an object
+        without them (made by copy or pickle) never comes back here."""
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
+        item = self.take_item_by_name(name)
+        if item is None:
+            raise AttributeError(f"Attribute '{name:}' is not defined")
+        return item
 
     def is_attribute(self, name):
         """Temporary construction.
@@ -340,11 +336,7 @@ class DataN(object):
             if isinstance(item, ItemN):
                 prefix = item.PREFIX
             elif isinstance(item, LoopN):
-                item_cls = item.ITEM_CLASS
-                if item_cls is ItemN:
-                    prefix = item[0].PREFIX
-                else:
-                    prefix = item_cls.PREFIX
+                prefix = item.ITEM_CLASS.PREFIX
             else:
                 raise AttributeError(
                     f"Unknown type object '{type(item).__name__:}'")
@@ -373,9 +365,14 @@ class DataN(object):
         """
         prefix = self.PREFIX
         data_name = self.data_name
+        if isinstance(data_name, str):
+            data_name = data_name.lower()
 
         prefix_d, prefix_n = name[0], name[1]
+        if isinstance(prefix_d[1], str):
+            prefix_d = (prefix_d[0], prefix_d[1].lower())
 
+        # names of get_variable_names are in lower case (data_Pbcn)
         if prefix_d != (prefix, data_name):
             return
 
@@ -384,11 +381,7 @@ class DataN(object):
             if isinstance(item, ItemN):
                 prefix = item.PREFIX
             elif isinstance(item, LoopN):
-                item_cls = item.ITEM_CLASS
-                if item_cls is ItemN:
-                    prefix = item[0].PREFIX
-                else:
-                    prefix = item_cls.PREFIX
+                prefix = item.ITEM_CLASS.PREFIX
             else:
                 raise AttributeError(
                     f"Unknown type object '{type(item).__name__:}'")
@@ -475,8 +468,14 @@ class DataN(object):
     def from_cif(cls, string: str):
         """Generate object from string of CIF format."""
         cif_data = Data()
-        flag = cif_data.take_from_string(string)
+        cif_data.take_from_string(string)
+        return cls.from_cif_data(cif_data)
 
+    @classmethod
+    def from_cif_data(cls, cif_data: Data):
+        """Object from a data block already read by pycifstar (Data); the
+        items and loops are given to their classes as pycifstar objects,
+        not written back to text and read again."""
         cif_items = cif_data.items
         cif_loops = cif_data.loops
 
@@ -484,15 +483,13 @@ class DataN(object):
         flag = True
         n_mandatory = len(cls.CLASSES_MANDATORY)
 
-        # FIXME: if ItemN is not defined in data class it will be loosed. It should be fixed.        
         flag = len(cls.CLASSES) >= n_mandatory
         for cls_ in cls.CLASSES:
             if issubclass(cls_, ItemN):
                 prefix_cls = cls_.PREFIX
                 if cif_items.is_prefix(prefix_cls):
-                    cif_items_prefix = cif_items[prefix_cls]
-                    cif_string = str(cif_items_prefix)
-                    obj_prefix = cls_.from_cif(cif_string)
+                    cif_items_prefix = cif_items.items_with_prefix(prefix_cls)
+                    obj_prefix = cls_.from_cif_data(Data(items=cif_items_prefix))
                     if obj_prefix is not None:
                         items.append(obj_prefix)
                         flag = True
@@ -503,14 +500,13 @@ class DataN(object):
                 if issubclass(cls_, LoopN):
                     prefix_cls = cls_.ITEM_CLASS.PREFIX
                     if cif_loop.is_prefix("_"+prefix_cls):
-                        cif_string = str(cif_loop)
-                        obj_prefix = cls_.from_cif(cif_string)
+                        obj_prefix = cls_.from_cif_data(Data(loops=[cif_loop]))
                         if obj_prefix is not None:
                             items.append(obj_prefix)
                             flag = True
                             flag_loop = False
             if flag_loop:
-                loopn = LoopN.from_cif(str(cif_loop))
+                loopn = LoopN.from_cif_data(Data(loops=[cif_loop]))
                 if not(loopn is None):
                     items.append(loopn)
                     
@@ -575,12 +571,7 @@ class DataN(object):
                     if isinstance(item, ItemN):
                         attr_refs = item.ATTR_REF
                     elif isinstance(item, LoopN):
-                        item_class = item.ITEM_CLASS
-                        if item_class is ItemN:
-                            if len(self.items) != 0:
-                                attr_refs = item.items[0].ATTR_REF
-                        else:
-                            attr_refs = item_class.ATTR_REF
+                        attr_refs = item.ITEM_CLASS.ATTR_REF
                     for attr_ref in attr_refs:
                         item.set_variable(attr_ref, index=index)
                         

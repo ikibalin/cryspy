@@ -1,3 +1,5 @@
+import warnings
+
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
@@ -6,7 +8,7 @@ from cryspy.A_functions_base.matrix_operations import \
 
 from cryspy.A_functions_base.unit_cell import \
     calc_volume_uc_by_unit_cell_parameters, calc_eq_ccs_by_unit_cell_parameters, \
-    calc_sthovl_by_unit_cell_parameters
+    calc_sthovl_by_unit_cell_parameters, calc_axial_vector_by_twin_domains
 
 from cryspy.A_functions_base.structure_factor import \
     calc_f_nucl_by_dictionary, calc_sft_ccs_by_dictionary, calc_f_m_perp_by_sft, \
@@ -15,11 +17,66 @@ from cryspy.A_functions_base.structure_factor import \
 from cryspy.A_functions_base.extinction import \
     calc_extinction_sphere, calc_extinction_qani
 
+from cryspy.A_functions_base.structure_factor_magnetic_k import \
+    calc_f_m_perp_k_by_dictionary, is_magnetic_k_refined, warn_not_satellites
+
 from cryspy.A_functions_base.flip_ratio import \
     calc_intensities_by_structure_factors, calc_flip_ratio_by_iint, \
     calc_asymmetry_by_iint
 
+from cryspy.A_functions_base.absorption import \
+    L_ABSORPTION_PARAMETERS, calc_transmission_by_dictionary, \
+    calc_transmission_derivatives_by_dictionary
+
+from cryspy.A_functions_base.twin_domains import (
+    form_domains_by_dictionary, calc_dder_domain_fractions)
+from cryspy.exceptions import CrysPyWarning
+
 na = numpy.newaxis
+
+
+def warn_net_moment_against_field(dict_crystal: dict, axis_z, twin_time_reversal, n_hkl: int):
+    """Warn about domains (twins and magnetic domains) whose net ordered
+    moment is antiparallel to the field.
+
+    In a field the ferromagnetic component of the ordered moments is
+    usually along the field: a domain with a negative projection of its net
+    moment theta M on its field direction is likely the time-reversed one
+    (_jana_twin_time_reversal -1). Antiferromagnets (M = 0) give no warning.
+
+    Parameters
+    ----------
+    dict_crystal : dict
+        Crystal with ordered moments ("atom_ordered_index").
+    axis_z : numpy.ndarray, shape (3, n_domain * n_hkl)
+        Field direction in the Cartesian system (x||a*, z||c) of every
+        domain, blocks of n_hkl reflections.
+    twin_time_reversal : numpy.ndarray, shape (n_domain,)
+        Time reversal theta = +1 or -1 of the domains, the first is +1.
+    n_hkl : int
+        Number of the measured reflections.
+    """
+    # net moment of the unit cell: the magnetic structure factor at q = 0
+    with numpy.errstate(divide="ignore", invalid="ignore"):
+        dict_in_out_0 = {"index_hkl": numpy.zeros((3, 1), dtype=float)}
+        calc_f_m_perp_ordered_by_dictionary(dict_crystal, dict_in_out_0)
+    if "f_m_o" not in dict_in_out_0:
+        return
+    moment_net = numpy.real(dict_in_out_0["f_m_o"][:, 0])
+    if not numpy.all(numpy.isfinite(moment_net)):
+        return
+    axis_domains = axis_z[:, ::n_hkl]
+    projection = twin_time_reversal * (moment_net[:, na] * axis_domains).sum(axis=0)
+    # 1e-6: well above the rounding error of a compensated antiferromagnet
+    l_domain = [str(ind + 1) for ind, value in enumerate(projection) if value < -1e-6]
+    if len(l_domain) > 0:
+        warnings.warn(
+            f"The net ordered moment of domain(s) {', '.join(l_domain):} "
+            "(1 = the first domain; twins times magnetic domains) is antiparallel to the "
+            "magnetic field. In a field the ferromagnetic component is usually along it: "
+            "check the moments or the time reversal of the domain (_jana_twin_time_reversal, "
+            "the last term of _magnetic_domain_operation_xyz).",
+            CrysPyWarning, stacklevel=3)
 
 
 
@@ -48,7 +105,7 @@ def get_flags(obj_dict):
     return dict_out_refinement
 
 
-def calc_chi_sq_for_diffrn_by_dictionary(
+def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_diffrn, dict_crystal, dict_in_out: dict = None,
         flag_use_precalculated_data: bool=False,
         flag_calc_analytical_derivatives: bool = False):
@@ -68,16 +125,21 @@ def calc_chi_sq_for_diffrn_by_dictionary(
     unit_cell_parameters = dict_crystal["unit_cell_parameters"]
     index_hkl = dict_diffrn["index_hkl"]
     n_hkl = index_hkl.shape[1]
-    flag_twin = "twin_fraction" in dict_diffrn.keys()
+    if "magnetic_k_vector" in dict_crystal_keys:
+        warn_not_satellites(index_hkl, dict_crystal["magnetic_k_vector"])
+    # domains: structural twins (jana_twin) times magnetic domains
+    d_domain = form_domains_by_dictionary(dict_diffrn)
+    flag_twin = d_domain is not None
     flag_twin_fraction = False
     if flag_twin:
-        twin_fraction = dict_diffrn["twin_fraction"]
-        flags_twin_fraction = dict_diffrn["flags_twin_fraction"]
-        flag_twin_fraction = numpy.any(flags_twin_fraction)
-        twin_fraction = numpy.concatenate(([1-twin_fraction.sum(),],twin_fraction))
-        twin_matrices  = dict_diffrn["twin_matrices"]
-        # Each twin law maps the measured hkl of the first domain, so it is
-        # applied to the original indices: N laws give N+1 blocks of n_hkl.
+        flag_twin_fraction = bool(
+            numpy.any(dict_diffrn.get("flags_twin_fraction", False)) or
+            numpy.any(dict_diffrn.get("flags_magnetic_domain_fraction", False)))
+        twin_fraction = d_domain["fraction"]
+        # without the identity, the first domain
+        twin_matrices = d_domain["matrices"][:, 1:]
+        # Each domain maps the measured hkl of the first domain, so it is
+        # applied to the original indices: N + 1 domains give N + 1 blocks of n_hkl.
         index_hkl_domains = [index_hkl, ]
         for twin_m in twin_matrices.transpose():
             index_hkl_domains.append(calc_m_v(twin_m, index_hkl)[0])
@@ -91,6 +153,20 @@ def calc_chi_sq_for_diffrn_by_dictionary(
     flag_magnetic_field=False
 
     matrix_u = dict_diffrn["matrix_u"]
+    # A twin domain is the whole crystal transformed by the magnetic twin
+    # operation (T, theta): the laboratory field and polarization axis are
+    # taken in the Cartesian system of every domain, the ordered moments
+    # (k = 0 and k != 0) of a domain are theta m (time reversal theta = -1).
+    # Field-induced moments (susceptibility) do not depend on theta.
+    axis_z = matrix_u[6:9]
+    moment_sign = 1.
+    if flag_twin:
+        axis_z = calc_axial_vector_by_twin_domains(
+            axis_z, twin_matrices, unit_cell_parameters, n_hkl)
+        magnetic_field = calc_axial_vector_by_twin_domains(
+            magnetic_field, twin_matrices, unit_cell_parameters, n_hkl)
+        twin_time_reversal = d_domain["time_reversal"]
+        moment_sign = numpy.repeat(twin_time_reversal, n_hkl)
     if "wavelength_hkl" in dict_diffrn.keys():
         wavelength = dict_diffrn["wavelength_hkl"]
         flags_wavelength = False
@@ -233,11 +309,28 @@ def calc_chi_sq_for_diffrn_by_dictionary(
         
 
         flag_ordered = True
+        if flag_twin and ("flip_ratio_es" in dict_diffrn_keys) and not flag_use_precalculated_data:
+            warn_net_moment_against_field(dict_crystal, axis_z, twin_time_reversal, n_hkl)
 
     if flag_para:
         flag_mag_atom_susceptibility = "mag_atom_susceptibility" in dder_sft_ccs.keys()
 
-    flag_f_m_perp = flag_sft_ccs or flag_magnetic_field or flag_eq_ccs or flag_f_m_perp_o_ccs
+    # Structures with a propagation vector: the measured indices may be
+    # fractional (H = h ± k); the nuclear part and the k = 0 magnetic part
+    # scatter only at integer H.
+    flag_magnetic_k = "atom_fourier_index" in dict_crystal_keys
+    flag_f_m_perp_k = flag_magnetic_k and (
+        flag_unit_cell_parameters or is_magnetic_k_refined(dict_crystal))
+    flag_integer_hkl = numpy.all(
+        numpy.abs(index_hkl - numpy.round(index_hkl)) < 1e-4, axis=0)
+    if not numpy.all(flag_integer_hkl):
+        f_nucl = f_nucl * flag_integer_hkl
+        for key, value in dder_f_nucl.items():
+            if value is not None:  # None: the parameter is not refined
+                dder_f_nucl[key] = value * flag_integer_hkl
+
+    flag_f_m_perp = flag_sft_ccs or flag_magnetic_field or flag_eq_ccs or flag_f_m_perp_o_ccs or \
+        flag_f_m_perp_k
     
     if (flag_use_precalculated_data and not(flag_f_m_perp) and "f_m_perp" in dict_in_out_keys):
         f_m_perp = dict_in_out["f_m_perp"]
@@ -250,8 +343,13 @@ def calc_chi_sq_for_diffrn_by_dictionary(
             dder_f_m_perp = {}
 
         if flag_ordered:
-            f_m_perp += f_m_perp_o_ccs
+            f_m_perp += f_m_perp_o_ccs * moment_sign
             dder_f_m_perp.update(dder_f_m_perp_o_ccs)
+        if not numpy.all(flag_integer_hkl):
+            f_m_perp = f_m_perp * flag_integer_hkl
+        if flag_magnetic_k:
+            f_m_perp = f_m_perp + calc_f_m_perp_k_by_dictionary(
+                dict_crystal, index_hkl, unit_cell_parameters) * moment_sign
         if flag_dict:
             dict_in_out["f_m_perp"] = f_m_perp
 
@@ -269,6 +367,11 @@ def calc_chi_sq_for_diffrn_by_dictionary(
             dict_in_out[f"dict_in_out_2hkl_{dict_crystal['name']:}"] = dict_in_out_crystal_2hkl
 
         f_nucl_2hkl, dder_f_nucl_2hkl = calc_f_nucl_by_dictionary(dict_crystal, dict_in_out_crystal_2hkl, flag_use_precalculated_data=flag_use_precalculated_data)
+        # lambda/2 contamination: 2H of a satellite can be a nuclear
+        # reflection (k = 1/2) or another satellite (k = 1/3: 2H = h' - k).
+        flag_integer_2hkl = numpy.all(
+            numpy.abs(index_2hkl - numpy.round(index_2hkl)) < 1e-4, axis=0)
+        f_nucl_2hkl = f_nucl_2hkl * flag_integer_2hkl
         flag_f_nucl_2hkl = len(dder_f_nucl_2hkl.keys()) > 0
         if flag_dict:
             dict_in_out["f_nucl_2hkl"] = f_nucl_2hkl
@@ -297,7 +400,19 @@ def calc_chi_sq_for_diffrn_by_dictionary(
             else:
                 f_m_perp_2hkl = numpy.zeros(eq_ccs.shape, dtype=complex)
             if flag_ordered:
-                f_m_perp_2hkl += f_m_perp_o_ccs_2hkl
+                f_m_perp_2hkl += f_m_perp_o_ccs_2hkl * moment_sign
+            f_m_perp_2hkl = f_m_perp_2hkl * flag_integer_2hkl
+            if flag_magnetic_k:
+                flag_satellite_2hkl = numpy.zeros(index_2hkl.shape[1], dtype=bool)
+                for k_vector in dict_crystal["magnetic_k_vector"].transpose():
+                    for sign in (1., -1.):
+                        index_h = index_2hkl - sign * k_vector[:, numpy.newaxis]
+                        flag_satellite_2hkl |= numpy.all(
+                            numpy.abs(index_h - numpy.round(index_h)) < 1e-4, axis=0)
+                if numpy.any(flag_satellite_2hkl):
+                    f_m_perp_2hkl[:, flag_satellite_2hkl] += calc_f_m_perp_k_by_dictionary(
+                        dict_crystal, index_2hkl[:, flag_satellite_2hkl], unit_cell_parameters) * \
+                        numpy.broadcast_to(moment_sign, flag_satellite_2hkl.shape)[flag_satellite_2hkl]
 
             if flag_dict:
                 dict_in_out["f_m_perp_2hkl"] = f_m_perp_2hkl
@@ -308,16 +423,44 @@ def calc_chi_sq_for_diffrn_by_dictionary(
         f_m_perp_2hkl = None
         flag_f_m_perp_2hkl = False
 
+    # Absorption: the transmission factor A of each measured reflection
+    # multiplies both intensities (it cancels in the flip ratio); the
+    # lambda/2 contamination has its own A (mu at lambda/2), so its weight
+    # c_lambda2 becomes c_lambda2 A(lambda/2) / A(lambda). mu comes from
+    # the composition of the crystal unless the experiment gives it.
+    flag_absorption = dict_diffrn.get("absorption_correction_type", "none") in ("sphere", "gaussian")
+    flags_absorption = flag_absorption and any(
+        numpy.any(dict_diffrn.get(f"flags_{name:}", False)) for name in L_ABSORPTION_PARAMETERS)
+    if flag_absorption:
+        index_hkl_measured = dict_diffrn["index_hkl"]
+        if (flag_use_precalculated_data and not(flags_absorption or flag_unit_cell_parameters or
+                numpy.any(flags_wavelength)) and ("transmission" in dict_in_out_keys)):
+            transmission = dict_in_out["transmission"]
+            transmission_half = dict_in_out.get("transmission_half")
+        else:
+            res_transmission = calc_transmission_by_dictionary(
+                dict_diffrn, index_hkl_measured, unit_cell_parameters, wavelength,
+                flag_half_wavelength=flag_c_lambda,
+                flag_warn=not flag_use_precalculated_data, dict_crystal=dict_crystal)
+            if res_transmission is None:
+                flag_absorption, flags_absorption = False, False
+            else:
+                transmission, transmission_half = res_transmission
+                if flag_dict:
+                    dict_in_out["transmission"] = transmission
+                    dict_in_out["transmission_half"] = transmission_half
+        if flag_absorption and flag_c_lambda and transmission_half is not None:
+            n_domain = index_hkl.shape[1] // n_hkl
+            c_lambda2 = c_lambda2 * numpy.tile(transmission_half / transmission, n_domain)
 
     flag_flip_ratio = flag_extincton or flags_beam_polarization or flags_flipper_efficiency or \
         flag_f_nucl or flag_f_m_perp or flags_c_lambda2 or flag_f_nucl_2hkl or flag_f_m_perp_2hkl or\
-        flag_twin_fraction
+        flag_twin_fraction or flags_absorption
     if (flag_use_precalculated_data and not(flag_flip_ratio) 
             and "iint_plus" in dict_in_out_keys and "iint_minus" in dict_in_out_keys):
         iint_plus = dict_in_out["iint_plus"]
         iint_minus = dict_in_out["iint_minus"]
     else:
-        axis_z = matrix_u[6:9]
         iint_plus, iint_minus, dder_plus, dder_minus = calc_intensities_by_structure_factors(
             beam_polarization, flipper_efficiency, f_nucl, f_m_perp, axis_z,
             func_extinction=func_extinction,
@@ -342,6 +485,11 @@ def calc_chi_sq_for_diffrn_by_dictionary(
         if flag_dict:
             dict_in_out["iint_plus"] = iint_plus
             dict_in_out["iint_minus"] = iint_minus
+
+    if flag_absorption:
+        iint_plus_raw, iint_minus_raw = iint_plus, iint_minus
+        iint_plus = iint_plus_raw * transmission
+        iint_minus = iint_minus_raw * transmission
 
     if flag_asymmetry:
         asymmetry_e = (flip_ratio_es[0] -1.)/(flip_ratio_es[0] + 1.)
@@ -373,6 +521,10 @@ def calc_chi_sq_for_diffrn_by_dictionary(
         flag_signal_model=True)
     der_model_int_plus = dder_model_exp["iint_plus"]
     der_model_int_minus = dder_model_exp["iint_minus"]
+    if flag_absorption:
+        # derivatives over the intensities without absorption
+        der_model_int_plus = der_model_int_plus * transmission
+        der_model_int_minus = der_model_int_minus * transmission
 
     n_hkl = index_true.sum()
     if flag_dict:
@@ -441,6 +593,49 @@ def calc_chi_sq_for_diffrn_by_dictionary(
     if flags_c_lambda2:
         dder_plus_diffrn["c_lambda2"] = dder_plus["c_lambda2"][:, na]
         dder_minus_diffrn["c_lambda2"] = dder_minus["c_lambda2"][:, na]
+        if flag_absorption and transmission_half is not None:
+            ratio_half = transmission_half / transmission
+            dder_plus_diffrn["c_lambda2"] = dder_plus_diffrn["c_lambda2"] * ratio_half[:, na]
+            dder_minus_diffrn["c_lambda2"] = dder_minus_diffrn["c_lambda2"] * ratio_half[:, na]
+    if flags_absorption:
+        flag_half = flag_c_lambda and transmission_half is not None
+        if flag_calc_analytical_derivatives:
+            dder_transmission = calc_transmission_derivatives_by_dictionary(
+                dict_diffrn, index_hkl_measured, unit_cell_parameters, wavelength,
+                flag_half_wavelength=flag_half, dict_crystal=dict_crystal)
+        else:
+            dder_transmission = {}
+        if flag_half and len(dder_transmission) > 0:
+            # I = A I_1 + c A_half I_2: the lambda/2 part c (A_half/A) I_2 of
+            # iint_raw is the same for both channels
+            iint_plus_1 = calc_intensities_by_structure_factors(
+                beam_polarization, flipper_efficiency, f_nucl, f_m_perp, axis_z,
+                func_extinction=func_extinction)[0]
+            if flag_twin:
+                iint_plus_1 = (iint_plus_1.reshape((n_hkl, -1), order='F') *
+                               numpy.expand_dims(twin_fraction, axis=0)).sum(axis=1)
+            iint_half = iint_plus_raw - iint_plus_1
+        else:
+            iint_half = numpy.zeros_like(iint_plus_raw)
+        for name in L_ABSORPTION_PARAMETERS:
+            flags = dict_diffrn.get(f"flags_{name:}")
+            if flags is None or not numpy.any(flags):
+                continue
+            # model = f(A iint_raw), d model / d iint_raw = f' A (see above), so
+            # dder = d(A iint_raw)/dp / A
+            if name in dder_transmission:
+                der_a, der_a_half = dder_transmission[name]
+                dlna = der_a / transmission[:, na]
+                term_half = 0.
+                if flag_half:
+                    dlna_half = der_a_half / transmission_half[:, na]
+                    term_half = iint_half[:, na] * (dlna_half - dlna)
+                dder_plus_diffrn[name] = iint_plus_raw[:, na] * dlna + term_half
+                dder_minus_diffrn[name] = iint_minus_raw[:, na] * dlna + term_half
+            else:
+                zeros = numpy.zeros((transmission.size, numpy.atleast_1d(flags).size), dtype=float)
+                dder_plus_diffrn[name] = zeros
+                dder_minus_diffrn[name] = zeros
 
     dder_plus_diffrn_keys = dder_plus_diffrn.keys()
     dder_minus_diffrn_keys = dder_minus_diffrn.keys()
@@ -472,9 +667,12 @@ def calc_chi_sq_for_diffrn_by_dictionary(
             elif name == "phase_scale":#FIXME
                 dder_plus_p = numpy.zeros(shape=(index_true.size, 1), dtype=float)
                 dder_minus_p = numpy.zeros(shape=(index_true.size, 1), dtype=float)
-            elif name == "twin_fraction":
-                dder_plus_p = (iint_plus_twin[:,1:] - iint_plus_twin[:,0:1])[:, flags]
-                dder_minus_p = (iint_minus_twin[:,1:] - iint_minus_twin[:,0:1])[:, flags]
+            elif name in ("twin_fraction", "magnetic_domain_fraction"):
+                i_set = 0 if name == "twin_fraction" else 1
+                dder_plus_p = calc_dder_domain_fractions(
+                    iint_plus_twin, d_domain["fraction_twin"], d_domain["fraction_magnetic"])[i_set][:, flags]
+                dder_minus_p = calc_dder_domain_fractions(
+                    iint_minus_twin, d_domain["fraction_twin"], d_domain["fraction_magnetic"])[i_set][:, flags]
             else:
                 raise AttributeError("It should not be like this.")
             parameter_name = [(diffrn_type_name, ) + way + (tuple(ind_1d[ind,:]), ) for ind in range(ind_1d.shape[0])]

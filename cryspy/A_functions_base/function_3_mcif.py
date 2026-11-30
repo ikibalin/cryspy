@@ -145,7 +145,7 @@ D_CENTRING_TYPE_SHIFT = {
                      dtype=int).transpose(),    
         }
 
-def read_magnetic_data():
+def read_magnetic_data():  # noqa: C901, PLR0912, PLR0915
     """Read magnetic data."""
     with open(F_MAG_DATA, "r") as fid:
         l_cont = fid.readlines()
@@ -334,8 +334,10 @@ def calc_moment_by_sym_elem(sym_elems, moment):
     theta = sym_elems[13]
 
     n_a = numpy.newaxis
-    # FIXME: multiplication on det(R) is probably incorrect for hexagonal
-    # structures
+    # A moment is an axial vector: m' = det(R) theta R m. R is written in the
+    # crystal axes and moments are given along the same axes (in muB per unit
+    # vector); for hexagonal cells R only mixes a and b, whose lengths are
+    # equal, so the same R holds and det(R) = +-1 in any basis.
     det_r = calc_determinant_matrix_ij((r_11, r_12, r_13, r_21, r_22, r_23,
                                         r_31, r_32, r_33))
 
@@ -404,7 +406,7 @@ def get_sym_elems_magn_centering_for_bns(part_1: int, part_2: int):
     return sym_elems, magn_centering
 
 
-def get_str_for_sym_elem(sym_elem, labels=("x", "y", "z", "mx", "my", "mz")):
+def get_str_for_sym_elem(sym_elem, labels=("x", "y", "z", "mx", "my", "mz")):  # noqa: PLR0915
     """Get str for sym element."""
     flag_moment = sym_elem.shape[0] > 12
     sym_elem_zero = 0*sym_elem

@@ -5,6 +5,7 @@ import scipy
 import scipy.optimize
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
+from cryspy.exceptions import CrysPyWarning
 from cryspy.A_functions_base.symmetry_elements import (
     calc_asymmetric_unit_cell_indexes,
 )
@@ -24,15 +25,21 @@ from cryspy.A_functions_base.mempy import (
     renormailize_density_ani_2,
     calc_model_value_by_precalculated_data,
     calc_chi_atoms,
+    calc_full_grid_auc_index,
+    calc_point_amplitude_k,
+    calc_mem_m_k,
 )
 
 from cryspy.A_functions_base.unit_cell import (
     calc_volume_uc_by_unit_cell_parameters,
     calc_sthovl_by_unit_cell_parameters,
     calc_eq_ccs_by_unit_cell_parameters,
+    calc_axial_vector_by_twin_domains,
 )
+from cryspy.A_functions_base.twin_domains import form_domains_by_dictionary
 
 from cryspy.A_functions_base.structure_factor import calc_f_nucl_by_dictionary
+from cryspy.A_functions_base.absorption import calc_transmission_by_dictionary
 from cryspy.A_functions_base.flip_ratio import (
     calc_iint,
     calc_flip_ratio_by_iint,
@@ -44,7 +51,7 @@ from cryspy.A_functions_base.extinction import (
 )
 from cryspy.A_functions_base.orbital_functions import calc_density_spherical
 
-from cryspy.A_functions_base.matrix_operations import calc_vv_as_v1_v2_v1
+from cryspy.A_functions_base.matrix_operations import calc_m_v, calc_vv_as_v1_v2_v1
 
 from cryspy.A_functions_base.function_1_error_simplex import (
     error_estimation_simplex,
@@ -55,11 +62,129 @@ from cryspy.A_functions_base.multipoles import calc_multipole_density
 from cryspy.A_functions_base.progress import PROGRESS
 
 from cryspy.procedure_mempy.mempy_den_file import save_density_to_den_file
+from cryspy.A_functions_base.structure_factor_magnetic_k import (
+    calc_magnetic_space_group_of_k0_by_dictionary,
+    calc_moment_modulation_by_dictionary)
 
 logger = logging.getLogger(__name__)
 
 
-def calc_preliminary_information_by_dictionary(
+def form_mem_crystal_dictionary(dict_crystal: dict) -> dict:
+    """Crystal dictionary in the form used by MEM.
+
+    MEM of ordered moments works with the magnetic space group of the cell
+    (``full_mcif_elems`` with the time reversal, ``atom_ordered_*``). A
+    crystal given by a magnetic superspace group with k = 0 (as after
+    ``Crystal.convert_to_superspace``) is the same structure: its
+    magnetic space group and moments are taken from the superspace
+    operations and the cos components of atom_site_moment_Fourier. With
+    k ≠ 0 (commensurate or not) the dictionary is kept: the density of
+    every magnetic atom is reconstructed in the cell and its moments are
+    modulated by the Fourier amplitudes (``calc_mem_m_k``). Other
+    dictionaries are returned unchanged.
+
+    Parameters
+    ----------
+    dict_crystal : dict
+        Crystal dictionary (``Crystal.get_dictionary()``).
+
+    Returns
+    -------
+    dict
+        The dictionary itself or a copy without the superspace keys.
+    """
+    if "magnetic_k_vector" not in dict_crystal.keys():
+        return dict_crystal
+    if not numpy.allclose(dict_crystal["magnetic_k_vector"], 0., atol=1e-5):
+        return dict_crystal  # MEM with the modulated moments (calc_mem_m_k)
+    dict_mem = {key: value for key, value in dict_crystal.items()
+                if not (key.startswith("magnetic_k_") or "atom_fourier" in key)}
+    dict_mem.update(calc_magnetic_space_group_of_k0_by_dictionary(dict_crystal))
+    if "atom_ordered_label" in dict_mem.keys() and "mag_atom_label" in dict_mem.keys():
+        flag_2d = numpy.expand_dims(dict_mem["atom_ordered_label"], axis=0) == \
+            numpy.expand_dims(dict_mem["mag_atom_label"], axis=1)
+        args = numpy.argwhere(flag_2d)
+        dict_mem["mag_atom_ordered_index"] = args[args[:, 1].argsort()][:, 0]
+    return dict_mem
+
+
+def form_grid_amplitudes_k(dict_crystal: dict, mag_atom_label, n_abc) -> list:
+    """Amplitudes of the modulated moments of every magnetic atom on the grid.
+
+    For every atom of ``mag_atom_label`` and every propagation vector of
+    its Fourier components: ``(k_vector, amplitude (3, n_grid))``, see
+    ``calc_point_amplitude_k`` (grid order of ``calc_mem_m_k``).
+    """
+    modulation = calc_moment_modulation_by_dictionary(dict_crystal)
+    n_abc = numpy.asarray(n_abc, dtype=int)
+    index_grid = numpy.stack(numpy.meshgrid(
+        *[numpy.arange(n) for n in n_abc], indexing="ij"), axis=0).reshape(3, -1)
+    fract_grid = index_grid / n_abc[:, numpy.newaxis]
+    labels = numpy.array(modulation["label"], dtype=str)
+    l_atom_amplitude = []
+    for label in mag_atom_label:
+        l_k_amplitude = []
+        for i_k in numpy.unique(modulation["k_index"][labels == label]):
+            flag = (labels == label) & (modulation["k_index"] == i_k)
+            k_vector = modulation["k_vectors"][:, i_k]
+            amplitude = calc_point_amplitude_k(
+                fract_grid, dict_crystal["unit_cell_parameters"],
+                modulation["fract_xyz"][:, flag], modulation["amplitude"][:, flag],
+                k_vector)
+            l_k_amplitude.append((k_vector, amplitude))
+        l_atom_amplitude.append(l_k_amplitude)
+    return l_atom_amplitude
+
+
+
+
+def take_twin_domains(dict_diffrn):
+    """Fractions of the twin domains (the first one = 1 - sum of the others)
+    and the indices of every domain, as in RhoChi (rhochi_diffrn.py): the
+    structural twins (jana_twin) times the magnetic domains
+    (magnetic_domain); each domain maps the measured hkl to its hkl.
+
+    Returns
+    -------
+    twin_fraction : numpy.ndarray, shape (n_domain,)
+    index_hkl_domains : numpy.ndarray, shape (3, n_domain * n_hkl)
+        Blocks of n_hkl indices, the measured ones first.
+    """
+    index_hkl = dict_diffrn["index_hkl"]
+    d_domain = form_domains_by_dictionary(dict_diffrn)
+    if d_domain is None:
+        return numpy.ones((1,), dtype=float), index_hkl
+    l_index_hkl = [index_hkl] + [
+        calc_m_v(twin_m, index_hkl)[0] for twin_m in d_domain["matrices"][:, 1:].transpose()]
+    return d_domain["fraction"], numpy.concatenate(l_index_hkl, axis=1)
+
+
+def sum_twin_domains(value_domains: numpy.ndarray, twin_fraction: numpy.ndarray) -> numpy.ndarray:
+    """Sum over the domains of a value of shape (n_domain * n_hkl, ...) with
+    the domain blocks along axis 0, weighted by the fractions."""
+    n_domain = twin_fraction.size
+    value = value_domains.reshape((n_domain, -1) + value_domains.shape[1:])
+    return numpy.tensordot(twin_fraction, value, axes=(0, 0))
+
+def take_included_reflections(dict_diffrn) -> numpy.ndarray:
+    """Reflections of the experiment that enter chi_sq: not excluded by the
+    user and with a positive sigma (see DiffrnReflnL.get_dictionary)."""
+    n_hkl = dict_diffrn["index_hkl"].shape[1]
+    return numpy.logical_not(dict_diffrn.get("flip_ratio_excluded", numpy.zeros(n_hkl, dtype=bool)))
+
+
+def form_exp_value_sigma(l_exp_value_sigma: list, l_included: list):
+    """Joined values and sigmas of all experiments with the mask of the
+    included reflections. Excluded reflections get value 0 and sigma 1, so
+    that they give finite zero terms (sigma 0 gave chi_sq inf, then nan)."""
+    exp_value_sigma = numpy.concatenate(l_exp_value_sigma, axis=1)
+    flag_included = numpy.concatenate(l_included, axis=0)
+    flag_bad = numpy.logical_not(flag_included)
+    exp_value_sigma[0, flag_bad] = 0.
+    exp_value_sigma[1, flag_bad] = 1.
+    return exp_value_sigma, flag_included
+
+def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     dict_crystal, dict_mem_parameters, l_dict_diffrn, dict_in_out
 ):
     dict_in_out_keys = dict_in_out.keys()
@@ -96,6 +221,7 @@ def calc_preliminary_information_by_dictionary(
     atom_fract_xyz = dict_crystal["atom_fract_xyz"]
     atom_multiplicity = dict_crystal["atom_multiplicity"]
     flag_moment_ordered = False
+    flag_moment_k = False
     if channel_ani:
 
         if "atom_para_label" in dict_crystal.keys():
@@ -103,6 +229,11 @@ def calc_preliminary_information_by_dictionary(
             atom_para_susceptibility = dict_crystal["atom_para_susceptibility"]
             atom_para_sc_chi = dict_crystal["atom_para_sc_chi"]
             mag_atom_label = atom_para_label
+        elif "atom_fourier_index" in dict_crystal.keys():
+            # moments modulated by the propagation vectors (k != 0)
+            flag_moment_k = True
+            mag_atom_label = numpy.array(
+                list(dict.fromkeys(dict_crystal["atom_fourier_label"])), dtype=str)
         else:
             atom_ordered_label = dict_crystal["atom_ordered_label"]
             atom_ordered_m = dict_crystal["atom_ordered_moment_crystalaxis_dn"]
@@ -186,7 +317,13 @@ def calc_preliminary_information_by_dictionary(
     # **Susceptibility tensor $(3\times 3)$ for each point in magnetic basin**
     if channel_ani:
         # does not depend from magnetic atom. Thus, common for all magnetic atoms
-        if flag_moment_ordered:
+        if flag_moment_k:
+            logger.info("Amplitudes of the modulated moments on the grid...")
+            dict_in_out["grid_auc_index"] = calc_full_grid_auc_index(
+                index_auc, n_abc, full_symm_elems)
+            dict_in_out["amplitude_channel_ani_k"] = form_grid_amplitudes_k(
+                dict_crystal, mag_atom_label, n_abc)
+        elif flag_moment_ordered:
             logger.info("Calculation of restriction on moments...")
             # atom_symm_elems_auc_m is given for all magnetic atoms [14, Npoint, Nmag_atom]
             # atom_label_auc_ani is not needed
@@ -305,7 +442,14 @@ def calc_preliminary_information_by_dictionary(
                     density_ani_prior[:, ind_ordered] = den_atom
                     logger.info(f"Prior density of {label} in channel ani is spherical.")
                 else:
-                    logger.info(f"BUT! Prior density of {label} in channel ani is uniform (no information about electron density configuration).")
+                    # a density spread over the whole cell has almost no Fourier
+                    # components: the MEM starts from nearly zero magnetic intensity
+                    warnings.warn(
+                        f"Prior density of {label} in channel ani is uniform: its electron "
+                        "configuration is not given. Give it in the loop atom_electron_configuration "
+                        f"(_atom_electron_configuration_label {label}, _atom_electron_configuration_core, "
+                        "e.g. 4f8 for Tb3+) to start from the core density.",
+                        CrysPyWarning, stacklevel=2)
                     density_ani_prior[:, ind_ordered] = (
                         density_ani_prior_uniform[:, ind_ordered]
                     )
@@ -352,7 +496,7 @@ def calc_preliminary_information_by_dictionary(
 
     # **Input information about experiments**
     flag_use_precalculated_data = False
-    l_exp_value_sigma = []
+    l_exp_value_sigma, l_included = [], []
     l_mem_col, l_mem_ani, l_mem_nucl = [], [], []
     logger.info(f"Number of experiments is {len(l_dict_diffrn):}.")
     for dict_diffrn in l_dict_diffrn:
@@ -366,7 +510,12 @@ def calc_preliminary_information_by_dictionary(
                 diffrn_dict_in_out
             )
 
-        index_hkl = dict_diffrn["index_hkl"]
+        index_hkl_measured = dict_diffrn["index_hkl"]
+        twin_fraction, index_hkl = take_twin_domains(dict_diffrn)
+        diffrn_dict_in_out["twin_fraction"] = twin_fraction
+        if twin_fraction.size > 1:
+            logger.info(f"Twin (or magnetic) domains: {twin_fraction.size:}, fractions "
+                        f"{', '.join(f'{value:.3f}' for value in twin_fraction):}.")
 
         # flag_twin = "twin_fraction" in dict_diffrn.keys()
         # flag_twin_fraction = False
@@ -382,9 +531,33 @@ def calc_preliminary_information_by_dictionary(
 
         h_ccs = dict_diffrn["magnetic_field"]
         eh_ccs = dict_diffrn["matrix_u"][6:]
+        # A twin domain is the crystal transformed by the magnetic twin
+        # operation (T, theta), as in RhoChi (rhochi_diffrn.py): the field and
+        # the polarization axis are taken in the Cartesian system of every
+        # domain, ordered moments of a domain are theta m.
+        n_domain = twin_fraction.size
+        flag_field_domains = n_domain > 1
+        n_hkl_measured = index_hkl_measured.shape[1]
+        if flag_field_domains:
+            d_domain = form_domains_by_dictionary(dict_diffrn)
+            h_ccs = calc_axial_vector_by_twin_domains(
+                h_ccs, d_domain["matrices"][:, 1:], unit_cell_parameters, n_hkl_measured)
+            eh_ccs = calc_axial_vector_by_twin_domains(
+                eh_ccs, d_domain["matrices"][:, 1:], unit_cell_parameters, n_hkl_measured)
+        diffrn_dict_in_out["axis_z"] = eh_ccs
         logger.info(f"Preliminary calculation for experiment {dict_diffrn['name']:}...")
 
         diffrn_dict_in_out["index_hkl"] = index_hkl
+        # absorption: the transmission factors of the reflections multiply
+        # both intensities; they cancel in the flip ratios
+        res_transmission = calc_transmission_by_dictionary(
+            dict_diffrn, index_hkl_measured, unit_cell_parameters,
+            dict_diffrn.get("wavelength_hkl", dict_diffrn["wavelength"]), dict_crystal=dict_crystal)
+        if res_transmission is not None:
+            diffrn_dict_in_out["transmission"] = res_transmission[0]
+            logger.info(
+                "Absorption correction: transmission from "
+                f"{res_transmission[0].min():.4f} to {res_transmission[0].max():.4f}.")
         diffrn_dict_in_out_keys = diffrn_dict_in_out.keys()
         if channel_col:
             if "dict_in_out_col" in diffrn_dict_in_out_keys:
@@ -416,7 +589,13 @@ def calc_preliminary_information_by_dictionary(
             else:
                 dict_in_out_chi = {}
                 diffrn_dict_in_out["dict_in_out_chi"] = dict_in_out_chi
-            if flag_moment_ordered:
+            if flag_moment_k:
+                mem_ani = calc_mem_m_k(
+                    index_hkl, unit_cell_parameters, n_abc,
+                    dict_in_out["grid_auc_index"],
+                    dict_in_out["amplitude_channel_ani_k"],
+                    volume_unit_cell, index_auc.shape[1])
+            elif flag_moment_ordered:
                 point_ordered = dict_in_out["moment_channel_ani"]
                 mem_ani = calc_mem_m(
                     index_hkl,
@@ -434,19 +613,43 @@ def calc_preliminary_information_by_dictionary(
                 point_susceptibility = dict_in_out[
                     "susceptibility_channel_ani"
                 ]
-                mem_ani = calc_mem_chi(
-                    index_hkl,
-                    unit_cell_parameters,
-                    h_ccs,
-                    full_symm_elems,
-                    symm_elem_auc,
-                    point_susceptibility,
-                    volume_unit_cell,
-                    number_unit_cell,
-                    point_multiplicity=point_multiplicity,
-                    dict_in_out=dict_in_out_chi,
-                    flag_use_precalculated_data=flag_use_precalculated_data,
-                )
+                if flag_field_domains:
+                    # the induced moments depend on the field of the domain
+                    l_mem_ani_domain = []
+                    for i_domain in range(n_domain):
+                        slice_hkl = slice(i_domain * n_hkl_measured, (i_domain + 1) * n_hkl_measured)
+                        l_mem_ani_domain.append(calc_mem_chi(
+                            index_hkl[:, slice_hkl],
+                            unit_cell_parameters,
+                            h_ccs[:, slice_hkl.start],
+                            full_symm_elems,
+                            symm_elem_auc,
+                            point_susceptibility,
+                            volume_unit_cell,
+                            number_unit_cell,
+                            point_multiplicity=point_multiplicity,
+                            dict_in_out=dict_in_out_chi.setdefault(f"domain_{i_domain:}", {}),
+                            flag_use_precalculated_data=flag_use_precalculated_data,
+                        ))
+                    mem_ani = numpy.concatenate(l_mem_ani_domain, axis=1)
+                else:
+                    mem_ani = calc_mem_chi(
+                        index_hkl,
+                        unit_cell_parameters,
+                        h_ccs,
+                        full_symm_elems,
+                        symm_elem_auc,
+                        point_susceptibility,
+                        volume_unit_cell,
+                        number_unit_cell,
+                        point_multiplicity=point_multiplicity,
+                        dict_in_out=dict_in_out_chi,
+                        flag_use_precalculated_data=flag_use_precalculated_data,
+                    )
+            if flag_field_domains and (flag_moment_k or flag_moment_ordered):
+                twin_time_reversal = d_domain["time_reversal"]
+                mem_ani = mem_ani * numpy.repeat(twin_time_reversal, n_hkl_measured)[
+                    numpy.newaxis, :, numpy.newaxis, numpy.newaxis]
             # mem_ani is [3, Nhkl, Npoint, Natom]
             diffrn_dict_in_out["mem_ani"] = mem_ani
             l_mem_ani.append(mem_ani)
@@ -479,6 +682,10 @@ def calc_preliminary_information_by_dictionary(
             diffrn_dict_in_out,
             flag_use_precalculated_data=flag_use_precalculated_data,
         )
+        # satellites (fractional H) have no nuclear part
+        flag_integer_hkl = numpy.all(
+            numpy.abs(index_hkl - numpy.round(index_hkl)) < 1e-4, axis=0)
+        f_nucl = f_nucl * flag_integer_hkl
         diffrn_dict_in_out["f_nucl"] = f_nucl
 
         flag_pol = "flip_ratio_es" in dict_diffrn.keys()
@@ -486,6 +693,7 @@ def calc_preliminary_information_by_dictionary(
             flip_ratio_es = dict_diffrn["flip_ratio_es"]
         else:
             intensity_es = dict_diffrn["intensity_es"]
+        l_included.append(take_included_reflections(dict_diffrn))
 
         if flag_asymmetry:
             if flag_pol:
@@ -510,8 +718,9 @@ def calc_preliminary_information_by_dictionary(
                 l_exp_value_sigma.append(flip_ratio_es)
             else:
                 l_exp_value_sigma.append(intensity_es)
-    exp_value_sigma = numpy.concatenate(l_exp_value_sigma, axis=1)
+    exp_value_sigma, flag_included = form_exp_value_sigma(l_exp_value_sigma, l_included)
     dict_in_out["exp_value_sigma"] = exp_value_sigma
+    dict_in_out["flag_included"] = flag_included
     if channel_col:
         mem_col = numpy.concatenate(l_mem_col, axis=1)
     if channel_ani:
@@ -519,7 +728,8 @@ def calc_preliminary_information_by_dictionary(
     if channel_nucl:
         mem_nucl = numpy.concatenate(l_mem_nucl, axis=1)
 
-    logger.info(f"Total number of reflections is {exp_value_sigma.shape[1]: }.")
+    logger.info(f"Total number of reflections is {int(flag_included.sum()): }"
+                f" ({int(flag_included.size - flag_included.sum()):} excluded).")
     if flag_asymmetry:
         logger.info("Density reconstruction is based on asymmetry parameters.")
     else:
@@ -528,7 +738,7 @@ def calc_preliminary_information_by_dictionary(
     return
 
 
-def mempy_reconstruction_by_dictionary(
+def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     dict_crystal,
     dict_mem_parameters,
     l_dict_diffrn,
@@ -614,6 +824,8 @@ def mempy_reconstruction_by_dictionary(
     logger.info(f"Desired GoF is {gof_desired:.2f}.")
     c_desired = gof_desired
     exp_value_sigma = dict_in_out["exp_value_sigma"]
+    flag_included = dict_in_out["flag_included"]
+    n_included = max(int(flag_included.sum()), 1)
 
     c_previous = numpy.inf
     if channel_col:
@@ -644,6 +856,8 @@ def mempy_reconstruction_by_dictionary(
                 "dict_in_out_" + dict_diffrn["type_name"]
             ]
             index_hkl = diffrn_dict_in_out["index_hkl"]
+            twin_fraction = diffrn_dict_in_out["twin_fraction"]
+            flag_twin = twin_fraction.size > 1
 
             f_m_perp = numpy.zeros(index_hkl.shape, dtype=complex)
             if channel_col:
@@ -745,7 +959,8 @@ def mempy_reconstruction_by_dictionary(
             else:
                 func_extinction = None
 
-            axis_z = matrix_u[6:9]
+            # per reflection for twin domains (calc_preliminary_information_by_dictionary)
+            axis_z = diffrn_dict_in_out.get("axis_z", matrix_u[6:9])
             iint_plus, iint_minus, dder_plus, dder_minus = calc_iint(
                 beam_polarization,
                 flipper_efficiency,
@@ -759,6 +974,14 @@ def mempy_reconstruction_by_dictionary(
                 flag_f_m_perp=channel_col or channel_ani,
                 dict_in_out=dict_in_out,
             )
+            if flag_twin:
+                # the measured intensity is the sum over the domains
+                iint_plus = sum_twin_domains(iint_plus, twin_fraction)
+                iint_minus = sum_twin_domains(iint_minus, twin_fraction)
+            transmission = diffrn_dict_in_out.get("transmission")
+            if transmission is not None:
+                iint_plus = iint_plus * transmission
+                iint_minus = iint_minus * transmission
             if flag_pol:
                 diffrn_dict_in_out["flip_ratio"] = iint_plus / iint_minus
             else:
@@ -826,6 +1049,15 @@ def mempy_reconstruction_by_dictionary(
             der_model_int_minus = numpy.expand_dims(
                 dder_model_exp["iint_minus"], axis=0
             )
+            if transmission is not None:
+                # derivatives over the intensities without absorption
+                der_model_int_plus = der_model_int_plus * transmission
+                der_model_int_minus = der_model_int_minus * transmission
+            if flag_twin:
+                # d model / d iint of a domain = fraction * d model / d iint
+                weight_domains = numpy.repeat(twin_fraction, der_model_int_plus.shape[1])
+                der_model_int_plus = numpy.tile(der_model_int_plus, twin_fraction.size) * weight_domains
+                der_model_int_minus = numpy.tile(der_model_int_minus, twin_fraction.size) * weight_domains
 
             if channel_col or channel_ani:
                 # d model/d f_m_perp as one complex number per component:
@@ -840,12 +1072,16 @@ def mempy_reconstruction_by_dictionary(
                 # der_model_den_pm_exp is [Nhkl, Npoints]
                 der_model_den_pm_exp = numpy.einsum(
                     "ihp,ih->hp", mem_col_exp, conj_der_model_fm_perp).real
+                if flag_twin:
+                    der_model_den_pm_exp = sum_twin_domains(der_model_den_pm_exp, numpy.ones_like(twin_fraction))
                 l_der_model_den_pm.append(der_model_den_pm_exp)
 
             if channel_ani:
                 # der_model_den_ani_exp is [Nhkl, Npoints, Natom]
                 der_model_den_ani_exp = numpy.einsum(
                     "ihpa,ih->hpa", mem_ani_exp, conj_der_model_fm_perp).real
+                if flag_twin:
+                    der_model_den_ani_exp = sum_twin_domains(der_model_den_ani_exp, numpy.ones_like(twin_fraction))
                 l_der_model_den_ani.append(der_model_den_ani_exp)
 
             if channel_nucl:
@@ -872,17 +1108,19 @@ def mempy_reconstruction_by_dictionary(
                         axis=(1, 2),
                     )
                 )  # .sum(axis=0)
+                if flag_twin:
+                    der_model_den_nucl = sum_twin_domains(der_model_den_nucl, numpy.ones_like(twin_fraction))
                 l_der_model_den_nucl.append(der_model_den_nucl)
 
         model_value = numpy.concatenate(l_model_value, axis=0)
 
-        diff_value = (exp_value_sigma[0] - model_value) / exp_value_sigma[1]
-        c = numpy.square(diff_value).sum(axis=0) / diff_value.shape[0]
+        diff_value = (exp_value_sigma[0] - model_value) / exp_value_sigma[1] * flag_included
+        c = numpy.square(diff_value).sum(axis=0) / n_included
 
         if channel_col:
             der_model_den_pm = numpy.concatenate(l_der_model_den_pm, axis=0)
             der_c_den_pm = (
-                (-2.0) / diff_value.shape[0]
+                (-2.0) / n_included
                 * ((diff_value / exp_value_sigma[1]) @ der_model_den_pm)
             )
 
@@ -899,7 +1137,7 @@ def mempy_reconstruction_by_dictionary(
             der_model_den_ani = numpy.concatenate(l_der_model_den_ani, axis=0)
             # der_c_den_ani is [Npoint, Natom]
             der_c_den_ani = (
-                (-2.0) / diff_value.shape[0]
+                (-2.0) / n_included
                 * numpy.tensordot(diff_value / exp_value_sigma[1], der_model_den_ani, axes=(0, 0))
             )
 
@@ -909,7 +1147,7 @@ def mempy_reconstruction_by_dictionary(
             )
             der_c_den_nucl = (
                 (-2.0)
-                / diff_value.shape[0]
+                / n_included
                 * (
                     numpy.expand_dims(
                         (diff_value / exp_value_sigma[1]), axis=(1, 2)
@@ -1040,7 +1278,7 @@ def mempy_reconstruction_by_dictionary(
     return res
 
 
-def mempy_parameters_refinement(
+def mempy_parameters_refinement(  # noqa: PLR0915
     dict_channel_ani,
     dict_crystal,
     dict_mem_parameters,
@@ -1088,9 +1326,10 @@ def mempy_parameters_refinement(
 
     logger.info("Preliminary calculations of chi atoms ...")
 
-    l_exp_value_sigma = []
+    l_exp_value_sigma, l_included = [], []
     for dict_diffrn in l_dict_diffrn:
         flag_use_precalculated_data = False
+        l_included.append(take_included_reflections(dict_diffrn))
         index_hkl = dict_diffrn["index_hkl"]
         diffrn_dict_in_out = {"index_hkl": index_hkl}
 
@@ -1119,6 +1358,10 @@ def mempy_parameters_refinement(
             diffrn_dict_in_out,
             flag_use_precalculated_data=flag_use_precalculated_data,
         )
+        # satellites (fractional H) have no nuclear part
+        flag_integer_hkl = numpy.all(
+            numpy.abs(index_hkl - numpy.round(index_hkl)) < 1e-4, axis=0)
+        f_nucl = f_nucl * flag_integer_hkl
         diffrn_dict_in_out["f_nucl"] = f_nucl
 
         dict_in_out["dict_in_out_" + dict_diffrn["type_name"]] = (
@@ -1139,7 +1382,7 @@ def mempy_parameters_refinement(
             l_exp_value_sigma.append(asymmetry_es)
         else:
             l_exp_value_sigma.append(flip_ratio_es)
-    exp_value_sigma = numpy.concatenate(l_exp_value_sigma, axis=1)
+    exp_value_sigma, flag_included = form_exp_value_sigma(l_exp_value_sigma, l_included)
 
     def calc_chi_sq(param):
         atom_para_susceptibility[flags_atom_para_susceptibility] = param
@@ -1151,10 +1394,11 @@ def mempy_parameters_refinement(
             l_dict_diffrn,
         )
 
-        return calc_chi_sq_by_signal(exp_value_sigma[0], exp_value_sigma[1], model_value)[0]
+        return calc_chi_sq_by_signal(exp_value_sigma[0], exp_value_sigma[1], model_value,
+                                     included_points=flag_included)[0]
 
     param_0 = atom_para_susceptibility[flags_atom_para_susceptibility]
-    chi_sq_per_n = calc_chi_sq(param_0) / exp_value_sigma.shape[1]
+    chi_sq_per_n = calc_chi_sq(param_0) / max(int(flag_included.sum()), 1)
     logger.info("Before susceptibility refinement")
     logger.info("Susceptibility tensor:")
     for ind_at, label in enumerate(atom_para_label):
@@ -1180,7 +1424,7 @@ def mempy_parameters_refinement(
         ).sum(axis=1)
         dict_in_out["atom_para_susceptibility_sigma"] = apss
     elif "final_simplex" in res.keys():
-        n = exp_value_sigma.shape[1]
+        n = max(int(flag_included.sum()), 1)
         m_error, dist_hh = error_estimation_simplex(
             res["final_simplex"][0], res["final_simplex"][1], calc_chi_sq
         )
@@ -1208,7 +1452,7 @@ def mempy_parameters_refinement(
         ).sum(axis=1)
         dict_in_out["atom_para_susceptibility_sigma"] = apss
         logger.debug(sigma_p)
-    chi_sq_per_n = calc_chi_sq(res.x) / exp_value_sigma.shape[1]
+    chi_sq_per_n = calc_chi_sq(res.x) / max(int(flag_included.sum()), 1)
 
     atom_para_susceptibility[flags_atom_para_susceptibility] = res.x
     atom_para_susceptibility = (

@@ -6,9 +6,15 @@ the recipes for the experiments of an object are found by code:
     single_crystal, powder, powder_1d, powder_2d, tof  - the experiment
     polarized, unpolarized, flip_ratio                  - the measured data
     nuclear, magnetic                                   - the crystals of it
+    satellites                                          - single-crystal reflections
+                                                          with fractional indices
 
 A crystal is 'magnetic' when it is described by a magnetic space group
-(space_group_symop_magn_operation, MCIF), otherwise 'nuclear'.
+(space_group_symop_magn_operation, MCIF) or a magnetic superspace group
+with a propagation vector (space_group_symop_magn_ssg_operation or
+atom_site_moment_Fourier), otherwise 'nuclear'. A single-crystal experiment
+with 'satellites' measured magnetic satellites H = h ± k: the magnetic
+structure with k is still to be found when its crystal is 'nuclear'.
 """
 from typing import Dict, List, Optional
 
@@ -27,7 +33,7 @@ from cryspy.E_data_classes.cl_2_pd2d import Pd2d
 from cryspy.E_data_classes.cl_2_tof import TOF
 
 KINDS = ("single_crystal", "powder", "powder_1d", "powder_2d", "tof",
-         "polarized", "unpolarized", "flip_ratio", "nuclear", "magnetic")
+         "polarized", "unpolarized", "flip_ratio", "nuclear", "magnetic", "satellites")
 FLIP_RATIO_TOLERANCE = 1e-6  # |FR_calc - 1| below it: no magnetic scattering
 CHI_START = 0.1  # mu_B/T, a start value of a new susceptibility: zero gives no derivative step
 # start values of chi_11 (mu_B/T) tried for new magnetic atoms: the flip ratios
@@ -60,7 +66,18 @@ def take_experiment_crystals(cryspy_object, experiment: DataN) -> List[Crystal]:
 
 
 def flag_magnetic_crystal(crystal: Crystal) -> bool:
-    return crystal.is_attribute("space_group_symop_magn_operation")
+    return any(crystal.is_attribute(name) for name in (
+        "space_group_symop_magn_operation", "space_group_symop_magn_ssg_operation",
+        "atom_site_moment_fourier"))
+
+
+def flag_satellites(refln) -> bool:
+    """Reflections with fractional indices (satellites H = h ± k)."""
+    try:
+        index_hkl = numpy.array([refln.index_h, refln.index_k, refln.index_l], dtype=float)
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return bool(numpy.any(numpy.abs(index_hkl - numpy.round(index_hkl)) > 1e-4))
 
 
 def flag_polarized_data(block) -> bool:
@@ -82,6 +99,8 @@ def take_experiment_kinds(cryspy_object, experiment: DataN) -> List[str]:
             l_kind.extend(["polarized", "flip_ratio"])
         else:
             l_kind.append("unpolarized")
+        if len(refln.items) > 0 and flag_satellites(refln):
+            l_kind.append("satellites")
     else:
         if isinstance(experiment, Pd):
             l_kind.extend(["powder", "powder_1d"])
@@ -243,3 +262,46 @@ def scan_chi_start(cryspy_object, l_item: List[AtomSiteSusceptibility]) -> float
     for crystal in take_crystals(cryspy_object):
         crystal.apply_constraints()
     return chi_best
+
+
+def scan_twin_time_reversal(cryspy_object, name: str = "", flag_apply: bool = True) -> List[dict]:
+    """Choose the time reversal (+1 or -1) of every twin domain (jana_twin) of
+    the flip ratio experiments by chi_sq.
+
+    A twin law is a magnetic operation (T, theta): theta = -1 reverses the
+    ordered moments of the domain. In a field the ferromagnetic component
+    selects theta; for an antiferromagnet the net moment says nothing, so
+    the data decide. The domains are tried one after the other with the
+    choices made before them.
+
+    Returns one row per domain: experiment, twin id, previous theta,
+    chi_sq for +1 and -1, the chosen theta (the better one; the previous
+    one when both give the same chi_sq, flag_equal: the domain does not
+    depend on it).
+    """
+    import warnings
+    from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
+    l_row = []
+    for diffrn in take_flip_ratio_experiments(cryspy_object, name):
+        if not diffrn.is_attribute("jana_twin"):
+            continue
+        for item in diffrn.jana_twin.items:
+            previous = -1 if (item.is_attribute("time_reversal") and int(item.time_reversal) < 0) else 1
+            d_chi_sq = {}
+            for theta in (1, -1):
+                item.time_reversal = theta
+                with warnings.catch_warnings():
+                    # the warning about the net moment is the question checked here
+                    warnings.simplefilter("ignore")
+                    d_chi_sq[theta] = float(rhochi_no_refinement(cryspy_object)["chi_sq"])
+            # 1e-9 relative: equal up to rounding (zero fraction, symmetric domain)
+            flag_equal = abs(d_chi_sq[1] - d_chi_sq[-1]) <= 1e-9 * max(abs(d_chi_sq[1]), 1.)
+            if flag_equal:
+                chosen = previous
+            else:
+                chosen = 1 if d_chi_sq[1] < d_chi_sq[-1] else -1
+            item.time_reversal = chosen if flag_apply else previous
+            l_row.append({"experiment": str(diffrn.data_name), "id": item.id, "previous": previous,
+                          "chi_sq_plus": d_chi_sq[1], "chi_sq_minus": d_chi_sq[-1],
+                          "chosen": chosen, "flag_equal": flag_equal})
+    return l_row

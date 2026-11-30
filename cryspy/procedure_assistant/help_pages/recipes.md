@@ -1,6 +1,6 @@
 ---
 title: Recipes of the AI assistant (typical algorithms of analysis)
-keywords: recipe, recipes, cookbook, algorithm, step by step, write a recipe, new recipe, edit recipe, compose a recipe, рецепт, рецепты, алгоритм, по шагам, написать рецепт, составить рецепт
+keywords: recipe, recipes, cookbook, algorithm, step by step, write a recipe, new recipe, edit recipe, compose a recipe
 categories:
 ---
 A recipe is a text file with the steps of an analysis. The assistant reads
@@ -36,9 +36,42 @@ Final answer: chi_sq/n at the start and at the end.
   recipes for every experiment of the object (recipe `choose_recipes`).
 - `Actions:` tool calls separated by `;`: the name of the tool and its
   arguments in JSON.
+- `When:` the condition of a step. When it starts with kinds of
+  experiments (`powder_1d`, `single_crystal, unpolarized` = both,
+  `tof or powder_1d` = either; a remark may follow after `;`),
+  `run_recipe` skips the step when no experiment has these kinds; other
+  conditions are judged by the assistant.
 - `Success:` and `Otherwise:` are optional; by default a step is good when
   chi_sq/n (and R_F2 for single crystals) is better or unchanged without
   warnings, otherwise the refinement is undone (`undo_refinement`).
+
+The recipes of CrysPy for the request "fit my data": `refine_structure`
+chooses by the experiments `refine_powder` (background, scale, zero shift,
+unit cell, peak widths, atoms), `refine_tof` or `refine_single_crystal`
+(scale, extinction, λ/2, atoms); `refine_atoms` (positions, ADP,
+occupancies) and `check_result` are their bricks. `refine_flip_ratio_nuclear`,
+`refine_polarized_powder` and `refine_magnetic_structure` follow a good
+nuclear refinement. Two tools help a small model: `diagnose_fit` reads the
+residuals and names what is wrong (shifted or too narrow peaks, background,
+scale, a trend with sin θ/λ, extinction, unexplained peaks), and
+`scan_parameter` calculates chi_sq/n on a grid of one parameter and keeps
+the best value (a start value far from the minimum). `refine` names the
+parameters that stayed exactly zero (a zero extinction or moment has no
+gradient) and `set_parameter` with `if_zero` gives them start values.
+
+When the user asks to refine parameters one by one and to keep each one only
+if chi_sq gets better (and no high correlation appears), `refine_one_by_one`
+does the whole loop (forward selection): each candidate matching the pattern
+is refined together with the parameters kept before it; it stays refined when
+the decrease of chi_sq is significant by Hamilton's F-test (confidence level
+`significance`, 0.95 by default; with few points and many parameters a
+small decrease is noise) and no
+new pair of refined parameters reaches |r| >= `correlation_limit` (0.9),
+otherwise the values return and it is fixed. With `rejected_value` (0 for
+magnetic moments or their Fourier components) every candidate is compared
+with the model without it; `start_value` moves a zero candidate away from 0
+when its gradient vanishes there. The result gives the decision and the
+reason for every parameter; `undo_refinement` returns the whole selection.
 
 The assistant writes a recipe from an algorithm described in words: it
 reads the format (tool `get_recipe_guide`), asks the user what is not clear

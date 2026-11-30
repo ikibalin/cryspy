@@ -2,6 +2,7 @@
 Functions to work with strings.
 """
 
+import re
 from typing import Tuple, Union
 import numpy
 from fractions import Fraction
@@ -136,8 +137,13 @@ def value_error_mark_to_string(value: float, error: float, mark: str) -> str:
         DESCRIPTION.
 
     """
-    if ((value is None) | (value is numpy.nan)):
-        string = "."
+    if value is None:
+        return "."
+    if error is not None and not (numpy.isfinite(value) and
+                                  numpy.isfinite(error) and error >= 0.):
+        # failed refinement (singular matrix) gives nan or inf: the sigma is
+        # unknown, the parameter stays refined, the text stays readable
+        return "{:}(){:}".format(value, mark.strip())
     if not((error == 0.) | (error is None)):
         val_hh = numpy.log10(error)
         n_power = int(val_hh)
@@ -191,10 +197,10 @@ def transform_string_to_digits(name: str, labels: Tuple[str]):
     = (Fraction(-1,1),fraction(2,7),Fraction(-7,10)), Fraction(4,1)
     """
     coefficients = []
-    offset = Fraction(0, 1).limit_denominator(10)
+    offset = Fraction(0, 1).limit_denominator(24)
     l_name = name.strip().replace(" ", "").replace("+", " +").replace("-", " -").split()
     for _label in labels:
-        res = Fraction(0, 1).limit_denominator(10)
+        res = Fraction(0, 1).limit_denominator(24)
         for _name in l_name:
             if _label in _name:
                 s_1 = _name.replace(_label, "").replace("+/", "+1/").replace("-/", "-1/")
@@ -202,13 +208,13 @@ def transform_string_to_digits(name: str, labels: Tuple[str]):
                 if s_1.startswith("/"): s_1 = "1" + s_1
                 if s_1.endswith("+"): s_1 = s_1 + "1"
                 if s_1.endswith("-"): s_1 = s_1 + "1"
-                res += Fraction(s_1).limit_denominator(10)
+                res += Fraction(s_1).limit_denominator(24)
         coefficients.append(res)
-    res = Fraction(0, 1).limit_denominator(10)
+    res = Fraction(0, 1).limit_denominator(24)
     for _name in l_name:
         flag = all([not (_label in _name) for _label in labels])
         if flag:
-            res += Fraction(_name).limit_denominator(10)
+            res += Fraction(_name).limit_denominator(24)
     offset = res
     return coefficients, offset
 
@@ -217,7 +223,7 @@ def transform_fraction_with_label_to_string(number: Fraction, label: str) -> str
     if isinstance(number, Fraction):
         val = number
     else:
-        val = Fraction(number).limit_denominator(10)
+        val = Fraction(number).limit_denominator(24)
     if val == Fraction(0, 1):
         res = ""
     elif val == Fraction(1, 1):
@@ -260,7 +266,7 @@ x+1/2y+2/3
             l_res.append(_name)
         else:
             l_res.append(f"+{_name:}")
-    _name = str(Fraction(offset).limit_denominator(10))
+    _name = str(Fraction(offset).limit_denominator(24))
     if _name == "0":
         if l_res == []:
             l_res.append(_name)
@@ -274,3 +280,32 @@ x+1/2y+2/3
 def transform_r_b_to_string(r, b, labels=("x", "y", "z")) -> str:
     l_res = [transform_digits_to_string(labels, _ri, _bi) for _ri, _bi in zip(r, b)]
     return ",".join(l_res)
+
+
+def split_list_text(value) -> list:
+    """Values of a list typed by a user or a model: 'Mn, F', 'Mn and F',
+    'Mn F' or ['Mn', 'F'] -> ['Mn', 'F'] (labels have no spaces)."""
+    if isinstance(value, (list, tuple)):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return [item for item in re.split(r"(?:\s*[,;]\s*|\s+and\s+|\s+)", str(value).strip()) if item]
+
+
+def parse_values_by_label(text, l_label: list) -> dict:
+    """{label: value} of 'Mn: Mn3+, F: O2-' (the values of the atoms,
+    phases, ... given by their labels); a value without a label ('Mn3+')
+    is for every label without its own value. Labels and values have no
+    spaces."""
+    d_value = {}
+    for part in re.split(r"[,;]", str(text)):
+        part = part.strip()
+        if part == "":
+            continue
+        match = re.fullmatch(r"(\S+)\s*[:=]\s*(\S+)", part)
+        if match is None:
+            d_value.update({label: part for label in l_label if label not in d_value})
+            continue
+        label, value = match.groups()
+        if label not in l_label:
+            raise ValueError(f"'{part}': no {label} among {', '.join(l_label)}.")
+        d_value[label] = value
+    return d_value

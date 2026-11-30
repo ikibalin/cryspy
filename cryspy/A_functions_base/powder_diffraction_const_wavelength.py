@@ -1,5 +1,6 @@
 import numpy
 
+from .powder_diffraction_axial_divergence import calc_profile_with_axial_divergence
 from .powder_diffraction_cutoff import cutoff_place, cutoff_select
 
 na = numpy.newaxis
@@ -44,13 +45,24 @@ def func_asymmetry_f_b(z, flag_z: bool = False):
     return res, dder
 
 
-def calc_asymmetry_factor(z, ttheta, p_1, p_2, p_3, p_4, 
+def calc_asymmetry_factor(z, ttheta, p_1, p_2, p_3, p_4,  # noqa: PLR0913
         flag_z: bool = False, flag_p_1: bool = False, flag_p_2: bool = False,
         flag_p_3: bool = False, flag_p_4: bool = False):
     """Asymmetry factor for 1D powder diffraction profile.
     """
-    f_a , dder_f_a = func_asymmetry_f_a(z, flag_z=flag_z)
-    f_b , dder_f_b = func_asymmetry_f_b(z, flag_z=flag_z)
+    flag_any = flag_z or flag_p_1 or flag_p_2 or flag_p_3 or flag_p_4
+    if not flag_any and p_1 == 0. and p_2 == 0. and p_3 == 0. and p_4 == 0.:
+        # no asymmetry: skip the exponent over the whole profile matrix
+        return numpy.ones(numpy.shape(z), dtype=float), {}
+    # F_a and F_b share exp(-z^2): calculate it once
+    z_sq = numpy.square(z)
+    exp_z = numpy.exp(-z_sq)
+    f_a = 2. * z * exp_z
+    f_b = 2. * (2. * z_sq - 3.) * f_a
+    dder_f_a, dder_f_b = {}, {}
+    if flag_z:
+        dder_f_a["z"] = 2. * (1. - 2. * z_sq) * exp_z
+        dder_f_b["z"] = 8. * z * f_a + 2. * (2. * z_sq - 3.) * dder_f_a["z"]
     
     inv_tan_th = numpy.expand_dims(1./numpy.tan(0.5*ttheta), axis=-1)
     inv_tan_tth = numpy.expand_dims(1./numpy.tan(ttheta), axis=-1)
@@ -194,19 +206,32 @@ def calc_eta(h_l, h_pv, flag_h_l: bool = False, flag_h_pv: bool = False):
     return res, dder
 
 
-def calc_profile_pseudo_voight(ttheta, ttheta_hkl, u, v, w, i_g, x, y,
+def calc_profile_pseudo_voight(ttheta, ttheta_hkl, u, v, w, i_g, x, y,  # noqa: PLR0913
         p_1, p_2, p_3, p_4, 
         flag_ttheta: bool=False, 
         flag_ttheta_hkl: bool=False, flag_u: bool=False,
         flag_v: bool=False, flag_w: bool=False, flag_i_g: bool=False, flag_x: bool=False,
         flag_y: bool=False, flag_p_1: bool = False, flag_p_2: bool = False,
-        flag_p_3: bool = False, flag_p_4: bool = False, cutoff_fwhm: float = 0.):
+        flag_p_3: bool = False, flag_p_4: bool = False, cutoff_fwhm: float = 0.,
+        axial_divergence=None):
     """Calculate profile as psevdo-Voight function defined by parameters.
     For more documentation see documentation module "Powder diffraction at constant wavelenght".
+
+    axial_divergence: (S/L, H/L, 2theta_max in radians) of the
+    Finger-Cox-Jephcoat asymmetry (powder_diffraction_axial_divergence.py)
+    or None.
     """
+    if axial_divergence is not None:
+        s_l, d_l, ttheta_max = axial_divergence
+
+        def profile_function(ttheta_shifted, flags_hkl):
+            return calc_profile_pseudo_voight(
+                ttheta, ttheta_shifted, u, v, w, i_g, x, y, p_1, p_2, p_3, p_4,
+                cutoff_fwhm=cutoff_fwhm)[0]
+        return calc_profile_with_axial_divergence(
+            profile_function, ttheta_hkl, s_l, d_l, ttheta_max=ttheta_max), {}
     cutoff_fwhm = numpy.inf if cutoff_fwhm <= 0. else cutoff_fwhm
     delta_angle = (ttheta[:, na] - ttheta_hkl[na, :])
-    flag_delta_angle = flag_ttheta_hkl or flag_ttheta
 
     flag_h_g = flag_u or flag_v or flag_w or flag_i_g
     h_g, dder_h_g = calc_h_g(
@@ -227,20 +252,102 @@ def calc_profile_pseudo_voight(ttheta, ttheta_hkl, u, v, w, i_g, x, y,
         delta_angle, cutoff_fwhm, half_width, (h_pv, eta, ttheta))
 
     z = (delta_angle*180./numpy.pi)/numpy.expand_dims(h_pv, axis=1)
-    flag_z = flag_h_pv or flag_ttheta_hkl or flag_ttheta
-    af, dder_af  = calc_asymmetry_factor(z, ttheta, p_1, p_2, p_3, p_4, 
-        flag_z = flag_z, flag_p_1 =  flag_p_1, flag_p_2 =  flag_p_2,
-        flag_p_3 = flag_p_3, flag_p_4 = flag_p_4)
-    
-    profile_l, dder_profile_l = func_lorentz_by_h_pv(
-        delta_angle, h_pv, flag_z=flag_delta_angle, flag_h_pv=flag_h_pv)
-    profile_g, dder_profile_l = func_gauss_by_h_pv(
-        delta_angle, h_pv, flag_z=flag_delta_angle, flag_h_pv=flag_h_pv)
+    # The derivatives of the profile are not assembled (dder is empty), so
+    # the kernels are called without flags: their dder arrays have the size
+    # of the whole points x reflections matrix and were thrown away.
+    af = calc_asymmetry_factor(z, ttheta, p_1, p_2, p_3, p_4)[0]
+    profile_l = func_lorentz_by_h_pv(delta_angle, h_pv)[0]
+    profile_g = func_gauss_by_h_pv(delta_angle, h_pv)[0]
 
     res = (numpy.expand_dims(eta, axis=1) * profile_l + numpy.expand_dims((1.-eta), axis=1)*profile_g)*af
     res = cutoff_place(keep, res)
     dder = {}
     return res, dder
+
+
+def calc_profile_pseudo_voight_extra_lorentz(  # noqa: PLR0913
+        ttheta, ttheta_hkl, u, v, w, i_g, x, y, y_hkl, p_1, p_2, p_3, p_4,
+        cutoff_fwhm: float = 0., axial_divergence=None):
+    """Pseudo-Voigt profile with an extra Lorentzian width for every reflection.
+
+    The profile is the one of :func:`calc_profile_pseudo_voight` convolved
+    with a Lorentzian of the full width y_hkl / cos(theta) (degrees). The
+    convolution of a Voigt function with a Lorentzian is a Voigt function
+    whose Lorentzian width is the sum of the two, so the extra width is
+    added to H_L = X tan(theta) + Y / cos(theta) of the Thompson-Cox-
+    Hastings pseudo-Voigt (J. Appl. Cryst. 20 (1987) 79), as the size term
+    of a separate phase in FullProf. Used for the magnetic reflections with
+    their own broadening (magnetic_broadening.py). A negative y_hkl makes
+    the peaks narrower; H_L is kept non-negative.
+
+    Parameters
+    ----------
+    ttheta : array (n_point,)
+        Points of the pattern, radians.
+    ttheta_hkl : array (n_hkl,)
+        Positions of the reflections, radians.
+    u, v, w, i_g, x, y : float
+        Parameters of the resolution (degrees^2 for u, v, w, i_g; degrees
+        for x, y).
+    y_hkl : array (n_hkl,)
+        Extra Lorentzian size term of every reflection, degrees (may be
+        negative).
+    p_1, p_2, p_3, p_4 : float
+        Asymmetry parameters.
+    cutoff_fwhm : float
+        Cutoff of every peak in units of its FWHM (0: no cutoff).
+    axial_divergence : tuple or None
+        (S/L, H/L, 2theta_max in radians) of the Finger-Cox-Jephcoat
+        asymmetry (powder_diffraction_axial_divergence.py).
+
+    Returns
+    -------
+    profile : array (n_point, n_hkl)
+        Normalized profiles, 1/degrees.
+    dder : dict
+        Empty (the derivatives are numerical).
+    """
+    if axial_divergence is not None:
+        s_l, d_l, ttheta_max = axial_divergence
+        y_hkl = numpy.broadcast_to(numpy.asarray(y_hkl, dtype=float), numpy.shape(ttheta_hkl))
+
+        def profile_function(ttheta_shifted, flags_hkl):
+            return calc_profile_pseudo_voight_extra_lorentz(
+                ttheta, ttheta_shifted, u, v, w, i_g, x, y, y_hkl[flags_hkl],
+                p_1, p_2, p_3, p_4, cutoff_fwhm=cutoff_fwhm)[0]
+        return calc_profile_with_axial_divergence(
+            profile_function, ttheta_hkl, s_l, d_l, ttheta_max=ttheta_max), {}
+    cutoff_fwhm = numpy.inf if cutoff_fwhm <= 0. else cutoff_fwhm
+    n_point, n_hkl = ttheta.size, ttheta_hkl.size
+    delta_angle = (ttheta[:, na] - ttheta_hkl[na, :])
+
+    h_g = calc_h_g(u, v, w, i_g, ttheta)[0]
+    h_l = calc_h_l(x, y, ttheta)[0][:, na] + \
+        numpy.asarray(y_hkl, dtype=float)[na, :] / numpy.cos(0.5 * ttheta)[:, na]
+    # a negative extra width (magnetic peaks narrower than the nuclear ones)
+    # can take away at most the Lorentzian part of the width
+    h_l = numpy.maximum(h_l, 0.)
+    h_g = numpy.broadcast_to(h_g[:, na], (n_point, n_hkl))
+    h_pv = calc_h_pv(h_g, h_l)[0]
+    eta = calc_eta(h_l, h_pv)[0]
+    ttheta_2d = numpy.broadcast_to(ttheta[:, na], (n_point, n_hkl))
+
+    # every (point, reflection) pair has its own width: the kernels take
+    # them as a column of independent points
+    if numpy.isinf(cutoff_fwhm):
+        keep = numpy.ones((n_point, n_hkl), dtype=bool)
+    else:
+        keep = numpy.abs(delta_angle) <= cutoff_fwhm * h_pv * numpy.pi / 180.
+    delta_col = delta_angle[keep][:, na]
+    h_pv_col, eta_col, ttheta_col = h_pv[keep], eta[keep], ttheta_2d[keep]
+    z = (delta_col * 180. / numpy.pi) / h_pv_col[:, na]
+    af = calc_asymmetry_factor(z, ttheta_col, p_1, p_2, p_3, p_4)[0]
+    profile_l = func_lorentz_by_h_pv(delta_col, h_pv_col)[0]
+    profile_g = func_gauss_by_h_pv(delta_col, h_pv_col)[0]
+    res_col = (eta_col[:, na] * profile_l + (1. - eta_col[:, na]) * profile_g) * af
+    res = numpy.zeros((n_point, n_hkl), dtype=float)
+    res[keep] = res_col[:, 0]
+    return res, {}
 
 
 def calc_gamma_nu_by_ttheta_phi(ttheta, phi, flag_ttheta: bool = False, flag_phi: bool = False):
@@ -271,7 +378,7 @@ def calc_ttheta_phi_by_gamma_nu(gamma, nu, flag_gamma: bool = False, flag_nu: bo
     return ttheta, phi, dder_ttheta, dder_phi
 
 
-def calc_profile_pseudo_voight_2d(ttheta, phi,
+def calc_profile_pseudo_voight_2d(ttheta, phi,  # noqa: PLR0913
         ttheta_hkl, u, v, w, i_g, x, y,
         p_1, p_2, p_3, p_4, p_phi,
         flag_ttheta: bool=False, 
@@ -284,7 +391,6 @@ def calc_profile_pseudo_voight_2d(ttheta, phi,
     """
 
     delta_ttheta = ttheta[:, :, na] - ttheta_hkl[na, na, :]
-    flag_delta_angle = flag_ttheta_hkl or flag_ttheta
 
     flag_h_g = flag_u or flag_v or flag_w or flag_i_g
     h_g, dder_h_g = calc_h_g(u,v, w, i_g, ttheta, flag_u=flag_u, flag_v=flag_v, flag_w=flag_w, flag_i_g=flag_i_g)
@@ -300,16 +406,12 @@ def calc_profile_pseudo_voight_2d(ttheta, phi,
 
     coeff_phi = calc_coeff_phi(phi, p_phi, flag_p_phi=flag_p_phi)[0]
     h_pv_phi = h_pv*coeff_phi
-    flag_h_pv_phi = flag_h_pv or flag_p_phi
 
     z = (delta_ttheta*180./numpy.pi)/numpy.expand_dims(h_pv_phi, axis=-1)
-    flag_z = flag_h_pv_phi or flag_ttheta_hkl or flag_ttheta
-    af, dder_af  = calc_asymmetry_factor(z, ttheta, p_1, p_2, p_3, p_4, 
-        flag_z = flag_z, flag_p_1 =  flag_p_1, flag_p_2 =  flag_p_2,
-        flag_p_3 = flag_p_3, flag_p_4 = flag_p_4)
-    
-    profile_l, dder_profile_l = func_lorentz_by_h_pv(delta_ttheta, h_pv_phi, flag_z=flag_delta_angle, flag_h_pv=flag_h_pv_phi)
-    profile_g, dder_profile_l = func_gauss_by_h_pv(delta_ttheta, h_pv_phi, flag_z=flag_delta_angle, flag_h_pv=flag_h_pv_phi)
+    # dder is not assembled: the kernels run without derivative flags
+    af = calc_asymmetry_factor(z, ttheta, p_1, p_2, p_3, p_4)[0]
+    profile_l = func_lorentz_by_h_pv(delta_ttheta, h_pv_phi)[0]
+    profile_g = func_gauss_by_h_pv(delta_ttheta, h_pv_phi)[0]
 
     res = (numpy.expand_dims(eta, axis=-1) * profile_l + numpy.expand_dims((1.-eta), axis=-1)*profile_g)*af
     dder = {}

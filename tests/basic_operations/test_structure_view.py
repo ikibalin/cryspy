@@ -8,9 +8,9 @@ import pytest
 import cryspy
 from cryspy.A_functions_base.structure_scene import (
     calc_adp_probability_factor, calc_atoms_in_cells, calc_atoms_in_unit_cell,
-    calc_cell_edges, calc_ellipsoid_matrix_by_adp,
+    calc_box_mesh, calc_cell_edges, calc_ellipsoid_matrix_by_adp,
     calc_ellipsoid_matrix_by_susceptibility, calc_ellipsoid_mesh,
-    calc_structure_scene)
+    calc_flags_non_positive_definite, calc_structure_scene)
 
 DIR_EXAMPLES = os.path.join(
     os.path.dirname(__file__), os.pardir, os.pardir, "examples")
@@ -166,17 +166,21 @@ def test_susceptibility_ellipsoids_view():
         cryspy.StructureViewSettings(atom_display="cubes")
 
 
+@pytest.mark.filterwarnings("ignore:Non-positive definite")
 def test_adp_ellipsoids_and_dummy_atoms():
     crystal = take_crystal(F_PBSO4)
     settings = cryspy.StructureViewSettings(
         atom_display="ADP ellipsoids", show_boundary_atoms=False)
-    scene = crystal.get_structure_scene(settings)
+    with pytest.warns(UserWarning, match="Non-positive definite .* of S"):
+        scene = crystal.get_structure_scene(settings)
     u = scene["tensor_xyz"]
-    # Uiso: isotropic tensors U * 1; S has a negative Uiso and stays a sphere
-    flags = numpy.isfinite(u[0, 0])
-    assert (~flags).sum() == 4
-    numpy.testing.assert_allclose(u[0, 1, flags], 0., atol=1e-12)
-    numpy.testing.assert_allclose(u[0, 0, flags], u[2, 2, flags])
+    # Uiso: isotropic tensors U * 1; S keeps its negative Uiso (drawn as |U|)
+    assert numpy.all(numpy.isfinite(u))
+    numpy.testing.assert_allclose(u[0, 1], 0., atol=1e-12)
+    numpy.testing.assert_allclose(u[0, 0], u[2, 2])
+    npd = numpy.array(scene["atom_element"])[scene["atom_index"]] == "S"
+    assert npd.sum() == 4
+    assert numpy.all(u[0, 0, npd] < 0.) and numpy.all(u[0, 0, ~npd] > 0.)
     crystal.atom_site.items[1].type_symbol = "Dummy"
     n_all = scene["atom_index"].size
     scene = crystal.get_structure_scene(settings)
@@ -214,3 +218,155 @@ def test_assistant_tools_unit_cell_and_ellipsoids():
     result = cryspy.call_assistant_tool(rcif, "convert_to_p1", {})
     assert result["flag_object_changed"]
     assert any(item.data_name == "EMSO_p1" for item in rcif.items)
+
+
+def test_non_positive_definite_flags_and_absolute_ellipsoid():
+    u = numpy.stack([numpy.diag([0.01, 0.02, 0.03]),      # physical
+                     numpy.eye(3) * -0.01,                 # negative Uiso
+                     numpy.diag([0.02, -0.005, 0.01]),     # one negative U_i
+                     numpy.zeros((3, 3))], axis=2)         # no ADP
+    flags = calc_flags_non_positive_definite(u)
+    assert flags.tolist() == [False, True, True, False]
+    # |U|: semi-axes c sqrt(|U_i|), not a collapsed (zero) ellipsoid
+    matrix = calc_ellipsoid_matrix_by_adp(u[:, :, 1:3], 0.5, flag_absolute=True)
+    c = calc_adp_probability_factor(0.5)
+    numpy.testing.assert_allclose(numpy.diag(matrix[:, :, 0]), c * 0.1, rtol=1e-6)
+    numpy.testing.assert_allclose(
+        numpy.diag(matrix[:, :, 1]),
+        c * numpy.sqrt([0.02, 0.005, 0.01]), rtol=1e-6)
+    clipped = calc_ellipsoid_matrix_by_adp(u[:, :, 1:2], 0.5)
+    numpy.testing.assert_allclose(clipped, 0., atol=1e-12)
+
+
+@pytest.mark.parametrize("handedness", [1., -1.])
+def test_box_mesh_faces_point_outwards(handedness):
+    center = numpy.array([1., 2., 3.])
+    rot = numpy.array([[0.6, -0.8, 0.], [0.8, 0.6, 0.], [0., 0., 1.]])
+    # eigenvectors may form a left-handed frame (det = -1)
+    axes = rot @ numpy.diag([0.2, 0.3, 0.5 * handedness])
+    vertices, normals, faces = calc_box_mesh(center, axes)
+    assert vertices.shape == (3, 24) and faces.shape == (12, 3)
+    numpy.testing.assert_allclose(numpy.sqrt(numpy.square(normals).sum(axis=0)), 1.)
+    # corners at center ± the half edges along the rotated axes
+    local = numpy.linalg.solve(axes, vertices - center[:, numpy.newaxis])
+    numpy.testing.assert_allclose(numpy.abs(local), 1., atol=1e-12)
+    for face in faces:
+        p_0, p_1, p_2 = vertices[:, face].transpose()
+        geometric = numpy.cross(p_1 - p_0, p_2 - p_0)
+        outward = p_0 + p_1 + p_2 - 3. * center
+        # counter-clockwise seen from outside, and the normal agrees
+        assert geometric @ outward > 0.
+        assert geometric @ normals[:, face[0]] > 0.
+
+
+@pytest.mark.parametrize("npd_display, n_custom, n_bar", [
+    ("cubes", 24, 0), ("ellipsoids with bars", 24, 4 * 3)])
+def test_view_draws_non_positive_adp(npd_display, n_custom, n_bar):
+    pytest.importorskip("py3Dmol")
+    crystal = take_crystal(F_PBSO4)
+    settings = cryspy.StructureViewSettings(
+        atom_display="ADP ellipsoids", show_boundary_atoms=False,
+        show_cell=False, npd_display=npd_display)
+    with pytest.warns(UserWarning, match=npd_display):
+        html = crystal.get_structure_view_html(settings, js="3Dmol-min.js")
+    # every atom is drawn, the 4 S with a negative Uiso too
+    assert html.count("addCustom") == n_custom
+    assert html.count("addCylinder") == n_bar
+    assert html.count('"opacity"') == (4 if n_bar else 0)
+    with pytest.raises(ValueError):
+        cryspy.StructureViewSettings(npd_display="spheres")
+
+
+def test_report_ellipsoids_names_non_positive_adp():
+    crystal = take_crystal(F_PBSO4)
+    assert crystal.take_non_positive_adp_labels() == ["S"]
+    report = crystal.report_ellipsoids("ADP")
+    # S with a negative Uiso is in the table now, and named with the causes
+    assert "| S |" in report
+    assert "Non-positive definite: S. Usual causes" in report
+    item = [it for it in crystal.atom_site.items if it.label == "S"][0]
+    item.u_iso_or_equiv = 0.004
+    assert "Non-positive definite:" not in crystal.report_ellipsoids("ADP")
+
+@pytest.mark.parametrize("handedness", [1., -1.])
+def test_ellipsoid_mesh_faces_point_outwards(handedness):
+    axes = numpy.diag([0.2, 0.3, 0.5 * handedness])
+    vertices, normals, faces = calc_ellipsoid_mesh(numpy.zeros(3), axes, 6, 8)
+    for face in faces:
+        p_0, p_1, p_2 = vertices[:, face].transpose()
+        assert numpy.cross(p_1 - p_0, p_2 - p_0) @ (p_0 + p_1 + p_2) > 0.
+
+
+F_YTIO3_DEN = os.path.join(DIR_EXAMPLES, "mempy_spin_density_YTiO3", "mem_spin_density.den")
+
+
+def take_density_function(fract):
+    # invariant under -x, y+1/2, -z, the inversion and the C centring
+    x, y, z = fract
+    return (numpy.cos(4. * numpy.pi * x) + 0.5 * numpy.cos(4. * numpy.pi * y) +
+            0.3 * numpy.cos(2. * numpy.pi * z) +
+            0.2 * numpy.cos(4. * numpy.pi * x) * numpy.cos(2. * numpy.pi * z))
+
+
+def test_density_grid_from_asymmetric_points():
+    from cryspy.A_functions_base.function_3_den_file import calc_density_grid_by_den_data
+    n_abc = numpy.array([8, 6, 4])
+    sym_elems = numpy.array([IDENTITY, [0, 1, 0, 2, -1, 0, 0, 0, 1, 0, 0, 0, -1]]).transpose()
+    shift = numpy.array([[0, 0, 0, 1], [1, 1, 0, 2]]).transpose()
+    # one point of every orbit of the group
+    images = [(1, 1, 1, 0., 0., 0.), (-1, 1, -1, 0., 0.5, 0.)]
+    images = images + [(-sx, -sy, -sz, -tx, -ty, -tz) for sx, sy, sz, tx, ty, tz in images]
+    images = images + [(sx, sy, sz, tx + 0.5, ty + 0.5, tz) for sx, sy, sz, tx, ty, tz in images]
+    covered, points = set(), []
+    for index in numpy.ndindex(*n_abc):
+        if index in covered:
+            continue
+        points.append(index)
+        for sx, sy, sz, tx, ty, tz in images:
+            covered.add(tuple(int(round((s * i / n + t) * n)) % n for s, i, n, t in zip(
+                (sx, sy, sz), index, n_abc, (tx, ty, tz))))
+    indexes_xyz = numpy.array(points).transpose()
+    assert indexes_xyz.shape[1] < numpy.prod(n_abc) / 4
+    density = take_density_function(indexes_xyz / n_abc[:, numpy.newaxis])
+
+    grid = calc_density_grid_by_den_data(n_abc, sym_elems, indexes_xyz, density, True, shift)
+
+    fract = numpy.stack(numpy.meshgrid(*[numpy.arange(n) / n for n in n_abc], indexing="ij"))
+    numpy.testing.assert_allclose(grid, take_density_function(fract), atol=1e-12)
+    # the image of a point under the inversion given with another density
+    point = indexes_xyz[:, 1]
+    image = numpy.mod(-point, n_abc)
+    assert not numpy.all(image == point)
+    with pytest.warns(UserWarning, match="does not fit"):
+        calc_density_grid_by_den_data(
+            n_abc, sym_elems, numpy.concatenate([indexes_xyz, image[:, numpy.newaxis]], axis=1),
+            numpy.append(density, density[1] + 1.), True, shift)
+
+
+def test_cube_text_of_density():
+    from cryspy.A_functions_base.structure_scene import BOHR_IN_ANGSTROM, form_cube_text
+    grid = numpy.arange(24, dtype=float).reshape(4, 3, 2)
+    text = form_cube_text(numpy.diag([4., 3., 2.]), grid, n_cells=(2, 1, 1))
+    lines = text.splitlines()
+    assert lines[3].split()[0] == "9" and lines[4].split()[0] == "4" and lines[5].split()[0] == "3"
+    assert float(lines[3].split()[1]) == pytest.approx(1. / BOHR_IN_ANGSTROM, rel=1e-5)
+    values = numpy.array(" ".join(lines[6:]).split(), dtype=float).reshape(9, 4, 3)
+    numpy.testing.assert_allclose(values[:8, :3, :2], numpy.tile(grid, (2, 1, 1)))
+    numpy.testing.assert_allclose(values[8], values[0])  # the far face repeats the first one
+
+
+def test_mem_density_isosurfaces_in_view():
+    pytest.importorskip("py3Dmol")
+    cell_parameters, grid = cryspy.read_den_file_grid(F_YTIO3_DEN)
+    assert grid.shape == (24, 24, 24)
+    assert not numpy.any(numpy.isnan(grid))
+    assert grid.min() < 0. < grid.max()
+
+    crystal = take_crystal(os.path.join(DIR_EXAMPLES, "mempy_spin_density_YTiO3", "mempy_spin_density_YTiO3.rcif"))
+    settings = cryspy.StructureViewSettings(density_file=F_YTIO3_DEN, density_level=0.02)
+    html = crystal.get_structure_view_html(settings, js="3Dmol-min.js")
+    assert html.count("addVolumetricData") == 2  # positive and negative density
+    # a deformation density: the file minus itself is zero, nothing is drawn
+    html = crystal.get_structure_view_html(
+        dataclasses.replace(settings, density_file_subtracted=F_YTIO3_DEN), js="3Dmol-min.js")
+    assert "addVolumetricData" not in html

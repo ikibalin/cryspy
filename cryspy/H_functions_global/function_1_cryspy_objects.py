@@ -1,5 +1,6 @@
 """Transform data to objects of cryspy library."""
 import logging
+import re
 import warnings
 import os
 import os.path
@@ -45,6 +46,8 @@ from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnRefln, \
 from cryspy.C_item_loop_classes.cl_1_exclude import Exclude, ExcludeL
 from cryspy.C_item_loop_classes.cl_1_extinction import Extinction, \
     ExtinctionL
+from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import ExptlAbsorpt, \
+    ExptlAbsorptL, ExptlCrystal, ExptlCrystalL
 from cryspy.C_item_loop_classes.cl_1_inversed_hessian import InversedHessian
 from cryspy.C_item_loop_classes.cl_1_jana_twin import JanaTwin, JanaTwinL
 from cryspy.C_item_loop_classes.cl_1_mem_parameters import \
@@ -62,6 +65,8 @@ from cryspy.C_item_loop_classes.cl_1_pd2d_background import \
     Pd2dBackground
 from cryspy.C_item_loop_classes.cl_1_pd_background import \
     PdBackground, PdBackgroundL
+from cryspy.C_item_loop_classes.cl_1_pd_instr_axial_divergence import \
+    PdInstrAxialDivergence
 from cryspy.C_item_loop_classes.cl_1_pd_instr_reflex_asymmetry import \
     PdInstrReflexAsymmetry, PdInstrReflexAsymmetryL
 from cryspy.C_item_loop_classes.cl_1_pd_instr_resolution import \
@@ -83,6 +88,8 @@ from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import \
 from cryspy.C_item_loop_classes.cl_1_space_group_wyckoff import \
     SpaceGroupWyckoff, SpaceGroupWyckoffL
 from cryspy.C_item_loop_classes.cl_1_texture import Texture, TextureL
+from cryspy.C_item_loop_classes.cl_1_texture_sh import (
+    TextureSh, TextureShL, TextureShCoefficient, TextureShCoefficientL, SampleGoniometer)
 from cryspy.C_item_loop_classes.cl_1_tof_background import TOFBackground, \
     TOFBackgroundL
 from cryspy.C_item_loop_classes.cl_1_tof_intensity_incident import \
@@ -132,17 +139,68 @@ L_ITEM_CLASS.extend([
     AtomSiteSusceptibility, AtomSiteExchange, AtomType, AtomTypeScat,
     Cell, ChannelAni, ChannelCol, Chi2, Constraint,
     DensityPoint, DiffrnRadiation, DiffrnOrientMatrix, DiffrnRefln,
-    Exclude, Extinction, MEMParameters, InversedHessian,
+    Exclude, Extinction, ExptlAbsorpt, ExptlCrystal, MEMParameters, InversedHessian,
     JanaTwin,
     Phase, PdBackground,
-    PdInstrReflexAsymmetry, PdInstrResolution, PdMeas, PdProc, PdPeak,
+    PdInstrAxialDivergence, PdInstrReflexAsymmetry, PdInstrResolution, PdMeas, PdProc, PdPeak,
     Pd2dBackground, Pd2dInstrReflexAsymmetry,
     Pd2dInstrResolution, Pd2dMeas, Pd2dProc, Pd2dPeak,
     Range, RefineLs, Refln, ReflnSusceptibility,
     Section, Setup, SpaceGroupSymopMagnCentering, SpaceGroupSymopMagnOperation,
-    SpaceGroup, SpaceGroupSymop, SpaceGroupWyckoff, Texture, TOFBackground,
+    SpaceGroup, SpaceGroupSymop, SpaceGroupWyckoff, Texture, TextureSh, TextureShCoefficient,
+    SampleGoniometer, TOFBackground,
     TOFIntensityIncident, TOFMeas,
     TOFParameters, TOFPeak, TOFProc, TOFProfile])
+
+from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import (
+    AtomSiteMomentFourier, AtomSiteMomentFourierL)
+from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import (
+    CellWaveVector, CellWaveVectorL)
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
+    SpaceGroupSymopMagnSsgOperation, SpaceGroupSymopMagnSsgOperationL)
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
+    SpaceGroupSymopMagnSsgCentering, SpaceGroupSymopMagnSsgCenteringL)
+from cryspy.C_item_loop_classes.cl_1_atom_site_fourier_wave_vector import (
+    AtomSiteFourierWaveVector, AtomSiteFourierWaveVectorL)
+from cryspy.C_item_loop_classes.cl_1_parent_space_group import ParentSpaceGroup
+
+L_ITEM_CLASS.extend([AtomSiteMomentFourier, CellWaveVector, SpaceGroupSymopMagnSsgOperation,
+                     SpaceGroupSymopMagnSsgCentering, AtomSiteFourierWaveVector,
+                     ParentSpaceGroup])
+L_LOOP_CLASS.extend([AtomSiteMomentFourierL, CellWaveVectorL, SpaceGroupSymopMagnSsgOperationL,
+                     SpaceGroupSymopMagnSsgCenteringL, AtomSiteFourierWaveVectorL])
+
+from cryspy.C_item_loop_classes.cl_1_magnetic_broadening import (
+    MagneticBroadening, MagneticBroadeningL)
+
+L_ITEM_CLASS.extend([MagneticBroadening])
+L_LOOP_CLASS.extend([MagneticBroadeningL])
+
+from cryspy.C_item_loop_classes.cl_1_pd_peak_magnetic_k import (
+    PdPeakMagneticK, PdPeakMagneticKL)
+
+L_ITEM_CLASS.extend([PdPeakMagneticK])
+L_LOOP_CLASS.extend([PdPeakMagneticKL])
+
+from cryspy.C_item_loop_classes.cl_1_geom import (
+    GeomBond, GeomBondL, GeomAngle, GeomAngleL, GeomTorsion, GeomTorsionL,
+    GeomHbond, GeomHbondL)
+
+L_ITEM_CLASS.extend([GeomBond, GeomAngle, GeomTorsion, GeomHbond])
+L_LOOP_CLASS.extend([GeomBondL, GeomAngleL, GeomTorsionL, GeomHbondL])
+
+from cryspy.C_item_loop_classes.cl_1_restr import (
+    RestrDistance, RestrDistanceL, RestrAngle, RestrAngleL, RestrTorsion, RestrTorsionL,
+    RestrWeight)
+
+L_ITEM_CLASS.extend([RestrDistance, RestrAngle, RestrTorsion, RestrWeight])
+L_LOOP_CLASS.extend([RestrDistanceL, RestrAngleL, RestrTorsionL])
+
+from cryspy.C_item_loop_classes.cl_1_stacking_fault import (
+    StackingFault, StackingFaultL)
+
+L_ITEM_CLASS.extend([StackingFault])
+L_LOOP_CLASS.extend([StackingFaultL])
 
 L_LOOP_CLASS.extend([
     AtomLocalAxesL, AtomElectronConfigurationL, AtomRhoOrbitalRadialSlaterL,
@@ -150,14 +208,14 @@ L_LOOP_CLASS.extend([
     AtomSiteSusceptibilityL, AtomSiteExchangeL, AtomTypeL, AtomTypeScatL,
     CellL, ChannelAniL, ChannelColL, Chi2L, ConstraintL,
     DensityPointL, DiffrnRadiationL, DiffrnOrientMatrixL, DiffrnReflnL,
-    ExtinctionL, ExcludeL, MEMParametersL,
+    ExtinctionL, ExptlAbsorptL, ExptlCrystalL, ExcludeL, MEMParametersL,
     JanaTwinL,
     PhaseL, PdBackgroundL, PdInstrReflexAsymmetryL, PdInstrResolutionL,
     PdMeasL, PdProcL, PdPeakL,
     Pd2dInstrReflexAsymmetryL, Pd2dInstrResolutionL, Pd2dPeakL,
     RangeL, RefineLsL, ReflnL, ReflnSusceptibilityL,
     SectionL, SetupL, SpaceGroupSymopL, SpaceGroupSymopMagnCenteringL,
-    SpaceGroupSymopMagnOperationL, SpaceGroupWyckoffL, TextureL,
+    SpaceGroupSymopMagnOperationL, SpaceGroupWyckoffL, TextureL, TextureShL, TextureShCoefficientL,
     TOFBackgroundL, TOFIntensityIncidentL, TOFMeasL, TOFParametersL, TOFPeakL,
     TOFProcL, TOFProfileL])
 
@@ -225,7 +283,7 @@ def write_package_lines(l_line: list):
                       stacklevel=2)
 
 
-def load_packages():
+def load_packages():  # noqa: C901, PLR0912
     """Load external packages."""
     l_content = read_package_lines()
     if len(l_content) == 0:
@@ -299,7 +357,10 @@ def file_to_globaln(file_name: str, item_classes=(), loop_classes=(),
     if not(os.path.isfile(file_name)):
         raise RcifFileNotFoundError(f"File '{file_name:}' is not found")
     try:
-        s_cont = str(to_global(file_name))
+        with open(file_name, "r") as fid:
+            s_cont = fid.read()
+        if "_add_url" in s_cont:  # the included files are next to file_name
+            s_cont = str(to_global(file_name))
     except ValueError as error:
         raise RcifFormatError(f"File '{file_name:}': {error}") from error
     res = str_to_globaln(s_cont, item_classes=item_classes,
@@ -312,7 +373,7 @@ def str_to_items(s_cont: str, item_classes=(), loop_classes=()) -> list:
     """Transfer string of cif format to cryspy objects."""
     data_cif = Data()
     try:
-        data_cif.take_from_string(s_cont)
+        data_cif.take_from_string(take_modern_space_group_tags(s_cont))
     except ValueError as error:
         raise RcifFormatError(str(error)) from error
     l_item_class = L_ITEM_CLASS + list(item_classes)
@@ -325,12 +386,57 @@ def str_to_items(s_cont: str, item_classes=(), loop_classes=()) -> list:
     return l_item
 
 
-def str_to_globaln(s_cont: str, item_classes=(), loop_classes=(),
+# old tags of CIF 1.0 (still in many COD files) -> tags read by CrysPy
+D_OLD_SPACE_GROUP_TAGS = {
+    "_space_group_name_H-M_alt": ("_symmetry_space_group_name_H-M", ),
+    "_space_group_IT_number": ("_symmetry_Int_Tables_number", ),
+    "_space_group_name_Hall": ("_symmetry_space_group_name_Hall", ),
+}
+
+
+def take_modern_space_group_tags(cif_text: str) -> str:
+    """CIF text where the space group is given by the tags of CrysPy.
+
+    In every data block, an old CIF 1.0 tag (_symmetry_space_group_name_H-M,
+    _symmetry_space_group_name_Hall, _symmetry_Int_Tables_number) is copied
+    to the new tag when the block has no new one. Without it a block with
+    _space_group_IT_number and the old name "B m a b" was read in the
+    standard setting "C m c e".
+    """
+    l_part = re.split(r"(?im)^(?=[ \t]*data_)", cif_text)
+    l_part_new = []
+    for part in l_part:
+        l_line = []
+        part_lower = part.lower()
+        if not any(old_tag.lower() in part_lower
+                   for l_old_tag in D_OLD_SPACE_GROUP_TAGS.values()
+                   for old_tag in l_old_tag):
+            l_part_new.append(part)  # nothing to copy: no search in long data
+            continue
+        for tag, l_old_tag in D_OLD_SPACE_GROUP_TAGS.items():
+            if re.search(rf"^\s*{re.escape(tag):}\s", part,
+                         flags=re.MULTILINE | re.IGNORECASE):
+                continue
+            for old_tag in l_old_tag:
+                match = re.search(rf"^\s*{re.escape(old_tag):}[ \t]+(\S.*?)\s*$",
+                                  part, flags=re.MULTILINE | re.IGNORECASE)
+                if match is not None:
+                    l_line.append(f"{tag:} {match.group(1):}")
+                    break
+        match = re.match(r"[ \t]*data_\S*[ \t]*\r?\n", part, flags=re.IGNORECASE)
+        if len(l_line) != 0 and match is not None:
+            part = (part[:match.end()] + "\n".join(l_line) + "\n" +
+                    part[match.end():])
+        l_part_new.append(part)
+    return "".join(l_part_new)
+
+
+def str_to_globaln(s_cont: str, item_classes=(), loop_classes=(),  # noqa: C901, PLR0912, PLR0915
                    data_classes=(), global_classes=()) -> GlobalN:
     """Transfer string of cif format to cryspy objects."""
     global_cif = Global()
     try:
-        global_cif.take_from_string(s_cont)
+        global_cif.take_from_string(take_modern_space_group_tags(s_cont))
     except ValueError as error:
         raise RcifFormatError(str(error)) from error
     l_global_item = []
@@ -357,7 +463,6 @@ def str_to_globaln(s_cont: str, item_classes=(), loop_classes=(),
 
     for data_cif in global_cif.datas:
         flag = False
-        str_data = str(data_cif)
 
         for cls_data in l_data_class:
             # FIXME: it's bad solution as we loose information which are
@@ -372,7 +477,7 @@ def str_to_globaln(s_cont: str, item_classes=(), loop_classes=(),
                 l_flag.append(flag_t)
             if all(l_flag):
                 #print("all(l_flag): \n", all(l_flag), end="\n\n")
-                data_obj = cls_data.from_cif(str_data)
+                data_obj = cls_data.from_cif_data(data_cif)
                 if data_obj is not None:
                     l_global_item.append(data_obj)
                     if not(cls_data in l_cls_global):
@@ -430,7 +535,7 @@ def find_name_prefix(loop_name, l_item_cls):
 
 # TODO: l_item_class should be added as not necessary l_loop_class fully
 #       correspond to l_item_class
-def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:
+def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:  # noqa: C901, PLR0912, PLR0915
     """Transform Loop object to ItemN objects."""
     # l_item_class for future.
     l_item_class = []
@@ -495,9 +600,9 @@ def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:
         l_loop_separator_in.append(separator)
 
 
-    s_loop_prefix_in = set(l_loop_prefix_in)
+    # in the order of the file: the same file is written the same way
     l_loopn = []
-    for prefix in s_loop_prefix_in:
+    for prefix in dict.fromkeys(l_loop_prefix_in):
         loop_cls = LoopN
         if prefix in l_loop_prefix:
             loop_cls = l_loop_class[l_loop_prefix.index(prefix)]
@@ -529,12 +634,13 @@ def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:
                 ll_val_cif.append(loop_cif[loop_name_type])
         ll_val_cif_t = [[ll_val_cif[i_2][i_1] for i_2 in range(len(
             ll_val_cif))] for i_1 in range(len(ll_val_cif[0]))]
-        obj = Loop(names=l_loop_name_cif, values=ll_val_cif_t, name=loop_cif.name)
-        loopn = loop_cls.from_cif(str(obj))
+        obj = Data(loops=[Loop(names=l_loop_name_cif, values=ll_val_cif_t,
+                               name=loop_cif.name)])
+        loopn = loop_cls.from_cif_data(obj)
 
         if loopn is None:
             loop_cls = LoopN
-            loopn = loop_cls.from_cif(str(obj))
+            loopn = loop_cls.from_cif_data(obj)
         # if len(loopn.items) == 0:
         #     print("obj:", loop_cls)
         #     print(obj)
@@ -589,10 +695,10 @@ def items_to_itemsn(items_cif: Items, l_item_class: list) -> List[ItemN]:
         item_obj = None
         if flag_mand:
             items_small = items_cif.items_with_prefix(f"_{prefix:}")
-            item_obj = cls_item.from_cif(str(items_small))
+            item_obj = cls_item.from_cif_data(Data(items=items_small))
         elif flag_any:
             items_small = items_cif.items_with_prefix(f"_{prefix:}")
-            item_obj = ItemN.from_cif(str(items_small))
+            item_obj = ItemN.from_cif_data(Data(items=items_small))
 
         if item_obj is not None:
             l_item.append(item_obj)
@@ -612,15 +718,16 @@ def items_to_itemsn(items_cif: Items, l_item_class: list) -> List[ItemN]:
             names = [name_cif for name_cif in l_name_cif if
                      name_cif.startswith("_"+prefix)]
             items_small = items_cif.items_with_names(names)
-            item_obj = ItemN.from_cif(str(items_small))
+            item_obj = ItemN.from_cif_data(Data(items=items_small))
             l_item.append(item_obj)
     return l_item
 
 
 def find_prefixes(l_name_cif):
     """Find prefix."""
-    l_short_prefix_cif = list(set([(name[1:]).split("_")[0]
-                                   for name in l_name_cif]))
+    # in the order of the file: the same file is written the same way
+    l_short_prefix_cif = list(dict.fromkeys([(name[1:]).split("_")[0]
+                                             for name in l_name_cif]))
     l_prefix_cif = []
     for short_prefix_cif in l_short_prefix_cif:
         l_name_2_cif = [name for name in l_name_cif

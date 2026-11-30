@@ -42,8 +42,10 @@ def test_methods_from_classes_without_internal_and_deprecated(monkeypatch):
 def test_list_methods_short_and_with_pattern(powder):
     result = call(powder, "list_methods")
     assert not result["flag_error"]
-    assert "pd_powder1 (Pd): define_background_points, estimate_background" in result["text"]
-    assert "pd_powder1.pd_background (PdBackgroundL): define_points" in result["text"]
+    # all methods, one line each: the model chooses by their meaning
+    assert ("pd_powder1 (Pd):\n  define_background_points: Define the background points "
+            "from the measured profile.") in result["text"]
+    assert "pd_powder1.pd_background (PdBackgroundL):\n  define_points: " in result["text"]
     result = call(powder, "list_methods", {"pattern": "background"})
     assert ("define_background_points(step_ttheta: number=1.0): Define the background points "
             "from the measured profile.") in result["text"]
@@ -111,3 +113,138 @@ For: powder, polarized
     assert "it is a method of Pd: write call_method" in result
     result = recipes.check_recipe_text(text.replace("define_background_points\", ", "no_such_method\", "))
     assert "no CrysPy class has the method 'no_such_method'" in result
+
+
+def test_list_methods_never_empty_and_asks_when_unsure(powder):
+    """Without a matching word all methods are still listed (the model
+    chooses by their descriptions); equal candidates suggest ask_user."""
+    text = call(powder, "list_methods", {"pattern": "zebra giraffe"})["text"]
+    assert "No method has the words" in text and "ask_user" in text
+    assert "define_background_points: Define the background points" in text
+    text = call(powder, "list_methods", {"pattern": "ellipsoids of zebra"})["text"]
+    assert text.startswith("Methods with only some words of the request")
+    text = call(powder, "list_methods", {"pattern": "atoms ellipsoids"})["text"]
+    assert text.startswith("Best matching methods:")
+    assert "report_ellipsoids(" in text and "Other methods:" in text
+
+
+def test_methods_matching_a_request_are_found(powder):
+    """A small model answered "cannot convert to superspace" without
+    looking at the methods; they are given with the request."""
+    from cryspy.procedure_assistant.methods import form_matching_methods_text
+    text = form_matching_methods_text(powder, "Define the background points")
+    assert "define_background_points" in text
+    assert "call_method" in text
+    crystal = cryspy.str_to_globaln("""global_
+data_mn
+_space_group_name_H-M_alt 'P n m a'
+_cell_length_a 5.5
+_cell_length_b 7.6
+_cell_length_c 5.4
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+Mn Mn 0 0 0.5
+""")
+    text = form_matching_methods_text(crystal, "Convert the structure to superspace")
+    assert text.split("\n")[1].startswith("- convert_to_superspace of crystal_mn")
+    assert form_matching_methods_text(crystal, "hello") == ""
+    assert form_matching_methods_text(crystal, "what is the chi square") == ""
+
+
+def test_procedures_matching_a_request_are_found(powder):
+    """'Add spherical texture description into powder experiment' gave only
+    add_propagation_vector (by 'add' and 'description'), and the model
+    answered that texture cannot be added: the procedure must be given and
+    a generic verb of a name must not select a method."""
+    from cryspy.procedure_assistant.methods import form_matching_methods_text
+    text = form_matching_methods_text(
+        powder, "Add spherical texture description into powder experiment")
+    assert text.startswith("Procedures that may do this (action run_procedure):")
+    assert "- add_texture_spherical_harmonics:" in text
+    assert '[run_procedure {"name": "add_texture_spherical_harmonics"}]' in text
+    assert "add_propagation_vector" not in text
+    # the method stays first when its name fits better
+    text = form_matching_methods_text(powder, "Add the propagation vector")
+    assert "- add_propagation_vector of " in text.split("\n")[1]
+
+
+LA2CUO4 = """global_
+data_cula2o4
+_space_group_name_H-M_alt 'B m a b'
+_cell_length_a 5.35
+_cell_length_b 5.40
+_cell_length_c 13.15
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+Cu Cu2+ 0 0 0 1
+La La 0 0 0.36 1
+O1 O 0.25 0.25 0 1
+O2 O 0 0 0.18 1
+"""
+
+
+def test_category_of_a_request_is_found():
+    """'Add description of magnetic form factor through multipoles for Cu
+    atom' gave only add_magnetic_model (by 'add', 'magnetic' and 'form
+    factor' of its argument magnetic_ion) and add_atom, and the model
+    asked for the propagation vector: the category atom_rho_multipole
+    (action add_item) must be given, and common words ('add', 'magnetic',
+    'atom') or the Parameters section must not select a method."""
+    from cryspy.procedure_assistant.methods import form_matching_methods_text
+    from cryspy.procedure_assistant.tools import form_matching_tools_text
+    crystal = cryspy.str_to_globaln(LA2CUO4)
+    request = "Add description of magnetic form factor through multipoles for Cu atom in cula2o4 crystal"
+    text = form_matching_methods_text(crystal, request)
+    l_line = text.split("\n")
+    # the method of #198 adds the row with its local axes; it comes first
+    assert l_line[1].startswith("- add_multipole_form_factor of crystal_cula2o4:")
+    assert "add_magnetic_model" not in text and "rhochi_rank" not in text
+    assert "add_atom" not in form_matching_tools_text(request)
+    text = form_matching_methods_text(crystal, "Add multipoles for Cu")
+    assert '[add_item {"category": "atom_rho_multipole"}]' in text
+    # a short category name: the words are in the summary of its class
+    text = form_matching_methods_text(crystal, "Define the magnetic form factor of Cu by Lande factor")
+    assert '[add_item {"category": "atom_site_scat"}]' in text
+    assert form_matching_methods_text(crystal, "Refine the structure") == ""
+
+
+def test_description_without_numpydoc_sections():
+    from cryspy.procedure_assistant.methods import take_description
+
+    def function(magnetic_ion: str = ""):
+        """Give the crystal a magnetic model.
+
+        Details.
+
+        Parameters
+        ----------
+        magnetic_ion : str
+            Magnetic ion of the form factor.
+        """
+    assert take_description(function) == "Give the crystal a magnetic model.\n\nDetails."
+
+
+def test_report_for_a_question_operation_for_an_order():
+    from cryspy.procedure_assistant.methods import asks_for_report, find_matching_procedures
+    assert asks_for_report("What is the magnetic broadening?")
+    assert asks_for_report("Show the magnetic broadening")
+    assert not asks_for_report("Set magnetic domain size")
+    names = [item["name"] for item in find_matching_procedures("Show the magnetic broadening")]
+    assert names[0] == "report_magnetic_broadening"
+    names = [item["name"] for item in find_matching_procedures("Set magnetic domain size")]
+    assert names[0] == "add_magnetic_broadening"

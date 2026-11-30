@@ -10,7 +10,8 @@ diffraction data: polarized/unpolarized single crystal and powder refinement
 magnetization/spin density. Input and output are CIF-like `.rcif` files parsed
 with `pycifstar`. Runtime dependencies: `numpy`, `scipy`, `pycifstar`;
 visualization libraries are optional extras (`cryspy[plot]` = `matplotlib`,
-`cryspy[view3d]` = `py3Dmol`, `ipywidgets`; `cryspy[all]`). Import them only through
+`cryspy[view3d]` = `py3Dmol`, `ipywidgets`; `cryspy[pdf]` = `pypdf` for
+`cryspy.search_documents`; `cryspy[all]`). Import them only through
 `cryspy.A_functions_base.optional_import.optional_module` (lazy, with a clear
 message), never at module level, so `import cryspy` works without them.
 Supported Python: 3.10+ (numpy >= 2.0).
@@ -80,6 +81,56 @@ Public API is re-exported from `cryspy/__init__.py`.
   `list_methods`, `call_method`): give them type hints and a numpydoc
   docstring that says what they really do. A method without a docstring is
   not offered; internal steps start with `get_`, `form_`, `take_` or `_`.
+- How the rows of a category depend on the other categories is said by
+  its class (`ItemN`): `D_REFERENCES` (attribute -> `"category.column"`
+  it names, the first one is the key of the row: `{"atom_label":
+  "atom_site.label"}`), `REQUIRED_CATEGORIES` (rows needed with the same
+  key: multipoles need `atom_site_scat` and `atom_local_axes`),
+  `D_PROPOSALS` (a value taken from the row with the same key, or a fixed
+  one) and the classmethod `propose_values` for values found by a
+  calculation or the knowledge base (`"sure": False` when the user should
+  confirm). From these alone an AI assistant adds any item or loop
+  (`add_item`, `procedure_assistant/dependencies.py`): the possible keys,
+  the missing rows of the required categories, the known values, and one
+  round of questions with options for the values in doubt. Give a new
+  category these definitions instead of writing a method to add it.
+- A procedure or a method is still written when it computes rows a user
+  would have to type (dummy atoms of local axes, the allowed texture
+  coefficients). It names the categories it adds in the docstring section
+  `Adds` after `Returns` (`atom_rho_multipole : atom_label = atom_label`
+  for a row keyed by a parameter); the categories it needs come from the
+  classes of these rows, `Needs` lists only what they cannot say. The
+  assistant checks the object with them (`requirements.py`, tool
+  `check_requirements`, also for a category) and offers `add_item` for
+  the same rows. When a function is not sure of a value (an ion of
+  another element, a guessed orbital), it raises `cryspy.ArgumentsNeeded`
+  with options and a proposal instead of guessing silently.
+- A request to an AI assistant gets the procedures, methods and categories
+  (CIF items and loops, action `add_item`) whose names and descriptions fit
+  it (`methods.form_matching_methods_text`, BM25 weights: rare words count
+  more than `add`, `magnetic`, `atom`). Only the description is searched,
+  not the `Parameters` section, so say in the summary and the first
+  paragraph what the function does, and in the docstring of an item class
+  what the category describes, with the words users type ("magnetic form
+  factor through multipoles" for `atom_rho_multipole`).
+- Menus of CrysPy Editor (procedures and methods of an object) come from the
+  first word of the names (`calc_` -> Calculate, `report_` -> Report;
+  `procedure_assistant/menus.py`). A line `Menu: <name>` in the docstring
+  sets the menu by hand, `Menu: -` hides the function from the menus only
+  (AI assistants and scripts still see it).
+- Tools of AI assistants (`procedure_assistant/tools.py`): only the general
+  ones in `CORE_TOOLS` are described in the prompt of a model; the special
+  ones are given with a request whose words are in their name and
+  description (`find_matching_tools`). Give a new special tool a specific
+  name with the words users type (`estimate_absorption`,
+  `add_crystal_from_cod`); add a tool to `CORE_TOOLS` only when almost any
+  analysis needs it.
+- Physical data that people should read and correct (magnetic ions:
+  usual valences, Lande factors, free-ion moments; usual ionic charges) live
+  as Markdown tables in the knowledge base `cryspy/knowledge/*.md`, read by
+  `A_functions_base/knowledge_tables.py` and searched by AI assistants
+  (`search_knowledge`, the same BM25/embedding search as the documents of
+  the user). Don't hardcode such values in the code; add a row or a file.
 
 ## Software engineering practices
 

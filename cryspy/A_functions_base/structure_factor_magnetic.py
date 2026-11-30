@@ -39,13 +39,13 @@ from .symmetry_elements import (
 )
 from .magnetic_form_factor import (
     calc_form_factor,
-    calc_magnetic_form_factor_by_multipole_model,
+    calc_magnetic_form_factor_with_multipoles_by_dictionary,
 )
 
 na = numpy.newaxis
 
 
-def calc_sft_ccs_by_dictionary(
+def calc_sft_ccs_by_dictionary(  # noqa: PLR0915
     dict_crystal, dict_in_out, flag_use_precalculated_data: bool = False
 ):
     """Calculate structure factor tensor in CCS (X||a*, Z||c) based on the information given in dictionary.
@@ -253,7 +253,7 @@ def calc_sft_ccs_by_dictionary(
     return sft_ccs, dder
 
 
-def calc_sft_ccs(
+def calc_sft_ccs(  # noqa: C901, PLR0912, PLR0913, PLR0915
     index_hkl,
     reduced_symm_elems,
     centrosymmetry,
@@ -526,7 +526,7 @@ def calc_sft_ccs(
     return sft_ccs, dder
 
 
-def calc_f_m_perp_ordered_by_dictionary(
+def calc_f_m_perp_ordered_by_dictionary(  # noqa: PLR0915
     dict_crystal, dict_in_out, flag_use_precalculated_data: bool = False
 ):
     dict_crystal_keys = dict_crystal.keys()
@@ -647,78 +647,41 @@ def calc_f_m_perp_ordered_by_dictionary(
         dict_crystal["flags_mag_atom_kappa"][mag_atom_ordered_index]
     )
 
-    flag_multipole = all(
-        [
-            hh in dict_crystal.keys()
-            for hh in ["mag_atom_rho_multipole_index", "atom_local_axes_label"]
-        ]
-    )
-    if flag_multipole:
-        mag_atom_rho_multipole_index = dict_crystal[
-            "mag_atom_rho_multipole_index"
-        ]
-        atom_rho_multipole_transformation_matrix = dict_crystal[
-            "atom_local_axes_matrix"
-        ][:, mag_atom_rho_multipole_index]
-        atom_rho_multipole_plm = dict_crystal["atom_rho_multipole_plm"][
-            :, mag_atom_rho_multipole_index
-        ]
-        atom_rho_multipole_lm = dict_crystal["atom_rho_multipole_lm"]
-        l_kappa = dict_crystal["atom_rho_multipole_kappa"][
-            mag_atom_rho_multipole_index
-        ]
-        l_n_hh, l_zeta_hh, l_coeff_hh = dict_crystal[
-            "atom_rho_multipole_n_zeta_coeff"
-        ]
-        # FIXME: not sure that it is needed
-        l_n = [l_n_hh[hh] for hh in mag_atom_rho_multipole_index]
-        l_zeta = [l_zeta_hh[hh] for hh in mag_atom_rho_multipole_index]
-        l_coeff = [l_coeff_hh[hh] for hh in mag_atom_rho_multipole_index]
-
-        magnetic_form_factor, dder = (
-            calc_magnetic_form_factor_by_multipole_model(
-                index_hkl,
-                full_mcif_elems[4:-1, :],
-                atom_rho_multipole_transformation_matrix,
-                atom_rho_multipole_plm,
-                atom_rho_multipole_lm,
-                l_kappa,
-                l_n,
-                l_zeta,
-                l_coeff,
-                unit_cell_parameters,
-            )
-        )
+    flag_sthovl = flag_unit_cell_parameters
+    if (
+        flag_use_precalculated_data
+        and ("sthovl" in dict_in_out_keys)
+        and not (flag_sthovl)
+    ):
+        sthovl = dict_in_out["sthovl"]
     else:
-        flag_sthovl = flag_unit_cell_parameters
-        if (
-            flag_use_precalculated_data
-            and ("sthovl" in dict_in_out_keys)
-            and not (flag_sthovl)
-        ):
-            sthovl = dict_in_out["sthovl"]
-        else:
-            sthovl, dder_sthovl = calc_sthovl_by_unit_cell_parameters(
-                index_hkl,
-                unit_cell_parameters,
-                flag_unit_cell_parameters=flag_unit_cell_parameters,
-            )
-            dict_in_out["sthovl"] = sthovl
+        sthovl, dder_sthovl = calc_sthovl_by_unit_cell_parameters(
+            index_hkl,
+            unit_cell_parameters,
+            flag_unit_cell_parameters=flag_unit_cell_parameters,
+        )
+        dict_in_out["sthovl"] = sthovl
 
-        atom_ordered_form_factor, dder_ff = calc_form_factor(
-            sthovl[:, na],
-            atom_ordered_lande_factor[na, :],
-            atom_ordered_kappa[na, :],
-            atom_ordered_j0_parameters[:, na, :],
-            atom_ordered_j2_parameters[:, na, :],
-            flag_lande_factor=flag_atom_ordered_lande_factor,
-            flag_only_orbital=flag_only_orbital,
-            flag_sthovl=flag_sthovl,
-            flag_kappa=flag_atom_ordered_kappa,
-        )
-        magnetic_form_factor = numpy.expand_dims(
-            atom_ordered_form_factor, axis=1
-        )
+    atom_ordered_form_factor, dder_ff = calc_form_factor(
+        sthovl[:, na],
+        atom_ordered_lande_factor[na, :],
+        atom_ordered_kappa[na, :],
+        atom_ordered_j0_parameters[:, na, :],
+        atom_ordered_j2_parameters[:, na, :],
+        flag_lande_factor=flag_atom_ordered_lande_factor,
+        flag_only_orbital=flag_only_orbital,
+        flag_sthovl=flag_sthovl,
+        flag_kappa=flag_atom_ordered_kappa,
+    )
+    # [N_hkl, N_symm or 1, N_atom]: multipoles replace the spherical form
+    # factor of their atoms (the same function serves superspace groups)
+    magnetic_form_factor = calc_magnetic_form_factor_with_multipoles_by_dictionary(
+        dict_crystal,
+        index_hkl,
+        full_mcif_elems[4:13, :],
+        dict_crystal["atom_ordered_label"],
+        atom_ordered_form_factor,
+    )
 
     flag_atom_ordered_moment_crystalaxis_dn = numpy.any(
         flags_atom_ordered_moment_crystalaxis_dn
@@ -752,7 +715,7 @@ def calc_f_m_perp_ordered_by_dictionary(
     return f_m_perp_o, dder
 
 
-def calc_f_m_perp_ordered(
+def calc_f_m_perp_ordered(  # noqa: C901, PLR0912, PLR0913, PLR0915
     index_hkl,
     full_mcif_elems,
     unit_cell_parameters,
@@ -905,35 +868,29 @@ def calc_f_m_perp_ordered(
             )
 
 
+    # moments along the unit vectors of a, b, c (mCIF crystalaxis) in the
+    # Cartesian system x || a*, z || c; the rotation of an operation acts
+    # on them as R_ccs = M R M^-1 (M: the cell vectors in Cartesian axes).
+    # In an oblique cell neither m_norm nor R may be applied twice.
     m_norm, der_m_norm = calc_m_m_norm_by_unit_cell_parameters(
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters,
     )
-    atom_ordered_moment_crystalaxis_xyz = calc_m_v(
+    atom_ordered_moment_ccs = calc_m_v(
         m_norm, atom_ordered_moment_crystalaxis_dn, flag_m=False, flag_v=False
     )[0]
-    flag_atom_ordered_moment_crystalaxis_xyz = (
-        flag_atom_ordered_moment_crystalaxis_dn
-    )
     r_direct = full_mcif_elems[4:13, :]
-    rm, der_rm = calc_m_v(
-        r_direct[:, :, na],
-        atom_ordered_moment_crystalaxis_xyz[:, na, :],
-        flag_m=False,
-        flag_v=flag_atom_ordered_moment_crystalaxis_xyz,
-    )
-    rm_ccs, der_rm_ccs = calc_m_v(
-        m_norm,
-        rm,
-        flag_m=flag_unit_cell_parameters,
-        flag_v=flag_atom_ordered_moment_crystalaxis_xyz,
-    )
-
     m_m = calc_m_m_by_unit_cell_parameters(
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters,
     )[0]
     r_ccs = calc_m1_m2_inv_m1(m_m, r_direct)[0]
+    rm_ccs = calc_m_v(
+        r_ccs[:, :, na],
+        atom_ordered_moment_ccs[:, na, :],
+        flag_m=False,
+        flag_v=False,
+    )[0]
     det_r, der_det_r = calc_det_m(r_ccs)
     theta_s = full_mcif_elems[13, :]
     # det_r is taken into account when multiplication on r_direct is performed
@@ -967,7 +924,7 @@ def calc_f_m_perp_ordered(
     )
     dict_in_out["f_m_perp_o"] = f_m_perp_o
     dder = {}
-    if flag_atom_ordered_moment_crystalaxis_xyz:
+    if flag_atom_ordered_moment_crystalaxis_dn:
         dder["atom_ordered_moment_crystalaxis_dn"] = None
 
     return f_m_perp_o, dder
@@ -1107,7 +1064,7 @@ def calc_bulk_susceptibility_by_dictionary(
     return bulk_susceptibility, error_bars
 
 
-def calc_bulk_susceptibility(
+def calc_bulk_susceptibility(  # noqa: PLR0913
     reduced_symm_elems,
     centrosymmetry,
     centrosymmetry_position,

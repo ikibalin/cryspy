@@ -39,7 +39,7 @@ def calc_beta_by_u(u_i, cell):
     return beta_11, beta_22, beta_33, beta_12, beta_13, beta_23
 
 
-def vibration_constraints(numb, param_i, sigma_i, ref_i):
+def vibration_constraints(numb, param_i, sigma_i, ref_i):  # noqa: C901, PLR0912, PLR0915
     """
     Constraints on atomic vibrations.
 
@@ -303,7 +303,7 @@ def vibration_constraints(numb, param_i, sigma_i, ref_i):
     return param_i, sigma_i, ref_i, constr_i
 
 
-def apply_constraint_on_cell_by_type_cell(
+def apply_constraint_on_cell_by_type_cell(  # noqa: PLR0915
         cell_param: Tuple[float], cell_sigma: Tuple[float],
         cell_ref: Tuple[bool], type_cell: str,
         it_coordinate_system_code: str) -> (Tuple[float], Tuple[float],
@@ -345,7 +345,7 @@ def apply_constraint_on_cell_by_type_cell(
         alpha, alpha_sig, alpha_ref, alpha_constr = 90., 0., False, True
         beta, beta_sig, beta_ref, beta_constr = 90., 0., False, True
         gamma, gamma_sig, gamma_ref, gamma_constr = 90., 0., False, True
-    elif ((type_cell.startswith("t"))):  # FIXME: check  | (type_cell == "hP")
+    elif ((type_cell.startswith("t"))):
         b, b_sig, b_ref, b_constr = a, a_sig, False, True
         alpha, alpha_sig, alpha_ref, alpha_constr = 90., 0., False, True
         beta, beta_sig, beta_ref, beta_constr = 90., 0., False, True

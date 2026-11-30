@@ -18,7 +18,7 @@ from cryspy.A_functions_base.mempy import (
 logger = logging.getLogger(__name__)
 
 
-def save_density_to_den_file(
+def save_density_to_den_file(  # noqa: C901, PLR0912, PLR0915
     dict_in_out, dict_mem_parameters, dict_crystal, l_dict_diffrn
 ):
     dict_in_out_keys = dict_in_out.keys()
@@ -234,7 +234,13 @@ def save_density_to_den_file(
         )
         logger.info(f"\nReconstructed nuclear density is written in files '{file_real:}', '{file_imag:}'.")
 
-    if channel_ani and (file_magnetization_density is not None):
+    if channel_ani and (file_magnetization_density is not None) and \
+            "atom_fourier_index" in dict_crystal_keys:
+        logger.warning(
+            "The magnetization density of a structure with a propagation vector "
+            "is not written in a .den file: the density of the cell is the shape "
+            "of the moments, their directions change from cell to cell.")
+    elif channel_ani and (file_magnetization_density is not None):
         density_ani_best = dict_in_out.get("density_channel_ani", None)
 
         # spin_density = numpy.stack([density_ani_best, numpy.zeros_like(density_ani_best)], axis=0)

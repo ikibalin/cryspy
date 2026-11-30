@@ -186,6 +186,7 @@ from cryspy.A_functions_base.function_2_sym_elems import (
 
 from cryspy.A_functions_base.function_3_den_file import (
     read_den_file,
+    read_den_file_grid,
     save_to_den_file,
 )
 
@@ -261,10 +262,39 @@ from cryspy.H_functions_global.cod import (
 from cryspy.H_functions_global.powder_experiments import (
     report_powder_experiments,
 )
+from cryspy.H_functions_global.fullprof import (
+    FullProfFormatError,
+    add_fullprof_files,
+    load_fullprof,
+    save_fullprof_files,
+)
+from cryspy.procedure_rhochi.rhochi_absorption import (
+    estimate_absorption_correction,
+    apply_absorption_correction,
+    calc_absorption_coefficient,
+)
+from cryspy.procedure_rhochi.rhochi_magnetic_irreps import (
+    find_propagation_vectors,
+    rhochi_rank_magnetic_representations,
+)
+from cryspy.procedure_rhochi.rhochi_texture import (
+    add_texture_spherical_harmonics,
+    report_texture_spherical_harmonics,
+)
+from cryspy.procedure_rhochi.rhochi_magnetic_broadening import (
+    add_magnetic_broadening,
+    report_magnetic_broadening,
+)
+from cryspy.procedure_rhochi.rhochi_stacking_fault import (
+    add_stacking_fault,
+    report_stacking_fault,
+    diagnose_peak_widths,
+)
 
 from cryspy.procedure_rhochi.rhochi import (
     rhochi_rietveld_refinement,
     rhochi_rietveld_refinement_with_parameters,
+    rhochi_profile_matching,
     rhochi_no_refinement,
     rhochi_inversed_hessian,
     report_refined_parameters,
@@ -308,12 +338,24 @@ from cryspy.procedure_assistant.tools import (
     assistant_tools_as_text,
     call_assistant_tool,
     convert_assistant_answer,
+    suggest_assistant_requests,
 )
 from cryspy.procedure_assistant.procedures import (
     describe_procedure,
     describe_procedures,
 )
+from cryspy.procedure_assistant.menus import (
+    group_methods_for_menu,
+    group_procedures_for_menu,
+)
 from cryspy.procedure_assistant.recipes import run_recipe, set_user_recipe_folder
+from cryspy.procedure_assistant.knowledge import search_knowledge
+from cryspy.procedure_assistant.documents import (
+    search_documents,
+    set_document_embedding,
+    set_document_folder,
+    update_document_index,
+)
 from cryspy.procedure_assistant.constraints import (
     add_constraint,
     propose_mark,
@@ -325,7 +367,7 @@ from cryspy.procedure_assistant.constraints import (
 from cryspy.A_functions_base.linear_constraints import parse_linear_constraint
 
 
-def repr_function(function, flag_long: bool = False):
+def repr_function(function, flag_long: bool = False):  # noqa: PLR0912
     ls_out = []
     name = function.__name__
     code = function.__code__
@@ -449,6 +491,7 @@ L_FUNCTION = [
     transform_to_p1,
     get_string_by_symm_elem,
     read_den_file,
+    read_den_file_grid,
     save_to_den_file,
     calc_extinction,
     calc_extinction_2,
@@ -470,8 +513,23 @@ L_FUNCTION = [
     magnetization_ellipsoid_by_u_ij,
     report_main_axes_of_magnetization_ellipsoids,
     report_powder_experiments,
+    add_fullprof_files,
+    save_fullprof_files,
+    estimate_absorption_correction,
+    apply_absorption_correction,
+    calc_absorption_coefficient,
+    find_propagation_vectors,
+    rhochi_rank_magnetic_representations,
+    add_texture_spherical_harmonics,
+    report_texture_spherical_harmonics,
+    add_magnetic_broadening,
+    report_magnetic_broadening,
+    add_stacking_fault,
+    report_stacking_fault,
+    diagnose_peak_widths,
     rhochi_rietveld_refinement,
     rhochi_rietveld_refinement_with_parameters,
+    rhochi_profile_matching,
     rhochi_no_refinement,
     rhochi_inversed_hessian,
     mempy_nuclear_density_reconstruction,
@@ -493,6 +551,7 @@ L_FUNCTION = [
     assistant_tools_as_text,
     call_assistant_tool,
     convert_assistant_answer,
+    suggest_assistant_requests,
     describe_procedure,
     describe_procedures,
     run_recipe,
