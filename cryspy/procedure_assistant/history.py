@@ -16,7 +16,7 @@ nothing is written to the object itself.
 """
 import math
 import weakref
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.procedure_assistant.parameters import take_parameter_records
@@ -142,12 +142,14 @@ def calc_change(value: float, previous: float) -> Optional[float]:
 
 
 def form_metrics(result: dict, cryspy_object, n_point: Optional[int] = None,
-                 d_previous: Optional[dict] = None, flag_model_change: bool = False) -> dict:
+                 d_previous: Optional[dict] = None, flag_model_change: bool = False,
+                 d_value_before: Optional[dict] = None) -> dict:
     """Numbers of a calculation or refinement for the assistant and for
     the checks of a recipe; d_previous: the metrics of the previous
     calculation, compared by chi_sq/n and R_F2. flag_model_change: the
     model was changed on purpose (e.g. the type of a tensor), so a worse
-    chi_sq/n is not a warning."""
+    chi_sq/n is not a warning. d_value_before: {path: value} of the
+    refined parameters before a refinement (see find_warnings)."""
     d_metrics = {}
     d_previous = d_previous or {}
     chi_sq = float(result["chi_sq"]) if "chi_sq" in result else None
@@ -180,14 +182,36 @@ def form_metrics(result: dict, cryspy_object, n_point: Optional[int] = None,
         d_metrics["max_correlation"] = max_correlation
     if result.get("stopped", False):
         d_metrics["stopped"] = True
-    d_metrics["warnings"] = find_warnings(d_metrics, cryspy_object, flag_compare=not flag_model_change)
+    d_metrics["warnings"] = find_warnings(d_metrics, cryspy_object, flag_compare=not flag_model_change,
+                                          d_value_before=d_value_before)
     return d_metrics
 
 
-def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True) -> List[str]:
+def form_value_warning(title: str, l_record: list, is_unphysical: Callable[[float], bool],
+                       d_value_before: Optional[dict] = None) -> Optional[str]:
+    """'<title>: <paths>.' for the refined parameters with an unphysical
+    value; those that were so before the refinement (d_value_before:
+    {path: value}) are named again: undo_refinement returns them to the
+    same value, so the cause is elsewhere."""
+    l_path = [record.path for record in l_record if is_unphysical(record.value)]
+    if len(l_path) == 0:
+        return None
+    text = f"{title:}: {', '.join(l_path[:10]):}."
+    d_value_before = d_value_before or {}
+    l_before = [path for path in l_path if path in d_value_before and is_unphysical(d_value_before[path])]
+    if len(l_before) > 0:
+        text += (f" Already so before this refinement: {', '.join(l_before[:10]):} (undo_refinement does "
+                 "not change them: the cause is elsewhere in the model or in the start values).")
+    return text
+
+
+def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
+                  d_value_before: Optional[dict] = None) -> List[str]:
     """Signs that the result is wrong or unphysical, as text for the
     assistant; it decides whether to undo the refinement. flag_compare:
-    a worse chi_sq/n or R_F2 than in the previous calculation is a sign."""
+    a worse chi_sq/n or R_F2 than in the previous calculation is a sign.
+    d_value_before: {path: value} of the refined parameters before the
+    refinement: an unphysical value that was so before is told apart."""
     l_warning = []
     chi_sq = d_metrics.get("chi_sq", None)
     if chi_sq is not None and not math.isfinite(chi_sq):
@@ -201,26 +225,23 @@ def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True) -> 
             l_warning.append(f"R_F2 of {name:} got worse by {100 * change:.2g} % since the previous calculation.")
     # only the refined parameters: a fixed value is not a result of this refinement
     l_refined = [record for record in take_parameter_records(cryspy_object) if record.flag_refinement]
-    l_adp = [record.path for record in l_refined
-             if "iso_or_equiv" in record.attribute and record.value < 0.]
-    if len(l_adp) > 0:
-        l_warning.append("Negative isotropic thermal parameters (unphysical): "
-                         + ", ".join(l_adp[:10]) + ".")
-    l_occupancy = [record.path for record in l_refined
-                   if record.attribute == "occupancy"
-                   and not 0. <= record.value <= OCCUPANCY_MAX]
-    if len(l_occupancy) > 0:
-        l_warning.append("Occupancies outside [0, 1]: " + ", ".join(l_occupancy[:10]) + ".")
-    l_kappa = [record.path for record in l_refined if record.attribute == "kappa"
-               and not KAPPA_RANGE[0] <= record.value <= KAPPA_RANGE[1]]
-    if len(l_kappa) > 0:
-        l_warning.append(f"kappa outside [{KAPPA_RANGE[0]:}, {KAPPA_RANGE[1]:}] (unphysical "
-                         "magnetic form factor): " + ", ".join(l_kappa[:10]) + ".")
-    l_polarization = [record.path for record in l_refined
-                      if record.attribute in ("polarization", "efficiency") and abs(record.value) > 1.]
-    if len(l_polarization) > 0:
-        l_warning.append("Polarization or flipper efficiency outside [-1, 1]: "
-                         + ", ".join(l_polarization[:10]) + ".")
+    l_check = [
+        ("Negative isotropic thermal parameters (unphysical)",
+         [record for record in l_refined if "iso_or_equiv" in record.attribute],
+         lambda value: value < 0.),
+        ("Occupancies outside [0, 1]",
+         [record for record in l_refined if record.attribute == "occupancy"],
+         lambda value: not 0. <= value <= OCCUPANCY_MAX),
+        (f"kappa outside [{KAPPA_RANGE[0]:}, {KAPPA_RANGE[1]:}] (unphysical magnetic form factor)",
+         [record for record in l_refined if record.attribute == "kappa"],
+         lambda value: not KAPPA_RANGE[0] <= value <= KAPPA_RANGE[1]),
+        ("Polarization or flipper efficiency outside [-1, 1]",
+         [record for record in l_refined if record.attribute in ("polarization", "efficiency")],
+         lambda value: abs(value) > 1.)]
+    for title, l_record, is_unphysical in l_check:
+        warning = form_value_warning(title, l_record, is_unphysical, d_value_before)
+        if warning is not None:
+            l_warning.append(warning)
     max_correlation = d_metrics.get("max_correlation", None)
     if max_correlation is not None and max_correlation >= CORRELATION_WARNING:
         l_warning.append(f"Strong correlation of refined parameters (|r| = {max_correlation:.3f}).")
