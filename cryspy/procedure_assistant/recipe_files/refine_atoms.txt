@@ -8,7 +8,7 @@ For: any
    Actions: refine_parameters {"pattern": "atomic positions"}; refine
 2. adp: Isotropic displacement parameters of all atoms.
    Actions: refine_parameters {"pattern": "b_iso, u_iso"}; refine
-   Otherwise: When a value is negative (often a light atom next to heavy ones): undo_refinement, then refine only the B_iso/U_iso of the heavy atoms (give their paths from list_parameters) and keep the light ones fixed at about 0.5 Å² (B) or 0.006 Å² (U).
+   Otherwise: When a value is negative: undo_refinement. When the warning says it was already negative before this refinement, undo does not help and the atom is rarely the cause: report it and look for the cause with use_recipe {"name": "check_result"} (extinction, absorption, scale, occupancies, correlations). When it got negative only now and it is a light atom next to heavy ones, refine only the B_iso/U_iso of the heavy atoms (give their paths from list_parameters) and keep the light ones fixed at about 0.5 Å² (B) or 0.006 Å² (U). Never set a negative value to 0 or to another value by hand to hide it.
 3. occupancy: Occupancies, only for mixed or partly occupied sites the user names; never together with the displacement parameter of the same atom, never for fully occupied sites.
    When: the user asks for occupancies or a site is mixed
    Actions: refine_parameters {"pattern": "occupancy"}; refine
