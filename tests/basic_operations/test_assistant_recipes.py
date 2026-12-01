@@ -136,6 +136,29 @@ def test_warnings_negative_adp_of_refined_parameters_only():
     assert "atom_site[Fe]" not in s_warning
 
 
+def test_unphysical_value_before_the_refinement_is_told():
+    """A negative B of Tb was negative before the refinement too: the model
+    undid the refinement, found the same value and set it to 0 by hand.
+    The warning says which values were so before, for which undo does not
+    help."""
+    obj = cryspy.str_to_globaln(RCIF)
+    path_o = "crystal_fe.atom_site[O].b_iso_or_equiv"
+    path_fe = "crystal_fe.atom_site[Fe].b_iso_or_equiv"
+    for path, value in ((path_o, -0.2), (path_fe, -0.1)):
+        record = take_parameter_record(obj, path)
+        record.set_value(value)
+        record.set_refinement(True)
+    d_before = {path_o: 0.3, path_fe: -0.1}  # O got negative now, Fe was negative before
+    l_warning = history.form_metrics({"chi_sq": 90.}, obj, d_value_before=d_before)["warnings"]
+    s_warning = " ".join(l_warning)
+    assert f"Negative isotropic thermal parameters (unphysical): {path_fe}, {path_o}." in s_warning
+    assert f"Already so before this refinement: {path_fe}" in s_warning
+    assert "undo_refinement does not change them" in s_warning
+    assert path_o not in s_warning.split("Already so")[1]
+    # without the values before (a calculation) the warning is as it was
+    assert "Already so" not in " ".join(history.form_metrics({"chi_sq": 90.}, obj)["warnings"])
+
+
 class Reflection:
     def __init__(self, intensity, intensity_calc, excluded=False):
         self.intensity = intensity

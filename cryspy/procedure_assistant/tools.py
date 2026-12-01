@@ -499,7 +499,7 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
         raise
     result = take_numerical_correlation(cryspy_object, result)
     d_metrics = form_metrics(result, cryspy_object, n_point=d_last.get("n_point"),
-                             d_previous=history.d_metrics)
+                             d_previous=history.d_metrics, d_value_before=dict(l_value_before))
     if "n_point" in d_metrics:
         result = dict(result, n_point=d_metrics["n_point"])
     l_stuck = find_stuck_at_zero(l_value_before, cryspy_object)
@@ -608,7 +608,7 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
         raise
     result = d_out["result"]
     d_metrics = form_metrics(result, cryspy_object, n_point=d_out["n_point"],
-                             d_previous=history.d_metrics)
+                             d_previous=history.d_metrics, d_value_before=dict(l_value_before))
     keep_checkpoint(cryspy_object, d_metrics)
     l_kept = [d_step for d_step in d_out["steps"] if d_step["decision"] == "kept"]
     n_nonzero = sum(1 for _, value in l_value_before if value != 0.)
