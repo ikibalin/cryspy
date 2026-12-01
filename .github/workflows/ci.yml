@@ -5,8 +5,10 @@
 name: Tests
 
 on:
+  # develop after a merge; other branches are tested by their pull request
+  # (a push run as well doubled every job, e.g. the scarce macOS runners)
   push:
-    branches-ignore: [master] # already verified in the PR
+    branches: [develop]
     tags-ignore: ['*'] # tags are handled by publish-pypi.yml
   pull_request:
   workflow_dispatch:
