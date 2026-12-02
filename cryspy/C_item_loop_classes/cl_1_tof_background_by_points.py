@@ -51,7 +51,7 @@ class TOFBackgroundPoint(ItemN):
     PREFIX = "tof_backgroundpoint"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(TOFBackgroundPoint, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"time": 0}
@@ -74,7 +74,7 @@ class TOFBackgroundPointL(LoopN):
     ATTR_INDEX = "time"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(TOFBackgroundPointL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(
             self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

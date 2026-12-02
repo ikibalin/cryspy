@@ -136,7 +136,7 @@ It should be noted that used parameters in this block are different from paramet
         return d_out
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomRhoMultipole, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -243,11 +243,11 @@ It should be noted that used parameters in this block are different from paramet
     ITEM_CLASS = AtomRhoMultipole
     ATTR_INDEX = "atom_label"
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomRhoMultipoleL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
     def get_dictionary(self):
-        d_out = super(AtomRhoMultipoleL, self).get_dictionary()
+        d_out = super().get_dictionary()
         np_plm, lm  = self.get_plm_lm()
         flags_np_plm = self.get_flags_plm()
         flags_kappa = self.get_flags_kappa()

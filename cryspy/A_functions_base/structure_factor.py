@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Expressions for calculations structure factors
 

@@ -13,7 +13,6 @@ label), then the attribute name as in ATTR_REF.
 """
 import difflib
 import re
-from typing import List, Optional
 
 import numpy
 
@@ -119,7 +118,7 @@ def take_item_label(item: ItemN, index: int) -> str:
     return str(index)
 
 
-def form_item_records(item: ItemN, prefix: str) -> List[ParameterRecord]:
+def form_item_records(item: ItemN, prefix: str) -> list[ParameterRecord]:
     l_record = []
     for attribute in item.ATTR_REF:
         if not item.is_attribute(attribute):
@@ -131,7 +130,7 @@ def form_item_records(item: ItemN, prefix: str) -> List[ParameterRecord]:
     return l_record
 
 
-def form_block_records(block, prefix: str) -> List[ParameterRecord]:
+def form_block_records(block, prefix: str) -> list[ParameterRecord]:
     """Records of an item or loop placed in a data block or global."""
     l_record = []
     if isinstance(block, LoopN):
@@ -145,7 +144,7 @@ def form_block_records(block, prefix: str) -> List[ParameterRecord]:
     return l_record
 
 
-def take_parameter_records(cryspy_object) -> List[ParameterRecord]:
+def take_parameter_records(cryspy_object) -> list[ParameterRecord]:
     """All refinable parameters which have a value in the object."""
     l_record = []
     if isinstance(cryspy_object, (GlobalN, DataN)):
@@ -255,7 +254,7 @@ def is_all_pattern(pattern: str) -> bool:
     return normalize_pattern(pattern) in S_ALL_PATTERNS or pattern.strip() in S_ALL_PATTERNS
 
 
-def take_alias_patterns(pattern: str) -> List[str]:
+def take_alias_patterns(pattern: str) -> list[str]:
     """Patterns of the paths for a word of a request ('atomic positions',
     'scale factor'); the pattern itself when it is not an alias; '' (every
     path) for 'all', '*' or '.*'."""
@@ -268,7 +267,7 @@ def take_alias_patterns(pattern: str) -> List[str]:
     return [pattern_sh]
 
 
-def split_pattern(pattern: str) -> List[str]:
+def split_pattern(pattern: str) -> list[str]:
     """Several patterns given at once: 'fract_x, fract_y' or 'scale | b_iso'."""
     l_part = re.split(r"\s*(?:[,;|]|\s+or\s+|\s+and\s+)\s*", pattern.strip())
     l_pattern = []
@@ -281,7 +280,7 @@ def split_pattern(pattern: str) -> List[str]:
 
 def find_parameter_records(
         cryspy_object, pattern: str = "",
-        flag_refined_only: bool = False) -> List[ParameterRecord]:
+        flag_refined_only: bool = False) -> list[ParameterRecord]:
     """Parameters whose path matches the pattern (case-insensitive).
 
     Without '*' the pattern is searched as a part of the path, so
@@ -306,7 +305,7 @@ def find_parameter_records(
     return l_record
 
 
-def take_parameter_names(cryspy_object) -> List[str]:
+def take_parameter_names(cryspy_object) -> list[str]:
     """Paths without data block names and labels, each once:
     'cell.length_a', 'atom_site.fract_x', ..."""
     l_name = []
@@ -319,7 +318,7 @@ def take_parameter_names(cryspy_object) -> List[str]:
 
 
 def suggest_parameter_names(cryspy_object, pattern: str,
-                            n_max: int = 15) -> List[str]:
+                            n_max: int = 15) -> list[str]:
     """Names of the parameters of the object close to the pattern; all
     names (at most n_max) when nothing is close."""
     l_name = take_parameter_names(cryspy_object)
@@ -344,7 +343,7 @@ def take_data_name_aliases(cryspy_object) -> dict:
             for data in l_data if isinstance(data, DataN)}
 
 
-def form_path_aliases(path: str, d_data_name: dict) -> List[str]:
+def form_path_aliases(path: str, d_data_name: dict) -> list[str]:
     """The path (lower case) and the same path with the data name of its
     data block: 'diffrn_exp1.setup.field' -> also 'exp1.setup.field'."""
     path = path.lower()
@@ -355,7 +354,7 @@ def form_path_aliases(path: str, d_data_name: dict) -> List[str]:
     return l_path
 
 
-def take_parameter_record(cryspy_object, path: str) -> Optional[ParameterRecord]:
+def take_parameter_record(cryspy_object, path: str) -> ParameterRecord | None:
     """Parameter with exactly this path (the data block may be given by its
     data name), or None."""
     path_sh = remove_value_marks(path).strip().lower()

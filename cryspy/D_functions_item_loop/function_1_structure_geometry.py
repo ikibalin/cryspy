@@ -8,7 +8,6 @@ crystal. The numbers come from
 """
 import itertools
 import re
-from typing import List
 
 import numpy
 
@@ -56,7 +55,7 @@ class GeometryInput:
         raise ValueError(f"atom '{label:}' is not in atom_site; the atoms are "
                          + ", ".join(self.labels) + ".")
 
-    def split_labels(self, atoms) -> List[str]:
+    def split_labels(self, atoms) -> list[str]:
         """Labels from 'N1 C1', 'N1, C1, C2', 'N1-C1-C2' or a list."""
         if isinstance(atoms, (list, tuple)):
             return [str(label).strip() for label in atoms if str(label).strip()]
@@ -113,7 +112,7 @@ def calc_geometry(geometry: GeometryInput, atoms) -> dict:
                              for _, symm_index, translation in l_chain]}
 
 
-def find_neighbours(geometry: GeometryInput, i_center: int, max_distance: float) -> List[dict]:
+def find_neighbours(geometry: GeometryInput, i_center: int, max_distance: float) -> list[dict]:
     """Atoms (equivalent positions of all atoms of atom_site) within
     max_distance of the atom i_center, nearest first."""
     l_neighbour = []
@@ -131,7 +130,7 @@ def find_neighbours(geometry: GeometryInput, i_center: int, max_distance: float)
     return l_neighbour
 
 
-def calc_bonds_and_angles(geometry: GeometryInput, l_center: List[int],
+def calc_bonds_and_angles(geometry: GeometryInput, l_center: list[int],
                           max_distance: float, flag_angles: bool = True) -> tuple:
     """Bonds (distances up to max_distance) and the angles between them at
     the atoms l_center; each bond between two different atoms of
@@ -210,7 +209,7 @@ def report_chain(geometry: GeometryInput, atoms, max_distance: float) -> str:
     return "\n".join(ls_out)
 
 
-def report_bonds_and_angles(geometry: GeometryInput, l_center: List[int],
+def report_bonds_and_angles(geometry: GeometryInput, l_center: list[int],
                             max_distance: float, flag_angles: bool = True,
                             flag_cif: bool = False) -> str:
     """Markdown tables (or CIF loops) of the bonds and angles at the atoms."""
@@ -237,14 +236,14 @@ def report_bonds_and_angles(geometry: GeometryInput, l_center: List[int],
     return "\n".join(ls_out)
 
 
-def form_symop_cif(geometry: GeometryInput) -> List[str]:
+def form_symop_cif(geometry: GeometryInput) -> list[str]:
     ls_out = ["loop_", "_space_group_symop.id", "_space_group_symop.operation_xyz"]
     for symm_index in range(numpy.asarray(geometry.full_symm_elems).shape[1]):
         ls_out.append(f"{symm_index + 1:} {geometry.symmetry_code(symm_index, (0, 0, 0)):}")
     return ls_out
 
 
-def form_geometry_cif(geometry: GeometryInput, l_bond: List[dict], l_angle: List[dict]) -> str:
+def form_geometry_cif(geometry: GeometryInput, l_bond: list[dict], l_angle: list[dict]) -> str:
     """CIF loops _geom_bond and _geom_angle with the operations they refer
     to (the symmetry codes 'n_klm' number the operations of this
     _space_group_symop loop, centring included)."""
@@ -296,9 +295,9 @@ def take_element(type_symbol: str) -> str:
     return "" if match is None else match.group(0).capitalize()
 
 
-def find_hbonds(geometry: GeometryInput, type_symbols: List[str],
+def find_hbonds(geometry: GeometryInput, type_symbols: list[str],
                 acceptors: str = "N O F Cl S", max_distance_dh: float = 1.2,
-                max_distance_ha: float = 2.6, min_angle_dha: float = 120.) -> List[dict]:
+                max_distance_ha: float = 2.6, min_angle_dha: float = 120.) -> list[dict]:
     """Hydrogen bonds D–H···A of the hydrogen (deuterium) atoms of atom_site.
 
     The donor D is the atom (not H) closest to H within max_distance_dh;
@@ -351,7 +350,7 @@ def find_hbonds(geometry: GeometryInput, type_symbols: List[str],
     return l_hbond
 
 
-def report_hbonds(geometry: GeometryInput, l_hbond: List[dict]) -> str:
+def report_hbonds(geometry: GeometryInput, l_hbond: list[dict]) -> str:
     """Markdown table of the hydrogen bonds of :func:`find_hbonds`."""
     if len(l_hbond) == 0:
         return "No hydrogen bonds found."
@@ -368,8 +367,8 @@ def report_hbonds(geometry: GeometryInput, l_hbond: List[dict]) -> str:
     return "\n".join(ls_out)
 
 
-def form_geometry_loops(geometry: GeometryInput, l_bond: List[dict], l_angle: List[dict],
-                        l_torsion: List[dict], l_hbond: List[dict]) -> dict:
+def form_geometry_loops(geometry: GeometryInput, l_bond: list[dict], l_angle: list[dict],
+                        l_torsion: list[dict], l_hbond: list[dict]) -> dict:
     """Loop classes geom_bond, geom_angle, geom_torsion, geom_hbond (only
     the non-empty ones) of the calculated geometry; {attribute name: loop}."""
     d_loop = {}

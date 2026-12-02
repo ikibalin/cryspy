@@ -11,7 +11,7 @@ run such a loop itself, so refine_one_by_one does it:
 """
 import logging
 import math
-from typing import Callable, List, Optional
+from collections.abc import Callable
 
 import numpy
 
@@ -76,7 +76,7 @@ def put_values(l_value: list):
         setattr(record.item, f"{record.attribute:}_sigma", sigma)
 
 
-def take_used_paths(cryspy_object, l_record: List[ParameterRecord]) -> set:
+def take_used_paths(cryspy_object, l_record: list[ParameterRecord]) -> set:
     """Paths of the parameters the refinement (RhoChi) uses: the others
     (MEM parameters, attributes of categories it ignores, a wave vector
     fixed by the superspace operations) cannot change chi_sq and are not
@@ -118,9 +118,9 @@ def calc_chi_sq_per_n(chi_sq: float, n_point: int) -> float:
 
 def refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFICANCE,  # noqa: C901, PLR0912, PLR0915
                       correlation_limit: float = CORRELATION_LIMIT,
-                      start_value: Optional[float] = None,
-                      rejected_value: Optional[float] = None, *,
-                      progress: Optional[Callable] = None) -> dict:
+                      start_value: float | None = None,
+                      rejected_value: float | None = None, *,
+                      progress: Callable | None = None) -> dict:
     """Refine the parameters matching the pattern one by one and keep only
     those that make the fit better (forward selection).
 
@@ -175,7 +175,7 @@ def refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFI
         calculation of the kept model), "stopped".
     """
     from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement, rhochi_rietveld_refinement
-    l_candidate: List[ParameterRecord] = [
+    l_candidate: list[ParameterRecord] = [
         record for record in find_parameter_records(cryspy_object, pattern)
         if not record.flag_constraint]
     if len(l_candidate) == 0:

@@ -69,7 +69,7 @@ class PdInstrAxialDivergence(ItemN):
     PREFIX = "pd_instr_axial_divergence"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(PdInstrAxialDivergence, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {"s_l": 0., "d_l": 0., "ttheta_max": 0.}
         self.__dict__["D_MAX"] = {"ttheta_max": 180.}
         for key, attr in self.D_DEFAULT.items():

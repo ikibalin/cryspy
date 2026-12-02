@@ -29,7 +29,7 @@ user only when it is not clear which one is meant:
     >>> cryspy.call_assistant_tool(obj, "check_requirements",
     ...                            {"name": "add_multipole_form_factor"})
 """
-from typing import Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
 
 from cryspy.A_functions_base.function_1_strings import split_list_text as split_values
 from cryspy.B_parent_classes.cl_2_loop import LoopN
@@ -45,7 +45,7 @@ MAX_VALUES_IN_TEXT = 12
 MAX_OPTIONS = 5
 
 
-def take_requirements(function: Callable) -> Dict[str, List[dict]]:
+def take_requirements(function: Callable) -> dict[str, list[dict]]:
     """{"needs": [...], "adds": [...]} of the docstring of the function
     (procedures.parse_requirement_lines); empty lists when it has none.
 
@@ -69,7 +69,7 @@ def take_requirements(function: Callable) -> Dict[str, List[dict]]:
     return {"needs": l_need, "adds": d_doc["adds"]}
 
 
-def take_class_needs(d_add: dict) -> List[dict]:
+def take_class_needs(d_add: dict) -> list[dict]:
     """Categories needed by an added keyed category, from its class."""
     from cryspy.procedure_assistant.dependencies import split_reference, take_companion_key
     from cryspy.procedure_assistant.items import take_category_class
@@ -101,7 +101,7 @@ def takes_several_values(description: str) -> bool:
     return any(word in description.lower() for word in SEVERAL_WORDS)
 
 
-def take_data_blocks(cryspy_object, block=None) -> List[DataN]:
+def take_data_blocks(cryspy_object, block=None) -> list[DataN]:
     """Data blocks where the categories are looked for: the data block of
     the method (the block itself or the one that holds the loop or item),
     else every data block of the object (procedures)."""
@@ -119,7 +119,7 @@ def take_data_blocks(cryspy_object, block=None) -> List[DataN]:
     return l_data
 
 
-def take_column_values(cif_object, column: str) -> List[str]:
+def take_column_values(cif_object, column: str) -> list[str]:
     """Values of a column of a loop (or of an item) as text."""
     l_item = cif_object.items if isinstance(cif_object, LoopN) else [cif_object]
     l_value = []
@@ -130,7 +130,7 @@ def take_column_values(cif_object, column: str) -> List[str]:
     return l_value
 
 
-def find_category(l_data: List[DataN], d_requirement: dict) -> Dict[str, Optional[List[str]]]:
+def find_category(l_data: list[DataN], d_requirement: dict) -> dict[str, list[str] | None]:
     """{data block name: values of the column (or [] without a column)} of
     the data blocks that have the category."""
     d_found = {}
@@ -143,12 +143,12 @@ def find_category(l_data: List[DataN], d_requirement: dict) -> Dict[str, Optiona
     return d_found
 
 
-def contains_value(l_value: List[str], value: str) -> bool:
+def contains_value(l_value: list[str], value: str) -> bool:
     return value.lower() in [item.lower() for item in l_value]
 
 
 def check_requirements(cryspy_object, function: Callable, block=None,
-                       arguments: Optional[dict] = None) -> dict:
+                       arguments: dict | None = None) -> dict:
     """What the object has of the categories the function needs and adds.
 
     Parameters
@@ -218,7 +218,7 @@ def take_choices(d_check: dict, param: str, several: bool) -> dict:
             "done": d_done, "several": several, "has_values": len(l_need) > 0}
 
 
-def check_given_values(d_check: dict, param: str, value) -> List[str]:
+def check_given_values(d_check: dict, param: str, value) -> list[str]:
     """Errors for the values of a keyed parameter: unknown values and values
     that lack a needed category (to be added first)."""
     d_choice = d_check["choices"][param]
@@ -246,14 +246,14 @@ def check_given_values(d_check: dict, param: str, value) -> List[str]:
     return l_error
 
 
-def format_values(l_value: List[str]) -> str:
+def format_values(l_value: list[str]) -> str:
     if len(l_value) == 0:
         return "none"
     s_value = ", ".join(l_value[:MAX_VALUES_IN_TEXT])
     return s_value + (", ..." if len(l_value) > MAX_VALUES_IN_TEXT else "")
 
 
-def add_requirement_choices(d_check: dict, l_missing: List[dict]) -> Tuple[List[dict], str]:
+def add_requirement_choices(d_check: dict, l_missing: list[dict]) -> tuple[list[dict], str]:
     """Questions of the missing keyed parameters with the possible values
     as options and, when it is clear, a proposal: the only eligible value,
     or all of them for a parameter that takes several. Returns the

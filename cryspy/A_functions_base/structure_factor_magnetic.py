@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Magnetic structure factors: structure factor tensor, ordered magnetic moments
 and bulk susceptibility.

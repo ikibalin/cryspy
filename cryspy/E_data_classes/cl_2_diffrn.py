@@ -117,7 +117,7 @@ class Diffrn(DataN):
     D_DEFAULT = {}
 
     def __init__(self, data_name=None, **kwargs) -> NoReturn:
-        super(Diffrn, self).__init__()
+        super().__init__()
 
         self.__dict__["items"] = []
         self.__dict__["data_name"] = data_name
@@ -520,8 +520,8 @@ class Diffrn(DataN):
         ax = fig.add_subplot(projection='3d')
         ax.set_proj_type('ortho')
         max_size = 700
-        sizes = max_size * ((numpy.abs(y) / numpy.max(y)))
-        sizes_model = max_size * ((numpy.abs(y_calc) / numpy.max(y)))
+        sizes = max_size * (numpy.abs(y) / numpy.max(y))
+        sizes_model = max_size * (numpy.abs(y_calc) / numpy.max(y))
         ax.set_aspect('equal')
         
         flag_plus = y>0
@@ -600,7 +600,7 @@ class Diffrn(DataN):
 
     def get_dictionary(self):
         """Form dictionary. See documentation moduel CrysPy using Jupyter notebook."""
-        ddict = super(Diffrn, self).get_dictionary()
+        ddict = super().get_dictionary()
 
         keys = ddict.keys()
         if ("magnetic_field" in keys) and ("matrix_u" in keys):

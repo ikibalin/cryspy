@@ -31,7 +31,7 @@ def read_den_file(file_name: str):  # noqa: PLR0915
     centrosymmetry: bool
     np_shift: [4, n_symmelems]  int
     """
-    with open(file_name, "r") as fid:
+    with open(file_name) as fid:
         l_content = fid.readlines()
 
     number_lines = int(l_content[1])
@@ -154,7 +154,7 @@ def save_to_den_file(
 
     ls_out = []
     ls_out.append("Created by CrysPy")
-    ls_out.append("{:}".format(n_points))
+    ls_out.append(f"{n_points}")
 
     for i_x, i_y, i_z, den, den_f, den_a in zip(
             index_x, index_y, index_z, density, density_f, density_a):

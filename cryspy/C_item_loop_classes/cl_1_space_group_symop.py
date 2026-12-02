@@ -1,4 +1,4 @@
-from typing import NoReturn, Tuple, List
+from typing import NoReturn
 import copy
 import numpy
 from fractions import Fraction
@@ -60,7 +60,7 @@ class SpaceGroupSymop(ItemN):
     PREFIX = "space_group_symop"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(SpaceGroupSymop, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -125,7 +125,7 @@ class SpaceGroupSymop(ItemN):
         _item = SpaceGroupSymop(operation_xyz=_symop)
         return _item
 
-    def get_symops_by_centring_type(self, centring_type:str)->Tuple[str]:
+    def get_symops_by_centring_type(self, centring_type:str)->tuple[str]:
         r, b = self.r, self.b
         r_new = r
         shift = get_shift_by_centring_type(centring_type)
@@ -137,7 +137,7 @@ class SpaceGroupSymop(ItemN):
             symops.append(symop)
         return symops
 
-    def get_symops_by_generator_xyz(self, generator_xyz:str)->Tuple[str]:
+    def get_symops_by_generator_xyz(self, generator_xyz:str)->tuple[str]:
         r, b = self.r, self.b
         symop = []
         W_g, w_g = transform_string_to_r_b(generator_xyz, labels=("x", "y", "z"))
@@ -163,7 +163,7 @@ class SpaceGroupSymop(ItemN):
         res =[SpaceGroupSymop(id=f"{_i+1:}", operation_xyz=_symop, generator_xyz=f"{gen_orig:}_{generator_xyz:}") for _i, _symop in enumerate(symop)]
         return res
 
-    def get_coords_xyz_by_coord_xyz(self, coord_xyz: str) -> Tuple:
+    def get_coords_xyz_by_coord_xyz(self, coord_xyz: str) -> tuple:
         _item = SpaceGroupSymop(operation_xyz=coord_xyz)
         generator_xyz = self.operation_xyz
         res = [_.operation_xyz for _ in _item.get_symops_by_generator_xyz(generator_xyz)]
@@ -177,12 +177,12 @@ class SpaceGroupSymopL(LoopN):
     ITEM_CLASS = SpaceGroupSymop
     ATTR_INDEX = "id"
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(SpaceGroupSymopL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
     @classmethod
-    def create_by_generators_xyz(cls, generators_xyz: List):
+    def create_by_generators_xyz(cls, generators_xyz: list):
         """
         Create list of symmetry operators by generators.
 
@@ -220,7 +220,7 @@ class SpaceGroupSymopL(LoopN):
         _obj.items = item_uniq
         return _obj
 
-    def get_coords_xyz_by_coord_xyz(self, coord_xyz: str) -> Tuple:
+    def get_coords_xyz_by_coord_xyz(self, coord_xyz: str) -> tuple:
         """
         Calculate new fraction for given fraction.
 

@@ -29,7 +29,6 @@ Functions
 import numpy
 import scipy.interpolate
 from fractions import Fraction
-from typing import Tuple
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
 
@@ -46,7 +45,7 @@ def calc_chi_sq(y_exp, y_error, y_model, der_y=None):
     return chi_sq, der_chi_sq
 
 
-def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> Tuple:
+def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> tuple:
     """Transform string to rotation part and offset.
 
     Example
@@ -64,7 +63,7 @@ def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> Tuple:
     return res_rij, res_bi
 
 
-def transform_string_to_digits(name: str, labels: Tuple[str]):
+def transform_string_to_digits(name: str, labels: tuple[str]):
     """Transform string to digits.
 
     Multiplication has to be implicit, division must be explicit.
@@ -137,7 +136,7 @@ def transform_fraction_with_label_to_string(number: Fraction, label: str) \
     return res
 
 
-def transform_digits_to_string(labels: Tuple[str], coefficients,
+def transform_digits_to_string(labels: tuple[str], coefficients,
                                offset: Fraction) -> str:
     """Form a string from digits.
 

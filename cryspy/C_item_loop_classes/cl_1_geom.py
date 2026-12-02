@@ -53,7 +53,7 @@ of the refinement.
     PREFIX = "geom_bond"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(GeomBond, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -69,7 +69,7 @@ class GeomBondL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(GeomBondL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -114,7 +114,7 @@ of the refinement.
     PREFIX = "geom_angle"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(GeomAngle, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -130,7 +130,7 @@ class GeomAngleL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(GeomAngleL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -175,7 +175,7 @@ of the refinement.
     PREFIX = "geom_torsion"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(GeomTorsion, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -191,7 +191,7 @@ class GeomTorsionL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(GeomTorsionL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -237,7 +237,7 @@ with their standard uncertainties. Calculated from the structure by
     PREFIX = "geom_hbond"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(GeomHbond, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -253,6 +253,6 @@ class GeomHbondL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(GeomHbondL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

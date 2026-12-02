@@ -9,7 +9,6 @@ experiments (pd) that name the same crystals in their phase loops.
 import copy
 import logging
 import os
-from typing import List, Tuple
 
 import numpy
 
@@ -29,13 +28,13 @@ logger = logging.getLogger(__name__)
 
 def is_multi_pattern(file_pcr: str) -> bool:
     """Whether a .pcr file has the multi-pattern format (a line 'NPATT n')."""
-    with open(file_pcr, "r", errors="replace") as fid:
+    with open(file_pcr, errors="replace") as fid:
         lines = PcrLines(fid.read())
     # the title line 'COMM ...' is optional
     return any(line.upper().startswith("NPATT") for line in lines.lines[:2])
 
 
-def read_pattern_flags(lines: PcrLines) -> Tuple[List[int], List[float]]:
+def read_pattern_flags(lines: PcrLines) -> tuple[list[int], list[float]]:
     """'NPATT n flag_1 ... flag_n' and 'W_PAT w_1 ... w_n'."""
     l_word = lines.next_text().split()
     n_pattern = int(l_word[1])
@@ -48,7 +47,7 @@ def read_pattern_flags(lines: PcrLines) -> Tuple[List[int], List[float]]:
     return l_flag, l_weight
 
 
-def warn_flags_and_weights(l_flag: List[int], l_weight: List[float]):
+def warn_flags_and_weights(l_flag: list[int], l_weight: list[float]):
     """Warn about excluded patterns and unequal weights (not converted)."""
     if any(flag == 0 for flag in l_flag):
         warn_conversion(
@@ -60,7 +59,7 @@ def warn_flags_and_weights(l_flag: List[int], l_weight: List[float]):
             "adds the chi-squares of the experiments with equal weights.")
 
 
-def read_job_lines(lines: PcrLines, n_pattern: int) -> Tuple[List[FullProfPattern], List[int]]:
+def read_job_lines(lines: PcrLines, n_pattern: int) -> tuple[list[FullProfPattern], list[int]]:
     """The lines 'Job Npr Nba Nex Nsc Nor Iwg Ilo Res Ste Uni Cor Anm Int',
     one for each pattern: the patterns and their numbers of excluded regions."""
     l_pattern, l_nex = [], []
@@ -85,7 +84,7 @@ def read_job_lines(lines: PcrLines, n_pattern: int) -> Tuple[List[FullProfPatter
     return l_pattern, l_nex
 
 
-def read_multi_phase(lines: PcrLines, l_pattern: List[FullProfPattern], l_used: List[str]
+def read_multi_phase(lines: PcrLines, l_pattern: list[FullProfPattern], l_used: list[str]
                      ) -> FullProfPhase:
     """A phase of a multi-pattern file; its copy with the profile parameters
     of each pattern is added to the phases of the pattern."""
@@ -115,11 +114,11 @@ def read_multi_phase(lines: PcrLines, l_pattern: List[FullProfPattern], l_used: 
     return phase
 
 
-def read_fullprof_multi_pcr(file_pcr: str) -> Tuple[str, List[FullProfPattern], List[FullProfPhase]]:
+def read_fullprof_multi_pcr(file_pcr: str) -> tuple[str, list[FullProfPattern], list[FullProfPhase]]:
     """Read a multi-pattern .pcr file of FullProf: the title, the patterns
     (with their phases and profile parameters) and the crystals (the phases
     with the cell of the first pattern they contribute to)."""
-    with open(file_pcr, "r", errors="replace") as fid:
+    with open(file_pcr, errors="replace") as fid:
         lines = PcrLines(fid.read())
     title = ""
     if not lines.lines[0].upper().startswith("NPATT"):
@@ -159,8 +158,8 @@ def read_fullprof_multi_pcr(file_pcr: str) -> Tuple[str, List[FullProfPattern], 
     return title, l_pattern, take_crystal_phases(l_phase, l_pattern)
 
 
-def take_crystal_phases(l_phase: List[FullProfPhase], l_pattern: List[FullProfPattern]
-                        ) -> List[FullProfPhase]:
+def take_crystal_phases(l_phase: list[FullProfPhase], l_pattern: list[FullProfPattern]
+                        ) -> list[FullProfPhase]:
     """The phases with the cell of the first pattern they contribute to;
     other cells give a warning (CrysPy has one cell for each crystal)."""
     l_crystal = []
@@ -215,7 +214,7 @@ def load_fullprof_multi_pattern(file_pcr: str) -> GlobalN:
 
 
 def form_multi_phase_lines(l_pattern: list, l_crystal: list, counter: CodeCounter
-                           ) -> Tuple[List[str], int]:
+                           ) -> tuple[list[str], int]:
     """The phases of a multi-pattern .pcr file (the crystals used by some
     pattern) and their number."""
     n_pattern = len(l_pattern)
@@ -252,8 +251,8 @@ def form_multi_phase_lines(l_pattern: list, l_crystal: list, counter: CodeCounte
     return ls_phase, len(l_used)
 
 
-def form_fullprof_multi_pcr(l_pd: list, l_crystal: list, l_file_data_name: List[str],
-                            l_ttheta: List[numpy.ndarray], title: str) -> str:
+def form_fullprof_multi_pcr(l_pd: list, l_crystal: list, l_file_data_name: list[str],
+                            l_ttheta: list[numpy.ndarray], title: str) -> str:
     """Text of a multi-pattern .pcr file for several powder experiments:
     the common crystals with their atoms once, the profile parameters of
     each phase for each pattern."""

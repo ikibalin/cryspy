@@ -38,7 +38,7 @@ def form_duplication_lines(file_report: str, root: str) -> list:
               "| Package | Lines | Duplicated |", "|---|---:|---:|"]
     for name in sorted(by_package):
         lines, duplicated = by_package[name]
-        ls_out.append("| `{:}` | {:} | {:.0f} % |".format(name, lines, 100. * duplicated / max(lines, 1)))
+        ls_out.append(f"| `{name}` | {lines} | {100. * duplicated / max(lines, 1):.0f} % |")
     clones = sorted(report["duplicates"], key=lambda item: -item["lines"])[:N_CLONES]
     if clones:
         ls_out += ["", "Largest clones:", ""]
@@ -76,13 +76,13 @@ def form_docstring_lines(root: str) -> list:
                 package[1] += n_doc
     n_all = sum(value[0] for value in by_package.values())
     n_doc = sum(value[1] for value in by_package.values())
-    ls_out = ["### Docstrings: {:.1f} %".format(100. * n_doc / max(n_all, 1)), "",
+    ls_out = [f"### Docstrings: {100. * n_doc / max(n_all, 1):.1f} %", "",
               "Public functions, classes and methods with a docstring (the menus and the "
               "assistant read them).", "",
               "| Package | Public | With docstring |", "|---|---:|---:|"]
     for name in sorted(by_package):
         total, documented = by_package[name]
-        ls_out.append("| `{:}` | {:} | {:.0f} % |".format(name, total, 100. * documented / max(total, 1)))
+        ls_out.append(f"| `{name}` | {total} | {100. * documented / max(total, 1):.0f} % |")
     return ls_out + [""]
 
 

@@ -48,7 +48,7 @@ class ParentSpaceGroup(ItemN):
     PREFIX = "parent_space_group"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(ParentSpaceGroup, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():

@@ -69,7 +69,7 @@ class Pd2dInstrReflexAsymmetry(ItemN):
     PREFIX = "pd2d_instr_reflex_asymmetry"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Pd2dInstrReflexAsymmetry, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"ttheta": 0}
@@ -168,7 +168,7 @@ class Pd2dInstrReflexAsymmetryL(LoopN):
     ITEM_CLASS = Pd2dInstrReflexAsymmetry
     ATTR_INDEX = None
     def __init__(self, loop_name = None) -> NoReturn:
-        super(Pd2dInstrReflexAsymmetryL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = []
         self.__dict__["loop_name"] = loop_name
    

@@ -62,7 +62,7 @@ class AtomSiteAniso(ItemN):
     D_REFERENCES = {"label": "atom_site.label"}
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomSiteAniso, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -170,7 +170,7 @@ class AtomSiteAnisoL(LoopN):
     ATTR_INDEX = "label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomSiteAnisoL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

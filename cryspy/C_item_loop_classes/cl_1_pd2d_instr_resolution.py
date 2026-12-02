@@ -55,7 +55,7 @@ class Pd2dInstrResolution(ItemN):
     PREFIX = "pd2d_instr_resolution"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Pd2dInstrResolution, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"x": 0., "y": 0.}
@@ -185,7 +185,7 @@ class Pd2dInstrResolutionL(LoopN):
     ITEM_CLASS = Pd2dInstrResolution
     ATTR_INDEX = None
     def __init__(self, loop_name = None) -> NoReturn:
-        super(Pd2dInstrResolutionL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = []
         self.__dict__["loop_name"] = loop_name
    

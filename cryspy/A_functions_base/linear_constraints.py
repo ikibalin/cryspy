@@ -7,12 +7,11 @@ equation ``sum_i c_i * p_i = b`` that holds exactly; a soft constraint
 ``((f - g) / sigma)**2`` to chi-square.
 """
 import ast
-from typing import Dict, List, Tuple
 
 import numpy
 
 
-def _parse_linear_node(node) -> Tuple[Dict[str, float], float]:  # noqa: PLR0912
+def _parse_linear_node(node) -> tuple[dict[str, float], float]:  # noqa: PLR0912
     """Linear form of an expression node: (coefficients of marks, constant)."""
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) \
             and not isinstance(node.value, bool):
@@ -48,7 +47,7 @@ def _parse_linear_node(node) -> Tuple[Dict[str, float], float]:  # noqa: PLR0912
     raise ValueError(f"'{ast.unparse(node):}' is not allowed in a linear constraint")
 
 
-def parse_linear_constraint(expression: str) -> Tuple[Dict[str, float], float]:
+def parse_linear_constraint(expression: str) -> tuple[dict[str, float], float]:
     """Parse a linear constraint written with the marks of parameters.
 
     Parameters
@@ -158,8 +157,8 @@ def calc_dependent_parameters(matrix_a, vector_b, tolerance: float = 1e-10):
 
 
 def form_linear_system(
-        l_equation: List[Tuple[List[Tuple[float, object]], float]],
-        parameter_names: List[object]):
+        l_equation: list[tuple[list[tuple[float, object]], float]],
+        parameter_names: list[object]):
     """Matrix and right-hand side of ``A p = b`` for equations given as
     ``([(coeff, parameter_name), ...], b)``; parameter_names give the
     order of the columns."""

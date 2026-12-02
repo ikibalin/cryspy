@@ -55,7 +55,7 @@ given (the paramagnetic group can be kept as ``parent_space_group``).
     PREFIX = "space_group_symop_magn_ssg_operation"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(SpaceGroupSymopMagnSsgOperation, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -72,6 +72,6 @@ class SpaceGroupSymopMagnSsgOperationL(LoopN):
     ATTR_INDEX = "id"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(SpaceGroupSymopMagnSsgOperationL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

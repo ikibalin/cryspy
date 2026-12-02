@@ -5,7 +5,6 @@ measured and calculated data are taken from the data blocks after a
 calculation: 1D powder (pd_proc), time of flight (tof_proc), single-crystal
 intensities and flip ratios (diffrn_refln).
 """
-from typing import List
 
 import numpy
 
@@ -36,7 +35,7 @@ L_PROFILE_COLUMNS = ("ttheta", "ttheta_corrected", "time", "intensity", "intensi
                      "intensity_bkg_calc")
 
 
-def diagnose_profile(block) -> List[tuple]:
+def diagnose_profile(block) -> list[tuple]:
     """Signatures of a 1D powder or time-of-flight experiment (the sum of
     up and down intensities for polarized neutrons)."""
     flag_time = block.is_attribute("tof_proc")
@@ -69,7 +68,7 @@ def take_sthovl(cryspy_object, block, index_hkl) -> numpy.ndarray:
     return numpy.asarray(l_crystal[0].cell.calc_sthovl(*index_hkl), dtype=float)
 
 
-def diagnose_diffrn(cryspy_object, block, n_parameter: int) -> List[tuple]:
+def diagnose_diffrn(cryspy_object, block, n_parameter: int) -> list[tuple]:
     """Signatures of single-crystal intensities or flip ratios."""
     loop = block.diffrn_refln
     flag = take_included(loop)
@@ -85,7 +84,7 @@ def diagnose_diffrn(cryspy_object, block, n_parameter: int) -> List[tuple]:
                                    columns["intensity_calc"][flag], sthovl, n_parameter)
 
 
-def diagnose_widths_of_reflections(cryspy_object, block) -> List[str]:
+def diagnose_widths_of_reflections(cryspy_object, block) -> list[str]:
     """SELECTIVE_WIDTH or ALL_BROAD lines of a 1D powder experiment (no layer scan)."""
     from cryspy.procedure_rhochi.rhochi_stacking_fault import (
         calc_peak_width_diagnosis, form_diagnosis_lines)

@@ -16,7 +16,6 @@ atom_site_moment_Fourier), otherwise 'nuclear'. A single-crystal experiment
 with 'satellites' measured magnetic satellites H = h ± k: the magnetic
 structure with k is still to be found when its crystal is 'nuclear'.
 """
-from typing import Dict, List, Optional
 
 import numpy
 
@@ -41,16 +40,16 @@ CHI_START = 0.1  # mu_B/T, a start value of a new susceptibility: zero gives no 
 L_CHI_START = (0.01, 0.03, 0.1, 0.3, 1., 3., 10., 30.)
 
 
-def take_crystals(cryspy_object) -> List[Crystal]:
+def take_crystals(cryspy_object) -> list[Crystal]:
     return [item for item in getattr(cryspy_object, "items", []) if isinstance(item, Crystal)]
 
 
-def take_experiments(cryspy_object) -> List[DataN]:
+def take_experiments(cryspy_object) -> list[DataN]:
     return [item for item in getattr(cryspy_object, "items", [])
             if isinstance(item, (Diffrn, Pd, Pd2d, TOF))]
 
 
-def take_phase_labels(experiment: DataN) -> List[str]:
+def take_phase_labels(experiment: DataN) -> list[str]:
     if not experiment.is_attribute("phase"):
         return []
     phase = experiment.phase
@@ -59,7 +58,7 @@ def take_phase_labels(experiment: DataN) -> List[str]:
     return [str(phase.label)]
 
 
-def take_experiment_crystals(cryspy_object, experiment: DataN) -> List[Crystal]:
+def take_experiment_crystals(cryspy_object, experiment: DataN) -> list[Crystal]:
     l_label = [label.lower() for label in take_phase_labels(experiment)]
     return [crystal for crystal in take_crystals(cryspy_object)
             if str(crystal.data_name).lower() in l_label]
@@ -89,7 +88,7 @@ def flag_polarized_data(block) -> bool:
     return any(item.is_attribute(name) for name in item.ATTR_NAMES if "intensity_plus" in name)
 
 
-def take_experiment_kinds(cryspy_object, experiment: DataN) -> List[str]:
+def take_experiment_kinds(cryspy_object, experiment: DataN) -> list[str]:
     """Words of KINDS describing the experiment and its crystals."""
     l_kind = []
     if isinstance(experiment, Diffrn):
@@ -121,13 +120,13 @@ def take_experiment_kinds(cryspy_object, experiment: DataN) -> List[str]:
     return l_kind
 
 
-def take_object_kinds(cryspy_object) -> Dict[str, List[str]]:
+def take_object_kinds(cryspy_object) -> dict[str, list[str]]:
     """{name of the experiment: its kinds}."""
     return {str(experiment.data_name): take_experiment_kinds(cryspy_object, experiment)
             for experiment in take_experiments(cryspy_object)}
 
 
-def take_flip_ratio_experiments(cryspy_object, name: str = "") -> List[Diffrn]:
+def take_flip_ratio_experiments(cryspy_object, name: str = "") -> list[Diffrn]:
     l_experiment = [experiment for experiment in take_experiments(cryspy_object)
                     if "flip_ratio" in take_experiment_kinds(cryspy_object, experiment)]
     if name.strip() != "":
@@ -136,7 +135,7 @@ def take_flip_ratio_experiments(cryspy_object, name: str = "") -> List[Diffrn]:
     return l_experiment
 
 
-def calc_flip_ratio_deviation(experiment: Diffrn) -> Optional[float]:
+def calc_flip_ratio_deviation(experiment: Diffrn) -> float | None:
     """max |FR_calc - 1| of the reflections which are not excluded; None
     before a calculation."""
     l_deviation = []
@@ -162,7 +161,7 @@ def take_polarization(experiment: Diffrn) -> float:
     return float(experiment.diffrn_radiation.polarization)
 
 
-def take_susceptible_atoms(crystal: Crystal) -> List[str]:
+def take_susceptible_atoms(crystal: Crystal) -> list[str]:
     """Labels of the atoms with a susceptibility tensor and a magnetic form
     factor (atom_site_scat): both are needed for the magnetic scattering."""
     if not (crystal.is_attribute("atom_site_susceptibility") and crystal.is_attribute("atom_site_scat")):
@@ -172,7 +171,7 @@ def take_susceptible_atoms(crystal: Crystal) -> List[str]:
             if str(item.label) in l_scat]
 
 
-def find_flip_ratio_problems(cryspy_object, experiment: Diffrn) -> List[str]:
+def find_flip_ratio_problems(cryspy_object, experiment: Diffrn) -> list[str]:
     """Reasons why the model gives no magnetic scattering (FR_calc = 1)."""
     l_problem = []
     name = experiment.data_name
@@ -225,7 +224,7 @@ def add_susceptibility(crystal: Crystal, label: str, lande: float) -> str:
     return f"{crystal.data_name:}: atom {label:} gets " + " and ".join(ls_out) + "."
 
 
-def set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> List[str]:
+def set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> list[str]:
     """Set the type of the susceptibility tensor ('Ciso' or 'Cani') of the
     atoms (all atoms with a susceptibility when empty, else labels separated
     by ',' or spaces); returns 'crystal: atom' for each changed atom."""
@@ -244,7 +243,7 @@ def set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> List[str]:
     return l_changed
 
 
-def scan_chi_start(cryspy_object, l_item: List[AtomSiteSusceptibility]) -> float:
+def scan_chi_start(cryspy_object, l_item: list[AtomSiteSusceptibility]) -> float:
     """Set chi_11 of the isotropic tensors l_item (all to the same value)
     to the start value of L_CHI_START with the smallest chi_sq; returns it."""
     from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
@@ -264,7 +263,7 @@ def scan_chi_start(cryspy_object, l_item: List[AtomSiteSusceptibility]) -> float
     return chi_best
 
 
-def scan_twin_time_reversal(cryspy_object, name: str = "", flag_apply: bool = True) -> List[dict]:
+def scan_twin_time_reversal(cryspy_object, name: str = "", flag_apply: bool = True) -> list[dict]:
     """Choose the time reversal (+1 or -1) of every twin domain (jana_twin) of
     the flip ratio experiments by chi_sq.
 

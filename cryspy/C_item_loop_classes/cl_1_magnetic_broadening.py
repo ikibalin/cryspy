@@ -94,7 +94,7 @@ class MagneticBroadening(ItemN):
     D_REFERENCES = {"phase_label": "phase.label"}
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(MagneticBroadening, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -118,7 +118,7 @@ class MagneticBroadeningL(LoopN):
     ATTR_INDEX = "phase_label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(MagneticBroadeningL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

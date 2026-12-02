@@ -16,7 +16,6 @@ keywords of its own.
 """
 import os
 import re
-from typing import List, Optional
 
 DIR_HELP_PAGES = os.path.join(os.path.dirname(__file__), "help_pages")
 
@@ -60,12 +59,12 @@ def split_list(text: str) -> tuple:
                  if word.strip() != "")
 
 
-def load_guide_pages() -> List[HelpPage]:
+def load_guide_pages() -> list[HelpPage]:
     l_page = []
     for file_name in sorted(os.listdir(DIR_HELP_PAGES)):
         if not file_name.endswith(".md"):
             continue
-        with open(os.path.join(DIR_HELP_PAGES, file_name), "r",
+        with open(os.path.join(DIR_HELP_PAGES, file_name),
                   encoding="utf-8") as fid:
             d_header, body = split_front_matter(fid.read())
         name = file_name[:-3]
@@ -112,7 +111,7 @@ def form_category_text(item_class, l_data_class) -> str:
     return "\n\n".join(ls_out)
 
 
-def load_category_pages() -> List[HelpPage]:
+def load_category_pages() -> list[HelpPage]:
     from cryspy.H_functions_global.function_1_cryspy_objects import (
         L_ITEM_CLASS, L_DATA_CLASS)
     from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import \
@@ -152,10 +151,10 @@ def take_class_prefix(cls) -> str:
     return cls.__name__
 
 
-_L_PAGES: List[HelpPage] = []
+_L_PAGES: list[HelpPage] = []
 
 
-def take_help_pages() -> List[HelpPage]:
+def take_help_pages() -> list[HelpPage]:
     """Guides first, then category pages; loaded once."""
     if len(_L_PAGES) == 0:
         _L_PAGES.extend(load_guide_pages())
@@ -163,12 +162,12 @@ def take_help_pages() -> List[HelpPage]:
     return _L_PAGES
 
 
-def split_words(text: str) -> List[str]:
+def split_words(text: str) -> list[str]:
     return [word for word in re.findall(r"\w+", text.lower())
             if word not in SET_STOP_WORDS]
 
 
-def is_word_match(word: str, l_word: List[str]) -> bool:
+def is_word_match(word: str, l_word: list[str]) -> bool:
     """Same word or the same stem ("vibration" and "vibrations")."""
     for word_2 in l_word:
         if word == word_2:
@@ -179,7 +178,7 @@ def is_word_match(word: str, l_word: List[str]) -> bool:
     return False
 
 
-def score_help_page(page: HelpPage, l_query_word: List[str],
+def score_help_page(page: HelpPage, l_query_word: list[str],
                     query: str) -> float:
     l_keyword_word = split_words(" ".join(page.keywords))
     l_title_word = split_words(page.title)
@@ -211,7 +210,7 @@ def score_help_page(page: HelpPage, l_query_word: List[str],
     return score
 
 
-def search_help(query: str, n_pages: int = 3) -> List[HelpPage]:
+def search_help(query: str, n_pages: int = 3) -> list[HelpPage]:
     """Help pages that fit the query best, the best first."""
     l_query_word = split_words(query)
     if len(l_query_word) == 0:
@@ -225,7 +224,7 @@ def search_help(query: str, n_pages: int = 3) -> List[HelpPage]:
     return [page for _, page in l_score[:n_pages]]
 
 
-def take_help_page(name: str) -> Optional[HelpPage]:
+def take_help_page(name: str) -> HelpPage | None:
     name_sh = name.strip().lower()
     for page in take_help_pages():
         if page.name == name_sh:

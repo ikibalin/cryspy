@@ -16,7 +16,7 @@ nothing is written to the object itself.
 """
 import math
 import weakref
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.procedure_assistant.parameters import take_parameter_records
@@ -35,9 +35,9 @@ class History:
     moment (checkpoint) and the snapshots before the refinements."""
 
     def __init__(self):
-        self.d_metrics: Optional[dict] = None
-        self.l_flag_checkpoint: Optional[list] = None
-        self.l_snapshot: List[dict] = []
+        self.d_metrics: dict | None = None
+        self.l_flag_checkpoint: list | None = None
+        self.l_snapshot: list[dict] = []
 
 
 def take_history(cryspy_object) -> History:
@@ -73,7 +73,7 @@ def keep_snapshot(cryspy_object):
     del history.l_snapshot[:-MAX_SNAPSHOTS]
 
 
-def restore_snapshot(cryspy_object) -> Optional[dict]:
+def restore_snapshot(cryspy_object) -> dict | None:
     """Return the parameters to the last snapshot; None if there is none.
 
     Constrained parameters are restored too, so the object stays
@@ -97,7 +97,7 @@ def restore_snapshot(cryspy_object) -> Optional[dict]:
     return snapshot
 
 
-def take_max_correlation(result: dict) -> Optional[float]:
+def take_max_correlation(result: dict) -> float | None:
     matrix = result.get("correlation_matrix", None)
     if matrix is None or len(matrix) < 2:
         return None
@@ -106,7 +106,7 @@ def take_max_correlation(result: dict) -> Optional[float]:
                for ind_1 in range(n_param) for ind_2 in range(ind_1 + 1, n_param))
 
 
-def calc_r_f2(diffrn_refln) -> Optional[float]:
+def calc_r_f2(diffrn_refln) -> float | None:
     """R_F2 = sum |I_obs - I_calc| / sum I_obs of the measured reflections
     which are not excluded (unpolarized single crystal: I = F^2 with
     extinction and scale); None without measured intensities."""
@@ -123,7 +123,7 @@ def calc_r_f2(diffrn_refln) -> Optional[float]:
     return numerator / denominator
 
 
-def take_r_f2(cryspy_object) -> Dict[str, float]:
+def take_r_f2(cryspy_object) -> dict[str, float]:
     """R_F2 of every single crystal experiment with intensities, by the
     name of its data block."""
     d_r_f2 = {}
@@ -135,15 +135,15 @@ def take_r_f2(cryspy_object) -> Dict[str, float]:
     return d_r_f2
 
 
-def calc_change(value: float, previous: float) -> Optional[float]:
+def calc_change(value: float, previous: float) -> float | None:
     if previous > 0. and math.isfinite(value):
         return (value - previous) / previous
     return None
 
 
-def form_metrics(result: dict, cryspy_object, n_point: Optional[int] = None,
-                 d_previous: Optional[dict] = None, flag_model_change: bool = False,
-                 d_value_before: Optional[dict] = None) -> dict:
+def form_metrics(result: dict, cryspy_object, n_point: int | None = None,
+                 d_previous: dict | None = None, flag_model_change: bool = False,
+                 d_value_before: dict | None = None) -> dict:
     """Numbers of a calculation or refinement for the assistant and for
     the checks of a recipe; d_previous: the metrics of the previous
     calculation, compared by chi_sq/n and R_F2. flag_model_change: the
@@ -188,7 +188,7 @@ def form_metrics(result: dict, cryspy_object, n_point: Optional[int] = None,
 
 
 def form_value_warning(title: str, l_record: list, is_unphysical: Callable[[float], bool],
-                       d_value_before: Optional[dict] = None) -> Optional[str]:
+                       d_value_before: dict | None = None) -> str | None:
     """'<title>: <paths>.' for the refined parameters with an unphysical
     value; those that were so before the refinement (d_value_before:
     {path: value}) are named again: undo_refinement returns them to the
@@ -206,7 +206,7 @@ def form_value_warning(title: str, l_record: list, is_unphysical: Callable[[floa
 
 
 def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
-                  d_value_before: Optional[dict] = None) -> List[str]:
+                  d_value_before: dict | None = None) -> list[str]:
     """Signs that the result is wrong or unphysical, as text for the
     assistant; it decides whether to undo the refinement. flag_compare:
     a worse chi_sq/n or R_F2 than in the previous calculation is a sign.
@@ -250,7 +250,7 @@ def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
     return l_warning
 
 
-def find_stuck_at_zero(l_value_before: List[tuple], cryspy_object) -> List[str]:
+def find_stuck_at_zero(l_value_before: list[tuple], cryspy_object) -> list[str]:
     """Refined parameters that were zero and stayed zero: their effect is
     quadratic around zero (extinction radius and mosaicity, magnetic
     moments, Fourier components), so the gradient is zero there and the
@@ -262,7 +262,7 @@ def find_stuck_at_zero(l_value_before: List[tuple], cryspy_object) -> List[str]:
             if value == 0. and path in d_after and abs(d_after[path]) < 1e-12]
 
 
-def format_change(change: Optional[float]) -> str:
+def format_change(change: float | None) -> str:
     if change is None:
         return ""
     if change < -CHI_SQ_TOLERANCE:

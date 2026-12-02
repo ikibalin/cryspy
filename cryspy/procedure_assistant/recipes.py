@@ -55,7 +55,6 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
 
 from cryspy.procedure_assistant.experiments import KINDS
 
@@ -106,7 +105,7 @@ class RecipeStep:
 
     name: str
     goal: str
-    actions: Tuple[Tuple[str, dict], ...]
+    actions: tuple[tuple[str, dict], ...]
     success: str = S_SUCCESS
     on_fail: str = S_UNDO
     condition: str = ""
@@ -136,9 +135,9 @@ class Recipe:
     name: str
     title: str
     when: str
-    steps: List[RecipeStep] = field(default_factory=list)
+    steps: list[RecipeStep] = field(default_factory=list)
     report: str = ""
-    kinds: Tuple[str, ...] = ()
+    kinds: tuple[str, ...] = ()
     path: str = ""
 
     def to_text(self) -> str:
@@ -169,7 +168,7 @@ def format_actions(actions) -> str:
                      for name, arguments in actions)
 
 
-def parse_actions(text: str) -> Tuple[Tuple[str, dict], ...]:
+def parse_actions(text: str) -> tuple[tuple[str, dict], ...]:
     """'fix_parameters; refine_parameters {"pattern": "scale"}; refine' ->
     (("fix_parameters", {}), ("refine_parameters", {"pattern": "scale"}), ("refine", {}))."""
     decoder = json.JSONDecoder()
@@ -270,7 +269,7 @@ def parse_recipe(text: str, path: str = "") -> Recipe:  # noqa: PLR0912
                   report=recipe["Final answer"], kinds=kinds, path=path)
 
 
-def check_recipe(recipe: Recipe) -> List[str]:
+def check_recipe(recipe: Recipe) -> list[str]:
     """Problems of a recipe that parses: unknown tools, arguments or kinds
     of experiments, repeated names of steps."""
     from cryspy.procedure_assistant.tools import take_assistant_tool
@@ -304,7 +303,7 @@ def check_recipe(recipe: Recipe) -> List[str]:
     return l_problem
 
 
-def read_recipes_unchecked() -> Dict[str, Recipe]:
+def read_recipes_unchecked() -> dict[str, Recipe]:
     """{name: recipe} of the recipe files that parse, without check_recipe
     (which uses it); a recipe of the user replaces the one of CrysPy."""
     d_recipe = {}
@@ -317,13 +316,13 @@ def read_recipes_unchecked() -> Dict[str, Recipe]:
     return d_recipe
 
 
-def take_used_recipe_names(recipe: Recipe) -> List[str]:
+def take_used_recipe_names(recipe: Recipe) -> list[str]:
     """Names of the recipes used by the steps (use_recipe)."""
     return [str(arguments.get("name", "")) for step in recipe.steps
             for action, arguments in step.actions if action == USE_RECIPE]
 
 
-def find_recipe_problems_of_use(recipe: Recipe) -> List[str]:
+def find_recipe_problems_of_use(recipe: Recipe) -> list[str]:
     """Recipes used by the steps that are not in the CookBook, recipes that
     use each other in a circle and too deep nesting."""
     d_recipe = read_recipes_unchecked()
@@ -331,7 +330,7 @@ def find_recipe_problems_of_use(recipe: Recipe) -> List[str]:
     l_problem = [f"use_recipe: recipe '{name:}' is not in the CookBook (list_recipes)"
                  for name in take_used_recipe_names(recipe) if name not in d_recipe]
 
-    def find_chain(name: str, l_chain: List[str]) -> Optional[List[str]]:
+    def find_chain(name: str, l_chain: list[str]) -> list[str] | None:
         if name in l_chain:  # a circle
             return l_chain + [name]
         if name not in d_recipe:
@@ -375,16 +374,16 @@ def explain_method_name(name: str) -> str:
             f"{{\"method\": \"{name:}\"}} (with its arguments; \"path\" to call it for one block only)")
 
 
-def set_user_recipe_folder(path: Optional[str]):
+def set_user_recipe_folder(path: str | None):
     """Folder of the recipes of the user (None: only the recipes of CrysPy)."""
     D_USER_FOLDER["path"] = path
 
 
-def take_user_recipe_folder() -> Optional[str]:
+def take_user_recipe_folder() -> str | None:
     return D_USER_FOLDER["path"]
 
 
-def take_recipe_paths() -> List[str]:
+def take_recipe_paths() -> list[str]:
     """Files of the recipes: those of CrysPy, then those of the user."""
     l_path = []
     for folder in (DIR_RECIPE_FILES, D_USER_FOLDER["path"]):
@@ -396,11 +395,11 @@ def take_recipe_paths() -> List[str]:
 
 
 def read_recipe_file(path: str) -> Recipe:
-    with open(path, "r", encoding="utf-8") as fid:
+    with open(path, encoding="utf-8") as fid:
         return parse_recipe(fid.read(), path=path)
 
 
-def list_recipe_files() -> List[dict]:
+def list_recipe_files() -> list[dict]:
     """Every recipe file with its 'path', 'name', 'title', 'flag_user'
     (a recipe of the user), 'flag_replaced' (a recipe of CrysPy replaced
     by one of the user) and 'error' ("" when the recipe is correct)."""
@@ -422,7 +421,7 @@ def list_recipe_files() -> List[dict]:
     return l_out
 
 
-def take_recipes() -> List[Recipe]:
+def take_recipes() -> list[Recipe]:
     """The correct recipes; a recipe of the user replaces the one of CrysPy
     with the same name. Wrong files are left out (list_recipe_files gives
     their errors)."""
@@ -476,7 +475,7 @@ def delete_user_recipe(name: str) -> bool:
 REFINING_TOOLS = ("refine", "profile_matching")
 
 
-def find_recipe_advice(recipe: Recipe) -> List[str]:
+def find_recipe_advice(recipe: Recipe) -> list[str]:
     """Remarks on a correct recipe that are not errors: what a recipe
     written from the words of the user often misses."""
     l_advice = []
@@ -574,7 +573,7 @@ def form_recipe_guide() -> str:
         f"Recipes of the CookBook (examples, get_recipe gives the steps):\n{recipes_as_text():}"])
 
 
-def take_recipe(name: str) -> Optional[Recipe]:
+def take_recipe(name: str) -> Recipe | None:
     for recipe in take_recipes():
         if recipe.name == name.strip():
             return recipe
@@ -590,7 +589,7 @@ def recipes_as_text() -> str:
     return "\n".join(ls_out)
 
 
-def suggest_recipes(l_kind: List[str]) -> List[Recipe]:
+def suggest_recipes(l_kind: list[str]) -> list[Recipe]:
     """Recipes for an experiment of these kinds: every kind of 'For' of the
     recipe is one of them; the most specific recipes first."""
     l_recipe = [recipe for recipe in take_recipes()
@@ -599,7 +598,7 @@ def suggest_recipes(l_kind: List[str]) -> List[Recipe]:
     return sorted(l_recipe, key=lambda recipe: -len(recipe.kinds))
 
 
-def take_condition_kinds(condition: str) -> Optional[List[Tuple[str, ...]]]:
+def take_condition_kinds(condition: str) -> list[tuple[str, ...]] | None:
     """Kinds of experiments of a condition written with the words of KINDS
     only: 'powder_1d', 'single_crystal, unpolarized' (all of them) or
     'powder_1d or tof' (one of the groups); the text after ';' is a remark
@@ -617,7 +616,7 @@ def take_condition_kinds(condition: str) -> Optional[List[Tuple[str, ...]]]:
     return l_group
 
 
-def check_condition_kinds(cryspy_object, condition: str) -> Optional[bool]:
+def check_condition_kinds(cryspy_object, condition: str) -> bool | None:
     """True or False when the condition names kinds of experiments
     (take_condition_kinds): some experiment of the object has all kinds of
     one group; None when only an assistant can judge the condition."""

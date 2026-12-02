@@ -2,7 +2,7 @@
 import os
 import os.path
 from warnings import warn
-from typing import Union, NoReturn
+from typing import NoReturn
 from pycifstar import Data, to_data
 
 from cryspy.A_functions_base.function_1_markdown import md_to_html
@@ -14,7 +14,7 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.exceptions import CrysPyWarning, RcifFileNotFoundError
 
 
-class DataN(object):
+class DataN:
     """Data container of loops and items."""
 
     def __repr__(self):
@@ -239,7 +239,7 @@ class DataN(object):
                               for name_cif in cls_item.ATTR_MANDATORY_CIF])
         return l_res
 
-    def __getitem__(self, name: Union[int, str]):
+    def __getitem__(self, name: int | str):
         """
         Get item by index or predefined index.
 
@@ -301,7 +301,7 @@ class DataN(object):
                 break
         return flag
 
-    def get_variable_by_name(self, name: tuple) -> Union[float, int, str]:
+    def get_variable_by_name(self, name: tuple) -> float | int | str:
         """
         Get variable given by name.
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Console mode of cryspy library.
 
 python -m cryspy [file.rcif]

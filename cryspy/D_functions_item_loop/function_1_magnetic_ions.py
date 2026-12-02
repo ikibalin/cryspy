@@ -4,7 +4,6 @@ composition and the knowledge base of CrysPy (cryspy/knowledge/*.md).
 Used to propose values that the user confirms: an AI assistant asks "Am I
 right that the magnetic ion is Tb3+?" instead of an open question.
 """
-from typing import Dict, List, Optional
 
 import numpy
 
@@ -29,7 +28,7 @@ def has_form_factor(ion: str) -> bool:
     return not numpy.allclose(get_j0_j2_parameters(numpy.array([ion]))[0], 0.)
 
 
-def take_unit_cell_composition(crystal) -> Dict[str, float]:
+def take_unit_cell_composition(crystal) -> dict[str, float]:
     """{element: number of atoms in the unit cell} (occupancies included)."""
     atoms = crystal.calc_atoms_in_unit_cell()
     l_site = crystal.atom_site.items
@@ -42,7 +41,7 @@ def take_unit_cell_composition(crystal) -> Dict[str, float]:
     return d_count
 
 
-def guess_magnetic_atoms(crystal) -> List[str]:
+def guess_magnetic_atoms(crystal) -> list[str]:
     """Labels of the atoms of atom_site that are magnetic: those of
     atom_site_scat when the crystal has it, otherwise the atoms of the
     elements with magnetic ions in the knowledge base (Tb, Tb_2 of TbTe3)."""
@@ -56,7 +55,7 @@ def guess_magnetic_atoms(crystal) -> List[str]:
             if take_element(item.type_symbol) in l_magnetic]
 
 
-def calc_balance_valence(crystal, element: str) -> Optional[float]:
+def calc_balance_valence(crystal, element: str) -> float | None:
     """Valence of the element from the charge balance of the unit cell,
     None when it does not apply: no anion of BALANCE_ANIONS, another
     element without a fixed charge (a second magnetic element, Te, ...)."""

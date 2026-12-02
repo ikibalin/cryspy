@@ -1,5 +1,5 @@
 """Classes Constraint, ConstraintL: hard and soft constraints between parameters."""
-from typing import Dict, List, NoReturn, Tuple
+from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_objects import \
     form_items_by_dictionary
@@ -57,7 +57,7 @@ class Constraint(ItemN):
     PREFIX = "constraint"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Constraint, self).__init__()
+        super().__init__()
 
         self.__dict__["D_MIN"] = {"sigma": 0.}
         self.__dict__["D_MAX"] = {}
@@ -70,7 +70,7 @@ class Constraint(ItemN):
         """True for a restraint: sigma is given."""
         return self.is_attribute("sigma") and self.sigma is not None
 
-    def get_linear_equation(self) -> Tuple[Dict[str, float], float]:
+    def get_linear_equation(self) -> tuple[dict[str, float], float]:
         """Coefficients of the marks and the right-hand side of the equation."""
         return parse_linear_constraint(self.expression)
 
@@ -95,16 +95,16 @@ class ConstraintL(LoopN):
     ATTR_INDEX = "id"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(ConstraintL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
-    def get_linear_equations(self) -> List[Tuple[Dict[str, float], float]]:
+    def get_linear_equations(self) -> list[tuple[dict[str, float], float]]:
         """Coefficients of the marks and the right-hand side of each hard
         constraint."""
         return [item.get_linear_equation() for item in self.items if not item.is_soft()]
 
-    def get_soft_constraints(self) -> List[Tuple[str, float, set]]:
+    def get_soft_constraints(self) -> list[tuple[str, float, set]]:
         """Expression, sigma and marks of each soft constraint."""
         return [(item.expression, float(item.sigma), parse_soft_constraint(item.expression)[1])
                 for item in self.items if item.is_soft()]

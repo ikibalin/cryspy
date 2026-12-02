@@ -55,7 +55,7 @@ The components x, y, z are in reciprocal lattice units of the cell
     PREFIX = "cell_wave_vector"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(CellWaveVector, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -72,6 +72,6 @@ class CellWaveVectorL(LoopN):
     ATTR_INDEX = "seq_id"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(CellWaveVectorL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

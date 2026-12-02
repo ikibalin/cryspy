@@ -26,7 +26,7 @@ and methods with parameters that cannot be given (arrays).
 import inspect
 import math
 import re
-from typing import Callable, Dict, Iterator, List, Optional, Tuple
+from collections.abc import Callable, Iterator
 
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
@@ -41,7 +41,7 @@ SKIP_PREFIXES = ("_", "get_", "set_", "take_", "form_", "plot", "view", "is_", "
                  "apply_constraints", "copy")
 
 
-def take_classes_with_methods() -> List[type]:
+def take_classes_with_methods() -> list[type]:
     """All classes derived from DataN, LoopN and ItemN (also the classes
     of the loops)."""
     l_class, l_todo = [], list(BASE_CLASSES[:3])
@@ -54,7 +54,7 @@ def take_classes_with_methods() -> List[type]:
     return l_class
 
 
-def take_method_parameters(function: Callable) -> Optional[List[tuple]]:
+def take_method_parameters(function: Callable) -> list[tuple] | None:
     """(name, kind, types, default) of the parameters of a method without
     self; kind: "basic" (types: (float, ), (int, ), ...) or "cif" (types:
     classes of items, loops or data blocks; a base class as ItemN is
@@ -95,7 +95,7 @@ def is_method_for_assistant(name: str, function) -> bool:
     return take_method_parameters(function) is not None
 
 
-def take_methods(cls: type) -> Dict[str, Callable]:
+def take_methods(cls: type) -> dict[str, Callable]:
     """{name: function} of the methods of the class (and of its parents
     except DataN, LoopN, ItemN, GlobalN) that an assistant may call."""
     d_method = {}
@@ -143,7 +143,7 @@ def format_method(d_method: dict) -> str:
     return f"{d_method['name']:}({', '.join(ls_param):}): {d_method['summary']:}"
 
 
-def iterate_method_blocks(cryspy_object) -> Iterator[Tuple[str, object]]:
+def iterate_method_blocks(cryspy_object) -> Iterator[tuple[str, object]]:
     """(path, object) of the data blocks, loops and single items of the
     object (not the items of the loops)."""
     l_obj = cryspy_object.items if isinstance(cryspy_object, GlobalN) else [cryspy_object]
@@ -157,7 +157,7 @@ def iterate_method_blocks(cryspy_object) -> Iterator[Tuple[str, object]]:
             yield obj.get_name(), obj
 
 
-def find_method_blocks(cryspy_object, path: str = "", method: str = "") -> List[Tuple[str, object]]:
+def find_method_blocks(cryspy_object, path: str = "", method: str = "") -> list[tuple[str, object]]:
     """(path, object) of the blocks given by the path that have the
     method (any method when it is ""). The path is that of a data block,
     loop or item ('pnd', 'pnd.pd_background'; the data block may be given
@@ -180,7 +180,7 @@ def find_method_blocks(cryspy_object, path: str = "", method: str = "") -> List[
     return l_block
 
 
-def take_data_block(cryspy_object, obj) -> Optional[DataN]:
+def take_data_block(cryspy_object, obj) -> DataN | None:
     """The data block of the object which contains obj (or is obj)."""
     if isinstance(obj, DataN):
         return obj
@@ -191,7 +191,7 @@ def take_data_block(cryspy_object, obj) -> Optional[DataN]:
     return None
 
 
-def find_parameter_blocks(cryspy_object, obj, param: str, types: tuple) -> Dict[str, object]:
+def find_parameter_blocks(cryspy_object, obj, param: str, types: tuple) -> dict[str, object]:
     """{path: block} for a parameter given by classes: in the data block of
     obj first, then in the whole object. A base class as ItemN is found by
     the name of the parameter ('cell: ItemN' -> the cell)."""
@@ -256,7 +256,7 @@ GENERIC_NAME_WORDS = {"add", "set", "remov", "delet", "defin", "creat", "calc", 
                       "chang", "updat", "run", "estim", "refin", "conve", "repor"}
 
 
-def count_name_words(name: str, l_word: list) -> Tuple[int, int]:
+def count_name_words(name: str, l_word: list) -> tuple[int, int]:
     """Numbers of request words (stems) in a method or procedure name: the
     meaningful ones and the generic verbs of GENERIC_NAME_WORDS (which only
     break ties: 'Add the propagation vector' prefers add_propagation_vector
@@ -293,7 +293,7 @@ def take_category_text(item_class: type) -> str:
     return inspect.getdoc(item_class) or ""
 
 
-def take_category_classes() -> List[type]:
+def take_category_classes() -> list[type]:
     """Classes of the categories (items and rows of loops) of CrysPy."""
     from cryspy.B_parent_classes.attributes import take_item_classes
     return take_item_classes()
@@ -310,7 +310,7 @@ NAME_WEIGHT = 1.5
 COVERAGE_MIN = 0.35
 
 
-def take_word_frequencies() -> Tuple[int, dict, float]:
+def take_word_frequencies() -> tuple[int, dict, float]:
     """Number of the procedures, methods and categories of CrysPy, the
     number of them with every stem in the name or the description, and the
     mean number of stems of a description (computed once)."""
@@ -333,7 +333,7 @@ def take_word_frequencies() -> Tuple[int, dict, float]:
     return _FREQUENCY_CACHE["frequencies"]
 
 
-def take_word_weights(l_word: list) -> Dict[str, float]:
+def take_word_weights(l_word: list) -> dict[str, float]:
     """Weight of every request word: high for a rare word of the names and
     descriptions ('multipole'), low for a common one ('magnetic', 'atom',
     'add'), as the inverse document frequency of text search (BM25). A
@@ -375,7 +375,7 @@ def covers_request(l_found: list, l_word: list, d_weight: dict) -> bool:
 
 
 def score_candidate(name: str, text: str, l_word: list, d_weight: dict,
-                    flag_report: bool = False) -> Optional[float]:
+                    flag_report: bool = False) -> float | None:
     """Score of a procedure, method or category for a request.
 
     The sum of: the BM25 score of the request words in its name and
@@ -427,7 +427,7 @@ def score_candidate(name: str, text: str, l_word: list, d_weight: dict,
     return score
 
 
-def find_matching_procedures(request: str, max_procedures: int = 3) -> List[dict]:
+def find_matching_procedures(request: str, max_procedures: int = 3) -> list[dict]:
     """Procedures (action run_procedure) that fit a request, best first, by
     the rules of :func:`score_candidate`: 'Add spherical texture
     description into powder experiment' finds
@@ -455,7 +455,7 @@ def find_matching_procedures(request: str, max_procedures: int = 3) -> List[dict
     return l_found[:max_procedures]
 
 
-def find_matching_methods(cryspy_object, request: str, max_methods: int = 3) -> List[dict]:
+def find_matching_methods(cryspy_object, request: str, max_methods: int = 3) -> list[dict]:
     """Methods of the object that fit a request of the user, best first,
     by the rules of :func:`score_candidate`: 'Convert the structure to
     superspace' finds convert_to_superspace of the crystals. A program
@@ -489,7 +489,7 @@ def find_matching_methods(cryspy_object, request: str, max_methods: int = 3) -> 
     return l_method[:max_methods]
 
 
-def find_matching_categories(cryspy_object, request: str, max_categories: int = 3) -> List[dict]:
+def find_matching_categories(cryspy_object, request: str, max_categories: int = 3) -> list[dict]:
     """Categories (items or rows of loops, action add_item) that the data
     blocks of the object may have and that fit a request, best first, by
     the rules of :func:`score_candidate` on the category name and the
@@ -537,7 +537,7 @@ def iterate_data_blocks(cryspy_object) -> Iterator[DataN]:
         yield cryspy_object
 
 
-def take_block_categories(data) -> List[type]:
+def take_block_categories(data) -> list[type]:
     """Item classes of the items and of the rows of the loops that a data
     block may have.
 
@@ -629,7 +629,7 @@ def form_generic_route_text(d_check: dict) -> str:
     return ""
 
 
-def form_candidates_text(kind: str, l_item: List[dict]) -> str:
+def form_candidates_text(kind: str, l_item: list[dict]) -> str:
     """Lines of the procedures, methods or categories for the prompt."""
     if kind == "procedure":
         ls_out = ["Procedures that may do this (action run_procedure):"]

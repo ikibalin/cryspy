@@ -135,7 +135,7 @@ class Setup(ItemN):
     PREFIX = "setup"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Setup, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"wavelength": 0.0, "ratio_lambdaover2": 0.0}
@@ -225,7 +225,7 @@ class SetupL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(SetupL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(
             self.ITEM_CLASS, kwargs
         )

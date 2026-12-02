@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Calculations structure factor based on items and loops
 """

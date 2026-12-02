@@ -13,7 +13,6 @@ derived from ItemN or LoopN, also for the classes added later:
 Front ends (CrysPy Editor, AI assistants) use these functions instead of
 lists of their own.
 """
-from typing import List, Optional
 
 from cryspy.B_parent_classes.cl_1_item import ItemN
 
@@ -22,7 +21,7 @@ from cryspy.B_parent_classes.cl_1_item import ItemN
 MAX_VALUE_CHOICES = 12
 
 
-def take_item_class(obj) -> Optional[type]:
+def take_item_class(obj) -> type | None:
     """Class derived from ItemN of an ItemN or LoopN object or class;
     None when it is not known (e.g. LoopN without ITEM_CLASS)."""
     if isinstance(obj, type):
@@ -55,7 +54,7 @@ def take_cif_tag(item_class: type, name: str) -> str:
     return normalize_cif_tag(f"_{item_class.PREFIX:}_{name_cif or name:}")
 
 
-def take_allowed_values(item_class: type, name: str) -> Optional[tuple]:
+def take_allowed_values(item_class: type, name: str) -> tuple | None:
     """All allowed values of the attribute (D_CONSTRAINTS) or None."""
     d_constraints = getattr(item_class, "D_CONSTRAINTS", {})
     if not isinstance(d_constraints, dict) or name not in d_constraints:
@@ -63,7 +62,7 @@ def take_allowed_values(item_class: type, name: str) -> Optional[tuple]:
     return tuple(d_constraints[name])
 
 
-def take_attribute_choices(item_class: type, name: str) -> Optional[tuple]:
+def take_attribute_choices(item_class: type, name: str) -> tuple | None:
     """Allowed values of a text attribute when they are a short ordered
     list (e.g. chi_type: Ciso, Cani), else None."""
     d_constraints = getattr(item_class, "D_CONSTRAINTS", {})
@@ -117,7 +116,7 @@ def next_value_choice(choices, value: str) -> str:
     return l_choice[0]
 
 
-def describe_attributes(obj) -> List[dict]:
+def describe_attributes(obj) -> list[dict]:
     """Attributes of an ItemN or LoopN object or class.
 
     Each dict has 'name', 'cif_tag', 'type' (name of the type),
@@ -148,7 +147,7 @@ def describe_attributes(obj) -> List[dict]:
     return l_description
 
 
-def take_item_classes() -> List[type]:
+def take_item_classes() -> list[type]:
     """All classes derived from ItemN that are imported (also those of
     other packages), each once, sorted by PREFIX."""
     l_class, l_new = [], list(ItemN.__subclasses__())

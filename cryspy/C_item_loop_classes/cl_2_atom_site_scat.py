@@ -67,7 +67,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
     D_PROPOSALS = {"type_symbol": "atom_site.type_symbol"}
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomSiteScat, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"lande": 0, "kappa": 0}
@@ -147,7 +147,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
     ATTR_INDEX = "label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomSiteScatL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

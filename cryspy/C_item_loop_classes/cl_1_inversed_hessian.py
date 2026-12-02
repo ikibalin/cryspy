@@ -76,7 +76,7 @@ class InversedHessian(ItemN):
     PREFIX = "inversed_hessian"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(InversedHessian, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}

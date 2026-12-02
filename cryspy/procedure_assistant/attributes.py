@@ -12,7 +12,7 @@ are used, so the objects of new classes derived from DataN, ItemN and
 LoopN are reached without any change here.
 """
 import re
-from typing import Iterator, List, Optional, Tuple
+from collections.abc import Iterator
 
 from cryspy.B_parent_classes.attributes import (
     describe_attributes, take_allowed_values, take_item_class, take_item_classes)
@@ -40,7 +40,7 @@ class AttributeRecord:
         return getattr(self.item, self.attribute)
 
     @property
-    def allowed_values(self) -> Optional[tuple]:
+    def allowed_values(self) -> tuple | None:
         return take_allowed_values(type(self.item), self.attribute)
 
     @property
@@ -81,7 +81,7 @@ class AttributeRecord:
         setattr(self.item, self.attribute, self.convert_value(value))
 
 
-def iterate_items(cryspy_object) -> Iterator[Tuple[str, ItemN]]:
+def iterate_items(cryspy_object) -> Iterator[tuple[str, ItemN]]:
     """(path, item) of every ItemN of the object, also of the loops:
     'crystal.cell', 'crystal.atom_site[Fe]', ..."""
     if isinstance(cryspy_object, GlobalN):
@@ -100,10 +100,9 @@ def iterate_items(cryspy_object) -> Iterator[Tuple[str, ItemN]]:
         yield cryspy_object.get_name(), cryspy_object
 
 
-def iterate_blocks(cryspy_object) -> Iterator[Tuple[str, object]]:
+def iterate_blocks(cryspy_object) -> Iterator[tuple[str, object]]:
     """(path, object) of the data blocks, loops and items of the object."""
-    for path, item in iterate_items(cryspy_object):
-        yield path, item
+    yield from iterate_items(cryspy_object)
     if isinstance(cryspy_object, GlobalN):
         l_obj = cryspy_object.items
     else:
@@ -119,7 +118,7 @@ def iterate_blocks(cryspy_object) -> Iterator[Tuple[str, object]]:
 
 
 def take_attribute_records(cryspy_object, flag_defined_only: bool = True
-                           ) -> List[AttributeRecord]:
+                           ) -> list[AttributeRecord]:
     """All attributes of the object; with flag_defined_only only those
     which have a value."""
     l_record = []
@@ -132,7 +131,7 @@ def take_attribute_records(cryspy_object, flag_defined_only: bool = True
 
 
 def find_attribute_records(cryspy_object, pattern: str = "",
-                           flag_defined_only: bool = True) -> List[AttributeRecord]:
+                           flag_defined_only: bool = True) -> list[AttributeRecord]:
     """Attributes whose path matches the pattern as in
     find_parameter_records ('chi_type', '*.extinction.model', ...)."""
     l_regex = [form_path_regex(part) for part in split_pattern(pattern)]
@@ -147,7 +146,7 @@ def find_attribute_records(cryspy_object, pattern: str = "",
 
 
 def take_attribute_record(cryspy_object, path: str,
-                          flag_defined_only: bool = False) -> Optional[AttributeRecord]:
+                          flag_defined_only: bool = False) -> AttributeRecord | None:
     """Attribute with this path; the data block may be given by its data
     name ('exp1.setup.field' for 'diffrn_exp1.setup.field')."""
     path_sh = remove_value_marks(path).strip().lower()
@@ -177,7 +176,7 @@ def take_block(cryspy_object, path: str):
     return None
 
 
-def find_item_classes(name: str) -> List[type]:
+def find_item_classes(name: str) -> list[type]:
     """ItemN classes (also of loops) whose PREFIX or class name is the
     name, or contains it when no name is equal."""
     name_sh = re.sub(r"[\s\-\.]+", "_", name.strip().lower()).strip("_")
@@ -236,7 +235,7 @@ def describe_item_class(item_class: type) -> str:
     return "\n".join(ls_out)
 
 
-def take_object_item_classes(cryspy_object) -> List[type]:
+def take_object_item_classes(cryspy_object) -> list[type]:
     l_class = []
     for _, block in iterate_blocks(cryspy_object):
         item_class = take_item_class(block)

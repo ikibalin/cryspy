@@ -8,7 +8,6 @@ operation in both cases
 (``calc_magnetic_form_factor_with_multipoles_by_dictionary``).
 """
 import re
-from typing import Optional, Tuple
 
 import numpy
 
@@ -30,7 +29,7 @@ MAX_DUMMY_DISTANCE = 1.0
 COS_PARALLEL = 0.996
 
 
-def take_magnetic_ion_of_atom(crystal, label: str, magnetic_ion: str = "") -> Tuple[str, Optional[dict]]:
+def take_magnetic_ion_of_atom(crystal, label: str, magnetic_ion: str = "") -> tuple[str, dict | None]:
     """Ion of the atom and, when it is not sure, the choice to ask.
 
     The ion is ``magnetic_ion``, else the one of atom_site_scat, else the
@@ -60,7 +59,7 @@ def take_magnetic_ion_of_atom(crystal, label: str, magnetic_ion: str = "") -> Tu
     return ion, None
 
 
-def take_orbital_of_ion(ion: str) -> Tuple[str, Optional[dict]]:
+def take_orbital_of_ion(ion: str) -> tuple[str, dict | None]:
     """Orbital of the radial function of an ion and, when it is not sure,
     the choice to ask (propose_orbital_of_ion)."""
     d_orbital = propose_orbital_of_ion(ion)
@@ -71,7 +70,7 @@ def take_orbital_of_ion(ion: str) -> Tuple[str, Optional[dict]]:
     return d_orbital["proposal"], {key: d_orbital[key] for key in ("options", "proposal", "reason")}
 
 
-def find_dummy_atom_near(crystal, label: str) -> Optional[Tuple[str, bool]]:
+def find_dummy_atom_near(crystal, label: str) -> tuple[str, bool] | None:
     """(label, along c) of the dummy atom of atom_site nearest to the atom
     (within MAX_DUMMY_DISTANCE, lattice translations taken into account),
     None when there is none. A dummy atom put there before gives the

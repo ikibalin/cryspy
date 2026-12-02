@@ -56,7 +56,7 @@ Only one site can be given for each special position but the remainder can be ge
     PREFIX = "space_group_Wyckoff"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(SpaceGroupWyckoff, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -240,7 +240,7 @@ Only one site can be given for each special position but the remainder can be ge
     ITEM_CLASS = SpaceGroupWyckoff
     ATTR_INDEX = "id"
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(SpaceGroupWyckoffL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

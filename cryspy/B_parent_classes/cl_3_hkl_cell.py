@@ -1,5 +1,4 @@
 # calculate d, sthovl based on hkl and cell for objects that supprot it
-from typing import Union
 
 import numpy
 from cryspy.B_parent_classes.cl_2_loop import LoopN
@@ -8,7 +7,7 @@ from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.A_functions_base.unit_cell import calc_inv_d_by_unit_cell_parameters, calc_sthovl_by_unit_cell_parameters
 
 
-def calc_d_sthovl_for_hkl(cell:ItemN, obj_hkl:Union[LoopN, ItemN]):
+def calc_d_sthovl_for_hkl(cell:ItemN, obj_hkl:LoopN | ItemN):
     """The object cell should have method 'get_unit_cell_parameters' and the object obj_hkl should have attributes 'index_h', 'index_k', 'index_l'
     """
     try:

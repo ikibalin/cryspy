@@ -34,7 +34,7 @@ class NewMode(ItemN):
     PREFIX = "new_mode"
 
     def __init__(self, **kwargs):
-        super(NewMode, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -48,7 +48,7 @@ class NewModeL(LoopN):
     ATTR_INDEX = "label"
 
     def __init__(self, loop_name: str = None, **kwargs):
-        super(NewModeL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items(kwargs)
         self.__dict__["loop_name"] = loop_name
 

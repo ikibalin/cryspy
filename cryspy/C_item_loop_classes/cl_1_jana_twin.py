@@ -66,7 +66,7 @@ a domain is usually along the field, which may need -1.
     PREFIX = "jana_twin"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(JanaTwin, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"fraction": 0., "time_reversal": -1}
@@ -94,7 +94,7 @@ Twin fractions are refined parameters.
     ITEM_CLASS = JanaTwin
     ATTR_INDEX = "id"
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(JanaTwinL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

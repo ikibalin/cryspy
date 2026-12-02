@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Expressions for matrix operations expressed as a full matrix (9 elements) or as a quadratic form (6 elements).
 

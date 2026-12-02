@@ -37,7 +37,7 @@ import json
 from fractions import Fraction
 import os
 import re
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
 import numpy
 
@@ -110,7 +110,7 @@ class AssistantTool:
     """A function with the description of its arguments for a chat model."""
 
     def __init__(self, name: str, description: str, function: Callable,
-                 parameters: Optional[Dict[str, dict]] = None,
+                 parameters: dict[str, dict] | None = None,
                  required: tuple = (), flag_object_changed: bool = False,
                  flag_object_needed: bool = True,
                  flag_extra_arguments: bool = False):
@@ -382,7 +382,7 @@ def tool_set_parameter(cryspy_object, path: str, value: float, if_zero: bool = F
             f"{format_value(record.value):}")
 
 
-def parse_mark_paths(parameters: str) -> Dict[str, str]:
+def parse_mark_paths(parameters: str) -> dict[str, str]:
     """'x=path_1, y=path_2' (or 'x: path_1; y: path_2') -> {'x': path_1, ...}."""
     d_mark_path = {}
     for part in re.split(r"\s*[,;\n]\s*", parameters.strip()):
@@ -409,7 +409,7 @@ def tool_list_constraints(cryspy_object) -> str:
 
 
 def tool_add_constraint(cryspy_object, expression: str, parameters: str = "",
-                        sigma: Optional[float] = None) -> str:
+                        sigma: float | None = None) -> str:
     try:
         d_mark_path = parse_mark_paths(parameters)
         item = add_constraint(cryspy_object, expression, d_mark_path, sigma=sigma)
@@ -445,13 +445,13 @@ def form_calculation_text(title: str, result: dict, cryspy_object, d_metrics: di
 L_REFINE_PROPOSALS = ("scale", "background", "cell", "fract", "b_iso")
 
 
-def take_refine_proposals(cryspy_object) -> List[str]:
+def take_refine_proposals(cryspy_object) -> list[str]:
     """Patterns of L_REFINE_PROPOSALS that match parameters of the object."""
     return [pattern for pattern in L_REFINE_PROPOSALS
             if len(find_parameter_records(cryspy_object, pattern)) > 0]
 
 
-def tool_refine(cryspy_object, parameters: str = "", *, progress: Optional[Callable] = None) -> dict:
+def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | None = None) -> dict:
     """Refinement of the marked parameters. When nothing is marked the
     user is asked which parameters to refine (options as buttons) and
     they are marked first. progress(info) is called after every iteration
@@ -479,7 +479,7 @@ def tool_refine(cryspy_object, parameters: str = "", *, progress: Optional[Calla
 
 
 def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
-                                progress: Optional[Callable] = None, s_marked: str = "",
+                                progress: Callable | None = None, s_marked: str = "",
                                 s_title: str = "Refinement finished.") -> dict:
     """Refinement run_refinement(callback) of the object with a snapshot for
     undo_refinement and the metrics compared with the previous calculation."""
@@ -522,7 +522,7 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
 
 
 def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
-                          progress: Optional[Callable] = None) -> dict:
+                          progress: Callable | None = None) -> dict:
     """Profile matching (rhochi_profile_matching) of the powder patterns
     with the marked parameters; with nothing marked only the intensities
     are fitted."""
@@ -558,12 +558,12 @@ MAX_STEP_LINES = 30
 MAX_PATHS_IN_LINE = 20
 
 
-def form_path_list(l_path: List[str]) -> str:
+def form_path_list(l_path: list[str]) -> str:
     s_more = (f", ... {len(l_path) - MAX_PATHS_IN_LINE:} more" if len(l_path) > MAX_PATHS_IN_LINE else "")
     return ", ".join(l_path[:MAX_PATHS_IN_LINE]) + s_more
 
 
-def form_step_lines(l_step: List[dict]) -> List[str]:
+def form_step_lines(l_step: list[dict]) -> list[str]:
     """A line for every step; for many steps the kept ones and the fixed
     ones grouped by the reason (the text must fit the context of a model)."""
     if len(l_step) <= MAX_STEP_LINES:
@@ -583,9 +583,9 @@ def form_step_lines(l_step: List[dict]) -> List[str]:
 
 def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFICANCE,
                            correlation_limit: float = ONE_BY_ONE_CORRELATION_LIMIT,
-                           start_value: Optional[float] = None,
-                           rejected_value: Optional[float] = None, *,
-                           progress: Optional[Callable] = None) -> dict:
+                           start_value: float | None = None,
+                           rejected_value: float | None = None, *,
+                           progress: Callable | None = None) -> dict:
     """refine_one_by_one with a report; undo_refinement returns the state
     before the whole selection."""
     l_free = [record for record in find_parameter_records(cryspy_object, pattern)
@@ -730,7 +730,7 @@ def tool_use_recipe(cryspy_object, name: str) -> str:
             f"next step of the recipe that uses it.\n{recipe.to_text():}")
 
 
-def take_suggested_recipes(cryspy_object) -> Dict[str, List[str]]:
+def take_suggested_recipes(cryspy_object) -> dict[str, list[str]]:
     """{name of the best recipe: names of the experiments it is for}."""
     d_name = {}
     for name, l_kind in experiments.take_object_kinds(cryspy_object).items():
@@ -746,7 +746,7 @@ L_SIMULATION_REQUESTS = (
     ("Simulate single crystal intensities", "simulation_single_crystal"))
 
 
-def suggest_assistant_requests(cryspy_object=None) -> List[dict]:
+def suggest_assistant_requests(cryspy_object=None) -> list[dict]:
     """Requests proposed to the user as buttons (an empty chat, after an
     answer), made from the object, not by a model.
 
@@ -831,7 +831,7 @@ MAX_USER_QUESTIONS = 5
 MAX_USER_OPTIONS = 5
 
 
-def take_option(answer, l_option: List[str]):
+def take_option(answer, l_option: list[str]):
     """The option given by its number ('2'), else the answer itself."""
     text = str(answer).strip()
     if l_option and text.isdigit() and 1 <= int(text) <= len(l_option):
@@ -839,8 +839,8 @@ def take_option(answer, l_option: List[str]):
     return text
 
 
-def tool_ask_user(cryspy_object, question: str = "", questions: Optional[List[str]] = None,
-                  options: Optional[List[str]] = None, **answers) -> str:
+def tool_ask_user(cryspy_object, question: str = "", questions: list[str] | None = None,
+                  options: list[str] | None = None, **answers) -> str:
     """Questions of the model to the user, asked as 'missing' (the user
     answers them in the dialog of the program, the answers come back as
     answer_1, answer_2, ...); the result gives the answers to the model."""
@@ -873,10 +873,10 @@ def tool_ask_user(cryspy_object, question: str = "", questions: Optional[List[st
 
 
 def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C901, PLR0912
-                                field: Optional[float] = None,
-                                polarization: Optional[float] = None,
-                                magnetic_atoms: Optional[List[str]] = None,
-                                lande: Optional[float] = None) -> dict:
+                                field: float | None = None,
+                                polarization: float | None = None,
+                                magnetic_atoms: list[str] | None = None,
+                                lande: float | None = None) -> dict:
     l_experiment = experiments.take_flip_ratio_experiments(cryspy_object, experiment)
     if len(l_experiment) == 0:
         return {"text": "Error: no experiment with flip ratios (diffrn_refln_fr)"
@@ -1003,7 +1003,7 @@ def tool_set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> dict:
 
 
 def tool_estimate_absorption(cryspy_object, experiment: str = "",
-                             crystal_size: Optional[float] = None) -> str:
+                             crystal_size: float | None = None) -> str:
     from cryspy.procedure_rhochi.rhochi_absorption import (
         D_VERDICT, estimate_absorption_of_diffrn, take_diffrn_experiments)
     l_diffrn = take_diffrn_experiments(cryspy_object, experiment)
@@ -1031,10 +1031,10 @@ def tool_estimate_absorption(cryspy_object, experiment: str = "",
 
 
 def tool_apply_absorption_correction(cryspy_object, correction_type: str = "",  # noqa: PLR0912
-                                     sizes: Optional[List[float]] = None,
-                                     direction_max: Optional[List[float]] = None,
-                                     direction_mid: Optional[List[float]] = None,
-                                     mu: Optional[float] = None, experiment: str = "") -> dict:
+                                     sizes: list[float] | None = None,
+                                     direction_max: list[float] | None = None,
+                                     direction_mid: list[float] | None = None,
+                                     mu: float | None = None, experiment: str = "") -> dict:
     from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import ExptlAbsorpt, ExptlCrystal
     from cryspy.procedure_rhochi.rhochi_absorption import (
         apply_absorption_correction, take_diffrn_experiments)
@@ -1438,7 +1438,7 @@ S_PATH = ("Parameter path or pattern: 'crystal_pbso4.cell.length_a', "
           "'scale factor', 'polarization', 'unit cell', 'adp'. "
           "Write the path only, without the value or '()' of rcif.")
 
-L_ASSISTANT_TOOLS: List[AssistantTool] = [
+L_ASSISTANT_TOOLS: list[AssistantTool] = [
     AssistantTool(
         "get_help",
         "Search CrysPy help: how to describe something in rcif "
@@ -1989,14 +1989,14 @@ L_ASSISTANT_TOOLS: List[AssistantTool] = [
 ]
 
 
-def take_assistant_tool(name: str) -> Optional[AssistantTool]:
+def take_assistant_tool(name: str) -> AssistantTool | None:
     for tool in L_ASSISTANT_TOOLS:
         if tool.name == name:
             return tool
     return None
 
 
-def assistant_tools() -> List[dict]:
+def assistant_tools() -> list[dict]:
     """Descriptions of the tools for a chat model (JSON schema format)."""
     return [tool.to_dict() for tool in L_ASSISTANT_TOOLS]
 
@@ -2015,7 +2015,7 @@ def count_tools_with_word(word: str) -> int:
     return sum(1 for tool in L_ASSISTANT_TOOLS if score_text(tool.name, tool.description, [word]))
 
 
-def find_matching_tools(request: str, max_tools: int = N_MATCHING_TOOLS) -> List[AssistantTool]:
+def find_matching_tools(request: str, max_tools: int = N_MATCHING_TOOLS) -> list[AssistantTool]:
     """Special tools (not in CORE_TOOLS) that fit a request, best first,
     with the rules of methods.find_matching_methods: at least two words of
     the request in the name and the description, at least one meaningful
@@ -2180,7 +2180,7 @@ def form_missing(name: str, d_param: dict) -> dict:
     return d_missing
 
 
-def form_missing_text(name: str, l_missing: List[dict],
+def form_missing_text(name: str, l_missing: list[dict],
                       message: str = "") -> str:
     s_question = "; ".join(d_missing["question"] for d_missing in l_missing)
     s_text = f"{name:} needs to know: {s_question:}{'' if s_question.endswith('?') else '.':}"
@@ -2188,9 +2188,9 @@ def form_missing_text(name: str, l_missing: List[dict],
 
 
 def call_assistant_tool(cryspy_object, name: str,
-                        arguments: Optional[dict] = None, *,
+                        arguments: dict | None = None, *,
                         ask_required: bool = False,
-                        progress: Optional[Callable] = None) -> dict:
+                        progress: Callable | None = None) -> dict:
     """Run a tool by name with arguments from a chat model.
 
     ask_required: the user called the tool (not a model), so every
@@ -2225,8 +2225,8 @@ def call_assistant_tool(cryspy_object, name: str,
     return result
 
 
-def run_assistant_tool(cryspy_object, name: str, arguments: Optional[dict] = None,  # noqa: PLR0912
-                       ask_required: bool = False, progress: Optional[Callable] = None) -> dict:
+def run_assistant_tool(cryspy_object, name: str, arguments: dict | None = None,  # noqa: PLR0912
+                       ask_required: bool = False, progress: Callable | None = None) -> dict:
     tool = take_assistant_tool(name)
     if tool is None:
         return {"text": f"Error: unknown tool '{name:}'. Known tools: "

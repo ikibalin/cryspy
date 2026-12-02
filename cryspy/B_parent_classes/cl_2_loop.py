@@ -5,7 +5,7 @@ It should be used ass parent to describe new loop classes.
 """
 import os
 import os.path
-from typing import NoReturn, Union
+from typing import NoReturn
 from pycifstar import Data, to_data
 
 from cryspy.A_functions_base.function_1_markdown import md_to_html
@@ -20,7 +20,7 @@ from cryspy.B_parent_classes.cl_1_item import (
 from cryspy.exceptions import RcifFileNotFoundError
 
 
-class LoopN(object):
+class LoopN:
     """Loop data.
 
     It is internal class of cryspy library.
@@ -502,7 +502,7 @@ class LoopN(object):
                 break
         return flag
 
-    def get_variable_by_name(self, name: tuple) -> Union[float, int, str]:
+    def get_variable_by_name(self, name: tuple) -> float | int | str:
         """
         Get variable given by name.
 

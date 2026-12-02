@@ -137,7 +137,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
     PREFIX = "space_group"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(SpaceGroup, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -184,7 +184,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
             if it_number is not None:
                 value = get_name_hall_by_it_number(it_number)
                 self.set_it_coordinate_system_code_by_name(code)
-        super(SpaceGroup, self).__setattr__(name, value)
+        super().__setattr__(name, value)
 
     def set_it_coordinate_system_code_by_name(self, code: str) -> NoReturn:
         """Keep the setting given by a space group symbol.
@@ -193,7 +193,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
         """
         if (code is not None) and \
                 (not self.is_attribute("it_coordinate_system_code")):
-            super(SpaceGroup, self).__setattr__(
+            super().__setattr__(
                 "it_coordinate_system_code", code)
 
     @staticmethod
@@ -835,7 +835,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
                     ls_out.append(f"_{prefix:}{separator:}{cif_attr:} .")
             s_out = "\n".join(ls_out)
         else:
-            s_out = super(SpaceGroup, self).to_cif(
+            s_out = super().to_cif(
                 separator=separator, flag_all_attributes=flag_all_attributes)
         return s_out
 
@@ -853,7 +853,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
     ATTR_INDEX = "id"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(SpaceGroupL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

@@ -17,7 +17,6 @@ Ion Tb3+ (Tb); Usual yes; ..."), so that a question about one ion finds its
 row.
 """
 import os
-from typing import List
 
 from cryspy.A_functions_base.knowledge_tables import DIR_KNOWLEDGE, split_ion, split_table_row
 from cryspy.procedure_assistant import documents
@@ -26,7 +25,7 @@ from cryspy.procedure_assistant.help import split_front_matter
 D_KNOWLEDGE = {"index": None}
 
 
-def form_row_text(title: str, l_column: List[str], l_cell: List[str]) -> str:
+def form_row_text(title: str, l_column: list[str], l_cell: list[str]) -> str:
     """'Title: Ion Tb3+ (Tb); Usual yes; Lande g 3/2' (empty cells left out;
     the element of an ion is added so that 'Tb' finds 'Tb3+')."""
     l_text = []
@@ -40,7 +39,7 @@ def form_row_text(title: str, l_column: List[str], l_cell: List[str]) -> str:
     return f"{title}: " + "; ".join(l_text)
 
 
-def split_knowledge_chunks(content: str) -> List[tuple]:
+def split_knowledge_chunks(content: str) -> list[tuple]:
     """(line, text) fragments of a knowledge file: the text outside the
     tables as documents.split_text_chunks, every table row by itself."""
     d_header, _ = split_front_matter(content)
@@ -73,7 +72,7 @@ def take_knowledge_index() -> documents.DocumentIndex:
         index = documents.DocumentIndex(DIR_KNOWLEDGE)
         index.d_file = {}
         for name in documents.find_document_files(DIR_KNOWLEDGE):
-            with open(os.path.join(DIR_KNOWLEDGE, name), "r", encoding="utf-8") as fid:
+            with open(os.path.join(DIR_KNOWLEDGE, name), encoding="utf-8") as fid:
                 l_chunk = split_knowledge_chunks(fid.read())
             index.d_file[name] = {"chunks": [[0, line, text] for line, text in l_chunk],
                                   "error": ""}
@@ -83,12 +82,12 @@ def take_knowledge_index() -> documents.DocumentIndex:
     return index
 
 
-def list_knowledge_files() -> List[str]:
+def list_knowledge_files() -> list[str]:
     """Files of the knowledge base (relative to cryspy/knowledge)."""
     return sorted(take_knowledge_index().d_file)
 
 
-def search_knowledge(query: str, n_results: int = 4) -> List[dict]:
+def search_knowledge(query: str, n_results: int = 4) -> list[dict]:
     """Fragments of the knowledge base of CrysPy that fit the query best.
 
     Parameters

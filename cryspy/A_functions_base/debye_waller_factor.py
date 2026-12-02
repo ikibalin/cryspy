@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Expressions to calculate Debye-Waller factor.
 

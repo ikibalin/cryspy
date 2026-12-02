@@ -1,4 +1,3 @@
-from typing import Union
 import math
 import numpy
 
@@ -44,7 +43,7 @@ def magnetization_ellipsoid_by_u_ij(
 
 def report_main_axes_of_magnetization_ellipsoids(
         cell: Cell,
-        atom_site_susceptibility: Union[AtomSiteSusceptibility, AtomSiteSusceptibilityL]):
+        atom_site_susceptibility: AtomSiteSusceptibility | AtomSiteSusceptibilityL):
     """Give a report about magnetizatin ellipsoid.
 
     Parameters

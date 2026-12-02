@@ -35,7 +35,7 @@ import json
 import logging
 import os
 import re
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
 import numpy
 
@@ -92,7 +92,7 @@ class DocumentChunk:
         return [self.page, self.line, self.text]
 
 
-def split_index_words(text: str) -> List[str]:
+def split_index_words(text: str) -> list[str]:
     """Words of the text for BM25: lower case, stop words and single letters
     removed, cut to STEM_LENGTH letters."""
     return [word[:STEM_LENGTH] for word in RE_WORD.findall(text.lower())
@@ -100,7 +100,7 @@ def split_index_words(text: str) -> List[str]:
 
 
 def split_text_chunks(text: str, chunk_words: int = CHUNK_WORDS,
-                      overlap: int = CHUNK_OVERLAP) -> List[tuple]:
+                      overlap: int = CHUNK_OVERLAP) -> list[tuple]:
     """Fragments of a text of about chunk_words words, overlapping by
     overlap words.
 
@@ -122,7 +122,7 @@ def split_text_chunks(text: str, chunk_words: int = CHUNK_WORDS,
     return l_chunk
 
 
-def read_pdf_pages(path: str) -> List[str]:
+def read_pdf_pages(path: str) -> list[str]:
     """Text of every page of a PDF file (pypdf, extra cryspy[pdf])."""
     reader = pypdf.PdfReader(path)
     l_page = []
@@ -135,7 +135,7 @@ def read_pdf_pages(path: str) -> List[str]:
     return l_page
 
 
-def read_document_chunks(path: str, file_name: str) -> List[DocumentChunk]:
+def read_document_chunks(path: str, file_name: str) -> list[DocumentChunk]:
     """Fragments of one document; file_name is kept in them."""
     if path.lower().endswith(SUFFIX_PDF):
         l_chunk = []
@@ -143,7 +143,7 @@ def read_document_chunks(path: str, file_name: str) -> List[DocumentChunk]:
             l_chunk.extend(DocumentChunk(file_name, ind_page + 1, 0, chunk)
                            for _, chunk in split_text_chunks(text))
         return l_chunk
-    with open(path, "r", encoding="utf-8", errors="replace") as fid:
+    with open(path, encoding="utf-8", errors="replace") as fid:
         text = fid.read()
     return [DocumentChunk(file_name, 0, line, chunk) for line, chunk in split_text_chunks(text)]
 
@@ -153,7 +153,7 @@ def is_document_file(file_name: str) -> bool:
     return name.endswith(SUFFIXES_TEXT) or name.endswith(SUFFIX_PDF)
 
 
-def find_document_files(folder: str) -> Dict[str, tuple]:
+def find_document_files(folder: str) -> dict[str, tuple]:
     """{path relative to the folder: (modification time, size)} of the
     documents in the folder and its subfolders (hidden ones skipped)."""
     d_file = {}
@@ -187,7 +187,7 @@ class Bm25Index:
     """BM25 of the fragments with numpy: for every word the fragments it
     is in and how many times (sorted by word, as a sparse matrix)."""
 
-    def __init__(self, l_text: List[str]):
+    def __init__(self, l_text: list[str]):
         d_word = {}
         l_word_id, l_chunk_id, l_count = [], [], []
         length = numpy.zeros(len(l_text), dtype=float)
@@ -234,13 +234,13 @@ class DocumentIndex:
     """Fragments of the documents of a folder, their BM25 index and the
     embedding vectors (when an embedding function is given)."""
 
-    def __init__(self, folder: str, cache_folder: Optional[str] = None):
+    def __init__(self, folder: str, cache_folder: str | None = None):
         self.folder = os.path.abspath(os.path.expanduser(folder))
         self.cache_folder = cache_folder or take_default_cache_folder(self.folder)
-        self.d_file: Dict[str, dict] = {}  # {file: {"mtime", "size", "chunks", "error"}}
-        self.l_chunk: List[DocumentChunk] = []
-        self.bm25: Optional[Bm25Index] = None
-        self.d_vector: Dict[str, numpy.ndarray] = {}  # {hash of the text: vector}
+        self.d_file: dict[str, dict] = {}  # {file: {"mtime", "size", "chunks", "error"}}
+        self.l_chunk: list[DocumentChunk] = []
+        self.bm25: Bm25Index | None = None
+        self.d_vector: dict[str, numpy.ndarray] = {}  # {hash of the text: vector}
         self.embedding_name = ""
         self.flag_vectors_changed = False
         self.vector_matrix = (None, [], None)
@@ -256,7 +256,7 @@ class DocumentIndex:
 
     def load(self):
         try:
-            with open(self.take_index_path(), "r", encoding="utf-8") as fid:
+            with open(self.take_index_path(), encoding="utf-8") as fid:
                 d_index = json.load(fid)
         except (OSError, ValueError):
             return
@@ -283,7 +283,7 @@ class DocumentIndex:
             self.bm25 = Bm25Index([chunk.text for chunk in self.l_chunk])
         return self.bm25
 
-    def update(self, progress: Optional[Callable] = None) -> dict:
+    def update(self, progress: Callable | None = None) -> dict:
         """Read new and changed documents, forget removed ones.
 
         progress(info): optional, called before every file read, with info
@@ -357,8 +357,8 @@ class DocumentIndex:
         os.replace(path + ".tmp", path)
         self.flag_vectors_changed = False
 
-    def embed_chunks(self, l_ind: List[int], embed: Callable,
-                     progress: Optional[Callable] = None) -> bool:
+    def embed_chunks(self, l_ind: list[int], embed: Callable,
+                     progress: Callable | None = None) -> bool:
         """Vectors of the fragments l_ind that have none; False if stopped."""
         l_todo = [ind for ind in l_ind if self.l_chunk[ind].hash not in self.d_vector]
         for start in range(0, len(l_todo), EMBEDDING_BATCH):
@@ -391,8 +391,8 @@ class DocumentIndex:
         return sum(chunk.hash in self.d_vector for chunk in self.l_chunk)
 
     # search
-    def search(self, query: str, n_results: int = 5, embed: Optional[Callable] = None,
-               embed_query: Optional[Callable] = None) -> List[dict]:
+    def search(self, query: str, n_results: int = 5, embed: Callable | None = None,
+               embed_query: Callable | None = None) -> list[dict]:
         """Best fragments for the query, the best first (see search_documents)."""
         if len(self.l_chunk) == 0:
             return []
@@ -433,7 +433,7 @@ D_DOCUMENTS = {"folder": None, "cache_folder": None, "index": None,
                "embed": None, "embed_query": None, "embedding_name": ""}
 
 
-def set_document_folder(folder: Optional[str], cache_folder: Optional[str] = None):
+def set_document_folder(folder: str | None, cache_folder: str | None = None):
     """Folder with the documents of the user (PDF, txt, md); None: no
     documents. cache_folder keeps the index (default: the cache folder of
     the user, see take_default_cache_folder)."""
@@ -445,12 +445,12 @@ def set_document_folder(folder: Optional[str], cache_folder: Optional[str] = Non
     D_DOCUMENTS["cache_folder"] = cache_folder
 
 
-def take_document_folder() -> Optional[str]:
+def take_document_folder() -> str | None:
     return D_DOCUMENTS["folder"]
 
 
-def set_document_embedding(embed: Optional[Callable], name: str = "",
-                           embed_query: Optional[Callable] = None):
+def set_document_embedding(embed: Callable | None, name: str = "",
+                           embed_query: Callable | None = None):
     """Function of the program that turns texts into vectors for the
     search by meaning; None: BM25 only.
 
@@ -478,7 +478,7 @@ def close_document_index():
     D_DOCUMENTS["index"] = None
 
 
-def take_document_index(flag_update: bool = True, progress: Optional[Callable] = None) -> DocumentIndex:
+def take_document_index(flag_update: bool = True, progress: Callable | None = None) -> DocumentIndex:
     """The index of the document folder, updated with the changed files."""
     folder = D_DOCUMENTS["folder"]
     if folder is None:
@@ -493,7 +493,7 @@ def take_document_index(flag_update: bool = True, progress: Optional[Callable] =
     return index
 
 
-def update_document_index(progress: Optional[Callable] = None, flag_embed: bool = True) -> dict:
+def update_document_index(progress: Callable | None = None, flag_embed: bool = True) -> dict:
     """Read new and changed documents and, with an embedding function, make
     the vectors of all fragments (slow the first time: once per fragment).
 
@@ -521,7 +521,7 @@ def update_document_index(progress: Optional[Callable] = None, flag_embed: bool 
     return d_summary
 
 
-def search_documents(query: str, n_results: int = 5) -> List[dict]:
+def search_documents(query: str, n_results: int = 5) -> list[dict]:
     """Fragments of the documents of the user that fit the query best.
 
     The index is updated with the changed files first. The ranking is BM25

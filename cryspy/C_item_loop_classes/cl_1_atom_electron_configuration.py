@@ -55,7 +55,7 @@ of atom_rho_multipole) does not need it.
     D_REFERENCES = {"label": "atom_site.label"}
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomElectronConfiguration, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"mosaicity": 0., "radius": 0.}
@@ -110,7 +110,7 @@ of atom_rho_multipole) does not need it.
     ITEM_CLASS = AtomElectronConfiguration
     ATTR_INDEX = "label"
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomElectronConfigurationL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
         

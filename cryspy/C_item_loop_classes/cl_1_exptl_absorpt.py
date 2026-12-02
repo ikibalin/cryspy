@@ -79,7 +79,7 @@ class ExptlAbsorpt(ItemN):
     PREFIX = "exptl_absorpt"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(ExptlAbsorpt, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"coefficient_mu": 0.}
@@ -122,7 +122,7 @@ class ExptlAbsorptL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(ExptlAbsorptL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -192,7 +192,7 @@ class ExptlCrystal(ItemN):
     PREFIX = "exptl_crystal"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(ExptlCrystal, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"size_max": 0., "size_mid": 0., "size_min": 0., "size_rad": 0.}
@@ -326,6 +326,6 @@ class ExptlCrystalL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(ExptlCrystalL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

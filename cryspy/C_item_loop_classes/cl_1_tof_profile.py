@@ -108,7 +108,7 @@ class TOFProfile(ItemN):
     PREFIX = "tof_profile"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(TOFProfile, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -296,7 +296,7 @@ class TOFProfileL(LoopN):
     ITEM_CLASS = TOFProfile
     ATTR_INDEX = None
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(TOFProfileL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

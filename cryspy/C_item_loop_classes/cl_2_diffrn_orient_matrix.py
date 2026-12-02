@@ -78,7 +78,7 @@ class DiffrnOrientMatrix(ItemN):
     PREFIX = "diffrn_orient_matrix"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(DiffrnOrientMatrix, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -101,9 +101,9 @@ class DiffrnOrientMatrix(ItemN):
         v_b_2 = ub_ccsl[:, 1]
         v_b_3 = ub_ccsl[:, 2]
 
-        b_1 = float(numpy.sqrt(((v_b_1*v_b_1).sum())))
-        b_2 = float(numpy.sqrt(((v_b_2*v_b_2).sum())))
-        b_3 = float(numpy.sqrt(((v_b_3*v_b_3).sum())))
+        b_1 = float(numpy.sqrt((v_b_1*v_b_1).sum()))
+        b_2 = float(numpy.sqrt((v_b_2*v_b_2).sum()))
+        b_3 = float(numpy.sqrt((v_b_3*v_b_3).sum()))
 
         c_i_g = (v_b_1*v_b_2).sum()/(b_1*b_2)
         c_i_b = (v_b_1*v_b_3).sum()/(b_1*b_3)
@@ -366,7 +366,7 @@ class DiffrnOrientMatrixL(LoopN):
     ATTR_INDEX = "id"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(DiffrnOrientMatrixL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

@@ -151,7 +151,7 @@ class MEMParameters(ItemN):
     PREFIX = "mem_parameters"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(MEMParameters, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {
@@ -218,7 +218,7 @@ class MEMParametersL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(MEMParametersL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(
             self.ITEM_CLASS, kwargs
         )

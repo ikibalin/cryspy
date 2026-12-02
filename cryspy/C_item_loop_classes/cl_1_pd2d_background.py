@@ -1,6 +1,6 @@
 """Pd2dBackground class."""
 import numpy
-from typing import NoReturn, Union
+from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_matrices import calc_bilinear_interpolation_on_grid
 from cryspy.A_functions_base.function_1_strings import \
@@ -76,7 +76,7 @@ class Pd2dBackground(ItemN):
     PREFIX = "pd2d_background"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Pd2dBackground, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -149,7 +149,7 @@ class Pd2dBackground(ItemN):
             for nu, l_int, l_int_sig, l_int_ref, l_int_mark in \
                 zip(self.nu, ll_intensity, ll_intensity_sigma,
                     ll_intensity_refinement, ll_intensity_mark):
-                ls_out.append("{:12.2f} ".format(nu) +
+                ls_out.append(f"{nu:12.2f} " +
                               " ".join(
                                   [f"{value_error_mark_to_string(int, int_sig, int_mark):12}"
                                    if int_ref else f"{int:12}"
@@ -178,7 +178,7 @@ class Pd2dBackground(ItemN):
         else:
             return []
 
-    def get_variable_by_name(self, name: tuple) -> Union[float, int, str]:
+    def get_variable_by_name(self, name: tuple) -> float | int | str:
         """
         Get variable given by name.
 

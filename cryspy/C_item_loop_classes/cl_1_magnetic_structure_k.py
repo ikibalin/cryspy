@@ -50,7 +50,7 @@ class MagneticStructureK(ItemN):
     PREFIX = "magnetic_structure_k"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(MagneticStructureK, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -66,7 +66,7 @@ class MagneticStructureK(ItemN):
             setattr(self, key, attr)
 
     def to_cif(self, separator: str = ".") -> str:
-        return super(MagneticStructureK, self).to_cif(separator=separator)
+        return super().to_cif(separator=separator)
 
 class MagneticStructureKL(LoopN):
     """MagneticStructureK is a non standard category to define the list of magnetic propagation vectors.
@@ -76,12 +76,12 @@ class MagneticStructureKL(LoopN):
     ATTR_INDEX = "number"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(MagneticStructureKL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
     def to_cif(self, separator: str = ".") -> str:
-        return super(MagneticStructureKL, self).to_cif(separator=separator)
+        return super().to_cif(separator=separator)
     
 
     def get_dictionary(self):

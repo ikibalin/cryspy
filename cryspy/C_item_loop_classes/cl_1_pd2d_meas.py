@@ -78,7 +78,7 @@ class Pd2dMeas(ItemN):
     PREFIX = "pd2d_meas"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Pd2dMeas, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -202,88 +202,88 @@ class Pd2dMeas(ItemN):
         if (self.is_attribute("phi") & self.is_attribute("ttheta") &
             self.is_attribute("intensity_plus")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.phi)) + " ".join(["{:6.2f}      ".format(_) for _ in self.ttheta]))
+            ls_out.append(f"{len(self.phi):12} " + " ".join([f"{_:6.2f}      " for _ in self.ttheta]))
             ll_intensity = self.intensity_plus
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for phi, l_intensity in zip(self.phi, ll_intensity):
-                ls_out.append("{:12.2f} ".format(phi) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{phi:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["ttheta_phi_intensity_plus"] = "\n".join(ls_out)
 
     def form_ttheta_phi_intensity_plus_sigma(self) -> bool:
         if (self.is_attribute("phi") & self.is_attribute("ttheta") &
             self.is_attribute("intensity_plus_sigma")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.phi)) + " ".join(["{:6.2f}      ".format(_) for _ in self.ttheta]))
+            ls_out.append(f"{len(self.phi):12} " + " ".join([f"{_:6.2f}      " for _ in self.ttheta]))
             ll_intensity = self.intensity_plus_sigma
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for phi, l_intensity in zip(self.phi, ll_intensity):
-                ls_out.append("{:12.2f} ".format(phi) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{phi:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["ttheta_phi_intensity_plus_sigma"] = "\n".join(ls_out)
 
     def form_ttheta_phi_intensity_minus(self) -> bool:
         if (self.is_attribute("phi") & self.is_attribute("ttheta") &
             self.is_attribute("intensity_minus")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.phi)) + " ".join(["{:6.2f}      ".format(_) for _ in self.ttheta]))
+            ls_out.append(f"{len(self.phi):12} " + " ".join([f"{_:6.2f}      " for _ in self.ttheta]))
             ll_intensity = self.intensity_minus
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for phi, l_intensity in zip(self.phi, ll_intensity):
-                ls_out.append("{:12.2f} ".format(phi) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{phi:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["ttheta_phi_intensity_minus"] = "\n".join(ls_out)
 
     def form_ttheta_phi_intensity_minus_sigma(self) -> bool:
         if (self.is_attribute("phi") & self.is_attribute("ttheta") &
             self.is_attribute("intensity_minus_sigma")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.phi)) + " ".join(["{:6.2f}      ".format(_) for _ in self.ttheta]))
+            ls_out.append(f"{len(self.phi):12} " + " ".join([f"{_:6.2f}      " for _ in self.ttheta]))
             ll_intensity = self.intensity_minus_sigma
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for phi, l_intensity in zip(self.phi, ll_intensity):
-                ls_out.append("{:12.2f} ".format(phi) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{phi:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["ttheta_phi_intensity_minus_sigma"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_plus(self) -> bool:
         if (self.is_attribute("nu") & self.is_attribute("gamma") &
             self.is_attribute("gn_intensity_plus")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_plus
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_plus_sigma(self) -> bool:
         if (self.is_attribute("nu") & self.is_attribute("gamma") &
             self.is_attribute("gn_intensity_plus_sigma")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_plus_sigma
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus_sigma"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_minus(self) -> bool:
         if (self.is_attribute("nu") & self.is_attribute("gamma") &
             self.is_attribute("gn_intensity_minus")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_minus
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_minus_sigma(self) -> bool:
         if (self.is_attribute("nu") & self.is_attribute("gamma") &
             self.is_attribute("gn_intensity_minus_sigma")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_minus_sigma
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus_sigma"] = "\n".join(ls_out)
 
 
@@ -291,22 +291,22 @@ class Pd2dMeas(ItemN):
         if (self.is_attribute("nu") & self.is_attribute("gamma") &
             self.is_attribute("gn_intensity")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_sigma(self) -> bool:
         if (self.is_attribute("nu") & self.is_attribute("gamma") &
             self.is_attribute("gn_intensity_sigma")):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_sigma
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_sigma"] = "\n".join(ls_out)
 
 

@@ -157,7 +157,7 @@ class Pd(DataN):
     D_DEFAULT = {}
 
     def __init__(self, data_name=None, **kwargs) -> NoReturn:
-        super(Pd, self).__init__()
+        super().__init__()
 
         self.__dict__["items"] = []
         self.__dict__["data_name"] = data_name
@@ -229,7 +229,7 @@ class Pd(DataN):
 
     def get_dictionary(self):
         """Form dictionary. See documentation module CrysPy using Jupyter notebook."""
-        ddict = super(Pd, self).get_dictionary()
+        ddict = super().get_dictionary()
         pd_meas, range_, exclude = None, None, None
 
         l_obj = take_items_by_class(self, (PdMeasL,))

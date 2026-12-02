@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Expression for unit cell parameters are presented.
 For details see documentation.
