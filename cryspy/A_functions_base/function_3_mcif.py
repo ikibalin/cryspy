@@ -142,6 +142,18 @@ D_CENTRING_TYPE_SHIFT = {
                      dtype=int).transpose(),
         }
 
+# magnetic_data.txt (9 MB) is read at the first use of its tables, not at
+# the import of cryspy
+D_MAGNETIC_DATA_STATE = {"read": False}
+
+
+def take_magnetic_data():
+    """Fill the tables of the magnetic space groups once."""
+    if not D_MAGNETIC_DATA_STATE["read"]:
+        read_magnetic_data()
+        D_MAGNETIC_DATA_STATE["read"] = True
+
+
 def read_magnetic_data():  # noqa: C901, PLR0912, PLR0915
     """Read magnetic data."""
     with open(F_MAG_DATA) as fid:
@@ -355,6 +367,7 @@ def get_sym_elem_by_ops(ops, flag_non_hexagonal: bool = True):
 
     flag_non_hexagonal is True for nonhexagonal point group number.
     """
+    take_magnetic_data()
     try:
         size_ops = len(ops[0])  # if ops is list of numpy arrays
     except TypeError:
@@ -375,6 +388,7 @@ def get_sym_elem_by_ops(ops, flag_non_hexagonal: bool = True):
 
 
 def find_i_for_nlabel_bns(part_1: int, part_2: int):
+    take_magnetic_data()
     flag_1 = nlabelparts_bns[0, :] == part_1
     flag_2 = nlabelparts_bns[1, :] == part_2
     flag_3 = flag_1*flag_2
@@ -384,6 +398,7 @@ def find_i_for_nlabel_bns(part_1: int, part_2: int):
 
 def get_sym_elems_magn_centering_for_bns(part_1: int, part_2: int):
     """Get symmetry elements for bns space group."""
+    take_magnetic_data()
     i = find_i_for_nlabel_bns(part_1, part_2)
     j = ops_count[i]
     ops = [ops_bns_point_op[:j, i], ops_bns_trans[0, :j, i],
@@ -689,8 +704,3 @@ def calc_hkl_in_range(sym_elems, unit_cell_parameters: tuple[float],
     mult_sort = mult_un[flag][sort_arg]
 
     return ind_h_sort, ind_k_sort, ind_l_sort, mult_sort
-
-
-
-read_magnetic_data()
-
