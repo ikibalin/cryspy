@@ -289,7 +289,6 @@ class DiffrnOrientMatrix(ItemN):
         flag_hh_2 = True
 
         if q_y2 < 0:
-            # print("Angles are not found.")
             flag_hh_2 = False
         if flag_hh_2:
             q_final[1] = numpy.sqrt(q_y2)
@@ -369,19 +368,3 @@ class DiffrnOrientMatrixL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-
-# s_cont = """
-#  _diffrn_orient_matrix_UB_11           -0.04170
-#  _diffrn_orient_matrix_UB_12           -0.01429
-#  _diffrn_orient_matrix_UB_13           -0.02226
-#  _diffrn_orient_matrix_UB_21           -0.00380
-#  _diffrn_orient_matrix_UB_22           -0.05578
-#  _diffrn_orient_matrix_UB_23           -0.05048
-#  _diffrn_orient_matrix_UB_31            0.00587
-#  _diffrn_orient_matrix_UB_32           -0.13766
-#  _diffrn_orient_matrix_UB_33            0.02277
-#   """
-
-# obj = DiffrnOrientMatrix.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj.cell, end="\n\n")

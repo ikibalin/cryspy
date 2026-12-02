@@ -245,8 +245,6 @@ def calc_f_mag(  # noqa: PLR0915
 
     # [xyz, symm, mag_at]
     moments_3d = calc_moment_by_sym_elem(elem_symm_fs, moment)
-    # print("moments_3d: \n", moments_3d)
-    # print(get_str_for_sym_elem(sym_elems), end=2*"\n")
 
     phase_3d = calc_phase_by_hkl_xyz_rb(
         index_hkl, x, y, z, r_11, r_12, r_13, r_21, r_22,
@@ -267,7 +265,6 @@ def calc_f_mag(  # noqa: PLR0915
 
     occ_mult_2d = numpy.meshgrid(index_h, occ_mult, indexing="ij")[1]
 
-    # print("phase_2d_1:", phase_2d_1)
 
     hh_1 = phase_2d_1 * form_factor * occ_mult_2d
     hh_2 = phase_2d_2 * form_factor * occ_mult_2d

@@ -411,7 +411,6 @@ class Pd2dProc(ItemN):
             (signal_projection_exp_sum+signal_projection_exp_sum_sigma)[:gamma.size], color="k", alpha=0.4, label="experiment")
 
         # ax3.errorbar(
-        #     ttheta[:gamma.size], signal_projection_exp_sum[:gamma.size],
         #     yerr=signal_projection_exp_sum_sigma[:gamma.size], fmt="ko", alpha=0.2, label="experiment")
         ax3.plot(ttheta[:gamma.size], signal_projection_sum[:gamma.size], "b-", label="model", linewidth=1)
 
@@ -421,11 +420,8 @@ class Pd2dProc(ItemN):
         ax3.plot(ttheta[:gamma.size], (signal_projection_exp_sum-signal_projection_sum)[:gamma.size]+param,
             "r-", alpha=0.5) # , label="difference"
 
-        # ax3.plot(ttheta[:gamma.size], signal_projection_exp_sum[:gamma.size], "b.", label="experiment")
-        # ax3.plot(ttheta[:gamma.size], (signal_projection_exp_sum-signal_projection_sum)[:gamma.size], "r-")
         ax3.legend()
         ax3.set_xlabel(r"$2\theta$ (deg.)")
-        # ax3.get_yaxis().set_visible(False)
 
         if flag_polarized:
             chi_sq_per_n_difference = calc_agreement_factors(
@@ -437,7 +433,6 @@ class Pd2dProc(ItemN):
                 ttheta[:gamma.size], (signal_projection_exp_difference-signal_projection_exp_difference_sigma)[:gamma.size],
                 (signal_projection_exp_difference+signal_projection_exp_difference_sigma)[:gamma.size], color="k", alpha=0.4, label="experiment")
             # ax4.errorbar(
-            #     ttheta[:gamma.size], signal_projection_exp_difference[:gamma.size],
             #     yerr=signal_projection_exp_difference_sigma[:gamma.size], fmt="ko", alpha=0.2, label="experiment")
             ax4.plot(ttheta[:gamma.size], signal_projection_difference[:gamma.size], "b-", label="model", linewidth=1)
 
@@ -448,7 +443,6 @@ class Pd2dProc(ItemN):
                 "r-", alpha=0.5) #, label="difference"
             ax4.legend()
             ax4.set_xlabel(r"$2\theta$ (deg.)")
-            # ax4.get_yaxis().set_visible(False)
         
         return (fig, ax1)
 
@@ -557,19 +551,12 @@ class Pd2dProc(ItemN):
         
         norm = matplotlib.colors.Normalize(vmax=abs(np_diff).max(),
                                            vmin=-abs(np_diff).max())
-        # cmap = matplotlib.PRGn
         
         extent =(np_tth.min(), np_tth.max(), np_nu.min(), np_nu.max())
         plt.set_cmap('rainbow')
         ax.imshow(np_diff.transpose(), interpolation='bilinear', extent=extent,
                   alpha=0.9, origin="lower", norm=norm)        
         
-        # blk = '#000000'
-        # ax.contour(np_tth, np_nu, np_sum.transpose(),
-        #             #levels=[0.1, 0.5, 1., 5., 10., 50.],
-        #             levels=5,
-        #             colors=[blk, blk, blk, blk, blk, blk],
-        #             linewidths=0.5)
         return (fig, ax)
 
 

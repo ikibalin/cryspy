@@ -118,20 +118,3 @@ of atom_rho_multipole) does not need it.
         """
         ll_res = [item.get_core_shells_populations() for item in self.items]
         return ll_res
-
-# s_cont = """
-# loop_
-# _atom_electron_configuration_label
-# _atom_electron_configuration_core
-# _atom_electron_configuration_valence
-#  O1 "1s2" "2s 2p"
-#  O2 "1s2" "2s 2p"
-#  O3 "1s2" "2s 2p"
-# Co1 "1s2 2s2 2p6 3s2 3p6" .
-# Co2 "1s2 2s2 2p6 3s2 3p6" .
-#  V1 "1s2 2s2 2p6 3s2 3p6" .
-# """
-
-# obj = AtomElectronConfigurationL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["V1"].get_core_shells_populations(), end="\n\n")

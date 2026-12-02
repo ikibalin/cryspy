@@ -167,10 +167,8 @@ class TOFMeasL(LoopN):
             ax.fill_between(np_time, (np_up-np_sup), (np_up+np_sup), color="r", alpha=0.4, label="plus")
             ax.fill_between(np_time, (np_down-np_sdown), (np_down+np_sdown), color="b", alpha=0.4, label="minus")
 
-            # ax.plot(np_time, np_up, "r-", alpha=0.2)
             # ax.errorbar(np_time, np_up, yerr=np_sup, fmt="ro", alpha=0.2,
             #             label="up")
-            # ax.plot(np_time, np_down, "b-", alpha=0.2)
             # ax.errorbar(np_time, np_down, yerr=np_sdown, fmt="bs", alpha=0.2,
             #             label="down")
         else:
@@ -199,7 +197,6 @@ class TOFMeasL(LoopN):
             np_sum = np_up + np_down
             np_ssum = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
             ax.fill_between(np_time, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-            # ax.plot(np_time, np_sum, "k-", alpha=0.2)
             # ax.errorbar(np_time, np_sum, yerr=np_ssum, fmt="ko", alpha=0.2,
             #             label="experiment")
         elif (self.is_attribute("time") & self.is_attribute("intensity") & 
@@ -208,7 +205,6 @@ class TOFMeasL(LoopN):
             np_sum = numpy.array(self.intensity, dtype=float)
             np_ssum = numpy.array(self.intensity_sigma, dtype=float)
             ax.fill_between(np_time, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-            # ax.plot(np_time, np_sum, "k-", alpha=0.2)
             # ax.errorbar(np_time, np_sum, yerr=np_ssum, fmt="ko", alpha=0.2,
             #             label="experiment")
         ax.legend(loc='upper right')
@@ -239,25 +235,8 @@ class TOFMeasL(LoopN):
         ax.plot([np_time.min(), np_time.max()], [0., 0.], "k:")
         ax.fill_between(np_time, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")
 
-        # ax.plot(np_time, np_diff, "k-", alpha=0.2)
         # ax.errorbar(np_time, np_diff, yerr=np_sdiff, fmt="ko", alpha=0.2,
         #             label="experiment")
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
-
-
-# s_cont = """
-#   loop_
-#   _tof_meas_time
-#   _tof_meas_intensity_plus
-#   _tof_meas_intensity_plus_sigma
-#   _tof_meas_intensity_minus
-#   _tof_meas_intensity_minus_sigma
-# 3001.589    40409.0    462.0    40409.0    462.0    
-# 3003.09     40171.0    460.0    40409.0    462.0    
-# 3004.591    39733.0    458.0   40409.0    462.0    
-# """
-
-# obj = TOFMeasL.from_cif(s_cont)
-# print(obj, end="\n\n")

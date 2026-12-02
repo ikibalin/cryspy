@@ -86,18 +86,3 @@ class ExcludeL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-
-# s_cont = """
-#  loop_
-#  _exclude_id
-#  _exclude_ttheta_min
-#  _exclude_ttheta_max
-#   1   4.0  12.0
-#   2  30.0  45.0
-#   3  58.0  63.0
-# """
-
-# obj = ExcludeL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["2"], end="\n\n")
-# print(obj.ttheta_min, end="\n\n")

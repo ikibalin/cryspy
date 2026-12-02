@@ -141,16 +141,3 @@ Nevertheless, this centering loop is defined to  include the anti-centerings due
         res = numpy.array([item.sym_elem for item in self.items], dtype=int
                           ).transpose()
         return res
-
-# s_cont = """
-# loop_
-# _space_group_symop_magn_centering_id
-# _space_group_symop_magn_centering_xyz
-# 1   x,y,z,+1
-# """
-
-# obj = SpaceGroupSymopMagnCenteringL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["1"], end="\n\n")
-# print(obj.get_sym_elems(), end="\n\n")
-# print(obj.get_sym_elems().shape, end="\n\n")

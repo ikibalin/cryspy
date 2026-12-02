@@ -55,12 +55,8 @@ class DiffrnRadiation(ItemN):
     def __init__(self, **kwargs) -> NoReturn:
         super().__init__()
 
-        # defined for any integer and float parameters
-        # D_MIN = {"polarization": -1., "efficiency": -1.}
         D_MIN = {}
 
-        # defined for ani integer and float parameters
-        # D_MAX = {"polarization": 1., "efficiency": 1.}
         D_MAX = {}
 
         self.__dict__["D_MIN"] = D_MIN
@@ -92,16 +88,3 @@ class DiffrnRadiationL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-
-# s_cont = """
-# loop_
-#  _diffrn_radiation_polarization
-#  _diffrn_radiation_efficiency
-#  1. 1.
-#  1. -0.87()
-#  5() -7
-# """
-
-# obj = DiffrnRadiationL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj.get_variable_names(), end="\n\n")

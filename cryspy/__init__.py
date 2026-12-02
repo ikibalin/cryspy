@@ -222,9 +222,6 @@ from cryspy.H_functions_global.fullprof import (
     load_fullprof,
     save_fullprof_files,
 )
-
-# from cryspy.D_functions_item_loop.structure_factor import \
-#     calculate_nuclear_structure_factor, calculate_structure_factor_tensor
 from cryspy.H_functions_global.function_1_cryspy_objects import (
     L_DATA_CLASS,
     L_FUNCTION_ADD,

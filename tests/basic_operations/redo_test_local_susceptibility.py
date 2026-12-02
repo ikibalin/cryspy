@@ -24,7 +24,6 @@ susceptibility_ij = numpy.array([3.1, 2.9, 5.7, 0.4, -0.7, 5.2], dtype=float)
 reciprocal_u_norm = numpy.array([10.67146199, 40.18752035, 58.88475685,  7.31809478,  8.62285557, 47.60932752], dtype=float)
 
 ellipsoid_factor = -0.006104671061403277
-# reciprocal_u_norm2 = numpy.array([1.09999359,  11.4156045,  113.944081,  0., 0., 0.], dtype=float)
 
 susceptibility_ij_ccs = numpy.array([
     3.17348518,  1.65365136,  2.92133142,

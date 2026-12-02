@@ -197,7 +197,6 @@ def calc_full_mag_elems(mag_elems_o, mag_elems_c):
     res = numpy.concatenate([b_fs, r_fs, theta_fs], axis=0)
     res_2d = res.reshape((res.shape[0], numpy.prod(res.shape[1:])), order="C")
     mag_elems_fs = res_2d # May be it is not enough and unique elements should be given
-    # mag_elems_fs = numpy.unique(res_2d, axis=1)
     return mag_elems_fs
 
 

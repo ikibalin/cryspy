@@ -606,41 +606,7 @@ class CellL(LoopN):
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
-# s_cont = """
-# _cell_length_a 8.0
-# _cell_length_b 3.76(5)
-# _cell_length_c 4.0
-# _cell_angle_alpha 35.0
-# _cell_angle_beta 35.0
-# _cell_angle_gamma 40.0
-# """
 
-# s_cont = """
-# loop_
-# _cell_length_a
-# _cell_length_b
-# _cell_length_c
-# _cell_angle_alpha
-# _cell_angle_beta
-# _cell_angle_gamma
-# 8.0  2.76546(5) 4.0 88.0 35.0() 87
-# 3.0        3.0 1.0 92(2) 90.0 92
-# """
 
 # """
-# val_1 = Cell.from_cif(s_cont)
 # """
-
-# val_2 = Cell(angle_alpha=750)
-# val_2.length_a = 3.
-# print(val_2, end="\n\n")
-
-# cell_l = CellL.from_cif(s_cont)
-# print(cell_l, end="\n\n")
-
-# print(type(cell_l.length_a), end="\n\n")
-# print(cell_l[0].calc_hkl_in_range(0.1, 0.2), end="\n\n")
-# print(cell_l[0].report(), end="\n\n")
-# print(cell_l[0].calc_sthovl(1,2,3), end="\n\n")
-# print(cell_l[0], end="\n\n")
-# print(cell_l[0].length_b_as_string, end="\n\n")

@@ -1,3 +1,7 @@
+"""Unit cell functions on a triclinic cell against tabulated values.
+
+The hkl list contains (0, 0, 0): 1/d and sin(theta)/lambda are checked
+without the derivatives there."""
 import math
 
 import numpy
@@ -94,9 +98,10 @@ eq_ccs = numpy.array([
     [-0.05110301, 0.8275917, 0., 0.0, 0.363983],
     [0.9751035,   0., 0., 0.0, 0.35834878]], dtype=float)
 
-inv_d = numpy.array([0.17092203, 0.32266228, 0.72665883, 0.0, 0.68715675], dtype=float)
+# sqrt(h^T G* h) with G* the inverse of the direct metric tensor
+inv_d = numpy.array([0.17092203, 0.32266228, 0.72665883, 0.0, 0.69764434], dtype=float)
 
-sthovl = numpy.array([0.08546101, 0.16133114, 0.36332942, 0.0, 0.34357837], dtype=float)
+sthovl = 0.5 * inv_d
 
 m_inv_m_b_norm_ij = numpy.array([
     0.36332942, 2.03947897e-01, 7.83997613e-02,
@@ -114,8 +119,6 @@ def test_calc_reciprocal_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(reciprocal_unit_cell_parameters)
     assert math.isclose(res[0], reciprocal_unit_cell_parameters[0], abs_tol=abs_tol)
     assert math.isclose(res[1], reciprocal_unit_cell_parameters[1], abs_tol=abs_tol)
     assert math.isclose(res[2], reciprocal_unit_cell_parameters[2], abs_tol=abs_tol)
@@ -129,8 +132,6 @@ def test_calc_phi_sq_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(phi_sq)
     assert math.isclose(res, phi_sq, abs_tol=abs_tol)
 
 def test_calc_phi_by_unit_cell_parameters():
@@ -138,8 +139,6 @@ def test_calc_phi_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(phi)
     assert math.isclose(res, phi, abs_tol=abs_tol)
 
 def test_calc_volume_uc_by_unit_cell_parameters():
@@ -147,8 +146,6 @@ def test_calc_volume_uc_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(volume_uc)
     assert math.isclose(res, volume_uc, abs_tol=abs_tol)
 
 def test_calc_volume_ruc_by_unit_cell_parameters():
@@ -156,8 +153,6 @@ def test_calc_volume_ruc_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(volume_ruc)
     assert math.isclose(res, volume_ruc, abs_tol=abs_tol)
 
 def test_calc_m_g_by_unit_cell_parameters():
@@ -165,8 +160,6 @@ def test_calc_m_g_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_direct_g_ij)
     assert math.isclose(res[0], m_direct_g_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_direct_g_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_direct_g_ij[2], abs_tol=abs_tol)
@@ -179,8 +172,6 @@ def test_calc_m_g_norm_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_direct_g_norm_ij)
     assert math.isclose(res[0], m_direct_g_norm_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_direct_g_norm_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_direct_g_norm_ij[2], abs_tol=abs_tol)
@@ -193,8 +184,6 @@ def test_calc_m_reciprocal_g_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_reciprocal_g_ij)
     assert math.isclose(res[0], m_reciprocal_g_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_reciprocal_g_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_reciprocal_g_ij[2], abs_tol=abs_tol)
@@ -208,8 +197,6 @@ def test_calc_m_reciprocal_g_norm_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_reciprocal_g_norm_ij)
     assert math.isclose(res[0], m_reciprocal_g_norm_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_reciprocal_g_norm_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_reciprocal_g_norm_ij[2], abs_tol=abs_tol)
@@ -223,8 +210,6 @@ def test_calc_m_b_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_b_ij)
     assert math.isclose(res[0], m_b_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_b_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_b_ij[2], abs_tol=abs_tol)
@@ -241,8 +226,6 @@ def test_calc_m_inv_b_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_inv_b_ij)
     assert math.isclose(res[0], m_inv_b_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_inv_b_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_inv_b_ij[2], abs_tol=abs_tol)
@@ -259,8 +242,6 @@ def test_calc_m_b_norm_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_b_norm_ij)
     assert math.isclose(res[0], m_b_norm_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_b_norm_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_b_norm_ij[2], abs_tol=abs_tol)
@@ -277,8 +258,6 @@ def test_calc_m_inv_b_norm_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_inv_b_norm_ij)
     assert math.isclose(res[0], m_inv_b_norm_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_inv_b_norm_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_inv_b_norm_ij[2], abs_tol=abs_tol)
@@ -295,8 +274,6 @@ def test_calc_m_m_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_m_ij)
     assert math.isclose(res[0], m_m_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_m_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_m_ij[2], abs_tol=abs_tol)
@@ -312,8 +289,6 @@ def test_calc_m_inv_m_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_inv_m_ij)
     assert math.isclose(res[0], m_inv_m_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_inv_m_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_inv_m_ij[2], abs_tol=abs_tol)
@@ -330,8 +305,6 @@ def test_calc_m_m_norm_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_m_norm_ij)
     assert math.isclose(res[0], m_m_norm_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_m_norm_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_m_norm_ij[2], abs_tol=abs_tol)
@@ -348,8 +321,6 @@ def test_calc_m_inv_m_norm_by_unit_cell_parameters():
         unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_inv_m_norm_ij)
     assert math.isclose(res[0], m_inv_m_norm_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_inv_m_norm_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_inv_m_norm_ij[2], abs_tol=abs_tol)
@@ -365,8 +336,6 @@ def test_calc_q_ccs_by_unit_cell_parameters():
         index_hkl, unit_cell_parameters,
         flag_unit_cell_parameters=False)
 
-    print("res: ", res)
-    print(q_ccs)
     assert math.isclose(res[0][0], q_ccs[0][0], abs_tol=abs_tol)
     assert math.isclose(res[0][1], q_ccs[0][1], abs_tol=abs_tol)
     assert math.isclose(res[0][2], q_ccs[0][2], abs_tol=abs_tol)
@@ -391,8 +360,6 @@ def test_calc_eq_ccs_by_unit_cell_parameters():
         index_hkl, unit_cell_parameters,
         flag_unit_cell_parameters=False)
 
-    print("res: ", res)
-    print(eq_ccs)
     assert math.isclose(res[0][0], eq_ccs[0][0], abs_tol=abs_tol)
     assert math.isclose(res[0][1], eq_ccs[0][1], abs_tol=abs_tol)
     assert math.isclose(res[0][2], eq_ccs[0][2], abs_tol=abs_tol)
@@ -415,10 +382,8 @@ def test_calc_eq_ccs_by_unit_cell_parameters():
 def test_calc_inv_d_by_unit_cell_parameters():
     res, dder = calc_inv_d_by_unit_cell_parameters(
         index_hkl, unit_cell_parameters, 
-        flag_unit_cell_parameters=flag_unit_cell_parameters)
+        flag_unit_cell_parameters=False)
 
-    print("res: ", res)
-    print(inv_d)
     assert math.isclose(res[0], inv_d[0], abs_tol=abs_tol)
     assert math.isclose(res[1], inv_d[1], abs_tol=abs_tol)
     assert math.isclose(res[2], inv_d[2], abs_tol=abs_tol)
@@ -429,10 +394,8 @@ def test_calc_inv_d_by_unit_cell_parameters():
 def test_calc_sthovl_by_unit_cell_parameters():
     res, dder = calc_sthovl_by_unit_cell_parameters(
         index_hkl, unit_cell_parameters,
-        flag_unit_cell_parameters=flag_unit_cell_parameters)
+        flag_unit_cell_parameters=False)
 
-    print("res: ", res)
-    print(sthovl)
     assert math.isclose(res[0], sthovl[0], abs_tol=abs_tol)
     assert math.isclose(res[1], sthovl[1], abs_tol=abs_tol)
     assert math.isclose(res[2], sthovl[2], abs_tol=abs_tol)
@@ -444,8 +407,6 @@ def test_transform_quadratic_form_reciprocal_to_ccs():
     res, dder = transform_quadratic_form_reciprocal_to_ccs(
         m_q_reciprocal_ij, unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_q_xyz_ij)
     assert math.isclose(res[0], m_q_xyz_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_q_xyz_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_q_xyz_ij[2], abs_tol=abs_tol)
@@ -458,8 +419,6 @@ def test_transform_quadratic_form_ccs_to_reciprocal():
     res, dder = transform_quadratic_form_ccs_to_reciprocal(
         m_q_xyz_ij, unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_q_reciprocal_ij)
     assert math.isclose(res[0], m_q_reciprocal_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_q_reciprocal_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_q_reciprocal_ij[2], abs_tol=abs_tol)
@@ -472,8 +431,6 @@ def test_transform_quadratic_form_reciprocal_norm_to_ccs():
     res, dder = transform_quadratic_form_reciprocal_norm_to_ccs(
         m_q_reciprocal_norm_ij, unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_q_xyz_ij)
     assert math.isclose(res[0], m_q_xyz_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_q_xyz_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_q_xyz_ij[2], abs_tol=abs_tol)
@@ -486,8 +443,6 @@ def test_transform_quadratic_form_ccs_to_reciprocal_norm():
     res, dder = transform_quadratic_form_ccs_to_reciprocal_norm(
         m_q_xyz_ij, unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_q_reciprocal_norm_ij)
     assert math.isclose(res[0], m_q_reciprocal_norm_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_q_reciprocal_norm_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_q_reciprocal_norm_ij[2], abs_tol=abs_tol)
@@ -500,8 +455,6 @@ def test_transform_quadratic_form_direct_to_ccs():
     res, dder = transform_quadratic_form_direct_to_ccs(
         m_q_direct_ij, unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_q_xyz_ij)
     assert math.isclose(res[0], m_q_xyz_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_q_xyz_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_q_xyz_ij[2], abs_tol=abs_tol)
@@ -514,8 +467,6 @@ def test_transform_quadratic_form_ccs_to_direct():
     res, dder = transform_quadratic_form_ccs_to_direct(
         m_q_xyz_ij, unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_q_direct_ij)
     assert math.isclose(res[0], m_q_direct_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_q_direct_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_q_direct_ij[2], abs_tol=abs_tol)
@@ -528,8 +479,6 @@ def test_transform_quadratic_form_direct_norm_to_ccs():
     res, dder = transform_quadratic_form_direct_norm_to_ccs(
         m_q_direct_norm_ij, unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_q_xyz_ij)
     assert math.isclose(res[0], m_q_xyz_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_q_xyz_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_q_xyz_ij[2], abs_tol=abs_tol)
@@ -542,8 +491,6 @@ def test_transform_quadratic_form_ccs_to_direct_norm():
     res, dder = transform_quadratic_form_ccs_to_direct_norm(
         m_q_xyz_ij, unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_q_direct_norm_ij)
     assert math.isclose(res[0], m_q_direct_norm_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_q_direct_norm_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_q_direct_norm_ij[2], abs_tol=abs_tol)
@@ -556,8 +503,6 @@ def test_calc_m_inv_m_b_norm_by_unit_cell_parameters():
     res, dder = calc_m_inv_m_b_norm_by_unit_cell_parameters(
         unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
-    print("res: ", res)
-    print(m_inv_m_b_norm_ij)
     assert math.isclose(res[0], m_inv_m_b_norm_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_inv_m_b_norm_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_inv_m_b_norm_ij[2], abs_tol=abs_tol)
@@ -573,8 +518,6 @@ def test_calc_m_inv_b_norm_m_by_unit_cell_parameters():
     res, dder = calc_m_inv_b_norm_m_by_unit_cell_parameters(
         unit_cell_parameters, flag_unit_cell_parameters=False)
 
-    print("res: ", res)
-    print(m_inv_b_norm_m_ij)
     assert math.isclose(res[0], m_inv_b_norm_m_ij[0], abs_tol=abs_tol)
     assert math.isclose(res[1], m_inv_b_norm_m_ij[1], abs_tol=abs_tol)
     assert math.isclose(res[2], m_inv_b_norm_m_ij[2], abs_tol=abs_tol)

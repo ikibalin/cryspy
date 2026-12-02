@@ -237,14 +237,3 @@ class TOFParametersL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-   
-
-# s_cont = """
-# _tof_parameters_zero 2.921
-# _tof_parameters_dtt1 6167.247
-# _tof_parameters_dtt2 -2.280
-# _tof_parameters_2theta_bank 145.
-# """
-
-# obj = TOFParameters.from_cif(s_cont)
-# print(obj, end="\n\n")

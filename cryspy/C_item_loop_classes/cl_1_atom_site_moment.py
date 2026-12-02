@@ -162,18 +162,3 @@ Ensure the ion label matches the label in the atom_site loop.
         """
         l_res = [item.calc_moment(cell) for item in self.items]
         return l_res
-# s_cont = """
-# loop_
-# _atom_site_moment_label
-# _atom_site_moment_crystalaxis_x
-# _atom_site_moment_crystalaxis_y
-# _atom_site_moment_crystalaxis_z
-# _atom_site_moment_symmform
-# Tm1_1   -6.44   0.0     0.0   mx,0,0
-# Tm1_2   -6.44   0.0     0.0   mx,0,0
-# Tm1_3   -6.44   -6.44   0.0   mx,my,0
-#   """
-
-# obj = AtomSiteMomentL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["Tm1_2"], end="\n\n")

@@ -458,11 +458,7 @@ class Pd2dMeas(ItemN):
                       norm=norm_2,
                       cmap=cmap_difference,
                       extent=extent)
-            # ax2.imshow(zz_difference, origin="lower", aspect="auto", alpha=0.8, extent=extent)
-            # ax2.contour(zz_difference[:,:,3], levels=[50, 70])
 
-            # ax2.get_xaxis().set_visible(False)
-            # ax2.get_yaxis().set_visible(False)
             ax2.set_xticks([])
             ax2.set_xlabel(r"$\gamma$ (deg.)")
             ax2.set_yticks([])
@@ -475,10 +471,6 @@ class Pd2dMeas(ItemN):
             ttheta[:gamma.size],(signal_projection_exp_sum-signal_projection_exp_sum_sigma)[:gamma.size],
             (signal_projection_exp_sum+signal_projection_exp_sum_sigma)[:gamma.size], color="k", alpha=0.4)
 
-        # ax3.errorbar(
-        #     ttheta[:gamma.size], signal_projection_exp_sum[:gamma.size],
-        #     yerr=signal_projection_exp_sum_sigma[:gamma.size], fmt="ko", alpha=0.2)
-        # ax3.legend()
         ax3.set_xlabel(r"$2\theta$ (deg.)")
 
         if flag_polarized:
@@ -489,10 +481,8 @@ class Pd2dMeas(ItemN):
                 (signal_projection_exp_difference+signal_projection_exp_difference_sigma)[:gamma.size], color="k", alpha=0.4)
 
             # ax4.errorbar(
-            #     ttheta[:gamma.size], signal_projection_exp_difference[:gamma.size],
             #     yerr=signal_projection_exp_difference_sigma[:gamma.size], fmt="ko", alpha=0.2)
 
-            # ax4.legend()
             ax4.set_xlabel(r"$2\theta$ (deg.)")
         
         return (fig, ax1)

@@ -20,8 +20,6 @@ from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.E_data_classes.cl_2_pd import Pd
 from cryspy.exceptions import CrysPyError
 from cryspy.H_functions_global.function_1_cryspy_objects import file_to_globaln
-
-# from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
 from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
     rhochi_calc_chi_sq_by_dictionary,

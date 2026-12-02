@@ -110,7 +110,6 @@ U_13|      U_23|")
                 f"|{u_ij[0]:9.3f}|{u_ij[1]:9.3f}|\
 {u_ij[2]:9.3f}|{u_ij[3]:9.3f}|{u_ij[4]:9.3f}|\
 {u_ij[5]:9.3f}|\n")
-    # ls_out.append("Cartezian coordinate system is x||a*, z||c.")
     if len(ls_out) != 0:
         ls_out.insert(0, "# Magnetization ellipsoids\n")
     return "\n".join(ls_out)

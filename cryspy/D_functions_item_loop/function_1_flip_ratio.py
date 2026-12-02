@@ -73,8 +73,6 @@ def calc_intensity_plus_down(  # noqa: PLR0913
     f_nucl_sq = abs(f_nucl)**2
     mag_p_e_u_sq = abs(mag_p_e_u*mag_p_e_u.conjugate())
     fnp = (mag_p_e_u*f_nucl.conjugate()+mag_p_e_u.conjugate()*f_nucl).real
-    # fp_sq = f_nucl_sq + mag_p_sq + fnp
-    # fm_sq = f_nucl_sq + mag_p_sq - fnp
     fp_sq = f_nucl_sq + mag_p_e_u_sq + fnp
     fm_sq = f_nucl_sq + mag_p_e_u_sq - fnp
     fpm_sq = mag_p_sq - mag_p_e_u_sq
@@ -100,19 +98,8 @@ def calc_intensity_plus_down(  # noqa: PLR0913
 
     iint_u = 0.5*(1.+p_u)*yp*fp_sq + 0.5*(1.-p_u)*ym*fm_sq + ypm*fpm_sq
     iint_d = 0.5*(1.-p_d)*yp*fp_sq + 0.5*(1.+p_d)*ym*fm_sq + ypm*fpm_sq
-    # print("iint_u_1\n", iint_u, "\n")
-    # print("iint_d_1\n", iint_d, "\n")
 
-    # pppl = 0.5*((1+p_u)*yp+(1-p_u)*ym)
-    # ppmin = 0.5*((1-p_d)*yp+(1+p_d)*ym)
-    # pmpl = 0.5*((1+p_u)*yp-(1-p_u)*ym)
-    # pmmin = 0.5*((1-p_d)*yp-(1+p_d)*ym)
 
-    # # integral intensities and flipping ratios
-    # iint_u = (f_nucl_sq+mag_p_e_u_sq)*pppl + pmpl*fnp + ypm*fpm_sq
-    # iint_d = (f_nucl_sq+mag_p_e_u_sq)*ppmin + pmmin*fnp + ypm*fpm_sq
-    # print("iint_u_2\n", iint_u, "\n")
-    # print("iint_d_2\n", iint_d, "\n")
 
     return iint_u, iint_d, dder
 

@@ -979,18 +979,3 @@ class DensityPointL(LoopN):
                         coeff*float((numpy_multiplicity[f_at]).sum()))
                     m_at = float(mult_a)
                 numpy_density[f_at] *= float(mult_a)/float(m_at)
-
-# s_cont = """
-#   loop_Ho1
-#   _density_point_index_x
-#   _density_point_index_y
-#   _density_point_index_z
-#   _density_point_density
-#   _density_point_multiplicity
-#   0  0  0  0.32  2
-#   0  0  1  0.31  1
-#   0  0  2  0.29  1
-#   """
-
-# obj = DensityPointL.from_cif(s_cont)
-# print(obj, end="\n\n")

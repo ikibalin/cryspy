@@ -172,18 +172,3 @@ class Pd2dInstrReflexAsymmetryL(LoopN):
         super().__init__()
         self.__dict__["items"] = []
         self.__dict__["loop_name"] = loop_name
-   
-
-# s_cont = """
-#  loop_
-#  _pd2d_instr_reflex_asymmetry_p1
-#  _pd2d_instr_reflex_asymmetry_p2
-#  _pd2d_instr_reflex_asymmetry_p3
-#  _pd2d_instr_reflex_asymmetry_p4
-#  0.0 0.0 0.0 0.0
-#  1.0 0.1 0.5 0.17(78)
-# """
-
-# obj = Pd2dInstrReflexAsymmetryL.from_cif(s_cont)
-# print(obj, end="\n\n")
-

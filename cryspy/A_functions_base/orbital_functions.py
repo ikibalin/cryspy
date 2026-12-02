@@ -83,7 +83,6 @@ def calc_jl_per_2sthovll(sthovl, coeff, n, zeta, kappa=1, l_max = 3):
 
 
 def calc_jl(sthovl, coeff, n, zeta, kappa=1, l_max = 3):
-    # q_l = numpy.power(numpy.expand_dims(4*numpy.pi*sthovl, axis=1), numpy.expand_dims(numpy.arange(l_max+1), axis=0))
     q_l = numpy.power(numpy.expand_dims(2.*sthovl, axis=1), numpy.expand_dims(numpy.arange(l_max+1), axis=0))
     jl_per_2sthovll = calc_jl_per_2sthovll(sthovl, coeff, n, zeta, kappa=kappa, l_max=l_max)
     jl = jl_per_2sthovll*q_l

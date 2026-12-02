@@ -320,22 +320,3 @@ It should be noted that used parameters in this block are different from paramet
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
-        
-
-# s_cont = """
-#  loop_
-#  _atom_type_symbol
-#  _atom_type_oxidation_number
-#  _atom_type_number_in_cell
-#  _atom_type_scat_dispersion_real
-#  _atom_type_scat_dispersion_imag
-#  _atom_type_scat_source
-#    C 0 72  .017  .009  International_Tables_Vol_IV_Table_2.2B
-#    H 0 100  0     0    International_Tables_Vol_IV_Table_2.2B
-#    O 0 12  .047  .032  International_Tables_Vol_IV_Table_2.2B
-#    N 0 4   .029  .018  International_Tables_Vol_IV_Table_2.2B
-#   """
-
-# obj = AtomTypeL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["O"].scat_length_neutron, end="\n\n")

@@ -39,8 +39,6 @@ from cryspy.D_functions_item_loop.function_1_report_powder import (
     report_powder_experiment,
 )
 
-# from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
-
 
 class TOF(DataN):
     """
@@ -65,7 +63,6 @@ class TOF(DataN):
     CLASSES_OPTIONAL = (TOFBackground, TOFBackgroundPointL, DiffrnRadiation, Chi2, Range,
                         TextureL, TextureShL, TextureShCoefficientL, SampleGoniometer, TOFIntensityIncident, ExcludeL, TOFProcL,
                         TOFPeakL, RefineLs, ReflnL, ReflnSusceptibilityL, Setup)
-    # CLASSES_INTERNAL = ()
 
     CLASSES = CLASSES_MANDATORY + CLASSES_OPTIONAL
 
@@ -88,8 +85,6 @@ class TOF(DataN):
     def apply_constraints(self):
         """Apply constraints."""
         pass
-        # if self.pd_meas is not None:
-        #     self.pd_meas.apply_constraints()
 
     def report(self):
         """Agreement with the model, phases and refinement summary."""
@@ -406,11 +401,9 @@ class TOF(DataN):
                     tof_peak = TOFPeakL(loop_name=item_phase.label)
                     int_plus_max, int_minus_max = None, None
                     if "iint_plus_with_factors" in dict_crystal_keys:
-                        # int_plus_max = dict_crystal["iint_plus_with_factors"]
                         int_plus_max = dict_crystal["iint_plus"]
 
                     if "iint_minus_with_factors" in dict_crystal_keys:
-                        # int_minus_max = dict_crystal["iint_minus_with_factors"]
                         int_minus_max = dict_crystal["iint_minus"]
 
                     if "f_nucl":
@@ -439,7 +432,3 @@ class TOF(DataN):
         if len(l_refln) > 0:
             self.add_items(l_refln)
 
-    # def estimate_background(self):
-    #     tof_background = self.tof_background
-    #     tof_proc = self.tof_proc
-    #     tof_proc.estimate_background(tof_background)

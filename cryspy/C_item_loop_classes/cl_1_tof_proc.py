@@ -176,8 +176,6 @@ class TOFProcL(LoopN):
             ax_3.set_yticks([])
             ax_2 = fig.add_subplot(gs[2, 0], sharex=ax_1)
 
-            # fig, axs = plt.subplots(nrows = 2, sharex=True)
-            # ax_1, ax_2 = axs
             ax_2.set_xlabel(r"time (ms)")
             ax_2.set_ylabel('Intensity (arb.u.)')
             ax_1.set_ylabel('Intensity (arb.u.)')
@@ -207,8 +205,6 @@ class TOFProcL(LoopN):
             if numpy.any(np_excl):
                 ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded")
 
-            # ax_1.errorbar(np_tth[np_notexcl], np_sum[np_notexcl], yerr=np_ssum[np_notexcl], fmt="ko", alpha=0.2, label="experiment")
-            # ax_1.errorbar(np_tth[np_excl], np_sum[np_excl], yerr=np_ssum[np_excl], fmt="rs", alpha=0.2, label="excluded")
 
             y_min_d, y_max_d = ax_1.get_ylim()
             param = y_min_d-((np_sum - np_sum_mod)[np_notexcl]).max()
@@ -263,8 +259,6 @@ class TOFProcL(LoopN):
             ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_notexcl, color="k", alpha=0.4, label="experiment")
             ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded")
 
-            # ax_1.errorbar(np_tth[np_notexcl], np_sum[np_notexcl], yerr=np_ssum[np_notexcl], fmt="ko", alpha=0.2, label="experiment")
-            # ax_1.errorbar(np_tth[np_excl], np_sum[np_excl], yerr=np_ssum[np_excl], fmt="rs", alpha=0.2, label="excluded")
 
             y_min_d, y_max_d = ax_1.get_ylim()
             param = y_min_d-(np_sum - np_sum_mod).max()
@@ -286,22 +280,3 @@ class TOFProcL(LoopN):
 
     def estimate_background(self, tof_background):
         pass
-
-# s_cont = """
-#   loop_
-#   _tof_proc_time
-#   _tof_proc_time_corrected
-#   _tof_proc_d_spacing
-#   _tof_proc_intensity_plus_net
-#   _tof_proc_intensity_minus_net
-#   _tof_proc_intensity_plus_total
-#   _tof_proc_intensity_minus_total
-#   _tof_proc_intensity_bkg_calc
-#   _tof_proc_intensity_plus
-#   _tof_proc_intensity_plus_sigma
-#   _tof_proc_intensity_minus
-#   _tof_proc_intensity_minus_sigma
-#   4.00  3.9  11.2   400.00   317.00   460.00   377.00   60.00    465.80000   128.97000   301.88000   129.30000"""
-
-# obj = TOFProcL.from_cif(s_cont)
-# print(obj, end="\n\n")

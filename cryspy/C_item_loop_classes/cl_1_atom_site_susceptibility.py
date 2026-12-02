@@ -133,7 +133,6 @@ The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
         # it should be checked
         sc_chi = calc_constr_matrix(sc_chi)
 
-        # l_numb = atom_site.calc_constr_number(space_group)
 
         flag_chi = self.is_attribute("chi_type")
         if flag_chi:

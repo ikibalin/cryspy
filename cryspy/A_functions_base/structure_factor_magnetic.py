@@ -892,13 +892,11 @@ def calc_f_m_perp_ordered(  # noqa: C901, PLR0912, PLR0913, PLR0915
     det_r, der_det_r = calc_det_m(r_ccs)
     theta_s = full_mcif_elems[13, :]
     # det_r is taken into account when multiplication on r_direct is performed
-    # moment_ccs = 0.2695*rm_ccs*(theta_s)[na, :, na]
     moment_ccs = 0.2695 * rm_ccs * (theta_s * det_r)[na, :, na]
 
     # [N_atom]
     hh_1 = atom_ordered_multiplicity * atom_ordered_occupancy
     # [N_hkl, N_atom]
-    # hh_2 = atom_ordered_form_factor*hh_1[na, :]
     hh_2 = hh_1[na, :]
     # [N_hkl, N_s, N_atom]
     hh_3 = pr_1 * debye_waller_factor * magnetic_form_factor * hh_2[:, na, :]

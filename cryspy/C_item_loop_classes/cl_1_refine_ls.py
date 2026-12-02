@@ -111,17 +111,3 @@ class RefineLsL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-
-
-# s_cont = """
-#   _refine_ls_goodness_of_fit_all        2.74
-#   _refine_ls_weighting_scheme           sigma
-#   _refine_ls_number_reflns           1408
-#   _refine_ls_number_parameters       272
-#   _refine_ls_number_restraints       0
-#   _refine_ls_number_constraints      0
-#   """
-
-# obj = RefineLs.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj.number_reflns, end="\n\n")

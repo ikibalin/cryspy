@@ -237,7 +237,6 @@ class Crystal(DataN):
         RestrTorsionL,
         RestrWeight,
     )
-    # CLASSES_INTERNAL = ()
 
     CLASSES = CLASSES_MANDATORY + CLASSES_OPTIONAL
 
@@ -423,16 +422,7 @@ class Crystal(DataN):
             >>> refln = crystal.calc_refln(h, k, l)
             >>> print(refln.to_cif())
         """
-        # if isinstance(index_h, (float, int)):
-        #     index_h = numpy.array([index_h], dtype=float)
-        #     index_k = numpy.array([index_k], dtype=float)
-        #     index_l = numpy.array([index_l], dtype=float)
-        # elif isinstance(index_h, list):
-        #     index_h = numpy.array(index_h, dtype=float)
-        #     index_k = numpy.array(index_k, dtype=float)
-        #     index_l = numpy.array(index_l, dtype=float)
 
-        # index_hkl = numpy.stack([index_h, index_k, index_l], axis=0)
         f_nucl = self.calc_f_nucl(index_hkl)
         res = ReflnL(loop_name=self.data_name)
         res.numpy_index_h = index_hkl[0]

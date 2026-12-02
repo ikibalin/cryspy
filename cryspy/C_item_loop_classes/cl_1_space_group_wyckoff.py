@@ -263,20 +263,3 @@ Only one site can be given for each special position but the remainder can be ge
     def get_wyckoff_for_fract(self, fract_x: float, fract_y: float, fract_z: float, tol=10 ** -5) -> str:
         _id = self.get_id_for_fract(fract_x, fract_y, fract_z)
         return self[_id]
-    
-# s_cont = """
-#   loop_
-#   _space_group_wyckoff.id
-#   _space_group_wyckoff.multiplicity
-#   _space_group_wyckoff.letter
-#   _space_group_wyckoff.site_symmetry
-#   _space_group_wyckoff.coord_xyz
-#     1  192   h   1      x,y,z
-#     2   96   g   ..2    1/4,y,-y
-#     3   96   f   2..    x,1/8,1/8
-#     4   32   b   .32    1/4,1/4,1/4
-# """
-
-# obj = SpaceGroupWyckoffL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["1"], end="\n\n")

@@ -104,7 +104,6 @@ def calc_extinction_2(radius:float, mosaicity:float, model:str,  # noqa: PLR0915
         delta_f_sq_xs = 2./3.*delta_f_sq_q*ag*t
         A = 0.58 + 0.48 * c2theta + 0.24 * c2theta_sq
         B = 0.02 - 0.025 * c2theta
-        #print("A, B", A, B)
         ys = 1./numpy.sqrt(1+2.12*xs+(A*xs_sq)*1./(1+B*xs))
         ys_cube = ys**3
         delta_f_sq_ys = -0.5*ys_cube*\
@@ -129,7 +128,6 @@ def calc_extinction_2(radius:float, mosaicity:float, model:str,  # noqa: PLR0915
     else:
         ys = 1.
         delta_f_sq_ys = 0.
-    #print("ys", ys)
     yext = yp * ys
     delta_f_sq_yext = delta_f_sq_yp * ys + yp * delta_f_sq_ys
 

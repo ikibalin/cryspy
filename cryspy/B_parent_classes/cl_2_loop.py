@@ -241,8 +241,6 @@ class LoopN:
         prefix = item_class.PREFIX
 
         for cif_loop in cif_data.loops:
-            # cond = ("_" + prefix.lower()) == cif_loop.prefix.lower()
-            # print("cif_loop.prefix: ", cif_loop.prefix)
             # print(("_" + prefix.lower()) == cif_loop.prefix.lower(),
             #       cif_loop.prefix.lower().startswith("_" + prefix.lower()))
             # if ("_" + prefix.lower()) == cif_loop.prefix.lower():

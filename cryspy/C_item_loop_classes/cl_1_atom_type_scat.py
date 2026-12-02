@@ -234,5 +234,3 @@ class AtomTypeScatL(LoopN):
         obj.items = items
         return obj
 
-# obj = AtomTypeScatL.form_by_symbols(["O2-", "Fe3+"])
-# print(obj, end="\n\n")

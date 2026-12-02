@@ -259,9 +259,6 @@ class ItemN:
         flag = True
         try:
             getattr(self, name)
-            # val = getattr(self, name)
-            # if val is None:  # temporary solution
-            #     flag = False
         except (AttributeError, KeyError):
             flag = False
         return flag
@@ -284,7 +281,6 @@ class ItemN:
         if (len(self.ATTR_MANDATORY_NAMES) == 0):
             flag = False
             for name in self.ATTR_OPTIONAL_NAMES:
-                # print(name, getattr(self, name))
                 if name in self.__dict__.keys():
                     flag = self.is_attribute(name)
                     if flag:

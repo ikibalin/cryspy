@@ -82,9 +82,6 @@ def calc_background(
     intensity = (y_p[p1] - y_p[p0]) * (ttheta - x_p[p0]) / (
         x_p[p1] - x_p[p0]
     ) + y_p[p0]
-    # f = scipy.interpolate.interp1d(
-    #     background_ttheta, background_intensity, kind="linear", fill_value="extrapolate")
-    # intensity = f(ttheta)
     dder = {}
     if flag_background_intensity:
         # y_n + (y_np1-y_np)*(x-x_n)/(x_np1-x_n)

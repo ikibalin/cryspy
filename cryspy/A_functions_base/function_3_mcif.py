@@ -635,12 +635,6 @@ def calc_hkl_in_range(sym_elems, unit_cell_parameters: tuple[float],
 
     hmin = 0
     # FIXME: absent condition:
-    #   shift = space_group.shift
-    #   orig_x, orig_y, orig_z = zip(*shift)
-    #   np_orig_x = numpy.array(orig_x, dtype=float)
-    #   np_orig_y = numpy.array(orig_y, dtype=float)
-    #   np_orig_z = numpy.array(orig_z, dtype=float)
-    #   flag=(abs(sum(numpy.exp(2.*numpy.pi*1j*(np_orig_x*h+np_orig_y*k+ \
     #       np_orig_z*l))))>0.00001)
 
     r_11, r_12, r_13 = sym_elems[4], sym_elems[5], sym_elems[6]
@@ -672,9 +666,6 @@ def calc_hkl_in_range(sym_elems, unit_cell_parameters: tuple[float],
     inv_mult = flag.sum(axis=1)
     multiplicity = flag.shape[1]//inv_mult
 
-    # ind_h_un = index_h_new[sort_arg][unique_ind]
-    # ind_k_un = index_k_new[sort_arg][unique_ind]
-    # ind_l_un = index_l_new[sort_arg][unique_ind]
 
     ind_h_un = numpy.take_along_axis(index_h_new, sort_arg, axis=1)[:, 0][
         unique_ind]
@@ -699,37 +690,7 @@ def calc_hkl_in_range(sym_elems, unit_cell_parameters: tuple[float],
 
     return ind_h_sort, ind_k_sort, ind_l_sort, mult_sort
 
-#         for h in range(hmin, hmax+1, 1):
-#             for k in range(kmin, kmax+1, 1):
-#                 for l in range(lmin, lmax+1, 1):
-#                     if (flag):
-#                         lhkls = [(_1, _2, _3) for _1, _2, _3 in zip(h*r_11+k*r_21+l*r_31, h*r_12+k*r_22+l*r_32, h*r_13+k*r_23+l*r_33)]
-#                         lhkls.extend([(-hkl[0],-hkl[1],-hkl[2]) for hkl in lhkls])
-#                         lhkls.sort(key=lambda x:10000*x[0]+100*x[1]+x[2])
-#                         if (not(lhkls[-1] in lhkl)):
-#                             lhkl.append(lhkls[-1])
-#                             lmult.append(len(set(lhkls)))
 
 
 read_magnetic_data()
 
-# sym_elems, magn_centering = get_sym_elems_magn_centering_for_bns(71, 536)
-# print("sym_elems.shape: ", sym_elems.shape)
-# print("magn_centering.shape: ", magn_centering.shape)
-# full_sym_elems = calc_full_sym_elems(sym_elems, magn_centering)
-# print(get_str_for_sym_elem(sym_elems), end=2*"\n")
-# print(get_str_for_sym_elem(magn_centering), end=2*"\n")
-# print(get_str_for_sym_elem(full_sym_elems), end=2*"\n")
-# fract_xyz = numpy.array([[0.1,0.0,0.0,0.2],
-#                          [0.2,0.0,0.5,0.2],
-#                          [0.5,0.0,0.5,0.2]], dtype=float)
-# print(calc_multiplicity(full_sym_elems, fract_xyz))
-# print(calc_multiplicity(full_sym_elems, (0.1, 0.2, 0.5)))
-# # test calc_hkl_in_range
-# half_pi = 0.5*numpy.pi
-# unit_cell_parameters = (6., 6., 6., half_pi, half_pi, half_pi)
-# sthovl_min, sthovl_max = 0.01, 0.70
-# hkl = calc_hkl_in_range(full_sym_elems, unit_cell_parameters, sthovl_min,
-#                         sthovl_max)
-# for ind_h, ind_k, ind_l, mult in zip(*hkl):
-#     print(f"{ind_h:4} {ind_k:4} {ind_l:4} {mult:4}")
