@@ -100,8 +100,11 @@ def test_parent_group_in_another_cell():
     text += ("\nloop_\n_atom_site_scat_label\n_atom_site_scat_type_symbol\n"
              f"_atom_site_scat_lande\n{label} Fe3+ 2.0\n")
     crystal = cryspy.str_to_globaln(text).items[0]
-    with pytest.warns(UserWarning, match="another cell"):
+    # other warnings of the input (k is not refined) may come too
+    with warnings.catch_warnings(record=True) as l_warning:
+        warnings.simplefilter("always")
         ddict = crystal.get_dictionary()
+    assert any("another cell" in str(warning.message) for warning in l_warning)
     assert numpy.degrees(ddict["unit_cell_parameters"][5]) == pytest.approx(122.45)
     with pytest.raises(CrysPyError, match="another cell"):
         crystal.report_magnetic_domains()
