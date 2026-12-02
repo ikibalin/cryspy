@@ -1,16 +1,17 @@
 from typing import NoReturn
+
 import numpy
+
 from cryspy.A_functions_base.optional_import import optional_module
+
 matplotlib = optional_module("matplotlib")
 plt = optional_module("matplotlib.pyplot")
 
 
-from cryspy.A_functions_base.powder_diffraction_const_wavelength import \
-    calc_ttheta_phi_by_gamma_nu
-
-from cryspy.A_functions_base.function_1_gamma_nu import \
-    recal_int_to_gammanu_grid
-    
+from cryspy.A_functions_base.function_1_gamma_nu import recal_int_to_gammanu_grid
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
+    calc_ttheta_phi_by_gamma_nu,
+)
 from cryspy.B_parent_classes.cl_1_item import ItemN
 
 na = numpy.newaxis

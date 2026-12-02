@@ -7,38 +7,37 @@ Split from structure_factor.py, which still exports these names.
 
 import numpy
 
+from .debye_waller_factor import calc_dwf
+from .magnetic_form_factor import (
+    calc_form_factor,
+    calc_magnetic_form_factor_with_multipoles_by_dictionary,
+)
+from .matrix_operations import (
+    calc_det_m,
+    calc_m1_m2_inv_m1,
+    calc_m_q_inv_m,
+    calc_m_v,
+    calc_vector_product_v1_v2_v1,
+)
 from .structure_factor import (
-    get_atom_symm_elems_by_atom_fract_xyz,
+    calc_f_by_f_asym_a_pr,
     calc_pr1,
     calc_pr2,
     calc_pr3,
     calc_pr4,
     calc_pr5,
-    calc_f_by_f_asym_a_pr,
     calc_sft_ccs_asym_a_by_pr,
+    get_atom_symm_elems_by_atom_fract_xyz,
 )
-
-from .matrix_operations import (
-    calc_det_m,
-    calc_m1_m2_inv_m1,
-    calc_m_v,
-    calc_vector_product_v1_v2_v1,
-    calc_m_q_inv_m,
+from .symmetry_elements import (
+    calc_full_symm_elems_by_reduced,
+    calc_multiplicity_by_atom_symm_elems,
 )
 from .unit_cell import (
     calc_eq_ccs_by_unit_cell_parameters,
     calc_m_m_by_unit_cell_parameters,
     calc_m_m_norm_by_unit_cell_parameters,
     calc_sthovl_by_unit_cell_parameters,
-)
-from .debye_waller_factor import calc_dwf
-from .symmetry_elements import (
-    calc_multiplicity_by_atom_symm_elems,
-    calc_full_symm_elems_by_reduced,
-)
-from .magnetic_form_factor import (
-    calc_form_factor,
-    calc_magnetic_form_factor_with_multipoles_by_dictionary,
 )
 
 na = numpy.newaxis

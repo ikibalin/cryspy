@@ -5,13 +5,26 @@ import numpy
 import pytest
 
 from cryspy.A_functions_base.magnetic_k_symmetry import (
-    calc_axial_moment_matrix, calc_domain_matrices, calc_fourier_site_projector,
-    calc_isotropy_subgroups, calc_k_group_flags, calc_minus_k_flags,
-    calc_multiplication_table, calc_one_dimensional_irreps, calc_small_irreps,
-    form_fourier_symmform, form_operation_xyz, form_superspace_group,
-    form_symmform_constraint, parse_symmform, split_atom_orbit)
+    calc_axial_moment_matrix,
+    calc_domain_matrices,
+    calc_fourier_site_projector,
+    calc_isotropy_subgroups,
+    calc_k_group_flags,
+    calc_minus_k_flags,
+    calc_multiplication_table,
+    calc_one_dimensional_irreps,
+    calc_small_irreps,
+    form_fourier_symmform,
+    form_operation_xyz,
+    form_superspace_group,
+    form_symmform_constraint,
+    parse_symmform,
+    split_atom_orbit,
+)
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
-    calc_superspace_operation_arrays, parse_operation_xyz)
+    calc_superspace_operation_arrays,
+    parse_operation_xyz,
+)
 
 NO_CENTRING = numpy.zeros((3, 1))
 
@@ -212,7 +225,9 @@ def test_snap_k_vector():
 
 def test_irrep_numbers_and_superposition():
     from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-        form_irrep_name, take_irrep_numbers)
+        form_irrep_name,
+        take_irrep_numbers,
+    )
     from cryspy.exceptions import CrysPyError
     assert take_irrep_numbers(2, 4) == [2]
     assert take_irrep_numbers("Γ3, 1", 4) == [1, 3]
@@ -227,7 +242,8 @@ def test_classify_moment_modulation():
     """M = Re(A exp(-i t)): A real is collinear, A = (1, -i, 0) rotates in
     the ab plane: a helix for k || c, a cycloid for k || a."""
     from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-        classify_moment_modulation)
+        classify_moment_modulation,
+    )
     cell = numpy.array([4., 4., 4., 0.5 * numpy.pi, 0.5 * numpy.pi, 0.5 * numpy.pi])
     m_min, m_max, kind = classify_moment_modulation(
         numpy.array([2., 0., 0.], dtype=complex), [0., 0., 0.2137], cell)

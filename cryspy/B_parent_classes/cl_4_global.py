@@ -1,21 +1,26 @@
 """Parent class DataN."""
 import logging
 import os
-import numpy
 import os.path
-from warnings import warn
 from typing import NoReturn
+from warnings import warn
+
+import numpy
 from pycifstar import Global, to_global
 
 from cryspy.A_functions_base.function_1_markdown import md_to_html
-from cryspy.A_functions_base.linear_constraints import parse_formula, parse_soft_constraint
-from cryspy.A_functions_base.function_1_objects import \
-    get_functions_of_objet, get_table_html_for_variables
-
+from cryspy.A_functions_base.function_1_objects import (
+    get_functions_of_objet,
+    get_table_html_for_variables,
+)
+from cryspy.A_functions_base.linear_constraints import (
+    parse_formula,
+    parse_soft_constraint,
+)
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
-from cryspy.exceptions import CrysPyWarning, RcifFileNotFoundError, RcifFormatError
 from cryspy.B_parent_classes.cl_3_data import DataN
+from cryspy.exceptions import CrysPyWarning, RcifFileNotFoundError, RcifFormatError
 
 logger = logging.getLogger(__name__)
 

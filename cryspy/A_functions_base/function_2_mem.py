@@ -3,8 +3,10 @@
 
 import numpy
 
-from cryspy.A_functions_base.function_1_matrices import \
-    calc_vector_product, calc_mRmCmRT
+from cryspy.A_functions_base.function_1_matrices import (
+    calc_mRmCmRT,
+    calc_vector_product,
+)
 
 
 def calc_index_atom_symmetry_closest_to_fract_xyz(

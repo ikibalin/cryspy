@@ -4,8 +4,9 @@ import os
 import numpy
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi_by_dictionary import \
-    rhochi_rietveld_refinement_by_dictionary
+from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+    rhochi_rietveld_refinement_by_dictionary,
+)
 
 F_NAME = os.path.join(
     os.path.dirname(__file__), "HoTi_single_test", "main.rcif")

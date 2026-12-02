@@ -15,11 +15,16 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.D_functions_item_loop.function_1_magnetic_k import take_supercell_multipliers
+from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+    take_supercell_multipliers,
+)
 from cryspy.procedure_mempy.mempy_by_dictionary import (
-    calc_preliminary_information_by_dictionary, mempy_reconstruction_by_dictionary)
+    calc_preliminary_information_by_dictionary,
+    mempy_reconstruction_by_dictionary,
+)
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
-    rhochi_calc_chi_sq_by_dictionary)
+    rhochi_calc_chi_sq_by_dictionary,
+)
 
 CELL = (3.9, 5.1, 6.3)
 CASES = {

@@ -1,7 +1,8 @@
 import os
 
-import cryspy
 import pytest
+
+import cryspy
 
 # MEM of these tests needs several GB: one worker runs them one after the other
 # (pytest -n 2 --dist loadgroup), two at once exhaust the memory of the CI runner

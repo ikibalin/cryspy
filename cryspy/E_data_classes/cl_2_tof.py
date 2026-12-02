@@ -2,42 +2,42 @@
 __author__ = 'ikibalin'
 __version__ = "2020_08_19"
 
-import numpy
 from typing import NoReturn
 
+import numpy
 
-
+from cryspy.A_functions_base.plot_peak_labels import (
+    add_interactive_peak_labels,
+    form_hkl_labels,
+)
 from cryspy.B_parent_classes.cl_3_data import DataN
-from cryspy.D_functions_item_loop.function_1_report_powder import \
-    report_powder_experiment
 from cryspy.B_parent_classes.preocedures import take_items_by_class
-
-from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import \
-    DiffrnRadiation
-from cryspy.C_item_loop_classes.cl_1_phase import PhaseL
-from cryspy.C_item_loop_classes.cl_1_refln import ReflnL
-from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import \
-    ReflnSusceptibilityL
-from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs
 from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2
+from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import DiffrnRadiation
+from cryspy.C_item_loop_classes.cl_1_exclude import ExcludeL
+from cryspy.C_item_loop_classes.cl_1_phase import PhaseL
 from cryspy.C_item_loop_classes.cl_1_range import Range
+from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs
+from cryspy.C_item_loop_classes.cl_1_refln import ReflnL
+from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import ReflnSusceptibilityL
 from cryspy.C_item_loop_classes.cl_1_setup import Setup
 from cryspy.C_item_loop_classes.cl_1_texture import TextureL
 from cryspy.C_item_loop_classes.cl_1_texture_sh import (
-    TextureShL, TextureShCoefficientL, SampleGoniometer)
-from cryspy.C_item_loop_classes.cl_1_exclude import ExcludeL
-
+    SampleGoniometer,
+    TextureShCoefficientL,
+    TextureShL,
+)
 from cryspy.C_item_loop_classes.cl_1_tof_background import TOFBackground
 from cryspy.C_item_loop_classes.cl_1_tof_background_by_points import TOFBackgroundPointL
-from cryspy.C_item_loop_classes.cl_1_tof_intensity_incident import \
-    TOFIntensityIncident
+from cryspy.C_item_loop_classes.cl_1_tof_intensity_incident import TOFIntensityIncident
 from cryspy.C_item_loop_classes.cl_1_tof_meas import TOFMeasL
 from cryspy.C_item_loop_classes.cl_1_tof_parameters import TOFParameters
 from cryspy.C_item_loop_classes.cl_1_tof_peak import TOFPeakL
-from cryspy.A_functions_base.plot_peak_labels import (
-    add_interactive_peak_labels, form_hkl_labels)
 from cryspy.C_item_loop_classes.cl_1_tof_proc import TOFProcL
 from cryspy.C_item_loop_classes.cl_1_tof_profile import TOFProfile
+from cryspy.D_functions_item_loop.function_1_report_powder import (
+    report_powder_experiment,
+)
 
 # from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
 

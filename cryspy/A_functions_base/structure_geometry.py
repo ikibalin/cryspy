@@ -25,9 +25,11 @@ from fractions import Fraction
 
 import numpy
 
-from cryspy.A_functions_base.unit_cell import (
-    calc_m_m_by_unit_cell_parameters, calc_m_inv_m_by_unit_cell_parameters)
 from cryspy.A_functions_base.function_1_strings import transform_r_b_to_string
+from cryspy.A_functions_base.unit_cell import (
+    calc_m_inv_m_by_unit_cell_parameters,
+    calc_m_m_by_unit_cell_parameters,
+)
 
 na = numpy.newaxis
 

@@ -15,14 +15,24 @@ import re
 from collections.abc import Iterator
 
 from cryspy.B_parent_classes.attributes import (
-    describe_attributes, take_allowed_values, take_item_class, take_item_classes)
+    describe_attributes,
+    take_allowed_values,
+    take_item_class,
+    take_item_classes,
+)
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.procedure_assistant.parameters import (
-    form_path_aliases, form_path_regex, remove_labels, remove_value_marks, split_pattern,
-    take_data_name_aliases, take_item_label)
+    form_path_aliases,
+    form_path_regex,
+    remove_labels,
+    remove_value_marks,
+    split_pattern,
+    take_data_name_aliases,
+    take_item_label,
+)
 
 
 class AttributeRecord:

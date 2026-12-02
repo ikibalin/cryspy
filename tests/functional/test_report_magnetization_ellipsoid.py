@@ -1,10 +1,14 @@
 import os
 import sys
+
 if not(os.getcwd()  in sys.path):
     sys.path.append(os.getcwd())
 
-from cryspy.D_functions_item_loop.function_1_report_magnetization_ellipsoid import \
-        magnetization_ellipsoid_by_u_ij, AtomSiteSusceptibility, Cell
+from cryspy.D_functions_item_loop.function_1_report_magnetization_ellipsoid import (
+    AtomSiteSusceptibility,
+    Cell,
+    magnetization_ellipsoid_by_u_ij,
+)
 
 
 def test_uij():

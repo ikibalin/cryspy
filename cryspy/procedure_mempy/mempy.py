@@ -1,13 +1,14 @@
 import logging
 import warnings
+
 import numpy
+
 import cryspy
 from cryspy.exceptions import CrysPyWarning, RefinementError
-
 from cryspy.procedure_mempy.mempy_by_dictionary import (
-    mempy_reconstruction_by_dictionary,
-    mempy_cycle_density_parameters,
     form_mem_crystal_dictionary,
+    mempy_cycle_density_parameters,
+    mempy_reconstruction_by_dictionary,
 )
 
 logger = logging.getLogger(__name__)

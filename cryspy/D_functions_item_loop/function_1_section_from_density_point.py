@@ -6,22 +6,18 @@ Functions
 """
 import numpy
 
-from cryspy.A_functions_base.function_1_matrices import \
-    tri_linear_interpolation
-
+from cryspy.A_functions_base.function_1_matrices import tri_linear_interpolation
 from cryspy.A_functions_base.function_2_mem import transfer_to_density_3d
-
 from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSiteL
-from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import \
-    AtomSiteSusceptibilityL
+from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
+    AtomSiteSusceptibilityL,
+)
 from cryspy.C_item_loop_classes.cl_1_cell import Cell
 from cryspy.C_item_loop_classes.cl_1_mem_parameters import MEMParameters
-from cryspy.C_item_loop_classes.cl_1_space_group_symop import \
-    SpaceGroupSymopL
-
+from cryspy.C_item_loop_classes.cl_1_space_group_symop import SpaceGroupSymopL
 from cryspy.C_item_loop_classes.cl_2_section import Section
-
 from cryspy.C_item_loop_classes.cl_3_density_point import DensityPointL
+
 
 def calc_section_from_density_point(
         section: Section, density_point: DensityPointL,

@@ -9,7 +9,10 @@ intensities and flip ratios (diffrn_refln).
 import numpy
 
 from cryspy.A_functions_base.fit_diagnostics import (
-    diagnose_flip_ratios, diagnose_powder_profile, diagnose_single_crystal)
+    diagnose_flip_ratios,
+    diagnose_powder_profile,
+    diagnose_single_crystal,
+)
 from cryspy.procedure_assistant import experiments
 
 
@@ -87,7 +90,9 @@ def diagnose_diffrn(cryspy_object, block, n_parameter: int) -> list[tuple]:
 def diagnose_widths_of_reflections(cryspy_object, block) -> list[str]:
     """SELECTIVE_WIDTH or ALL_BROAD lines of a 1D powder experiment (no layer scan)."""
     from cryspy.procedure_rhochi.rhochi_stacking_fault import (
-        calc_peak_width_diagnosis, form_diagnosis_lines)
+        calc_peak_width_diagnosis,
+        form_diagnosis_lines,
+    )
     obj_dict = cryspy_object.get_dictionary()
     dict_pd = obj_dict.get(f"pd_{block.data_name.lower():}")
     if dict_pd is None:

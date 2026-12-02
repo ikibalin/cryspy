@@ -5,9 +5,12 @@ import pytest
 
 import cryspy
 from cryspy.A_functions_base.magnetic_form_factor import (
-    calc_magnetic_form_factor_with_multipoles_by_dictionary)
+    calc_magnetic_form_factor_with_multipoles_by_dictionary,
+)
 from cryspy.D_functions_item_loop.function_1_multipoles import (
-    parse_multipole_coefficients, take_orbital_of_ion)
+    parse_multipole_coefficients,
+    take_orbital_of_ion,
+)
 from cryspy.exceptions import CrysPyError
 
 RCIF = """global_

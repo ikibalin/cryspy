@@ -2,10 +2,11 @@
 Expression for unit cell parameters are presented.
 For details see documentation.
 """
-import numpy 
+import numpy
 
-from .matrix_operations import calc_m_q_mt, calc_m1_m2_inv_m1, calc_det_m, calc_m_v
 from cryspy.exceptions import CrysPyError
+
+from .matrix_operations import calc_det_m, calc_m1_m2_inv_m1, calc_m_q_mt, calc_m_v
 
 
 # Matrices are stored as 9 components m_11, m_12, ..., m_33 along the first

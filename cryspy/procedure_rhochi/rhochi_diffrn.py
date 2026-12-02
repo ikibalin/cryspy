@@ -2,34 +2,43 @@ import warnings
 
 import numpy
 
+from cryspy.A_functions_base.absorption import (
+    L_ABSORPTION_PARAMETERS,
+    calc_transmission_by_dictionary,
+    calc_transmission_derivatives_by_dictionary,
+)
+from cryspy.A_functions_base.extinction import (
+    calc_extinction_qani,
+    calc_extinction_sphere,
+)
+from cryspy.A_functions_base.flip_ratio import (
+    calc_asymmetry_by_iint,
+    calc_flip_ratio_by_iint,
+    calc_intensities_by_structure_factors,
+)
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.A_functions_base.matrix_operations import \
-    calc_m_v
-
-from cryspy.A_functions_base.unit_cell import \
-    calc_volume_uc_by_unit_cell_parameters, calc_eq_ccs_by_unit_cell_parameters, \
-    calc_sthovl_by_unit_cell_parameters, calc_axial_vector_by_twin_domains
-
-from cryspy.A_functions_base.structure_factor import \
-    calc_f_nucl_by_dictionary, calc_sft_ccs_by_dictionary, calc_f_m_perp_by_sft, \
-    calc_f_m_perp_ordered_by_dictionary
-
-from cryspy.A_functions_base.extinction import \
-    calc_extinction_sphere, calc_extinction_qani
-
-from cryspy.A_functions_base.structure_factor_magnetic_k import \
-    calc_f_m_perp_k_by_dictionary, is_magnetic_k_refined, warn_not_satellites
-
-from cryspy.A_functions_base.flip_ratio import \
-    calc_intensities_by_structure_factors, calc_flip_ratio_by_iint, \
-    calc_asymmetry_by_iint
-
-from cryspy.A_functions_base.absorption import \
-    L_ABSORPTION_PARAMETERS, calc_transmission_by_dictionary, \
-    calc_transmission_derivatives_by_dictionary
-
+from cryspy.A_functions_base.matrix_operations import calc_m_v
+from cryspy.A_functions_base.structure_factor import (
+    calc_f_m_perp_by_sft,
+    calc_f_m_perp_ordered_by_dictionary,
+    calc_f_nucl_by_dictionary,
+    calc_sft_ccs_by_dictionary,
+)
+from cryspy.A_functions_base.structure_factor_magnetic_k import (
+    calc_f_m_perp_k_by_dictionary,
+    is_magnetic_k_refined,
+    warn_not_satellites,
+)
 from cryspy.A_functions_base.twin_domains import (
-    form_domains_by_dictionary, calc_dder_domain_fractions)
+    calc_dder_domain_fractions,
+    form_domains_by_dictionary,
+)
+from cryspy.A_functions_base.unit_cell import (
+    calc_axial_vector_by_twin_domains,
+    calc_eq_ccs_by_unit_cell_parameters,
+    calc_sthovl_by_unit_cell_parameters,
+    calc_volume_uc_by_unit_cell_parameters,
+)
 from cryspy.exceptions import CrysPyWarning
 
 na = numpy.newaxis

@@ -1,18 +1,20 @@
-from typing import NoReturn
 import copy
-import numpy
 from fractions import Fraction
+from typing import NoReturn
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-from cryspy.A_functions_base.function_1_strings import \
-    transform_string_to_r_b, transform_r_b_to_string
-from cryspy.A_functions_base.function_2_space_group import \
-    get_shift_by_centring_type, mult_matrix_vector, mult_matrixes
+import numpy
 
-from cryspy.A_functions_base.function_2_sym_elems import \
-    form_symm_elems_by_b_i_r_ij
-
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.function_1_strings import (
+    transform_r_b_to_string,
+    transform_string_to_r_b,
+)
+from cryspy.A_functions_base.function_2_space_group import (
+    get_shift_by_centring_type,
+    mult_matrix_vector,
+    mult_matrixes,
+)
+from cryspy.A_functions_base.function_2_sym_elems import form_symm_elems_by_b_i_r_ij
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 

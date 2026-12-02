@@ -1,17 +1,18 @@
 import numpy
+
 from cryspy.A_functions_base.matrix_operations import (
+    calc_inv_m,
+    calc_m1_m2_inv_m1,
     calc_m_v,
     calc_vector_product_v1_v2,
-    calc_m1_m2_inv_m1,
-    calc_inv_m,
 )
 from cryspy.A_functions_base.orbital_functions import calc_rho_normalized
-from cryspy.A_functions_base.symmetry_elements import apply_symm_elem_to_xyz
-from cryspy.A_functions_base.unit_cell import calc_m_m_by_unit_cell_parameters
 from cryspy.A_functions_base.spherical_harmonics import (
     calc_real_spherical_harmonic,
     cartesian_to_spherical,
 )
+from cryspy.A_functions_base.symmetry_elements import apply_symm_elem_to_xyz
+from cryspy.A_functions_base.unit_cell import calc_m_m_by_unit_cell_parameters
 
 INV_PI = 1.0 / numpy.pi
 INV_PI_SQRT = numpy.sqrt(INV_PI)

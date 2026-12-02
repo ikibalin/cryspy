@@ -1,8 +1,9 @@
 import numpy
 
-from cryspy.A_functions_base.symmetry_elements import \
-    calc_symm_flags, \
-    calc_multiplicity_by_atom_symm_elems
+from cryspy.A_functions_base.symmetry_elements import (
+    calc_multiplicity_by_atom_symm_elems,
+    calc_symm_flags,
+)
 
 na = numpy.newaxis
 

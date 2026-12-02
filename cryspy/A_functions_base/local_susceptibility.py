@@ -4,18 +4,18 @@ and magnetization ellipsoid are presented.
 
 For details see documentation.
 """
-import numpy 
+import numpy
 import numpy.linalg
+
 na = numpy.newaxis
 
-from .matrix_operations import \
-    calc_m_q_inv_m, calc_m1_m2_inv_m1, calc_q_sq, calc_mt_q_m
+from .matrix_operations import calc_m1_m2_inv_m1, calc_m_q_inv_m, calc_mt_q_m, calc_q_sq
+from .unit_cell import (
+    calc_m_inv_b_norm_by_unit_cell_parameters,
+    calc_m_m_by_unit_cell_parameters,
+    calc_m_reciprocal_g_norm_by_unit_cell_parameters,
+)
 
-from .unit_cell import \
-    calc_m_m_by_unit_cell_parameters,\
-    calc_m_reciprocal_g_norm_by_unit_cell_parameters, \
-    calc_m_inv_b_norm_by_unit_cell_parameters
-    
 
 def calc_magnetization_ellipsoid_as_u(
         susceptibility, unit_cell_parameters, 

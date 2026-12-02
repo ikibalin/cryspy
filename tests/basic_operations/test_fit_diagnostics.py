@@ -4,7 +4,10 @@ extinction)."""
 import numpy
 
 from cryspy.A_functions_base.fit_diagnostics import (
-    diagnose_flip_ratios, diagnose_powder_profile, diagnose_single_crystal)
+    diagnose_flip_ratios,
+    diagnose_powder_profile,
+    diagnose_single_crystal,
+)
 
 TTHETA = numpy.linspace(10., 120., 5501)
 PEAKS = numpy.linspace(15., 115., 21)

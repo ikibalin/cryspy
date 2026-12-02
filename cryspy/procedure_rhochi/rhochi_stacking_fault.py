@@ -25,8 +25,14 @@ import numpy
 
 from cryspy.A_functions_base.matrix_operations import calc_m_v
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
-    calc_h_g, calc_h_l, calc_h_pv, calc_lorentz_factor, calc_profile_pseudo_voight)
+    calc_h_g,
+    calc_h_l,
+    calc_h_pv,
+    calc_lorentz_factor,
+    calc_profile_pseudo_voight,
+)
 from cryspy.A_functions_base.stacking_faults import (
+    PROBABILITY_MIN,
     calc_atoms_of_cell,
     calc_fault_variants,
     calc_flag_faulted,
@@ -38,7 +44,6 @@ from cryspy.A_functions_base.stacking_faults import (
     calc_rod_parts,
     calc_rod_width,
     calc_symmetry_operations,
-    PROBABILITY_MIN,
     find_stacking_operation,
     select_layer,
     split_normal,
@@ -157,7 +162,9 @@ def take_operations_of_crystal(dict_crystal: dict):
     if "full_mcif_elems" in dict_crystal:
         return calc_symmetry_operations(dict_crystal["full_mcif_elems"][:13], p1)
     reduced_symm_elems, centrosymmetry = take_symmetry_of_crystal(dict_crystal)
-    from cryspy.A_functions_base.symmetry_elements import calc_full_symm_elems_by_reduced
+    from cryspy.A_functions_base.symmetry_elements import (
+        calc_full_symm_elems_by_reduced,
+    )
     full = calc_full_symm_elems_by_reduced(
         reduced_symm_elems, centrosymmetry, dict_crystal.get("centrosymmetry_position"),
         dict_crystal.get("translation_elems", p1))
@@ -829,9 +836,10 @@ def describe_operation(rotation, translation) -> str:
 
 def form_report_of_row(row, crystal, wavelength: float) -> str:
     """Lines of the report for one phase."""
+    from cryspy.A_functions_base.structure_factor import (
+        calc_extinction_rule_by_symmetry_elements,
+    )
     from cryspy.procedure_rhochi.rhochi_pd import calc_index_hkl_multiplicity_for_phase
-    from cryspy.A_functions_base.structure_factor import \
-        calc_extinction_rule_by_symmetry_elements
     normal_index, shift_vector = row.get_normal_index(), row.get_shift()
     dict_crystal = crystal.get_dictionary()
     ucp = numpy.array(dict_crystal["unit_cell_parameters"], dtype=float)
@@ -963,8 +971,8 @@ def take_net_signal_of_phase(dict_pd: dict, dict_crystals: list, phase_name: str
 
 def take_present_reflections(dict_crystal: dict, ttheta_zs, wavelength: float):
     """Reflections in the range of the data without the systematically absent ones, multiplicity, 2theta."""
-    from cryspy.procedure_rhochi.rhochi_pd import calc_index_hkl_multiplicity_for_phase
     from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
+    from cryspy.procedure_rhochi.rhochi_pd import calc_index_hkl_multiplicity_for_phase
     ucp = dict_crystal["unit_cell_parameters"]
     sthovl_min = max(numpy.sin(0.5 * ttheta_zs.min()) / wavelength, 1e-4)
     sthovl_max = numpy.sin(min(0.5 * ttheta_zs.max(), 0.5 * numpy.pi - 1e-6)) / wavelength
@@ -973,8 +981,9 @@ def take_present_reflections(dict_crystal: dict, ttheta_zs, wavelength: float):
     if "full_symm_elems" in dict_crystal:
         # free intensities of systematically absent reflections would take
         # any diffuse intensity
-        from cryspy.A_functions_base.structure_factor import \
-            calc_extinction_rule_by_symmetry_elements
+        from cryspy.A_functions_base.structure_factor import (
+            calc_extinction_rule_by_symmetry_elements,
+        )
         flag_absent = calc_extinction_rule_by_symmetry_elements(
             index_hkl, dict_crystal["full_symm_elems"], dict_crystal["translation_elems"],
             False)
@@ -1051,9 +1060,18 @@ def calc_peak_width_diagnosis(
         (normal, shift, probability) or None.
     """
     from cryspy.A_functions_base.peak_width_diagnostics import (
-        BROAD_FACTORS, MIN_SEPARATION, MAX_SHARP_PART, MIN_SIGNIFICANCE,
-        calc_lorentzian_columns, find_fault_rule, fit_sharp_and_broad, group_reflections)
-    from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_lorentz_factor
+        BROAD_FACTORS,
+        MAX_SHARP_PART,
+        MIN_SEPARATION,
+        MIN_SIGNIFICANCE,
+        calc_lorentzian_columns,
+        find_fault_rule,
+        fit_sharp_and_broad,
+        group_reflections,
+    )
+    from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
+        calc_lorentz_factor,
+    )
 
     ttheta_zs, y_net, sigma, fp = take_net_signal_of_phase(dict_pd, dict_crystals, phase_name)
     dict_crystal = [d for d in dict_crystals if d["name"].lower() == phase_name][0]
@@ -1114,7 +1132,10 @@ def calc_peak_width_diagnosis(
 def form_diagnosis_lines(result: dict, phase_label: str, flag_table: bool = True) -> list:
     """Lines of the diagnosis (keywords first, as diagnose_fit)."""
     from cryspy.A_functions_base.peak_width_diagnostics import (
-        MIN_SEPARATION, MAX_SHARP_PART, MIN_SIGNIFICANCE)
+        MAX_SHARP_PART,
+        MIN_SEPARATION,
+        MIN_SIGNIFICANCE,
+    )
     ls_out = []
     l_rule = result["rules"]
     flag_rule = bool(l_rule) and l_rule[0]["separation"] > MIN_SEPARATION and \

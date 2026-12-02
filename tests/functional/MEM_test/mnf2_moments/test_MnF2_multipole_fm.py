@@ -1,8 +1,8 @@
-import os 
+import os
+
 import cryspy
-
-
 from cryspy.procedure_rhochi.rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
+
 
 def test_fm_by_multipole_for_mnf2():
     f_name = os.path.join(os.path.dirname(__file__), "MnF2_multipole_prior.rcif")

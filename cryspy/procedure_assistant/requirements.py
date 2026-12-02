@@ -71,7 +71,10 @@ def take_requirements(function: Callable) -> dict[str, list[dict]]:
 
 def take_class_needs(d_add: dict) -> list[dict]:
     """Categories needed by an added keyed category, from its class."""
-    from cryspy.procedure_assistant.dependencies import split_reference, take_companion_key
+    from cryspy.procedure_assistant.dependencies import (
+        split_reference,
+        take_companion_key,
+    )
     from cryspy.procedure_assistant.items import take_category_class
     try:
         item_class = take_category_class(d_add["category"])

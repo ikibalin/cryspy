@@ -20,13 +20,20 @@ import numpy
 from scipy import stats
 
 from cryspy.A_functions_base.absorption import (
-    calc_transmission_by_dictionary, calc_absorption_coefficients_by_composition, calc_beam_directions_by_angles,
-    calc_beam_directions_normal_beam, calc_transmission_sphere_zero_angle,
-    take_element_symbol, take_resonant_elements)
+    calc_absorption_coefficients_by_composition,
+    calc_beam_directions_by_angles,
+    calc_beam_directions_normal_beam,
+    calc_transmission_by_dictionary,
+    calc_transmission_sphere_zero_angle,
+    take_element_symbol,
+    take_resonant_elements,
+)
 from cryspy.A_functions_base.database import DATABASE
 from cryspy.A_functions_base.twin_domains import form_domains_by_dictionary
 from cryspy.A_functions_base.unit_cell import (
-    calc_eq_ccs_by_unit_cell_parameters, calc_sthovl_by_unit_cell_parameters)
+    calc_eq_ccs_by_unit_cell_parameters,
+    calc_sthovl_by_unit_cell_parameters,
+)
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import ExptlAbsorpt
 from cryspy.E_data_classes.cl_1_crystal import Crystal

@@ -1,70 +1,64 @@
 import logging
 import warnings
+
 import numpy
 import scipy
 import scipy.optimize
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.exceptions import CrysPyWarning
-from cryspy.A_functions_base.symmetry_elements import (
-    calc_asymmetric_unit_cell_indexes,
-)
-
-from cryspy.A_functions_base.mempy import (
-    calc_mem_col,
-    calc_mem_m,
-    calc_mem_chi,
-    calc_mem_nucl,
-    calc_symm_elem_points_by_index_points,
-    get_uniform_density_col,
-    renormailize_density_col,
-    form_basins_2,
-    calc_point_ordered,
-    calc_point_susceptibility,
-    get_uniform_density_ani_2,
-    renormailize_density_ani_2,
-    calc_model_value_by_precalculated_data,
-    calc_chi_atoms,
-    calc_full_grid_auc_index,
-    calc_point_amplitude_k,
-    calc_mem_m_k,
-)
-
-from cryspy.A_functions_base.unit_cell import (
-    calc_volume_uc_by_unit_cell_parameters,
-    calc_sthovl_by_unit_cell_parameters,
-    calc_eq_ccs_by_unit_cell_parameters,
-    calc_axial_vector_by_twin_domains,
-)
-from cryspy.A_functions_base.twin_domains import form_domains_by_dictionary
-
-from cryspy.A_functions_base.structure_factor import calc_f_nucl_by_dictionary
 from cryspy.A_functions_base.absorption import calc_transmission_by_dictionary
-from cryspy.A_functions_base.flip_ratio import (
-    calc_iint,
-    calc_flip_ratio_by_iint,
-    calc_asymmetry_by_iint,
-)
 from cryspy.A_functions_base.extinction import (
-    calc_extinction_sphere,
     calc_extinction_qani,
+    calc_extinction_sphere,
 )
-from cryspy.A_functions_base.orbital_functions import calc_density_spherical
-
-from cryspy.A_functions_base.matrix_operations import calc_m_v, calc_vv_as_v1_v2_v1
-
+from cryspy.A_functions_base.flip_ratio import (
+    calc_asymmetry_by_iint,
+    calc_flip_ratio_by_iint,
+    calc_iint,
+)
+from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
 from cryspy.A_functions_base.function_1_error_simplex import (
     error_estimation_simplex,
 )
-
+from cryspy.A_functions_base.matrix_operations import calc_m_v, calc_vv_as_v1_v2_v1
+from cryspy.A_functions_base.mempy import (
+    calc_chi_atoms,
+    calc_full_grid_auc_index,
+    calc_mem_chi,
+    calc_mem_col,
+    calc_mem_m,
+    calc_mem_m_k,
+    calc_mem_nucl,
+    calc_model_value_by_precalculated_data,
+    calc_point_amplitude_k,
+    calc_point_ordered,
+    calc_point_susceptibility,
+    calc_symm_elem_points_by_index_points,
+    form_basins_2,
+    get_uniform_density_ani_2,
+    get_uniform_density_col,
+    renormailize_density_ani_2,
+    renormailize_density_col,
+)
 from cryspy.A_functions_base.multipoles import calc_multipole_density
-
+from cryspy.A_functions_base.orbital_functions import calc_density_spherical
 from cryspy.A_functions_base.progress import PROGRESS
-
-from cryspy.procedure_mempy.mempy_den_file import save_density_to_den_file
+from cryspy.A_functions_base.structure_factor import calc_f_nucl_by_dictionary
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
     calc_magnetic_space_group_of_k0_by_dictionary,
-    calc_moment_modulation_by_dictionary)
+    calc_moment_modulation_by_dictionary,
+)
+from cryspy.A_functions_base.symmetry_elements import (
+    calc_asymmetric_unit_cell_indexes,
+)
+from cryspy.A_functions_base.twin_domains import form_domains_by_dictionary
+from cryspy.A_functions_base.unit_cell import (
+    calc_axial_vector_by_twin_domains,
+    calc_eq_ccs_by_unit_cell_parameters,
+    calc_sthovl_by_unit_cell_parameters,
+    calc_volume_uc_by_unit_cell_parameters,
+)
+from cryspy.exceptions import CrysPyWarning
+from cryspy.procedure_mempy.mempy_den_file import save_density_to_den_file
 
 logger = logging.getLogger(__name__)
 

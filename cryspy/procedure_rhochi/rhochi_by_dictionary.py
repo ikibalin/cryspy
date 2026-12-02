@@ -1,23 +1,30 @@
 import logging
+import re
 import warnings
 from collections.abc import Callable
-import re
+
 import numpy
 import scipy
 import scipy.optimize
+
+from cryspy.A_functions_base.linear_constraints import (
+    calc_dependent_parameters,
+    calc_formula_value,
+    calc_soft_constraint_chi_sq,
+    form_linear_system,
+    parse_formula,
+)
+from cryspy.A_functions_base.matrix_operations import calc_m_v
+from cryspy.A_functions_base.structure_geometry import (
+    calc_restraint_difference,
+    calc_restraint_value,
+)
+from cryspy.exceptions import RefinementError
 
 from .rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
 from .rhochi_pd import calc_chi_sq_for_pd_by_dictionary
 from .rhochi_pd2d import calc_chi_sq_for_pd2d_by_dictionary
 from .rhochi_tof import calc_chi_sq_for_tof_by_dictionary
-
-from cryspy.A_functions_base.linear_constraints import \
-    calc_dependent_parameters, calc_formula_value, calc_soft_constraint_chi_sq, \
-    form_linear_system, parse_formula
-from cryspy.A_functions_base.matrix_operations import calc_m_v
-from cryspy.A_functions_base.structure_geometry import (
-    calc_restraint_difference, calc_restraint_value)
-from cryspy.exceptions import RefinementError
 
 logger = logging.getLogger(__name__)
 

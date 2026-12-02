@@ -4,13 +4,12 @@ __author__ = "ikibalin"
 __version__ = "2020_08_19"
 
 from typing import NoReturn
-import numpy
-from cryspy.A_functions_base.optional_import import optional_module
-plt = optional_module("matplotlib.pyplot")
 
-from cryspy.A_functions_base.matrix_operations import (
-    calc_vector_product_v1_v2_v1,
-)
+import numpy
+
+from cryspy.A_functions_base.optional_import import optional_module
+
+plt = optional_module("matplotlib.pyplot")
 
 from cryspy.A_functions_base.extinction import (
     calc_extinction_sphere,
@@ -18,39 +17,42 @@ from cryspy.A_functions_base.extinction import (
 from cryspy.A_functions_base.flip_ratio import (
     calc_flip_ratio_by_structure_factors,
 )
-from cryspy.A_functions_base.unit_cell import (
-    calc_volume_uc_by_unit_cell_parameters,
-    calc_eq_ccs_by_unit_cell_parameters,
+from cryspy.A_functions_base.function_1_roots import calc_roots
+from cryspy.A_functions_base.matrix_operations import (
+    calc_vector_product_v1_v2_v1,
 )
 from cryspy.A_functions_base.structure_factor import calc_f_m_perp_by_sft
-
-from cryspy.A_functions_base.function_1_roots import calc_roots
-
+from cryspy.A_functions_base.unit_cell import (
+    calc_eq_ccs_by_unit_cell_parameters,
+    calc_volume_uc_by_unit_cell_parameters,
+)
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
-
 from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2
-from cryspy.C_item_loop_classes.cl_1_setup import Setup
 from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import DiffrnRadiation
+from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnReflnL
+from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import ExptlAbsorpt, ExptlCrystal
+from cryspy.C_item_loop_classes.cl_1_extinction import Extinction
 from cryspy.C_item_loop_classes.cl_1_jana_twin import JanaTwinL
 from cryspy.C_item_loop_classes.cl_1_magnetic_domain import (
-    MagneticDomain, MagneticDomainL)
-from cryspy.C_item_loop_classes.cl_2_diffrn_orient_matrix import (
-    DiffrnOrientMatrix,
+    MagneticDomain,
+    MagneticDomainL,
 )
-from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnReflnL
-from cryspy.C_item_loop_classes.cl_1_extinction import Extinction
-from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import ExptlAbsorpt, ExptlCrystal
 from cryspy.C_item_loop_classes.cl_1_phase import Phase
+from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs
 from cryspy.C_item_loop_classes.cl_1_refln import ReflnL
 from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
     ReflnSusceptibilityL,
 )
-from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs
-
-from cryspy.E_data_classes.cl_1_crystal import Crystal
+from cryspy.C_item_loop_classes.cl_1_setup import Setup
+from cryspy.C_item_loop_classes.cl_2_diffrn_orient_matrix import (
+    DiffrnOrientMatrix,
+)
 from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-    calc_magnetic_domain_matrices, form_magnetic_domain_operations)
+    calc_magnetic_domain_matrices,
+    form_magnetic_domain_operations,
+)
+from cryspy.E_data_classes.cl_1_crystal import Crystal
 
 # from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
 

@@ -7,8 +7,11 @@ import pytest
 
 import cryspy
 from cryspy.A_functions_base.structure_geometry import (
-    calc_angle_xyz, calc_geometry_sigma, calc_images_near_position,
-    calc_torsion_xyz)
+    calc_angle_xyz,
+    calc_geometry_sigma,
+    calc_images_near_position,
+    calc_torsion_xyz,
+)
 
 F_CH30 = os.path.join(os.path.dirname(__file__), os.pardir, "functional", "ch30", "ch30.rcif")
 
@@ -224,7 +227,9 @@ def test_restraint_method_hint():
 
 def test_restraint_weight():
     from cryspy.procedure_rhochi.rhochi_by_dictionary import (
-        calc_restraints_chi_sq, set_restraints_scale)
+        calc_restraints_chi_sq,
+        set_restraints_scale,
+    )
     rcif = cryspy.load_file(F_CH30)
     crystal = take_crystal(rcif)
     crystal.add_restraint("N1 C3", target="1.55", sigma=0.01)

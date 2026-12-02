@@ -1,11 +1,13 @@
 import math
+
 import numpy
 
-from cryspy.A_functions_base.local_susceptibility import \
-    calc_magnetization_ellipsoid_as_u, \
-    calc_magnetization_ellipsoid_axes,\
-    calc_ellipsoid_factor, \
-    calc_chi_direct_norm_with_symmetry
+from cryspy.A_functions_base.local_susceptibility import (
+    calc_chi_direct_norm_with_symmetry,
+    calc_ellipsoid_factor,
+    calc_magnetization_ellipsoid_as_u,
+    calc_magnetization_ellipsoid_axes,
+)
 
 na = numpy.newaxis
 

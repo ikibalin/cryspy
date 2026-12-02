@@ -356,7 +356,10 @@ def find_recipe_problems_of_use(recipe: Recipe) -> list[str]:
 def take_method_names() -> dict:
     """{name of a method: names of the classes with it} of the methods an
     assistant may call (methods.py)."""
-    from cryspy.procedure_assistant.methods import take_classes_with_methods, take_methods
+    from cryspy.procedure_assistant.methods import (
+        take_classes_with_methods,
+        take_methods,
+    )
     d_name = {}
     for cls in take_classes_with_methods():
         for name in take_methods(cls):

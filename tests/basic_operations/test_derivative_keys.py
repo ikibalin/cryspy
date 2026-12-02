@@ -2,10 +2,11 @@
 against finite differences (the keys once had typos: "eq_css", "flippe")."""
 import numpy
 
-from cryspy.A_functions_base.structure_factor import calc_f_m_perp_by_sft
+from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
+    calc_powder_iint_1d_mix,
+)
 from cryspy.A_functions_base.matrix_operations import calc_vector_product_v1_v2_v1
-from cryspy.A_functions_base.integrated_intensity_powder_diffraction import \
-    calc_powder_iint_1d_mix
+from cryspy.A_functions_base.structure_factor import calc_f_m_perp_by_sft
 
 STEP = 1e-6
 

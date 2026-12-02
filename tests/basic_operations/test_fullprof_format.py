@@ -4,8 +4,16 @@ import numpy
 import pytest
 
 from cryspy.H_functions_global.fullprof import (
-    FullProfFormatError, PcrLines, calc_fullprof_polynomial_background, form_fullprof_type,
-    form_value, read_fullprof_data, take_label, take_scale_factor, take_type_symbol)
+    FullProfFormatError,
+    PcrLines,
+    calc_fullprof_polynomial_background,
+    form_fullprof_type,
+    form_value,
+    read_fullprof_data,
+    take_label,
+    take_scale_factor,
+    take_type_symbol,
+)
 
 
 @pytest.mark.parametrize("fullprof_type, type_symbol", [

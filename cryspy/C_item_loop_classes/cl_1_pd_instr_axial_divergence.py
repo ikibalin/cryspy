@@ -7,6 +7,7 @@ _pd_instr_axial_divergence_ttheta_max 60.
 See cryspy/A_functions_base/powder_diffraction_axial_divergence.py.
 """
 from typing import NoReturn
+
 import numpy
 
 from cryspy.B_parent_classes.cl_1_item import ItemN

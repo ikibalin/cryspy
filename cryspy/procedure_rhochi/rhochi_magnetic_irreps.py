@@ -9,8 +9,8 @@ refinement of every model (FullProf, Jana2020).
 """
 import copy
 import logging
-from fractions import Fraction
 import warnings
+from fractions import Fraction
 
 import numpy
 
@@ -18,10 +18,10 @@ from cryspy.A_functions_base.magnetic_k_symmetry import snap_k_vector
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     add_magnetic_scattering,
-    take_k_group,
     classify_moment_modulation,
     form_irrep_name,
     split_labels,
+    take_k_group,
     take_model_candidates,
 )
 from cryspy.E_data_classes.cl_1_crystal import Crystal
@@ -53,7 +53,8 @@ def take_moment_ranges(crystal: Crystal) -> dict:
     """{label: (smallest, largest |M| over the cells and the atoms of the
     orbit in μB, kind of modulation)} of the magnetic atoms."""
     from cryspy.A_functions_base.structure_factor_magnetic_k import (
-        calc_moment_modulation_by_dictionary)
+        calc_moment_modulation_by_dictionary,
+    )
     with warnings.catch_warnings():
         # symmform and gauge warnings were given by the refinement already
         warnings.simplefilter("ignore")
@@ -77,9 +78,10 @@ def take_moment_ranges(crystal: Crystal) -> dict:
 def add_domains_to_experiments(rcif_object: GlobalN, crystal: Crystal) -> int:
     """Magnetic domains of the crystal (equal fractions, not refined) in
     every single-crystal experiment of its phase; the number of domains."""
-    from cryspy.E_data_classes.cl_2_diffrn import Diffrn
     from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-        calc_magnetic_domain_matrices)
+        calc_magnetic_domain_matrices,
+    )
+    from cryspy.E_data_classes.cl_2_diffrn import Diffrn
     n_domain = int(calc_magnetic_domain_matrices(crystal).shape[1])
     if n_domain < 2:
         return n_domain
@@ -448,7 +450,9 @@ def name_special_k_point(crystal: Crystal, k_vector) -> str:
     ('S' for (1/2, 1/2, 0) of C m c m); '' when it is not one of them or the
     lattice is not in the table."""
     from cryspy.A_functions_base.knowledge_tables import take_special_k_points
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import take_parent_space_group
+    from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+        take_parent_space_group,
+    )
     try:
         space_group = take_parent_space_group(crystal)
         lattice = f"{space_group.crystal_system} {str(space_group.name_hm_alt).strip()[0]}"

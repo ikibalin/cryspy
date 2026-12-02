@@ -46,8 +46,8 @@ axis 0, as the U_ij and beta_ij in CrysPy.
 import numpy
 
 from cryspy.A_functions_base.unit_cell import (
-    calc_reciprocal_by_unit_cell_parameters,
     calc_m_b_by_unit_cell_parameters,
+    calc_reciprocal_by_unit_cell_parameters,
     calc_sthovl_by_unit_cell_parameters,
 )
 

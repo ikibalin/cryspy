@@ -3,8 +3,14 @@ first word of the names, or by a line "Menu:" in the docstring; "Menu: -"
 hides a function from the menus."""
 import cryspy
 from cryspy.procedure_assistant.menus import (
-    MIN_METHODS_IN_SUBMENU, UNSORTED_PROCEDURES, group_methods_for_menu,
-    group_procedures_for_menu, is_hidden_in_menu, take_first_word_menu, take_menu)
+    MIN_METHODS_IN_SUBMENU,
+    UNSORTED_PROCEDURES,
+    group_methods_for_menu,
+    group_procedures_for_menu,
+    is_hidden_in_menu,
+    take_first_word_menu,
+    take_menu,
+)
 from cryspy.procedure_assistant.procedures import describe_procedure, parse_docstring
 
 
@@ -113,6 +119,7 @@ def test_list_methods_by_menus(monkeypatch):
     """A long list of methods for the assistant is shown by menus (no
     method is left out), and a menu name as pattern opens the menu."""
     import os
+
     from cryspy.procedure_assistant import tools
     f_rcif = os.path.join(os.path.dirname(__file__), "..", "..", "examples",
                           "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T",

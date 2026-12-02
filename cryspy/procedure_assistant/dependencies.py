@@ -24,7 +24,10 @@ user would have to type (dummy atoms of the local axes, the allowed
 texture coefficients).
 """
 
-from cryspy.A_functions_base.function_1_strings import parse_values_by_label, split_list_text
+from cryspy.A_functions_base.function_1_strings import (
+    parse_values_by_label,
+    split_list_text,
+)
 from cryspy.B_parent_classes.attributes import take_allowed_values
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN

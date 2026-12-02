@@ -1,9 +1,9 @@
 """hkl labels of the scatter plots follow the zoom at once."""
 import matplotlib
+
 matplotlib.use("Agg")
 
-from cryspy.C_item_loop_classes.cl_1_diffrn_refln import \
-    plot_scatters_with_labels
+from cryspy.C_item_loop_classes.cl_1_diffrn_refln import plot_scatters_with_labels
 
 
 def texts(fig):

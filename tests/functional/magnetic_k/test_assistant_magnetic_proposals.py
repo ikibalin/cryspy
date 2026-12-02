@@ -6,9 +6,14 @@ import warnings
 
 import numpy
 import pytest
+from test_magnetic_k_path_from_paramagnetic import (
+    CRYSTAL,
+    INTEGER,
+    NUCLEAR,
+    form_diffrn,
+)
 
 import cryspy
-from test_magnetic_k_path_from_paramagnetic import CRYSTAL, INTEGER, NUCLEAR, form_diffrn
 
 K_00H = numpy.array([0., 0., 0.5])
 K_HH0 = numpy.array([0.5, 0.5, 0.])

@@ -13,15 +13,40 @@ import os
 import numpy
 
 from cryspy.B_parent_classes.cl_4_global import GlobalN
-from cryspy.H_functions_global.function_1_cryspy_objects import str_to_globaln
 from cryspy.H_functions_global.fullprof import (
-    JOBS_SIMULATION, CodeCounter, FullProfFormatError, PatternPcr, form_atom_lines,
-    form_phase_head, take_pd_data, warn_special_positions, write_xydata, FullProfPattern, FullProfPhase, PcrLines,
-    calc_occupancies, check_data_format, check_pattern_options, check_phase_options,
-    form_crystal_rcif, form_pd_rcif, read_atom_lines, read_background_points_and_excluded,
-    read_distance_lines, read_fullprof_data, read_more_options, read_powder_profile,
-    read_wavelength_line, read_zero_and_background, take_background, take_label,
-    take_space_group_symbol, warn_conversion, warn_shared_codes)
+    JOBS_SIMULATION,
+    CodeCounter,
+    FullProfFormatError,
+    FullProfPattern,
+    FullProfPhase,
+    PatternPcr,
+    PcrLines,
+    calc_occupancies,
+    check_data_format,
+    check_pattern_options,
+    check_phase_options,
+    form_atom_lines,
+    form_crystal_rcif,
+    form_pd_rcif,
+    form_phase_head,
+    read_atom_lines,
+    read_background_points_and_excluded,
+    read_distance_lines,
+    read_fullprof_data,
+    read_more_options,
+    read_powder_profile,
+    read_wavelength_line,
+    read_zero_and_background,
+    take_background,
+    take_label,
+    take_pd_data,
+    take_space_group_symbol,
+    warn_conversion,
+    warn_shared_codes,
+    warn_special_positions,
+    write_xydata,
+)
+from cryspy.H_functions_global.function_1_cryspy_objects import str_to_globaln
 
 logger = logging.getLogger(__name__)
 

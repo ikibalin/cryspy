@@ -7,8 +7,8 @@ optimal parameters ('diffrn_t1p8nuc.phase.scale').
 import os
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi import rhochi_inversed_hessian
 from cryspy.procedure_assistant.parameters import take_parameter_records
+from cryspy.procedure_rhochi.rhochi import rhochi_inversed_hessian
 
 F_NAME = os.path.join(os.path.dirname(__file__), "twin_tbte3", "main.rcif")
 

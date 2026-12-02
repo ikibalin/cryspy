@@ -1,28 +1,27 @@
 import os
+
 import numpy
 
-
-
-
-
-from cryspy.C_item_loop_classes.cl_1_phase import Phase, PhaseL
-from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
-from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackground, PdBackgroundL
-from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnRefln, DiffrnReflnL
-from cryspy.A_functions_base.unit_cell import calc_m_b_by_unit_cell_parameters
-# from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
-
-from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
-from cryspy.procedure_rhochi.rhochi_by_dictionary import rhochi_calc_chi_sq_by_dictionary
-
-from cryspy.A_functions_base.structure_factor import \
-    calc_index_hkl_multiplicity_in_range
-from cryspy.A_functions_base.structure_factor_magnetic_k import \
-    calc_unique_satellite_index_hkl_by_dictionary
-        
 import cryspy
-from cryspy.exceptions import CrysPyError
 from cryspy.A_functions_base.magnetic_k_symmetry import snap_k_vector
+from cryspy.A_functions_base.structure_factor import (
+    calc_index_hkl_multiplicity_in_range,
+)
+from cryspy.A_functions_base.structure_factor_magnetic_k import (
+    calc_unique_satellite_index_hkl_by_dictionary,
+)
+from cryspy.A_functions_base.unit_cell import calc_m_b_by_unit_cell_parameters
+from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnRefln, DiffrnReflnL
+from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackground, PdBackgroundL
+from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
+from cryspy.C_item_loop_classes.cl_1_phase import Phase, PhaseL
+from cryspy.exceptions import CrysPyError
+
+# from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
+from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
+from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+    rhochi_calc_chi_sq_by_dictionary,
+)
 
 na = numpy.newaxis
 

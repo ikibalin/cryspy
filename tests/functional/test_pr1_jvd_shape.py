@@ -7,7 +7,6 @@ from cryspy.A_functions_base.powder_diffraction_tof import (
     tof_Jorgensen_VonDreele,
 )
 
-
 _NPTS = 401
 _TIME = np.linspace(-200.0, 200.0, _NPTS)
 _TIME_HKL = np.array([0.0])

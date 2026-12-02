@@ -4,7 +4,10 @@ values (procedure_assistant/requirements.py)."""
 import cryspy
 from cryspy.procedure_assistant.methods import form_matching_methods_text
 from cryspy.procedure_assistant.procedures import parse_docstring
-from cryspy.procedure_assistant.requirements import check_requirements, take_requirements
+from cryspy.procedure_assistant.requirements import (
+    check_requirements,
+    take_requirements,
+)
 
 # MnF2 as in the file of the user: msCIF superspace group with k = 0, the
 # ion of atom_site_scat of F is O2- (its dipole form factor), two dummy
@@ -357,8 +360,8 @@ def test_category_report_names_the_methods_that_compute_it():
 def test_help_says_what_multipoles_need():
     """Iurii: the assistant must know that multipoles need local axes and
     whether the core part of the electron shell is needed."""
-    from cryspy.procedure_assistant.help import get_help
     from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import AtomRhoMultipole
+    from cryspy.procedure_assistant.help import get_help
     text = get_help("magnetic form factor through multipoles core electron configuration")
     assert "local axes" in text and "atom_local_axes" in text
     assert "core electrons" in text and "not needed for the magnetic form factor" in text

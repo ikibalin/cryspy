@@ -1,6 +1,5 @@
 from cryspy import file_to_globaln
 
-
 f_name = "main.rcif"
 
 mem_obj = file_to_globaln(f_name)

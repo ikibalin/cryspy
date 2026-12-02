@@ -1,9 +1,10 @@
 """Calculation of flip ratio."""
 import numpy
 
-from .function_1_algebra import calc_modulus_sq_by_complex_vector,\
-    calc_scalar_product_by_complex_vectors
-
+from .function_1_algebra import (
+    calc_modulus_sq_by_complex_vector,
+    calc_scalar_product_by_complex_vectors,
+)
 from .function_3_extinction import calc_extinction_2
 
 

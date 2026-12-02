@@ -2,7 +2,9 @@
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import (
-    calc_agreement_factors, calc_chi_sq_by_signal)
+    calc_agreement_factors,
+    calc_chi_sq_by_signal,
+)
 from cryspy.A_functions_base.function_1_matrices import calc_chi_sq
 
 SIGNAL_EXP = numpy.array([10., 12., numpy.nan, 30., 9.])

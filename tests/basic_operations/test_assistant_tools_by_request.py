@@ -3,7 +3,11 @@ tools are found by the words of the request (find_matching_tools)."""
 import pytest
 
 from cryspy.procedure_assistant.tools import (
-    CORE_TOOLS, L_ASSISTANT_TOOLS, find_matching_tools, form_matching_tools_text)
+    CORE_TOOLS,
+    L_ASSISTANT_TOOLS,
+    find_matching_tools,
+    form_matching_tools_text,
+)
 
 
 def names(request):

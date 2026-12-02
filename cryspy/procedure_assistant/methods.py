@@ -33,7 +33,12 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.procedure_assistant.procedures import (
-    D_BASIC_TYPE, form_question, parse_docstring, take_annotation_types, take_procedures)
+    D_BASIC_TYPE,
+    form_question,
+    parse_docstring,
+    take_annotation_types,
+    take_procedures,
+)
 
 BASE_CLASSES = (ItemN, LoopN, DataN, GlobalN)
 # internal methods: the dictionary pipeline, plots, flags, checks
@@ -597,7 +602,10 @@ def form_best_requirements_text(cryspy_object, d_best: dict) -> str:
     that the model gives only the missing values and asks about the
     others: '' otherwise."""
     from cryspy.procedure_assistant.requirements import (
-        check_requirements, form_requirements_text, has_requirements)
+        check_requirements,
+        form_requirements_text,
+        has_requirements,
+    )
     function = d_best.get("function")
     if function is None and d_best.get("category_class") is not None:
         return form_category_rows_text(cryspy_object, d_best)
@@ -656,7 +664,10 @@ def form_candidates_text(kind: str, l_item: list[dict]) -> str:
 def form_category_rows_text(cryspy_object, d_best: dict) -> str:
     """What the data block has of the best category and of the categories
     its rows need (dependencies.py): add_item adds the missing ones too."""
-    from cryspy.procedure_assistant.dependencies import describe_category_rows, take_key_attribute
+    from cryspy.procedure_assistant.dependencies import (
+        describe_category_rows,
+        take_key_attribute,
+    )
     item_class = d_best["category_class"]
     if take_key_attribute(item_class) == "":
         return ""

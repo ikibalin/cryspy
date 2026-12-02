@@ -32,7 +32,11 @@ from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
-from cryspy.procedure_assistant.menus import is_hidden_in_menu, split_menu_line, take_menu
+from cryspy.procedure_assistant.menus import (
+    is_hidden_in_menu,
+    split_menu_line,
+    take_menu,
+)
 
 D_BASIC_TYPE = {float: "number", int: "integer", bool: "boolean", str: "string"}
 # words of the titles of the menus

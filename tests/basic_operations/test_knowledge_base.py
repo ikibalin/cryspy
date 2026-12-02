@@ -5,10 +5,17 @@ import pytest
 
 import cryspy
 from cryspy.A_functions_base.knowledge_tables import (
-    take_ion_charges, take_lande_factor, take_magnetic_elements, take_magnetic_ions,
-    take_usual_ion)
+    take_ion_charges,
+    take_lande_factor,
+    take_magnetic_elements,
+    take_magnetic_ions,
+    take_usual_ion,
+)
 from cryspy.D_functions_item_loop.function_1_magnetic_ions import (
-    guess_magnetic_atoms, guess_magnetic_ion, has_form_factor)
+    guess_magnetic_atoms,
+    guess_magnetic_ion,
+    has_form_factor,
+)
 from cryspy.procedure_assistant.knowledge import split_knowledge_chunks
 
 LANTHANIDES = ("Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb")
@@ -143,7 +150,9 @@ def test_search_knowledge(query, text):
 def test_lande_written_with_its_source():
     """lande 0: the value of the knowledge base is written to atom_site_scat
     and the report says where it comes from."""
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import add_magnetic_scattering
+    from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+        add_magnetic_scattering,
+    )
     crystal = form_p1_crystal("U1 U 0 0 0 1\nFe1 Fe 0.5 0.5 0.5 1")
     l_text = add_magnetic_scattering(crystal, ["U1"], "U4+", 0.)
     assert crystal.atom_site_scat["U1"].lande == pytest.approx(0.8)
@@ -159,8 +168,12 @@ def test_absorbers_agree_with_the_database():
     database (one source of numbers for people and for the calculations)."""
     import os
     import re
+
     from cryspy.A_functions_base.database import DATABASE
-    from cryspy.A_functions_base.knowledge_tables import DIR_KNOWLEDGE, read_markdown_tables
+    from cryspy.A_functions_base.knowledge_tables import (
+        DIR_KNOWLEDGE,
+        read_markdown_tables,
+    )
     d_isotope = DATABASE["Isotopes"]
     key = "absorption cross section for 2200 m/s neutrons (barn)"
 
@@ -219,6 +232,7 @@ def test_knowledge_keywords_english_only():
     program before the search."""
     import glob
     import os
+
     from cryspy.A_functions_base.knowledge_tables import DIR_KNOWLEDGE
     l_file = glob.glob(os.path.join(DIR_KNOWLEDGE, "*.md"))
     assert len(l_file) > 0

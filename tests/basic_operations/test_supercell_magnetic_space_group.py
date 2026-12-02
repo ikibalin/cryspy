@@ -1,6 +1,8 @@
 import numpy
 
-from cryspy.A_functions_base.magnetic_k_symmetry import calc_supercell_magnetic_space_group
+from cryspy.A_functions_base.magnetic_k_symmetry import (
+    calc_supercell_magnetic_space_group,
+)
 
 
 def test_antiferromagnetic_chain_k_half():

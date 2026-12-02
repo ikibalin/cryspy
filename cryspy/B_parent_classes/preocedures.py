@@ -1,5 +1,6 @@
 from .cl_3_data import DataN
 
+
 def take_items_by_class(global_obj, l_class) -> list:
     l_res = []
     for item in global_obj.items:

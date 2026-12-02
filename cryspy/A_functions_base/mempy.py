@@ -1,37 +1,36 @@
 import numpy
+
+from .extinction import calc_extinction_sphere
+from .flip_ratio import (
+    calc_asymmetry_by_iint,
+    calc_flip_ratio_by_iint,
+    calc_iint,
+)
+from .local_susceptibility import (
+    calc_m_r_inv_m,
+)
 from .matrix_operations import (
+    calc_det_m,
+    calc_m1_m2_inv_m1,
     calc_m_q_inv_m,
+    calc_m_v,
+    calc_mm_as_m1_m2_inv_m1,
+    calc_mm_as_m_q_inv_m,
     calc_vector_product_v1_v2_v1,
     calc_vv_as_v1_v2_v1,
-    calc_mm_as_m_q_inv_m,
-    calc_mm_as_m1_m2_inv_m1,
-    calc_m_v,
-    calc_m1_m2_inv_m1,
-    calc_det_m,
 )
+from .symmetry_constraints import calc_sc_chi_full, calc_sc_ordered
 from .symmetry_elements import (
+    apply_symm_elems_to_index_xyz,
     calc_multiplicity_by_atom_symm_elems,
     calc_symm_flags,
-    apply_symm_elems_to_index_xyz,
 )
 from .unit_cell import (
     calc_eq_ccs_by_unit_cell_parameters,
     calc_m_m_by_unit_cell_parameters,
     calc_m_m_norm_by_unit_cell_parameters,
-    calc_volume_uc_by_unit_cell_parameters,
     calc_sthovl_by_unit_cell_parameters,
-)
-from .local_susceptibility import (
-    calc_m_r_inv_m,
-)
-
-from .symmetry_constraints import calc_sc_chi_full, calc_sc_ordered
-
-from .extinction import calc_extinction_sphere
-from .flip_ratio import (
-    calc_iint,
-    calc_flip_ratio_by_iint,
-    calc_asymmetry_by_iint,
+    calc_volume_uc_by_unit_cell_parameters,
 )
 
 na = numpy.newaxis

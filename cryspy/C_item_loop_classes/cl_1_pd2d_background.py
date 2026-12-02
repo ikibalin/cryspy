@@ -1,13 +1,16 @@
 """Pd2dBackground class."""
-import numpy
 from typing import NoReturn
 
-from cryspy.A_functions_base.function_1_matrices import calc_bilinear_interpolation_on_grid
-from cryspy.A_functions_base.function_1_strings import \
-    string_to_value_error_mark, value_error_mark_to_string
+import numpy
 
+from cryspy.A_functions_base.function_1_matrices import (
+    calc_bilinear_interpolation_on_grid,
+)
+from cryspy.A_functions_base.function_1_strings import (
+    string_to_value_error_mark,
+    value_error_mark_to_string,
+)
 from cryspy.B_parent_classes.cl_1_item import ItemN
-
 from cryspy.C_item_loop_classes.cl_1_pd2d_meas import Pd2dMeas
 
 na = numpy.newaxis

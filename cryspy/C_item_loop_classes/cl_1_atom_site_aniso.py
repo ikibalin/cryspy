@@ -1,12 +1,13 @@
 """Desctiption of AtomSiteAniso and AtomSiteAnisoL."""
-import numpy
 from typing import NoReturn
 
-from cryspy.A_functions_base.function_1_atomic_vibrations import \
-    calc_beta_by_u, vibration_constraints
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
+import numpy
 
+from cryspy.A_functions_base.function_1_atomic_vibrations import (
+    calc_beta_by_u,
+    vibration_constraints,
+)
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 

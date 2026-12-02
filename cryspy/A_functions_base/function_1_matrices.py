@@ -26,9 +26,10 @@ Functions
     - calc_moment_2d_by_susceptibility
     - calc_phase_3d
 """
+from fractions import Fraction
+
 import numpy
 import scipy.interpolate
-from fractions import Fraction
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
 

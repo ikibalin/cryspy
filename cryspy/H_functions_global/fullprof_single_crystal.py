@@ -33,9 +33,23 @@ import numpy
 
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.H_functions_global.fullprof import (
-    CodeCounter, FullProfFormatError, PcrLines, calc_occupancies, form_atom_lines,
-    form_crystal_rcif, form_numbers, form_value, is_refined, read_atom_lines,
-    read_more_lines, take_label, take_optional, take_refined, take_value, warn_conversion)
+    CodeCounter,
+    FullProfFormatError,
+    PcrLines,
+    calc_occupancies,
+    form_atom_lines,
+    form_crystal_rcif,
+    form_numbers,
+    form_value,
+    is_refined,
+    read_atom_lines,
+    read_more_lines,
+    take_label,
+    take_optional,
+    take_refined,
+    take_value,
+    warn_conversion,
+)
 from cryspy.H_functions_global.function_1_cryspy_objects import str_to_globaln
 
 logger = logging.getLogger(__name__)
@@ -618,7 +632,9 @@ def calc_fullprof_magnetic_atoms(crystal) -> list[dict]:
     FullProf (μB along the unit vectors of a, b, c; m = S exp(-2 pi i k.R_L)
     + c.c., or without c.c. and real S when 2k is integer)."""
     from cryspy.A_functions_base.structure_factor_magnetic_k import (
-        _take_magnetic_k_atoms, calc_generated_multiplicity)
+        _take_magnetic_k_atoms,
+        calc_generated_multiplicity,
+    )
     dict_crystal = crystal.get_dictionary()
     l_k = list(_take_magnetic_k_atoms(dict_crystal))
     if len(l_k) != 1:

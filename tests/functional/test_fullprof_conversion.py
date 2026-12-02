@@ -8,7 +8,11 @@ import pytest
 
 import cryspy
 from cryspy.H_functions_global.fullprof import (
-    FullProfFormatError, load_fullprof, read_prf_columns, save_fullprof_files)
+    FullProfFormatError,
+    load_fullprof,
+    read_prf_columns,
+    save_fullprof_files,
+)
 
 DIR_TESTS = os.path.dirname(os.path.abspath(__file__))
 DIR_ROOT = os.path.dirname(os.path.dirname(DIR_TESTS))

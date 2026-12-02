@@ -1,6 +1,5 @@
 import os
 
-
 # from cryspy.D_functions_item_loop.structure_factor import \
 #     calc_b_iso_beta, \
 #     calculate_nuclear_structure_factor, \

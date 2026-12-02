@@ -112,10 +112,11 @@ def form_category_text(item_class, l_data_class) -> str:
 
 
 def load_category_pages() -> list[HelpPage]:
+    from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import AtomRhoMultipole
     from cryspy.H_functions_global.function_1_cryspy_objects import (
-        L_ITEM_CLASS, L_DATA_CLASS)
-    from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import \
-        AtomRhoMultipole
+        L_DATA_CLASS,
+        L_ITEM_CLASS,
+    )
     l_item_class = list(L_ITEM_CLASS)
     # not registered in L_ITEM_CLASS, but used by the crystal data block
     if AtomRhoMultipole not in l_item_class:

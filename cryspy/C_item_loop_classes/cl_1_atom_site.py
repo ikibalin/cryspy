@@ -1,15 +1,15 @@
-import numpy
 from typing import NoReturn
 
+import numpy
+
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.function_1_scat_length_neutron import (
+    get_scat_length_neutron,
+)
 from cryspy.A_functions_base.symmetry_constraints import calc_sc_chi
-
-from cryspy.A_functions_base.function_1_scat_length_neutron import \
-    get_scat_length_neutron
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
+
 
 class AtomSite(ItemN):
     """AtomSite describes position of atom in unit cell together with type of atomic vibations.

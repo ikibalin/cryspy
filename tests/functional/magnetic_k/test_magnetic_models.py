@@ -2,10 +2,10 @@
 (Crystal.report_magnetic_models) and the choice of one by its number
 (Crystal.add_magnetic_model)."""
 import pytest
+from test_rank_magnetic_representations import CRYSTAL, K_VECTOR, TBTE3, take_rows
 
 import cryspy
 from cryspy.exceptions import CrysPyError
-from test_rank_magnetic_representations import CRYSTAL, K_VECTOR, TBTE3, take_rows
 
 
 def take_models(report) -> dict:

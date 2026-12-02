@@ -7,10 +7,11 @@ Functions
     - calc_modulus_sq_by_complex_vector
 
 """
-import numpy
 import copy
 
+import numpy
 from numpy.linalg import LinAlgError
+
 
 def estimate_inversed_hessian_matrix(func, param_0):
     """Estimate inversed Hessian matrix."""

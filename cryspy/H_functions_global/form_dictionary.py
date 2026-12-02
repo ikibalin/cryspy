@@ -10,7 +10,6 @@ from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 
 
-
 def form_dictionary_by_crystal(data_obj) -> dict:
     """
     Based on cryspy objects form dictionary which contents whole

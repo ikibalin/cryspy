@@ -5,28 +5,151 @@ __version__ = "2020_08_19"
 import dataclasses
 import logging
 import warnings
-import numpy
-
 from typing import NoReturn
 
+import numpy
+
+from cryspy.A_functions_base.magnetic_k_symmetry import (
+    calc_supercell_magnetic_space_group,
+    form_operation_xyz,
+    snap_k_vector,
+)
 from cryspy.A_functions_base.matrix_operations import (
     calc_m_v,
 )
-from cryspy.A_functions_base.unit_cell import (
-    calc_reciprocal_by_unit_cell_parameters,
-    calc_m_m_by_unit_cell_parameters,
-)
 from cryspy.A_functions_base.structure_factor import (
+    calc_f_m_perp_ordered_by_dictionary,
     calc_f_nucl_by_dictionary,
     calc_sft_ccs_by_dictionary,
-    calc_f_m_perp_ordered_by_dictionary,
 )
-
+from cryspy.A_functions_base.structure_geometry import calc_restraint_difference
 from cryspy.A_functions_base.structure_scene import (
-    calc_atoms_in_unit_cell, calc_flags_non_positive_definite,
-    calc_structure_scene, calc_tensors_xyz_by_symmetry, calc_xyz_by_fract)
+    calc_atoms_in_unit_cell,
+    calc_flags_non_positive_definite,
+    calc_structure_scene,
+    calc_tensors_xyz_by_symmetry,
+    calc_xyz_by_fract,
+)
+from cryspy.A_functions_base.symmetry_elements import (
+    calc_full_mag_elems,
+)
+from cryspy.A_functions_base.unit_cell import (
+    calc_m_m_by_unit_cell_parameters,
+    calc_reciprocal_by_unit_cell_parameters,
+)
+from cryspy.B_parent_classes.cl_3_data import DataN
+from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration import (
+    AtomElectronConfigurationL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_local_axes import AtomLocalAxesL
+from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import (
+    AtomRhoMultipoleL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSite, AtomSiteL
+from cryspy.C_item_loop_classes.cl_1_atom_site_aniso import AtomSiteAnisoL
+from cryspy.C_item_loop_classes.cl_1_atom_site_exchange import (
+    AtomSiteExchangeL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site_fourier_wave_vector import (
+    AtomSiteFourierWaveVectorL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site_moment import (
+    AtomSiteMoment,
+    AtomSiteMomentL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import (
+    AtomSiteMomentFourierL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
+    AtomSiteSusceptibilityL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_type import AtomTypeL
+from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScatL
+from cryspy.C_item_loop_classes.cl_1_cell import Cell
+from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import CellWaveVectorL
+from cryspy.C_item_loop_classes.cl_1_geom import (
+    GeomAngleL,
+    GeomBondL,
+    GeomHbondL,
+    GeomTorsionL,
+)
+from cryspy.C_item_loop_classes.cl_1_parent_space_group import ParentSpaceGroup
+from cryspy.C_item_loop_classes.cl_1_refln import ReflnL
+from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
+    ReflnSusceptibilityL,
+)
+from cryspy.C_item_loop_classes.cl_1_restr import (
+    RestrAngleL,
+    RestrDistanceL,
+    RestrTorsionL,
+    RestrWeight,
+)
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import (
+    SpaceGroupSymopMagnCenteringL,
+)
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
+    SpaceGroupSymopMagnSsgCenteringL,
+)
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
+    SpaceGroupSymopMagnSsgOperationL,
+)
+from cryspy.C_item_loop_classes.cl_2_atom_site_scat import AtomSiteScatL
+from cryspy.C_item_loop_classes.cl_2_space_group import SpaceGroup
+from cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation import (
+    SpaceGroupSymopMagnOperationL,
+)
+from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+    add_magnetic_scattering,
+    calc_magnetic_domain_matrices,
+    calc_magnetic_domain_operations,
+    calc_site_symmform,
+    convert_magnetic_space_group,
+    form_fourier_items,
+    form_irrep_name,
+    form_magnetic_domain_operations,
+    form_parent_space_group,
+    form_start_fourier,
+    form_superspace_by_irrep,
+    form_superspace_items,
+    format_symmform,
+    report_irreps,
+    report_magnetic_models,
+    report_moment_modulation,
+    split_atoms,
+    split_labels,
+    take_atom_positions,
+    take_irrep_numbers,
+    take_k_group,
+    take_magnetic_models,
+    take_model_candidates,
+    take_number_of_irreps,
+    take_parent_space_group,
+)
+from cryspy.D_functions_item_loop.function_1_multipoles import add_multipole_form_factor
+from cryspy.D_functions_item_loop.function_1_report_magnetization_ellipsoid import (
+    magnetization_ellipsoid_by_u_ij,
+    report_main_axes_of_magnetization_ellipsoids,
+)
+from cryspy.D_functions_item_loop.function_1_structure_geometry import (
+    GEOMETRY_KINDS,
+    RESTRAINT_CLASSES,
+    GeometryInput,
+    calc_bonds_and_angles,
+    calc_geometry,
+    calc_restraint_item_value,
+    find_hbonds,
+    form_chain_cif,
+    form_geometry_loops,
+    form_restraint_item,
+    report_bonds_and_angles,
+    report_chain,
+    report_hbonds,
+    report_restraints,
+    take_restraint_arrays,
+)
 from cryspy.D_functions_item_loop.function_1_view_structure import (
-    ATOM_DISPLAY_ADP, ATOM_DISPLAY_SUSCEPTIBILITY,
+    ATOM_DISPLAY_ADP,
+    ATOM_DISPLAY_SUSCEPTIBILITY,
     StructureViewSettings,
     ipywidgets,
     make_settings_widgets,
@@ -34,89 +157,6 @@ from cryspy.D_functions_item_loop.function_1_view_structure import (
     make_structure_view_html,
     take_element,
 )
-
-
-from cryspy.A_functions_base.symmetry_elements import (
-    calc_full_mag_elems,
-)
-
-from cryspy.D_functions_item_loop.function_1_structure_geometry import (
-    GeometryInput, calc_bonds_and_angles, calc_geometry, find_hbonds,
-    form_chain_cif, form_geometry_loops, report_bonds_and_angles, report_chain,
-    report_hbonds, GEOMETRY_KINDS, RESTRAINT_CLASSES, calc_restraint_item_value,
-    form_restraint_item, report_restraints, take_restraint_arrays)
-from cryspy.A_functions_base.structure_geometry import calc_restraint_difference
-from cryspy.B_parent_classes.cl_3_data import DataN
-
-from cryspy.C_item_loop_classes.cl_1_atom_local_axes import AtomLocalAxesL
-from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import (
-    AtomRhoMultipoleL,
-)
-from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSite, AtomSiteL
-from cryspy.C_item_loop_classes.cl_1_atom_type import AtomTypeL
-from cryspy.C_item_loop_classes.cl_1_atom_site_aniso import AtomSiteAnisoL
-from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
-    AtomSiteSusceptibilityL,
-)
-from cryspy.C_item_loop_classes.cl_1_atom_site_exchange import (
-    AtomSiteExchangeL,
-)
-from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScatL
-from cryspy.C_item_loop_classes.cl_2_atom_site_scat import AtomSiteScatL
-from cryspy.C_item_loop_classes.cl_1_atom_site_moment import (
-    AtomSiteMoment,
-    AtomSiteMomentL,
-)
-from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
-    ReflnSusceptibilityL,
-)
-from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration import (
-    AtomElectronConfigurationL,
-)
-from cryspy.C_item_loop_classes.cl_1_cell import Cell
-from cryspy.C_item_loop_classes.cl_1_geom import (
-    GeomAngleL, GeomBondL, GeomHbondL, GeomTorsionL)
-from cryspy.C_item_loop_classes.cl_1_restr import (
-    RestrAngleL, RestrDistanceL, RestrTorsionL, RestrWeight)
-from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import AtomSiteMomentFourierL
-from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import CellWaveVectorL
-from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
-    SpaceGroupSymopMagnSsgOperationL)
-from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
-    SpaceGroupSymopMagnSsgCenteringL)
-from cryspy.C_item_loop_classes.cl_1_atom_site_fourier_wave_vector import (
-    AtomSiteFourierWaveVectorL)
-from cryspy.C_item_loop_classes.cl_1_parent_space_group import ParentSpaceGroup
-from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-    calc_magnetic_domain_matrices, calc_magnetic_domain_operations,
-    form_magnetic_domain_operations, report_magnetic_models, take_magnetic_models,
-    take_model_candidates, calc_site_symmform, take_atom_positions,
-    convert_magnetic_space_group, form_fourier_items, form_parent_space_group,
-    form_irrep_name, form_start_fourier, form_superspace_by_irrep,
-    report_moment_modulation,
-    form_superspace_items, format_symmform, report_irreps, split_atoms,
-    split_labels, take_irrep_numbers, take_k_group, take_number_of_irreps,
-    take_parent_space_group, add_magnetic_scattering)
-from cryspy.A_functions_base.magnetic_k_symmetry import (
-    snap_k_vector, form_operation_xyz, calc_supercell_magnetic_space_group)
-from cryspy.exceptions import CrysPyError
-from cryspy.D_functions_item_loop.function_1_multipoles import add_multipole_form_factor
-from cryspy.C_item_loop_classes.cl_1_refln import ReflnL
-from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import (
-    SpaceGroupSymopMagnCenteringL,
-)
-
-from cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation import (
-    SpaceGroupSymopMagnOperationL,
-)
-from cryspy.C_item_loop_classes.cl_2_space_group import SpaceGroup
-
-
-from cryspy.D_functions_item_loop.function_1_report_magnetization_ellipsoid import (
-    magnetization_ellipsoid_by_u_ij,
-    report_main_axes_of_magnetization_ellipsoids,
-)
-
 from cryspy.E_data_classes.cl_1_crystal_dictionary import (
     calc_sc_v_unit_cell_parameters,  # noqa: F401 (kept importable from here)
     form_crystal_dictionary,
@@ -124,6 +164,7 @@ from cryspy.E_data_classes.cl_1_crystal_dictionary import (
     save_crystal_multipole_magnetization_density_to_den,
     take_crystal_parameters_from_dictionary,
 )
+from cryspy.exceptions import CrysPyError
 
 logger = logging.getLogger(__name__)
 
@@ -761,7 +802,9 @@ class Crystal(DataN):
         atom positions (fractional, any cell): Cartesian, μB, NaN for
         non-magnetic atoms. The moment differs from cell to cell."""
         from cryspy.A_functions_base.structure_factor_magnetic_k import (
-            calc_moment_modulation_by_dictionary, calc_moments_at_positions)
+            calc_moment_modulation_by_dictionary,
+            calc_moments_at_positions,
+        )
         dict_crystal = self.get_dictionary()
         modulation = calc_moment_modulation_by_dictionary(dict_crystal)
         moment = calc_moments_at_positions(
@@ -782,7 +825,8 @@ class Crystal(DataN):
         if self.is_attribute("space_group_symop_magn_ssg_operation"):
             from cryspy.A_functions_base.structure_factor_magnetic_k import (
                 calc_full_symm_elems_by_k_operations,
-                calc_superspace_operation_arrays)
+                calc_superspace_operation_arrays,
+            )
             l_centring = [
                 item.algebraic for item in
                 self.space_group_symop_magn_ssg_centering.items] \
@@ -1036,9 +1080,12 @@ class Crystal(DataN):
         Crystal
         """
         from cryspy.A_functions_base.structure_factor_magnetic_k import (
-            calc_moment_modulation_by_dictionary, calc_moments_at_positions)
+            calc_moment_modulation_by_dictionary,
+            calc_moments_at_positions,
+        )
         from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-            take_supercell_multipliers)
+            take_supercell_multipliers,
+        )
         if not self.is_attribute("atom_site_moment_fourier"):
             raise CrysPyError(
                 "The crystal has no atom_site_moment_Fourier: there is no "
@@ -1266,7 +1313,9 @@ class Crystal(DataN):
         if not self.is_attribute("space_group_symop_magn_ssg_operation"):
             return take_k_group(take_parent_space_group(self), k_vector)
         from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-            take_k_group_by_operations, take_operations_of_superspace)
+            take_k_group_by_operations,
+            take_operations_of_superspace,
+        )
         from cryspy.E_data_classes.cl_1_crystal_dictionary import take_wave_vectors
         l_centring = [item.algebraic for item in
                       self.space_group_symop_magn_ssg_centering.items] \
@@ -1447,7 +1496,8 @@ class Crystal(DataN):
         """add_propagation_vector for a crystal that has a superspace group:
         a (3+d+1) group with the waves of all propagation vectors."""
         from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-            add_wave_to_superspace)
+            add_wave_to_superspace,
+        )
         k_vector, l_note = snap_k_vector(k_vector)
         l_magnetic = split_labels(magnetic_atoms)
         l_label = list(self.atom_site.label)
@@ -1504,7 +1554,8 @@ class Crystal(DataN):
                 "vector first (add_propagation_vector) or convert a magnetic "
                 "space group (convert_to_superspace).")
         from cryspy.A_functions_base.structure_factor_magnetic_k import (
-            calc_moment_modulation_by_dictionary)
+            calc_moment_modulation_by_dictionary,
+        )
         dict_crystal = self.get_dictionary()
         return report_moment_modulation(
             calc_moment_modulation_by_dictionary(dict_crystal),

@@ -1,52 +1,61 @@
 """Space Group class."""
 
-from typing import NoReturn
-import numpy
 from fractions import Fraction
+from typing import NoReturn
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-from cryspy.A_functions_base.function_2_space_group import \
-    get_shift_by_centring_type, \
-    get_symop_pcentr_multiplicity_letter_site_symmetry_coords_xyz_2, \
-    get_type_hm, auto_choose_it_coordinate_system_code, \
-    get_it_number_it_coordinate_system_codes_by_name_hm_extended,\
-    get_it_number_by_name_hm_full, \
-    get_it_number_by_name_hm_short, \
-    get_it_number_by_name_hall, \
-    get_it_number_it_coordinate_system_code_by_name_hm, \
-    get_it_number_it_coordinate_system_code_by_name_hall, \
-    get_it_number_by_name_schoenflies, \
-    get_it_coordinate_system_codes_by_it_number, \
-    get_default_it_coordinate_system_code_by_it_number, \
-    get_crystal_system_by_it_number, \
-    get_name_hm_extended_by_it_number_it_coordinate_system_code, \
-    get_centring_type_by_name_hm_extended, \
-    get_bravais_type_by_centring_type_crystal_system, \
-    get_name_hm_short_by_it_number, \
-    get_lattice_type_by_name_hm_short, \
-    get_name_hm_full_by_it_number, \
-    get_name_hall_by_it_number, \
-    get_centrosymmetry_by_name_hall, \
-    get_name_schoenflies_by_it_number, \
-    get_laue_class_by_name_schoenflies, \
-    get_point_group_hm_short_by_name_schoenflies, \
-    get_patterson_name_hm_by_lattice_type_laue_class, \
-    ACCESIBLE_IT_NUMBER, ACCESIBLE_BRAVAIS_TYPE, \
-    ACCESIBLE_IT_COORDINATE_SYSTEM_CODE, ACCESIBLE_LAUE_CLASS, \
-    ACCESIBLE_CENTRING_TYPE, ACCESIBLE_CRYSTAL_SYSTEM, \
-    ACCESIBLE_NAME_HM_SHORT, ACCESIBLE_NAME_HM_FULL, \
-    ACCESIBLE_NAME_HM_EXTENDED, ACCESIBLE_NAME_SCHOENFLIES, \
-    ACCESIBLE_NAME_HALL_SHORT, ACCESIBLE_REFERENCE_SETTING
+import numpy
 
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.function_2_space_group import (
+    ACCESIBLE_BRAVAIS_TYPE,
+    ACCESIBLE_CENTRING_TYPE,
+    ACCESIBLE_CRYSTAL_SYSTEM,
+    ACCESIBLE_IT_COORDINATE_SYSTEM_CODE,
+    ACCESIBLE_IT_NUMBER,
+    ACCESIBLE_LAUE_CLASS,
+    ACCESIBLE_NAME_HALL_SHORT,
+    ACCESIBLE_NAME_HM_EXTENDED,
+    ACCESIBLE_NAME_HM_FULL,
+    ACCESIBLE_NAME_HM_SHORT,
+    ACCESIBLE_NAME_SCHOENFLIES,
+    ACCESIBLE_REFERENCE_SETTING,
+    auto_choose_it_coordinate_system_code,
+    get_bravais_type_by_centring_type_crystal_system,
+    get_centring_type_by_name_hm_extended,
+    get_centrosymmetry_by_name_hall,
+    get_crystal_system_by_it_number,
+    get_default_it_coordinate_system_code_by_it_number,
+    get_it_coordinate_system_codes_by_it_number,
+    get_it_number_by_name_hall,
+    get_it_number_by_name_hm_full,
+    get_it_number_by_name_hm_short,
+    get_it_number_by_name_schoenflies,
+    get_it_number_it_coordinate_system_code_by_name_hall,
+    get_it_number_it_coordinate_system_code_by_name_hm,
+    get_it_number_it_coordinate_system_codes_by_name_hm_extended,
+    get_lattice_type_by_name_hm_short,
+    get_laue_class_by_name_schoenflies,
+    get_name_hall_by_it_number,
+    get_name_hm_extended_by_it_number_it_coordinate_system_code,
+    get_name_hm_full_by_it_number,
+    get_name_hm_short_by_it_number,
+    get_name_schoenflies_by_it_number,
+    get_patterson_name_hm_by_lattice_type_laue_class,
+    get_point_group_hm_short_by_name_schoenflies,
+    get_shift_by_centring_type,
+    get_symop_pcentr_multiplicity_letter_site_symmetry_coords_xyz_2,
+    get_type_hm,
+)
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
-
-from cryspy.C_item_loop_classes.cl_1_space_group_symop import \
-    SpaceGroupSymop, SpaceGroupSymopL
-
-from cryspy.C_item_loop_classes.cl_1_space_group_wyckoff import \
-    SpaceGroupWyckoff, SpaceGroupWyckoffL
+from cryspy.C_item_loop_classes.cl_1_space_group_symop import (
+    SpaceGroupSymop,
+    SpaceGroupSymopL,
+)
+from cryspy.C_item_loop_classes.cl_1_space_group_wyckoff import (
+    SpaceGroupWyckoff,
+    SpaceGroupWyckoffL,
+)
 from cryspy.exceptions import RcifFormatError
 
 

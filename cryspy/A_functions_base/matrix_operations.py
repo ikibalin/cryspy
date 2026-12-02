@@ -7,8 +7,9 @@ Order of 6 element quadratic form is 11, 22, 33, 12, 13, 23
 For details see documentation.
 """
 
-import numpy 
+import numpy
 import numpy.linalg
+
 na = numpy.newaxis
 np_ol = numpy.ones_like
 np_zl = numpy.zeros_like

@@ -35,14 +35,14 @@ from dataclasses import dataclass
 import numpy
 import scipy.optimize
 
-from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
 from cryspy.A_functions_base.powder_diffraction_axial_divergence import (
     take_axial_divergence_by_dictionary,
 )
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
-    calc_profile_pseudo_voight,
     calc_lorentz_factor,
+    calc_profile_pseudo_voight,
 )
+from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
 
 na = numpy.newaxis
 

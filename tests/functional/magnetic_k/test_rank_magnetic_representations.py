@@ -9,6 +9,7 @@ site symmetry only.
 """
 import numpy
 import pytest
+from test_magnetic_k_crystal_tools import form_crystal
 
 import cryspy
 from cryspy.D_functions_item_loop.function_1_magnetic_k import (
@@ -16,7 +17,6 @@ from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     take_k_group,
 )
 from cryspy.exceptions import CrysPyError
-from test_magnetic_k_crystal_tools import form_crystal
 
 CRYSTAL = """global_
 data_phase

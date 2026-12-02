@@ -1,6 +1,7 @@
 import numpy
-from cryspy.A_functions_base.orbital_functions import calc_jl
+
 from cryspy.A_functions_base.database import DATABASE
+from cryspy.A_functions_base.orbital_functions import calc_jl
 from cryspy.exceptions import RcifFormatError
 
 
@@ -205,6 +206,7 @@ def propose_orbital_of_ion(ion: str) -> dict:
         "sure" (bool), "reason" (str)}.
     """
     import re
+
     from cryspy.A_functions_base.knowledge_tables import take_magnetic_ions
     d_ion = take_magnetic_ions().get(ion)
     if d_ion is not None:

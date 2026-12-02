@@ -6,10 +6,10 @@ import warnings
 import pytest
 
 import cryspy
+from cryspy.A_functions_base.function_1_deprecation import deprecated
 from cryspy.procedure_assistant import recipes
 from cryspy.procedure_assistant.methods import take_methods
 from cryspy.procedure_assistant.procedures import parse_docstring
-from cryspy.A_functions_base.function_1_deprecation import deprecated
 
 DIR_EXAMPLE = os.path.join(os.path.dirname(__file__), "..", "..", "examples",
                            "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T")
@@ -229,7 +229,9 @@ def test_request_with_a_data_block_of_no_known_type():
     request were taken from the class and failed with AttributeError
     (CrysPy Editor tests with cryspy 0.21.0)."""
     from cryspy.procedure_assistant.methods import (
-        form_matching_methods_text, take_block_categories)
+        form_matching_methods_text,
+        take_block_categories,
+    )
     obj = cryspy.str_to_globaln(
         "global_\n\ndata_cell\n_cell_length_a 5.0\n_cell_length_b 5.0\n"
         "_cell_length_c 5.0\n_cell_angle_alpha 90\n_cell_angle_beta 90\n"
@@ -259,7 +261,10 @@ def test_description_without_numpydoc_sections():
 
 
 def test_report_for_a_question_operation_for_an_order():
-    from cryspy.procedure_assistant.methods import asks_for_report, find_matching_procedures
+    from cryspy.procedure_assistant.methods import (
+        asks_for_report,
+        find_matching_procedures,
+    )
     assert asks_for_report("What is the magnetic broadening?")
     assert asks_for_report("Show the magnetic broadening")
     assert not asks_for_report("Set magnetic domain size")
@@ -273,6 +278,7 @@ def test_annotation_types_of_both_union_notations():
     """Optional[float] and float | None, List[str] and list[str] give the
     same classes: the procedures may use the notation of Python 3.10."""
     from typing import Optional, Union
+
     from cryspy.procedure_assistant.procedures import take_annotation_types
     assert take_annotation_types(Optional[float]) == (float, type(None))  # noqa: UP045 (the old notation is tested)
     assert take_annotation_types(float | None) == (float, type(None))

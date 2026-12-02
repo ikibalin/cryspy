@@ -1,11 +1,12 @@
 from typing import NoReturn
+
 import numpy
+
 from cryspy.A_functions_base.optional_import import optional_module
+
 plt = optional_module("matplotlib.pyplot")
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 

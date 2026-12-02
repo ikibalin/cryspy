@@ -8,8 +8,13 @@ right that the magnetic ion is Tb3+?" instead of an open question.
 import numpy
 
 from cryspy.A_functions_base.knowledge_tables import (
-    split_ion, take_ion_charges, take_ions_of_element, take_magnetic_elements,
-    take_magnetic_ions, take_usual_ion)
+    split_ion,
+    take_ion_charges,
+    take_ions_of_element,
+    take_magnetic_elements,
+    take_magnetic_ions,
+    take_usual_ion,
+)
 from cryspy.A_functions_base.magnetic_form_factor import get_j0_j2_parameters
 
 # anions with a reliable formal charge: the charge balance is tried only

@@ -1,7 +1,8 @@
 import numpy
 
-from .unit_cell import calc_eq_ccs_by_unit_cell_parameters
 from .powder_diffraction_const_wavelength import calc_gamma_nu_by_ttheta_phi
+from .unit_cell import calc_eq_ccs_by_unit_cell_parameters
+
 
 def calc_cos_ang(cell, h_1, k_1, l_1, h_2, k_2, l_2):
     """Calculate directed cosines."""

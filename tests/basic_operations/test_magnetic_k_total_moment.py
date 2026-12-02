@@ -3,7 +3,9 @@ import numpy
 import pytest
 
 from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-    calc_total_moment_range, report_total_moments)
+    calc_total_moment_range,
+    report_total_moments,
+)
 
 
 def test_two_collinear_waves_add_and_cancel():

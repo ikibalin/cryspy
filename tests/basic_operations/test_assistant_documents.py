@@ -8,7 +8,11 @@ import pytest
 import cryspy
 from cryspy.procedure_assistant import documents
 from cryspy.procedure_assistant.documents import (
-    Bm25Index, DocumentIndex, split_index_words, split_text_chunks)
+    Bm25Index,
+    DocumentIndex,
+    split_index_words,
+    split_text_chunks,
+)
 
 TEXT_EXTINCTION = """Extinction correction
 

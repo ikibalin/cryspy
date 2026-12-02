@@ -25,11 +25,10 @@ _stacking_fault_layer_cut
 Pbcn  0 0 2  0.0 0.5 0.0  0.19(1) 0.40(10) .
 """
 from typing import NoReturn
+
 import numpy
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 

@@ -9,6 +9,7 @@ from cryspy.A_functions_base.unit_cell import (
     calc_volume_uc_by_unit_cell_parameters,
 )
 
+
 def calc_extinction(radius:float, mosaicity:float, model:str,  # noqa: PLR0913
                     a:float, b:float, c:float, alpha:float, beta:float, gamma:float,
                     h:float, k:float, l:float, 

@@ -7,10 +7,17 @@ import pytest
 
 import cryspy
 from cryspy.A_functions_base.structure_scene import (
-    calc_adp_probability_factor, calc_atoms_in_cells, calc_atoms_in_unit_cell,
-    calc_box_mesh, calc_cell_edges, calc_ellipsoid_matrix_by_adp,
-    calc_ellipsoid_matrix_by_susceptibility, calc_ellipsoid_mesh,
-    calc_flags_non_positive_definite, calc_structure_scene)
+    calc_adp_probability_factor,
+    calc_atoms_in_cells,
+    calc_atoms_in_unit_cell,
+    calc_box_mesh,
+    calc_cell_edges,
+    calc_ellipsoid_matrix_by_adp,
+    calc_ellipsoid_matrix_by_susceptibility,
+    calc_ellipsoid_mesh,
+    calc_flags_non_positive_definite,
+    calc_structure_scene,
+)
 
 DIR_EXAMPLES = os.path.join(
     os.path.dirname(__file__), os.pardir, os.pardir, "examples")
@@ -309,7 +316,9 @@ def take_density_function(fract):
 
 
 def test_density_grid_from_asymmetric_points():
-    from cryspy.A_functions_base.function_3_den_file import calc_density_grid_by_den_data
+    from cryspy.A_functions_base.function_3_den_file import (
+        calc_density_grid_by_den_data,
+    )
     n_abc = numpy.array([8, 6, 4])
     sym_elems = numpy.array([IDENTITY, [0, 1, 0, 2, -1, 0, 0, 0, 1, 0, 0, 0, -1]]).transpose()
     shift = numpy.array([[0, 0, 0, 1], [1, 1, 0, 2]]).transpose()

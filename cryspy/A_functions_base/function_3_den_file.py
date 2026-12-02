@@ -12,8 +12,10 @@ import warnings
 
 import numpy
 
-from cryspy.A_functions_base.function_2_sym_elems import \
-    form_symm_elems_by_b_i_r_ij, calc_numerators_denominator_for_b_i
+from cryspy.A_functions_base.function_2_sym_elems import (
+    calc_numerators_denominator_for_b_i,
+    form_symm_elems_by_b_i_r_ij,
+)
 
 
 def read_den_file(file_name: str):  # noqa: PLR0915

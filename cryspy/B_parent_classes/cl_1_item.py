@@ -5,18 +5,24 @@ It should be used ass parent to describe new item classes.
 """
 import copyreg
 import os
-import re
 import os.path
+import re
 from typing import NoReturn
+
 from pycifstar import Data, to_data
 
 from cryspy.A_functions_base.function_1_markdown import md_to_html
-from cryspy.A_functions_base.function_1_strings import find_prefix, \
-    string_to_value_error_mark, value_error_mark_to_string
 from cryspy.A_functions_base.function_1_objects import get_functions_of_objet
-from cryspy.exceptions import RcifFileNotFoundError, RcifFormatError
+from cryspy.A_functions_base.function_1_strings import (
+    find_prefix,
+    string_to_value_error_mark,
+    value_error_mark_to_string,
+)
 from cryspy.B_parent_classes.cif_attributes import (
-    install_cif_descriptors, install_internal_descriptors)
+    install_cif_descriptors,
+    install_internal_descriptors,
+)
+from cryspy.exceptions import RcifFileNotFoundError, RcifFormatError
 
 
 def string_to_fixed_or_refined(s_value: str):

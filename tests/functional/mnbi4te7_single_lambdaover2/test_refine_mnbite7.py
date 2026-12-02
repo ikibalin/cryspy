@@ -1,5 +1,7 @@
 import os
+
 import cryspy
+
 
 def test_refine():
     dir = os.path.dirname(__file__)

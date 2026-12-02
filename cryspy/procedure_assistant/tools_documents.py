@@ -116,7 +116,10 @@ def tool_index_documents(cryspy_object, folder: str = "", *,
 def tool_search_knowledge(cryspy_object, query: str, n_results: int = N_RESULTS) -> dict:
     """Fragments of the internal knowledge base of CrysPy (knowledge.py)
     with their files ("sources" key)."""
-    from cryspy.procedure_assistant.knowledge import list_knowledge_files, search_knowledge
+    from cryspy.procedure_assistant.knowledge import (
+        list_knowledge_files,
+        search_knowledge,
+    )
     l_found = search_knowledge(query, n_results=max(1, min(int(n_results), 10)))
     if len(l_found) == 0:
         return {"text": f"Nothing is found for '{query:}' in the knowledge base of CrysPy "
