@@ -16,7 +16,7 @@ from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScat, AtomTyp
 class AtomSiteScat(ItemN):
     """AtomSiteScat describes magnetic form-factor by Lande factor and kappa.
 
-f = <j0> + (2/L-1) <j2> 
+f = <j0> + (2/L-1) <j2>
 
 type_symbol defines <j0> and <j2>.
 
@@ -118,7 +118,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
         ax.set_xlabel('sin theta / lambda')
         ax.set_xlim(x_min, x_max)
         ax.set_ylabel('Magnetic form factor')
-        ax.plot(sthovl, res, label=label) 
+        ax.plot(sthovl, res, label=label)
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
@@ -134,7 +134,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
 class AtomSiteScatL(LoopN):
     """AtomSiteScat describes magnetic form-factor by Lande factor and kappa.
 
-f = <j0> + (2/L-1) <j2> 
+f = <j0> + (2/L-1) <j2>
 
 type_symbol defines <j0> and <j2>.
 
@@ -162,7 +162,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
         """Load details about atom type scattering."""
         all([item.load_atom_type_scat_by_symbol(
             atom_site[item.label].type_symbol) for item in self.items])
-   
+
     def plots(self):
         return [self.plot_form_factor()]
 
@@ -182,7 +182,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
         ax.set_xlim(x_min, x_max)
         ax.set_ylabel('Magnetic form factor')
         for ind in range(res.shape[1]):
-            ax.plot(sthovl, res[:, ind], label=labels[ind], alpha=0.7) 
+            ax.plot(sthovl, res[:, ind], label=labels[ind], alpha=0.7)
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
@@ -201,7 +201,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
             obj.items=l_ats
             s_out = str(obj)
         return s_out
-    
+
     def get_flags_lande(self):
         flags_lande = numpy.stack([item.get_flags_lande() for item in self.items], axis=0)
         return flags_lande

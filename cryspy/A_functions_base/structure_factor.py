@@ -1251,7 +1251,7 @@ def calc_index_hkl_multiplicity_in_range(
 
 
 def calc_extinction_rule_by_symmetry_elements(
-        index_hkl, 
+        index_hkl,
         reduced_symm_elems,
         translation_elems,
         centrosymmetry):

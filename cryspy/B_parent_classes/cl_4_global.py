@@ -243,7 +243,7 @@ class GlobalN:
 
         method = self.methods_html()
         if method != "":
-            ls_out.append(f"\n# Methods:\n{method:}\n")                
+            ls_out.append(f"\n# Methods:\n{method:}\n")
         return "\n".join(ls_out)
 
     def _repr_html_(self):
@@ -756,14 +756,14 @@ class GlobalN:
 
     def set_variable(self, name: str, index=None):
         """Set refinement for variable given by name.
-        
+
         Index parameters is used only for objects given as a matrix.
         """
         name_sh = name.strip(".").lower()
         l_name = name_sh.split(".")
         name_1 = l_name[0]
         for item in self.items:
-            if name_1 == item.get_name(): 
+            if name_1 == item.get_name():
                 if len(l_name) == 0:
                     pass
                 else:

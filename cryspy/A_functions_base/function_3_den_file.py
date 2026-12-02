@@ -20,7 +20,7 @@ from cryspy.A_functions_base.function_2_sym_elems import (
 
 def read_den_file(file_name: str):  # noqa: PLR0915
     """Read density file.
-    
+
     Arguments
     ---------
         -   file_name is a file name str
@@ -40,7 +40,7 @@ def read_den_file(file_name: str):  # noqa: PLR0915
 
     hh = l_content[number_lines+2].strip().split()
     rad = float(numpy.pi/180.)
-    cell_parameters = numpy.array([float(hh[0]), float(hh[1]), float(hh[2]), 
+    cell_parameters = numpy.array([float(hh[0]), float(hh[1]), float(hh[2]),
                        float(hh[3])*rad, float(hh[4])*rad, float(hh[5])*rad],
                                   dtype=float)
 
@@ -61,7 +61,7 @@ def read_den_file(file_name: str):  # noqa: PLR0915
             den_a = float(hh[5])
         elif den >= 0.:
             den_f = den
-        else:  # den < 0 
+        else:  # den < 0
             den_a = den
         l_ind_xyz.append((ind_x, ind_y, ind_z))
         l_dens.append((den, den_f, den_a))
@@ -76,7 +76,7 @@ def read_den_file(file_name: str):  # noqa: PLR0915
         r_11.append(int(hh[0]))
         r_12.append(int(hh[3]))
         r_13.append(int(hh[6]))
-        
+
         r_21.append(int(hh[1]))
         r_22.append(int(hh[4]))
         r_23.append(int(hh[7]))
@@ -134,7 +134,7 @@ def save_to_den_file(
     n_shape = densities.shape
     if len(n_shape) == 1:
         n_points = n_shape[0]
-        n_size = 1 
+        n_size = 1
     else:
         n_size, n_points = n_shape
     if n_size == 3:
@@ -176,9 +176,9 @@ def save_to_den_file(
 
     for r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33, b_num_1,  \
             b_num_2, b_num_3, b_den in zip(
-            sym_elems[4, :], sym_elems[5, :], sym_elems[6, :], 
-            sym_elems[7, :], sym_elems[8, :], sym_elems[9, :], 
-            sym_elems[10, :], sym_elems[11, :], sym_elems[12, :], 
+            sym_elems[4, :], sym_elems[5, :], sym_elems[6, :],
+            sym_elems[7, :], sym_elems[8, :], sym_elems[9, :],
+            sym_elems[10, :], sym_elems[11, :], sym_elems[12, :],
             sym_elems[0, :], sym_elems[1, :], sym_elems[2, :],
             sym_elems[3, :]):
         b_1 = float(b_num_1)/float(b_den)

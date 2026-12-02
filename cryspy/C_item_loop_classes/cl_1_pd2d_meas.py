@@ -19,9 +19,9 @@ na = numpy.newaxis
 class Pd2dMeas(ItemN):
     """
     Measured 2D diffraction pattern (polarized neutrons).
-    
+
     This section contains the measured diffractogram and information
-    about the conditions used for the measurement of the diffraction 
+    about the conditions used for the measurement of the diffraction
     data set, prior to processing and application of correction
     terms.
 
@@ -348,13 +348,13 @@ class Pd2dMeas(ItemN):
         int_diff_out = numpy.array(recal_int_to_gammanu_grid(l_tth_grid, l_phi_grid, int_diff, l_gamma_grid, l_nu_grid), dtype=float)
 
         return l_gamma_grid*180./numpy.pi, l_nu_grid*180./numpy.pi, [int_u_out, int_d_out, int_sum_out, int_diff_out]
-        
+
     def plots(self):
         return [self.plot_gamma_nu(), ]
 
     def plot_gamma_nu(self):  # noqa: PLR0912, PLR0915
         flag_polarized = (self.is_attribute("gamma") & self.is_attribute("nu") &
-               self.is_attribute("gn_intensity_plus") & 
+               self.is_attribute("gn_intensity_plus") &
                self.is_attribute("gn_intensity_minus"))
         flag_unpolarized = (self.is_attribute("gamma") & self.is_attribute("nu") &
                self.is_attribute("gn_intensity"))
@@ -362,8 +362,8 @@ class Pd2dMeas(ItemN):
         if not(self.is_attribute("gamma") & self.is_attribute("nu")):
             return
 
-        gamma = self.gamma 
-        nu = self.nu 
+        gamma = self.gamma
+        nu = self.nu
         if flag_polarized:
             signal_exp_plus = self.gn_intensity_plus
             signal_exp_minus = self.gn_intensity_minus
@@ -484,6 +484,6 @@ class Pd2dMeas(ItemN):
             #     yerr=signal_projection_exp_difference_sigma[:gamma.size], fmt="ko", alpha=0.2)
 
             ax4.set_xlabel(r"$2\theta$ (deg.)")
-        
+
         return (fig, ax1)
 

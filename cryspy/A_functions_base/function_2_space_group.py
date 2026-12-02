@@ -237,7 +237,7 @@ def get_it_coordinate_system_codes_by_it_number(it_number: int) -> str:  # noqa:
         if it_number in ACCESIBLE_IT_NUMBER_TRIGONAL_SYSTEM_DOUBLE_AXES:
             it_coordinate_system_codes = ("h", "r")
         else:
-            it_coordinate_system_codes = ("h",) 
+            it_coordinate_system_codes = ("h",)
     elif crystal_system == "hexagonal":
         it_coordinate_system_codes = ("h",)
     elif crystal_system == "cubic":
@@ -1577,7 +1577,7 @@ def mult_matrix_vector(a, v):
         b = array([p_0, p_1, p_2], dtype=float)
     return b
 
- 
+
 def mult_matrixes(a, b):
     c = 0. * a
     for _i in range(3):

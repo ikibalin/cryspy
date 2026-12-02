@@ -20,17 +20,17 @@ class TOFParameters(ItemN):
           exinction (optional)
 
     for thermal neutrons
-    
+
         time = zero + dtt1 * d + dtt2 * d**2
 
     or for epithermal neutrons
-    
-        time_e = zero + dtt1 * d 
-        
-        time_t = zerot + dtt1t * d - dtt2t / d 
-        
+
+        time_e = zero + dtt1 * d
+
+        time_t = zerot + dtt1t * d - dtt2t / d
+
         n_cross = 0.5*erfc(Width * (x_cross - 1/d))
-        
+
         time = n_cross * time_e + (1-n_cross) time_t
 
     time is given in microseconds.
@@ -100,7 +100,7 @@ class TOFParameters(ItemN):
 
     def calc_time_by_d(self, d):
         """Calculate time by given d
-        
+
         time = zero + dtt1 * d + dtt2 * d**2
         (if dtt2 is defined)
 
@@ -120,7 +120,7 @@ class TOFParameters(ItemN):
         """
         if self.neutrons == "epithermal":
             time_e = self.zero + self.dtt1 * d
-            time_t = self.zerot + self.dtt1t * d - self.dtt2t / d 
+            time_t = self.zerot + self.dtt1t * d - self.dtt2t / d
             n_cross = 0.5*scipy.special.erfc(self.width * (self.x_cross - 1/d))
             time = n_cross * time_e + (1-n_cross) * time_t
         else:  # self.neutrons == "thermal"
@@ -128,8 +128,8 @@ class TOFParameters(ItemN):
         return time
 
     def calc_d_min_max(self, time):
-        """Calculate d_min, d_max 
-        
+        """Calculate d_min, d_max
+
 
         Parameters
         ----------
@@ -155,12 +155,12 @@ epithermal neutrons")
             d_min = self.calc_d_by_time(time_min)
             d_max = self.calc_d_by_time(time_max)
         return d_min, d_max
-    
+
     def calc_d_by_time(self, time):
-        """Calculate d by given time 
-        
+        """Calculate d by given time
+
         Relation between d and time is
-        
+
         time = zero + dtt1 * d + dtt2 * d**2
         (if dtt2 is defined)
 
@@ -194,7 +194,7 @@ epithermal neutrons")
 
     def calc_time_by_sthovl(self, sthovl):
         """Calculate time by given sin(theta)/lambda
-        
+
         Returns
         -------
         time : TYPE

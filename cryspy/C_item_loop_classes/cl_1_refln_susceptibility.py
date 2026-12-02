@@ -12,9 +12,9 @@ from cryspy.C_item_loop_classes.cl_2_diffrn_orient_matrix import DiffrnOrientMat
 
 class ReflnSusceptibility(ItemN):
     """Susceptibility structure factor tensor.
-    
+
     Data items in the REFLN_SUSCEPTIBILITY category record details about the
-    susceptibility structure factor tensor and magnetization structure factor 
+    susceptibility structure factor tensor and magnetization structure factor
     tensor calculated for different reflections.
 
     Mandatory attributes:
@@ -44,14 +44,14 @@ class ReflnSusceptibility(ItemN):
     ATTR_MANDATORY_CIF = ("index_h", "index_k", "index_l")
 
     ATTR_OPTIONAL_NAMES = (
-        "sintlambda", "d_spacing", "chi_11_calc", "chi_12_calc", "chi_13_calc", 
+        "sintlambda", "d_spacing", "chi_11_calc", "chi_12_calc", "chi_13_calc",
         "chi_21_calc", "chi_22_calc", "chi_23_calc", "chi_31_calc",
         "chi_32_calc", "chi_33_calc", )
     ATTR_OPTIONAL_TYPES = (float, float, complex, complex, complex,
                            complex, complex, complex, complex, complex,
                            complex)
     ATTR_OPTIONAL_CIF = (
-        "sint/lambda", "d_spacing", "chi_11_calc", "chi_12_calc", "chi_13_calc", 
+        "sint/lambda", "d_spacing", "chi_11_calc", "chi_12_calc", "chi_13_calc",
         "chi_21_calc", "chi_22_calc", "chi_23_calc", "chi_31_calc",
         "chi_32_calc", "chi_33_calc", )
 
@@ -128,11 +128,11 @@ class ReflnSusceptibilityL(LoopN):
             self.chi_11_calc, self.chi_12_calc, self.chi_13_calc,
             self.chi_21_calc, self.chi_22_calc, self.chi_23_calc,
             self.chi_31_calc, self.chi_32_calc, self.chi_33_calc], dtype=complex)
-        
+
         m2_ij =numpy.conjugate(numpy.stack([
             m1_ij[0], m1_ij[3], m1_ij[6], m1_ij[1], m1_ij[4], m1_ij[7],
             m1_ij[2], m1_ij[5], m1_ij[8]], axis=0))
-        
+
         m_3_ij = (calc_m1_m2(m2_ij, m1_ij))
         f_mag_sq = calc_vt_m_v(m_3_ij, e_up).real
         f_mag = numpy.sqrt(f_mag_sq)

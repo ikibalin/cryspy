@@ -129,7 +129,7 @@ class AtomSiteAniso(ItemN):
         self.__dict__["u_23_constraint"] = False
 
         numb = l_numb[index]
-        
+
         u_i = (self.u_11, self.u_22, self.u_33, self.u_12, self.u_13,
                self.u_23)
         u_sigma_i = (self.u_11_sigma, self.u_22_sigma, self.u_33_sigma,
@@ -137,7 +137,7 @@ class AtomSiteAniso(ItemN):
         u_ref_i = (self.u_11_refinement, self.u_22_refinement,
                    self.u_33_refinement, self.u_12_refinement,
                    self.u_13_refinement, self.u_23_refinement)
-        
+
         u_i, u_sigma_i, u_ref_i, u_constr_i = vibration_constraints(
             numb, u_i, u_sigma_i, u_ref_i)
 

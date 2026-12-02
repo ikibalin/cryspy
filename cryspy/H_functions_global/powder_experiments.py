@@ -78,7 +78,7 @@ def report_powder_experiments(rcif_object: GlobalN):  # noqa: PLR0915
                 unit_cell_weight = numpy.sum(
                     atom_multiplicity*atom_occupancy*atomic_weight)
                 coeff = COEFF_N_A_MU_B/unit_cell_weight
-                
+
                 crystal_dict = crystal.get_dictionary()
                 crystal_dict_keys = crystal_dict.keys()
                 if "atom_para_sc_chi" in crystal_dict_keys:

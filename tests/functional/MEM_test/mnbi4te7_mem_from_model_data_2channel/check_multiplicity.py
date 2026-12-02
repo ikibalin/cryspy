@@ -37,7 +37,7 @@ for item in density_point.items:
     ind_y = item.index_y
     ind_z = item.index_z
     mult = item.multiplicity
-    
+
     ind_x_n = np_r_11*ind_x+np_r_12*ind_y+np_r_13*ind_z+np_b_1*points_a
     ind_y_n = np_r_21*ind_x+np_r_22*ind_y+np_r_23*ind_z+np_b_2*points_b
     ind_z_n = np_r_31*ind_x+np_r_32*ind_y+np_r_33*ind_z+np_b_3*points_c
@@ -51,7 +51,7 @@ for item in density_point.items:
         flag = ((flag_1 & flag_2) & flag_3)
         if flag:
             i_mult += 1
-    
+
     hh = number_symmetry%i_mult
     print(f"{ind_x: 3}{ind_y: 3}{ind_z: 3}   {mult: 3}{number_symmetry//i_mult: 3}")
     if hh != 0:

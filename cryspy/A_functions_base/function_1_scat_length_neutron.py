@@ -19,17 +19,17 @@ def apply_constraint_on_cell_by_type_cell(cell, type_cell:str,  # noqa: PLR0912,
     length_a, length_b, length_c = cell.length_a, cell.length_b, cell.length_c
     angle_alpha, angle_beta = cell.angle_alpha, cell.angle_beta
     angle_gamma = cell.angle_gamma
-    if length_a is None: 
+    if length_a is None:
         cell.length_a = 1.
-    if length_b is None: 
+    if length_b is None:
         cell.length_b = 1.
-    if length_c is None: 
+    if length_c is None:
         cell.length_c = 1.
-    if angle_alpha is None: 
+    if angle_alpha is None:
         cell.angle_alpha = 90.
-    if angle_beta is None: 
+    if angle_beta is None:
         cell.angle_beta = 90.
-    if angle_gamma is None: 
+    if angle_gamma is None:
         cell.angle_gamma = 90.
 
     if type_cell == "aP":

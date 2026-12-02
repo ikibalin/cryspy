@@ -13,7 +13,7 @@ def inversed_hessian_to_correlation(inv_hessian):
     np_sigma_sq = numpy.diagonal(inv_hessian)
     np_sigma = numpy.sqrt(numpy.abs(np_sigma_sq))
     np_sigma_sq_matrix = numpy.outer(np_sigma, np_sigma)
-    eps = 1e-12 
+    eps = 1e-12
     np_safe_sigma = numpy.where(np_sigma_sq_matrix == 0, eps, np_sigma_sq_matrix)
     np_correlation_matrix = inv_hessian / np_safe_sigma
     return np_correlation_matrix, np_sigma
@@ -106,7 +106,7 @@ class InversedHessian(ItemN):
         np_label = numpy.array(l_label, dtype=str)
         np_matrix = numpy.array(l_matrix, dtype=float)
         np_correlation_matrix, np_sigma = inversed_hessian_to_correlation(np_matrix)
-        
+
         self.set_labels(np_label)
         self.set_inversed_hessian(np_matrix)
         self.set_correlation_matrix(np_correlation_matrix)
@@ -142,7 +142,7 @@ class InversedHessian(ItemN):
         elif f_label & f_correlation & f_sigma:
             np_correlation = self.correlation_matrix
             np_sigma = self.sigma
-            
+
             np_na = numpy.newaxis
             np_hessian = np_correlation*np_sigma[:, np_na]*np_sigma[np_na, :]
             self.set_inversed_hessian(np_hessian)

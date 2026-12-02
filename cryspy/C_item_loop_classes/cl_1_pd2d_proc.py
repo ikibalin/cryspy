@@ -303,15 +303,15 @@ class Pd2dProc(ItemN):
 
     def plots(self):
         return [self.plot_gamma_nu()]
-    
+
     def plot_gamma_nu(self):  # noqa: PLR0915
         if not(self.is_attribute("gamma") & self.is_attribute("nu") &
-               self.is_attribute("intensity_plus_net") & 
+               self.is_attribute("intensity_plus_net") &
                self.is_attribute("intensity_minus_net")):
             return
 
-        gamma = self.gamma 
-        nu = self.nu 
+        gamma = self.gamma
+        nu = self.nu
         signal_plus = self.intensity_plus_net
         signal_minus = self.intensity_minus_net
         bkg_calc = self.intensity_bkg_calc
@@ -350,7 +350,7 @@ class Pd2dProc(ItemN):
         max_val = max([numpy.nanmax(signal_exp_sum[included_points]), numpy.nanmax(signal_sum[included_points])])
         min_val = numpy.nanmin(signal_em_sum)
         max_val = max_val - (max_val-min_val)*0.25
-        
+
         alpha_excl_points = numpy.zeros(signal_exp_sum.shape, dtype=int)
         alpha_excl_points[excluded_points]=200
         alpha_em_sum = numpy.concatenate([numpy.zeros_like(alpha_excl_points), alpha_excl_points], axis=1).transpose()
@@ -443,12 +443,12 @@ class Pd2dProc(ItemN):
                 "r-", alpha=0.5) #, label="difference"
             ax4.legend()
             ax4.set_xlabel(r"$2\theta$ (deg.)")
-        
+
         return (fig, ax1)
 
     def calc_projections_sum_difference(self):  # noqa: PLR0915
-        gamma = self.gamma 
-        nu = self.nu 
+        gamma = self.gamma
+        nu = self.nu
 
         gamma_rad, nu_rad = gamma*numpy.pi/180., nu*numpy.pi/180.
         ttheta_rad, phi_rad = calc_ttheta_phi_by_gamma_nu(
@@ -475,7 +475,7 @@ class Pd2dProc(ItemN):
             flag_polarized = True
         elif self.is_attribute("intensity"):
             flag_unpolarized = True
-        
+
         if flag_polarized:
             signal_exp_plus = self.intensity_plus
             signal_exp_minus = self.intensity_minus
@@ -528,14 +528,14 @@ class Pd2dProc(ItemN):
                     signal_projection_difference[ind] = numpy.nan
                     signal_projection_exp_difference[ind] = numpy.nan
                     signal_projection_exp_difference_sigma[ind] = numpy.nan
-        
-        
+
+
         return ttheta, signal_projection_sum, signal_projection_exp_sum, signal_projection_exp_sum_sigma, \
             signal_projection_difference, signal_projection_exp_difference, signal_projection_exp_difference_sigma
 
     def plot_diff_total(self):
         if not(self.is_attribute("gamma") & self.is_attribute("nu") &
-               self.is_attribute("intensity_plus_total") & 
+               self.is_attribute("intensity_plus_total") &
                self.is_attribute("intensity_minus_total")):
             return
         fig, ax = plt.subplots()
@@ -548,15 +548,15 @@ class Pd2dProc(ItemN):
         np_up = self.intensity_plus_net
         np_down = self.intensity_minus_net
         np_diff = np_up - np_down
-        
+
         norm = matplotlib.colors.Normalize(vmax=abs(np_diff).max(),
                                            vmin=-abs(np_diff).max())
-        
+
         extent =(np_tth.min(), np_tth.max(), np_nu.min(), np_nu.max())
         plt.set_cmap('rainbow')
         ax.imshow(np_diff.transpose(), interpolation='bilinear', extent=extent,
-                  alpha=0.9, origin="lower", norm=norm)        
-        
+                  alpha=0.9, origin="lower", norm=norm)
+
         return (fig, ax)
 
 
@@ -581,9 +581,9 @@ class Pd2dProc(ItemN):
 
         signal_sum = self.intensity_plus_net + self.intensity_minus_net + self.intensity_bkg_calc
         signal_difference = self.intensity_plus_net - self.intensity_minus_net
-        
+
         if flag_polarized:
-            signal_exp_sum = self.intensity_plus + self.intensity_minus 
+            signal_exp_sum = self.intensity_plus + self.intensity_minus
             signal_exp_difference = self.intensity_plus - self.intensity_minus
             signal_exp_sum_sigma = numpy.sqrt(
                 numpy.square(self.intensity_plus_sigma) +
@@ -602,7 +602,7 @@ class Pd2dProc(ItemN):
             chi_sq_sum = calc_chi_sq_by_signal(
                 signal_exp_sum, signal_exp_sum_sigma, model_sum,
                 included_points=included_points, flag_skip_nan=True)[0]
-            
+
             if flag_polarized:
                 model_difference = calc_bilinear_interpolation_on_grid(
                     gamma, nu, signal_difference, gamma-offset_gamma, nu-offset_nu)
@@ -617,22 +617,22 @@ class Pd2dProc(ItemN):
         param = numpy.array([0., 0.], dtype=float)
         res = scipy.optimize.minimize(calc_chi_sq, param, method="Nelder-Mead")
         return res
-    
+
     def estimate_background(self,
             pd2d_background: Pd2dBackground, offset_gamma: float = 0, offset_nu: float = 0):
         gamma = self.gamma
         nu = self.nu
 
         if self.is_attribute("intensity_plus"):
-            signal_exp_sum = self.intensity_plus + self.intensity_minus 
+            signal_exp_sum = self.intensity_plus + self.intensity_minus
             signal_exp_sum_sigma = numpy.sqrt(
                 numpy.square(self.intensity_plus_sigma) +
                 numpy.square(self.intensity_minus_sigma))
         elif self.is_attribute("intensity"):
-            signal_exp_sum = self.intensity 
+            signal_exp_sum = self.intensity
             signal_exp_sum_sigma = self.intensity_sigma
 
-        signal_sum_net = self.intensity_plus_net + self.intensity_minus_net 
+        signal_sum_net = self.intensity_plus_net + self.intensity_minus_net
         included_points = numpy.logical_not(self.excluded_points)
 
         variable_names = pd2d_background.get_variable_names()

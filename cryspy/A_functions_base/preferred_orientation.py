@@ -23,7 +23,7 @@ def calc_preferred_orientation_pd(
         flag_texture_axis: bool = False, flag_unit_cell_parameters: bool = False):
     """Preferred orintation by Modified March-Dollas model.
     """
-    preferred_orientation = None 
+    preferred_orientation = None
     eq_axis_ccs, dder_eq_axis_ccs = calc_eq_ccs_by_unit_cell_parameters(
         texture_axis, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
@@ -33,10 +33,10 @@ def calc_preferred_orientation_pd(
     cos_alpha_ax = (eq_axis_ccs[:, 0][:, na] * eq_hkl_ccs).sum(axis=0)
 
     sin_alpha_ax_sq = numpy.abs(1. - numpy.square(cos_alpha_ax))
-    
+
     cos_alpha_sq = sin_alpha_ax_sq
     hh = 1./texture_g1 + (texture_g1**2 - 1./texture_g1) * cos_alpha_sq
-    
+
     preferred_orientation = texture_g2 + (1. - texture_g2) * numpy.power(hh, -1.5)
 
     dder_po = {}
@@ -55,7 +55,7 @@ def calc_preferred_orientation_pd2d(alpha_det,
         flag_texture_axis: bool = False, flag_unit_cell_parameters: bool = False):
     """Preferred orintation by Modified March-Dollas model.
     """
-    preferred_orientation = None 
+    preferred_orientation = None
     eq_axis_ccs, dder_eq_axis_ccs = calc_eq_ccs_by_unit_cell_parameters(
         texture_axis, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
@@ -76,7 +76,7 @@ def calc_preferred_orientation_pd2d(alpha_det,
     cos_alpha = cos_alpha_ax[na, na,:] * cos_alpha_det[:,:,na] + sin_alpha_ax[na, na,:] * sin_alpha_det[:,:,na]
     cos_alpha_sq = numpy.square(cos_alpha)
     hh = 1./texture_g1 + (texture_g1**2 - 1./texture_g1) * cos_alpha_sq
-    
+
     preferred_orientation = texture_g2 + (1. - texture_g2) * numpy.power(hh, -1.5)
 
     dder_po = {}
@@ -107,4 +107,4 @@ def calc_gamma_nu_for_textured_peaks(eq_axis, eq_ccs, ttheta_hkl, texture_g1):
         phi_max = numpy.arcsin(s_phi)
     gamma_hkl, nu_hkl = calc_gamma_nu_by_ttheta_phi(
         ttheta_hkl, phi_max, flag_ttheta=False, flag_phi=False)[:2]
-    return gamma_hkl, nu_hkl 
+    return gamma_hkl, nu_hkl

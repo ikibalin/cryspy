@@ -180,7 +180,7 @@ def refine_by_rhochi(
     flag_scipy_refinements = True
     flag_stopped = False
     if flag_scipy_refinements:
-        
+
         DICT_PARAMS["previous_arg"] = ()
         DICT_PARAMS["iteration"] = 0
         d_path = take_dict_paths(cryspy_object, obj_dict)
@@ -288,10 +288,10 @@ def calculate_by_rhochi(cryspy_object: GlobalN, *, prepare_dictionary=None) -> d
         obj_dict,
         dict_in_out=dict_in_out,
         flag_use_precalculated_data=flag_use_precalculated_data, flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
-    
+
     cryspy_object.take_parameters_from_dictionary(obj_dict, l_parameter_name = None, l_sigma=None)
     cryspy_object.take_parameters_from_dictionary(dict_in_out, l_parameter_name = None, l_sigma=None)
-    
+
     dict_out = {"chi_sq": chi_sq, "n_point": n_point}
     return dict_out
 
@@ -362,7 +362,7 @@ def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dicti
         obj_dict,
         dict_in_out=dict_in_out,
         flag_use_precalculated_data=flag_use_precalculated_data, flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
-    
+
     set_restraints_scale(global_dict, chi_sq, n_point)
     # constrained parameters (equal marks, constraint loop) follow the free ones
     names_free, names_dep, matrix_m, vector_c = split_parameters_by_constraints(
@@ -384,7 +384,7 @@ def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dicti
 
     hess_inv, np_first_der = estimate_inversed_hessian_matrix(tempfunc, param_0)
     if (hess_inv is None) or numpy.all(hess_inv == numpy.zeros_like(hess_inv)):
-        return 
+        return
     if len(names_dep) > 0:
         # covariance of all parameters: p = J p_free
         jacobian = numpy.zeros((len(parameter_names), len(names_free)), dtype=float)
@@ -394,10 +394,10 @@ def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dicti
             else:
                 jacobian[i_name] = matrix_m[names_dep.index(name)]
         hess_inv = jacobian.dot(hess_inv).dot(jacobian.transpose())
-    corr_matrix, sigmas = inversed_hessian_to_correlation(hess_inv) 
+    corr_matrix, sigmas = inversed_hessian_to_correlation(hess_inv)
     global_object.take_parameters_from_dictionary(
         global_dict, l_parameter_name = parameter_names, l_sigma=sigmas)
-    
+
     # the order of the log of the refinement ('Optimal parameters')
     l_label = form_hessian_labels(parameter_names, d_path)
     l_path = list(d_path.values())

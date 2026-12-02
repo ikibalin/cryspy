@@ -1,5 +1,5 @@
-"""Module define operation with functions 
-sym_elems  and magn_sym_elems 
+"""Module define operation with functions
+sym_elems  and magn_sym_elems
 
 sym_elems: numpy.shape[13, n_elems]
 [numerator_x, numerator_y, numerator_z, denominator_xyz,
@@ -26,7 +26,7 @@ Functions
 """
 import numpy
 
-# from cryspy.A_functions_base.function_1_strings import 
+# from cryspy.A_functions_base.function_1_strings import
 
 
 def form_symm_elems_by_b_i_r_ij(b_i, r_ij):
@@ -79,7 +79,7 @@ def calc_numerators_denominator_for_b_i(b_1, b_2, b_3):
     np_b_1 =  numpy.round(den_max * numpy.array(b_1, dtype=float)).astype(int)
     np_b_2 =  numpy.round(den_max * numpy.array(b_2, dtype=float)).astype(int)
     np_b_3 =  numpy.round(den_max * numpy.array(b_3, dtype=float)).astype(int)
-    
+
     np_den_max = den_max * numpy.ones(shape=np_b_1.shape, dtype=int)
     gcd = numpy.gcd.reduce([np_b_1, np_b_2, np_b_3, np_den_max])
 
@@ -92,7 +92,7 @@ def calc_numerators_denominator_for_b_i(b_1, b_2, b_3):
 
 def calc_numerators_and_common_denominator(*argv):
     """Calculate common denominator and corresponding numerators
-    
+
     given parameters:
         numerator_1, denominator_1, numerator_2, denominator_2 and so on
 
@@ -116,7 +116,7 @@ def calc_numerators_and_common_denominator(*argv):
 def transform_to_p1(points_abc, sym_elems, shift, centrosymmetry, indexes_xyz,  # noqa: PLR0915
                     densities):
     """Transoform indexes_xyz and densities to P1 space group.
-    
+
 
     Parameters
     ----------
@@ -193,26 +193,26 @@ shifting parameters")
     elif not(flag_shift_z):
         raise ValueError("The number of points along c is not compatible with \
 shifting parameters")
-    
-    
+
+
     ind_num_x = indexes_xyz[0]
     ind_num_y = indexes_xyz[1]
     ind_num_z = indexes_xyz[2]
-    
+
     denom_xyz = numpy.lcm.reduce([denom_x, denom_y, denom_z])
     num_x = ind_num_x * denom_xyz // denom_x
     num_y = ind_num_y * denom_xyz // denom_y
     num_z = ind_num_z * denom_xyz // denom_z
 
     denom_new = sym_elems_b_denom * denom_xyz
-    
+
     num_new_x = ((sym_elems_r_11[na, :]*num_x[:, na] +
                   sym_elems_r_12[na, :]*num_y[:, na] +
                   sym_elems_r_13[na, :]*num_z[:, na]) *
                  sym_elems_b_denom + sym_elems_b_num_1[na, :] *
                  denom_xyz)[:, :, na] + \
         (shift_num_1[na, :]*denom_new[:, na]//shift_denom[na, :])[na, :, :]
-        
+
     num_new_y = ((sym_elems_r_21[na, :]*num_x[:, na] +
                   sym_elems_r_22[na, :]*num_y[:, na] +
                   sym_elems_r_23[na, :]*num_z[:, na]) *
@@ -227,7 +227,7 @@ shifting parameters")
                  denom_xyz)[:, :, na] + \
         (shift_num_3[na, :]*denom_new[:, na]//shift_denom[na, :])[na, :, :]
 
-    
+
     ind_new_x = ((num_new_x * denom_x) // denom_new[na, :, na]) % denom_x
     ind_new_y = ((num_new_y * denom_y) // denom_new[na, :, na]) % denom_y
     ind_new_z = ((num_new_z * denom_z) // denom_new[na, :, na]) % denom_z
@@ -240,19 +240,19 @@ shifting parameters")
         ind_new_z = numpy.concatenate((ind_new_z, (-1*ind_new_z) % denom_z),
                                       axis=1)
 
-    
+
     densities_4d_p1 = densities[:, :, na, na]*numpy.ones(shape=(3, )+
                                                      ind_new_x.shape)
     indexes_xyz_4d_p1 = numpy.stack([ind_new_x, ind_new_y, ind_new_z], axis=0)
-    
-        
+
+
     sh_h = densities_4d_p1.shape
     densities_p1 = densities_4d_p1.reshape((sh_h[0], sh_h[1]*sh_h[2]*sh_h[3]))
-    
+
     sh_h = indexes_xyz_4d_p1.shape
     indexes_xyz_p1 = indexes_xyz_4d_p1.reshape((sh_h[0], sh_h[1]*sh_h[2]*
                                                 sh_h[3]))
-    
+
     indexes_xyz_p1_uniq, uniq_ind = numpy.unique(
         indexes_xyz_p1, return_index=True, axis=1)
     densities_p1_uniq = densities_p1[:, uniq_ind]
@@ -263,9 +263,9 @@ shifting parameters")
 def get_string_by_symm_elem(symm_elem):  # noqa: PLR0915
     """Represent symmetry element by string."""
     labels = ("x", "y", "z")
-   
+
     flag_moment = symm_elem.shape[0] > 13
-    
+
     symm_elem_zero = 0*symm_elem
     symm_elem_plus_one = symm_elem_zero + 1
     symm_elem_minus_one = symm_elem_zero - 1
@@ -296,9 +296,9 @@ def get_string_by_symm_elem(symm_elem):  # noqa: PLR0915
     str_empty[12] = numpy.where(flag_plus_one[12], "+"+labels[2], numpy.where(
         flag_minus_one[12], "-"+labels[2], ""))
 
- 
+
     if flag_moment:
-        str_empty[13] = numpy.where((flag_plus_one[4]*flag_plus_one[13] | 
+        str_empty[13] = numpy.where((flag_plus_one[4]*flag_plus_one[13] |
                                      flag_minus_one[4]*flag_minus_one[13]),
                                     "+1", "-1")
     char_add = numpy.char.add

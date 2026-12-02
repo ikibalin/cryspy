@@ -33,7 +33,7 @@ Only one site can be given for each special position but the remainder can be ge
     ATTR_TYPES = ATTR_MANDATORY_TYPES + ATTR_OPTIONAL_TYPES
     ATTR_CIF = ATTR_MANDATORY_CIF + ATTR_OPTIONAL_CIF
 
-    ATTR_INT_NAMES = ("full_coord_xyz", "r", "b", "full_r", "full_b", 
+    ATTR_INT_NAMES = ("full_coord_xyz", "r", "b", "full_r", "full_b",
                       "centring_type")
     ATTR_INT_PROTECTED_NAMES = ("it_coord_xyz", )
 

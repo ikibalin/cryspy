@@ -96,7 +96,7 @@ def test_calc_flip_ratio_intensity_f_nucl():  # noqa: PLR0915
     full_symm_elems = dict_crystal["full_symm_elems"]
     atom_fract_xyz = dict_crystal["atom_fract_xyz"]
     atom_occupancy = dict_crystal["atom_occupancy"]
-    atom_scat_length_neutron = dict_crystal["atom_scat_length_neutron"] 
+    atom_scat_length_neutron = dict_crystal["atom_scat_length_neutron"]
     atom_b_iso = dict_crystal["atom_b_iso"]
     atom_beta = dict_crystal["atom_beta"]
     mag_atom_b_iso = dict_crystal["mag_atom_b_iso"]
@@ -115,7 +115,7 @@ def test_calc_flip_ratio_intensity_f_nucl():  # noqa: PLR0915
     f_nucl_new = structure_factor.calc_f_nucl(
         index_hkl, full_symm_elems, unit_cell_parameters,
         atom_fract_xyz, atom_occupancy, atom_b_iso, atom_beta, atom_scat_length_neutron)[0]
-    
+
     print("Nuclear structure factor")
 
     assert numpy.all(numpy.isclose(f_nucl_new, f_nucl))
@@ -175,7 +175,7 @@ def test_calc_flip_ratio_intensity_f_nucl():  # noqa: PLR0915
           flag_volume_unit_cell=flag_volume_unit_cell,
           flag_cos_2theta=flag_cos_2theta,
           flag_wavelength=flag_wavelength)
-    
+
     polarization = diffrn.diffrn_radiation.polarization
     flipper = diffrn.diffrn_radiation.efficiency
     m_u = diffrn.diffrn_orient_matrix.u

@@ -102,7 +102,7 @@ def calc_b_iso_beta(
 
     np_atom_adp_type, np_atom_iso_param, np_atom_aniso_param = \
         numpy.atleast_1d(atom_adp_type, atom_iso_param, atom_aniso_param)
-    
+
     f_uiso = np_atom_adp_type == "Uiso"
     f_biso = np_atom_adp_type == "Biso"
     f_uovl = np_atom_adp_type == "Uovl"

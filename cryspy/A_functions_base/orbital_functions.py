@@ -48,7 +48,7 @@ def calc_transs(l_max, nn, zeta, sthovl):
         ll = l+1
         if (ll != 1):
             a[ll] = a[ll-1]*ts*l*1./d
-            a[ll-1] = numpy.zeros_like(sthovl) 
+            a[ll-1] = numpy.zeros_like(sthovl)
         for nx in range(ll, n+1):
             i1 = nx
             i2 = nx+1
@@ -64,7 +64,7 @@ def calc_jl_per_2sthovll(sthovl, coeff, n, zeta, kappa=1, l_max = 3):
     hh = numpy.power(2.*zeta_ang, n.astype(float)+0.5)
     coeff_norm = hh / numpy.sqrt(scipy.special.factorial(2*n))
     coeff_norm_ij = numpy.expand_dims(coeff_norm, axis=1) * numpy.expand_dims(coeff_norm, axis=0)
-    
+
     nn_ij = numpy.expand_dims(n, axis=1) + numpy.expand_dims(n, axis=0) # FIXME: why not -2?
     zeta_ij = numpy.expand_dims(zeta_ang, axis=1) + numpy.expand_dims(zeta_ang, axis=0)
 

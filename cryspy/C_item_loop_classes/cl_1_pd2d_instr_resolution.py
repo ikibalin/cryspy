@@ -92,7 +92,7 @@ class Pd2dInstrResolution(ItemN):
         """
         u, v = float(self.u)+phase_u, float(self.v)+phase_v
         w = float(self.w)+phase_w
-        res_sq = (u*self.t_th_sq + v*self.t_th + w + 
+        res_sq = (u*self.t_th_sq + v*self.t_th + w +
                   phase_igsize*self.ic_th**2)
         self.hg = numpy.sqrt(res_sq)
 
@@ -117,10 +117,10 @@ class Pd2dInstrResolution(ItemN):
         hg_4, hl_4 = hg_3*hg, hl_3*hl
         hg_5, hl_5 = hg_4*hg, hl_4*hl
         c_2, c_3, c_4, c_5 = 2.69269, 2.42843, 4.47163, 0.07842
-        hpv = (hg_5 + c_2*hg_4*hl + c_3*hg_3*hl_2 + 
+        hpv = (hg_5 + c_2*hg_4*hl + c_3*hg_3*hl_2 +
                        c_4*hg_2*hl_3 + c_5*hg*hl_4 + hl_5)**0.2
         hh = hl*1./hpv
-        self.hpv = hpv 
+        self.hpv = hpv
         self.eta = 1.36603*hh - 0.47719*hh**2 + 0.11116*hh**3
 
     def _calc_agbg(self):
@@ -128,12 +128,12 @@ class Pd2dInstrResolution(ItemN):
 
         self.ag = (2./hpv)*(numpy.log(2.)/numpy.pi)**0.5
         self.bg = 4*numpy.log(2)/(hpv**2)
-        
+
     def _calc_albl(self):
         hpv = self.hpv
         self.al = 2./(numpy.pi*hpv )
         self.bl = 4./(hpv**2)
-    
+
     def calc_resolution(
             self, tth_hkl, phase_igsize: float = 0., phase_u: float = 0.,
             phase_v: float = 0., phase_w: float = 0., phase_x: float = 0.,
@@ -150,15 +150,15 @@ tth_hkl in degrees
         self._calc_agbg()
         self._calc_albl()
 
-        a_g = self.ag  
-        b_g = self.bg  
-        a_l = self.al  
-        b_l = self.bl 
-        h_g = self.hg  
-        h_l = self.hl 
-        h_pv = self.hpv 
+        a_g = self.ag
+        b_g = self.bg
+        a_l = self.al
+        b_l = self.bl
+        h_g = self.hg
+        h_l = self.hl
+        h_pv = self.hpv
         eta = self.eta
-        
+
         return h_pv, eta, h_g, h_l, a_g, b_g, a_l, b_l
 
     def get_dictionary(self):
@@ -175,9 +175,9 @@ tth_hkl in degrees
             self.phi,], dtype=float)
         res["flags_resolution_phi_parameter"] = numpy.array([
             self.phi_refinement,], dtype=float)
-                        
+
         return res
-        
+
 class Pd2dInstrResolutionL(LoopN):
     """
     Description of AtomSite in loop.
@@ -189,13 +189,13 @@ class Pd2dInstrResolutionL(LoopN):
         super().__init__()
         self.__dict__["items"] = []
         self.__dict__["loop_name"] = loop_name
-   
 
 
-#   _pd2d_instr_resolution_u 
-#   _pd2d_instr_resolution_v 
+
+#   _pd2d_instr_resolution_u
+#   _pd2d_instr_resolution_v
 #   _pd2d_instr_resolution_w
-#   _pd2d_instr_resolution_x 
-#   _pd2d_instr_resolution_y 
+#   _pd2d_instr_resolution_x
+#   _pd2d_instr_resolution_y
 # 16.9776(25) -2.8357 0.5763 0. 0.
 # """

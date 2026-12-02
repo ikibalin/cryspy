@@ -99,7 +99,7 @@ class TOFMeasL(LoopN):
     """Measured data for time-of-flight experiments.
 
     This section contains the measured diffractogram and information
-    about the conditions used for the measurement of the diffraction 
+    about the conditions used for the measurement of the diffraction
     data set, prior to processing and application of correction
     terms. While additional information may be added to the CIF
     as data are processed and transported between laboratories
@@ -154,9 +154,9 @@ class TOFMeasL(LoopN):
         ax.set_xlabel("Time (microseconds)")
         ax.set_ylabel('Intensity')
 
-        if (self.is_attribute("time") & self.is_attribute("intensity_plus") & 
+        if (self.is_attribute("time") & self.is_attribute("intensity_plus") &
             self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") & 
+            self.is_attribute("intensity_minus") &
             self.is_attribute("intensity_minus_sigma")):
             np_time = numpy.array(self.time, dtype=float)
             np_up = numpy.array(self.intensity_plus, dtype=float)
@@ -176,7 +176,7 @@ class TOFMeasL(LoopN):
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
-    
+
     def plot_sum(self):
         """Plot experimental unpolarized intensity vs. time
         """
@@ -185,9 +185,9 @@ class TOFMeasL(LoopN):
         ax.set_xlabel("Time (microseconds)")
         ax.set_ylabel('Intensity')
 
-        if (self.is_attribute("time") & self.is_attribute("intensity_plus") & 
+        if (self.is_attribute("time") & self.is_attribute("intensity_plus") &
             self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") & 
+            self.is_attribute("intensity_minus") &
             self.is_attribute("intensity_minus_sigma")):
             np_time = numpy.array(self.time, dtype=float)
             np_up = numpy.array(self.intensity_plus, dtype=float)
@@ -199,7 +199,7 @@ class TOFMeasL(LoopN):
             ax.fill_between(np_time, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
             # ax.errorbar(np_time, np_sum, yerr=np_ssum, fmt="ko", alpha=0.2,
             #             label="experiment")
-        elif (self.is_attribute("time") & self.is_attribute("intensity") & 
+        elif (self.is_attribute("time") & self.is_attribute("intensity") &
               self.is_attribute("intensity_sigma")):
             np_time = numpy.array(self.time, dtype=float)
             np_sum = numpy.array(self.intensity, dtype=float)
@@ -214,16 +214,16 @@ class TOFMeasL(LoopN):
     def plot_diff(self):
         """Plot experimental polarized intensity vs. time
         """
-        if not(self.is_attribute("time") & self.is_attribute("intensity_plus") & 
+        if not(self.is_attribute("time") & self.is_attribute("intensity_plus") &
                self.is_attribute("intensity_plus_sigma") &
-               self.is_attribute("intensity_minus") & 
+               self.is_attribute("intensity_minus") &
                self.is_attribute("intensity_minus_sigma")):
             return
         fig, ax = plt.subplots()
         ax.set_title("Polarized intensity: I_up - I_down")
         ax.set_xlabel("Time (microseconds)")
         ax.set_ylabel('Intensity')
-            
+
         np_time = numpy.array(self.time, dtype=float)
         np_up = numpy.array(self.intensity_plus, dtype=float)
         np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)

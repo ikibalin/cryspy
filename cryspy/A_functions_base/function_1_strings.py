@@ -27,15 +27,15 @@ def ciftext_to_html(text: str) -> str:
 
 def find_prefix(*argv) -> str:
     """Find prefix
-    
+
     Example 1 (trivial)
     -------------------
-    
+
     loop_
     _atom_site_label
     _atom_site_fract_x
     _atom_site_fract_y
-    
+
     Output: "_atom_site"
 
     Example 2 (not trivial)
@@ -44,10 +44,10 @@ def find_prefix(*argv) -> str:
         _geom_torsion
         _geom_torsion_atom_site_label_1
         _geom_torsion_atom_site_label_2
-    
+
     Output: "_geom_torsion"
     (name for item "geom_torsion" is label)
-    
+
     """
     c_string = common_string(*argv)
     ind_point = c_string.rfind(".")
@@ -96,7 +96,7 @@ def string_to_value_error_mark(string: str) -> tuple[float, float | None, str]:
     ind_1 = string.find("(")
     s_sigma = ""
     if string == ".":
-        pass 
+        pass
     elif ind_1 != -1:
         ind_2 = string.find(")")
         if ind_2 > ind_1:
@@ -171,7 +171,7 @@ def value_error_mark_to_string(value: float, error: float, mark: str) -> str:
 
 def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> tuple:
     """
-    transform string to rotation part and offset: 
+    transform string to rotation part and offset:
     x,y,-z   ->   0.0 1 0 0  0.0 0 1 0  0.0 0 0 -1
     """
     l_name = "".join(name.strip().split()).lstrip("(").rstrip(")").split(",")
@@ -189,10 +189,10 @@ def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> tuple:
 def transform_string_to_digits(name: str, labels: tuple[str]):
     """
     Multiplication has to be implicit, division must be explicit.
-    White space within the string is optional 
+    White space within the string is optional
 
-    Example: 
-    transform_string_to_digits('-a+2x/7-0.7t+4', ('a', 'x', 't')) = 
+    Example:
+    transform_string_to_digits('-a+2x/7-0.7t+4', ('a', 'x', 't')) =
     = (Fraction(-1,1),fraction(2,7),Fraction(-7,10)), Fraction(4,1)
     """
     coefficients = []
@@ -242,7 +242,7 @@ def transform_digits_to_string(labels: tuple[str], coefficients, offset: Fractio
     """
 Form a string from digits.
 
-Keyword arguments: 
+Keyword arguments:
 
     labels: the tuple of lablels (ex.: ('x', 'y', 'z') or ('a', 'b', 'c')))
     coefficients: the parameters in front of label (ex.: (1.0, 0.5, 0.0))

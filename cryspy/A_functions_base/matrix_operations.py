@@ -62,7 +62,7 @@ def calc_unity_v(v, flag_v: bool = False):
         delta_ij = numpy.zeros(shape_dder, dtype=float)
         delta_ij[range(shape_v[0]), range(shape_v[0])] = 1. # numpy.ones(shape_v[1:], dtype=float)
         if v.dtype == complex:
-            dder["v_real"] = delta_ij/norm - numpy.expand_dims(dder_norm["v_real"], axis=0)/numpy.square(norm) 
+            dder["v_real"] = delta_ij/norm - numpy.expand_dims(dder_norm["v_real"], axis=0)/numpy.square(norm)
             dder["v_imag"] = 1j*delta_ij/norm - numpy.expand_dims(dder_norm["v_imag"], axis=0)/numpy.square(norm)
         else:
             dder["v"] = delta_ij/norm - numpy.expand_dims(dder_norm["v"], axis=0)/numpy.square(norm)
@@ -146,7 +146,7 @@ def calc_vector_product_v1_v2(v1, v2, flag_v1: bool=False, flag_v2: bool=False):
     v2_1, v2_2, v2_3 = v2[0], v2[1], v2[2]
 
     o_1 = v1_2*v2_3 - v1_3*v2_2
-    o_2 = v1_3*v2_1 - v1_1*v2_3 
+    o_2 = v1_3*v2_1 - v1_1*v2_3
     o_3 = v1_1*v2_2 - v1_2*v2_1
     res = numpy.stack([o_1, o_2, o_3], axis=0)
     dder = {}
@@ -171,7 +171,7 @@ def calc_m_q_mt(m_ij, q_ij, flag_m: bool = False, flag_q: bool = False):
     m is matrix m_11, m_12, m_13, m_21, m_22, m_23, m_31, m_32, m_33
 
     Output is quadratic form o = M * Q * MT:
-    o is o_11, o_22, o_33, o_12, o_13, o_23 
+    o is o_11, o_22, o_33, o_12, o_13, o_23
     """
     m_11, m_12, m_13 = m_ij[0], m_ij[1], m_ij[2]
     m_21, m_22, m_23 = m_ij[3], m_ij[4], m_ij[5]
@@ -201,7 +201,7 @@ def calc_mt_q_m(m, q, flag_m: bool = False, flag_q: bool = False):
     m is matrix m_11, m_12, m_13, m_21, m_22, m_23, m_31, m_32, m_33
 
     Output is quadratic form o = MT * Q * M:
-    o is o_11, o_22, o_33, o_12, o_13, o_23 
+    o is o_11, o_22, o_33, o_12, o_13, o_23
     """
     m_11, m_12, m_13 = m[0], m[1], m[2]
     m_21, m_22, m_23 = m[3], m[4], m[5]
@@ -290,7 +290,7 @@ def calc_q1_q2_q1(q1_ij, q2_ij, flag_q1: bool = False, flag_q2: bool = False):
     m is matrix m_11, m_12, m_13, m_21, m_22, m_23, m_31, m_32, m_33
 
     Output is quadratic form o = M * Q * MT:
-    o is o_11, o_22, o_33, o_12, o_13, o_23 
+    o is o_11, o_22, o_33, o_12, o_13, o_23
     """
     q1_11, q1_22, q1_33 = q1_ij[0], q1_ij[1], q1_ij[2]
     q1_12, q1_13, q1_23 = q1_ij[3], q1_ij[4], q1_ij[5]
@@ -320,16 +320,16 @@ def calc_m_q_inv_m(m, q, flag_m: bool = False, flag_q: bool = False):
 
     Output is matrix  o
     """
-    
+
     m_11, m_12, m_13 = m[0], m[1], m[2]
     m_21, m_22, m_23 = m[3], m[4], m[5]
     m_31, m_32, m_33 = m[6], m[7], m[8]
-    
+
     q_11, q_22, q_33 = q[0], q[1], q[2]
     q_12, q_13, q_23 = q[3], q[4], q[5]
 
     det, dder_det = calc_det_m(m, flag_m=flag_m)
-    
+
     o_11  = ((m_21*m_32 - m_22*m_31)*(q_13*m_11 + q_23*m_12 + q_33*m_13) - (m_21*m_33 - m_23*m_31)*(q_12*m_11 + q_22*m_12 + q_23*m_13) + (m_22*m_33 - m_23*m_32)*(q_11*m_11 + q_12*m_12 + q_13*m_13))/det
     o_12 = (-(m_11*m_32 - m_12*m_31)*(q_13*m_11 + q_23*m_12 + q_33*m_13) + (m_11*m_33 - m_13*m_31)*(q_12*m_11 + q_22*m_12 + q_23*m_13) - (m_12*m_33 - m_13*m_32)*(q_11*m_11 + q_12*m_12 + q_13*m_13))/det
     o_13 = ((m_11*m_22 - m_12*m_21)*(q_13*m_11 + q_23*m_12 + q_33*m_13) - (m_11*m_23 - m_13*m_21)*(q_12*m_11 + q_22*m_12 + q_23*m_13) + (m_12*m_23 - m_13*m_22)*(q_11*m_11 + q_12*m_12 + q_13*m_13))/det
@@ -374,9 +374,9 @@ def calc_mt_m(m_ij, flag_m: bool = False):
     m_21, m_22, m_23 = m_ij[3], m_ij[4], m_ij[5]
     m_31, m_32, m_33 = m_ij[6], m_ij[7], m_ij[8]
 
-    q_11 = numpy.square(m_11) + numpy.square(m_21) + numpy.square(m_31) 
-    q_22 = numpy.square(m_12) + numpy.square(m_22) + numpy.square(m_32) 
-    q_33 = numpy.square(m_13) + numpy.square(m_23) + numpy.square(m_33) 
+    q_11 = numpy.square(m_11) + numpy.square(m_21) + numpy.square(m_31)
+    q_22 = numpy.square(m_12) + numpy.square(m_22) + numpy.square(m_32)
+    q_33 = numpy.square(m_13) + numpy.square(m_23) + numpy.square(m_33)
     q_12 = m_11 * m_12 + m_21 * m_22 + m_31 * m_32
     q_13 = m_11 * m_13 + m_21 * m_23 + m_31 * m_33
     q_23 = m_12 * m_13 + m_22 * m_23 + m_32 * m_33
@@ -398,9 +398,9 @@ def calc_q_sq(q, flag_q: bool = False):
     q_11, q_22, q_33 = q[0], q[1], q[2]
     q_12, q_13, q_23 = q[3], q[4], q[5]
 
-    qo_11 = numpy.square(q_11) + numpy.square(q_12) + numpy.square(q_13) 
-    qo_22 = numpy.square(q_12) + numpy.square(q_22) + numpy.square(q_23) 
-    qo_33 = numpy.square(q_13) + numpy.square(q_23) + numpy.square(q_33) 
+    qo_11 = numpy.square(q_11) + numpy.square(q_12) + numpy.square(q_13)
+    qo_22 = numpy.square(q_12) + numpy.square(q_22) + numpy.square(q_23)
+    qo_33 = numpy.square(q_13) + numpy.square(q_23) + numpy.square(q_33)
     qo_12 = q_11 * q_12 + q_12 * q_22 + q_13 * q_23
     qo_13 = q_11 * q_13 + q_12 * q_23 + q_13 * q_33
     qo_23 = q_12 * q_13 + q_22 * q_23 + q_23 * q_33

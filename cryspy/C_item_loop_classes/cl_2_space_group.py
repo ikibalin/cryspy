@@ -241,7 +241,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
         it_coordinate_system_code = None
         if self.is_attribute("it_coordinate_system_code"):
             it_coordinate_system_code = self.it_coordinate_system_code
-        
+
         if (self.is_attribute("it_number") &
                 self.is_attribute("it_coordinate_system_code")):
             it_number = self.it_number
@@ -427,7 +427,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
             item_reduced.append(_item)
         reduced_space_group_symop = SpaceGroupSymopL()
         reduced_space_group_symop.items = item_reduced
-        
+
         item_full = []
         for _item in item_reduced:
             _symop = _item.operation_xyz
@@ -587,7 +587,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
 
         xyz_s_un, unique_inverse = numpy.unique(xyz_s, return_inverse=True,
                                                 axis=1)
-        # Output for unique_inverse in version of numpy 2.0.0 and 1.23.5 is different. 
+        # Output for unique_inverse in version of numpy 2.0.0 and 1.23.5 is different.
         # This line is to unified two versions
         unique_inverse = unique_inverse.flatten()
         x_s, y_s, z_s = xyz_s_un[0, :], xyz_s_un[1, :], xyz_s_un[2, :]

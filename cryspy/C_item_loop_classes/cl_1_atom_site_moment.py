@@ -54,8 +54,8 @@ Ensure the ion label matches the label in the atom_site loop.
 
     # formats if cif format
     D_FORMATS = {
-        "crystalaxis_x": "{:.5f}", 
-        "crystalaxis_y": "{:.5f}", 
+        "crystalaxis_x": "{:.5f}",
+        "crystalaxis_y": "{:.5f}",
         "crystalaxis_z": "{:.5f}",
         }
 
@@ -156,7 +156,7 @@ Ensure the ion label matches the label in the atom_site loop.
 
     def to_cif(self, separator: str = ".") -> str:
         return super().to_cif(separator=separator)
-    
+
     def calc_moment(self, cell):
         """Get moment in mu_B by unit cell parameters.
         """

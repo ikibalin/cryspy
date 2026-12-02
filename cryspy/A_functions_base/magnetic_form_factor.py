@@ -141,10 +141,10 @@ def calc_form_factor(
 
 
 
-def calc_magnetic_form_factor_by_multipole_model(index_hkl, r_d, 
-        atom_rho_multipole_transformation_matrix, atom_rho_multipole_plm, atom_rho_multipole_lm, 
-        l_kappa, l_n, l_zeta, l_coeff, unit_cell_parameters):   
-    
+def calc_magnetic_form_factor_by_multipole_model(index_hkl, r_d,
+        atom_rho_multipole_transformation_matrix, atom_rho_multipole_plm, atom_rho_multipole_lm,
+        l_kappa, l_n, l_zeta, l_coeff, unit_cell_parameters):
+
     q_ccs = calc_q_ccs_by_unit_cell_parameters(unit_cell_parameters=unit_cell_parameters, index_hkl=index_hkl)[0]
     sthovl = 0.5*numpy.sqrt(numpy.sum(numpy.square(q_ccs), axis=0))
     eq_ccs = q_ccs/numpy.expand_dims(2.*sthovl, axis=0)
@@ -163,10 +163,10 @@ def calc_magnetic_form_factor_by_multipole_model(index_hkl, r_d,
 
         # [3, N_hkl, N_symm]
         eq_ccs_local_s = calc_m_v(
-            numpy.expand_dims(trt_xyz, axis=1), 
-            numpy.expand_dims(eq_ccs_local, axis=2), 
+            numpy.expand_dims(trt_xyz, axis=1),
+            numpy.expand_dims(eq_ccs_local, axis=2),
             flag_m=False, flag_v=False)[0]
-        
+
         r_sph, theta_sph, phi_sph = cartesian_to_spherical(eq_ccs_local_s[0], eq_ccs_local_s[1], eq_ccs_local_s[2])
         np_ff = numpy.zeros(shape=r_sph.shape, dtype=float)
         jl = calc_jl(sthovl, coeff, n, zeta, kappa=kappa, l_max = l_max).transpose()

@@ -378,7 +378,7 @@ def test_calc_eq_ccs_by_unit_cell_parameters():
 
 def test_calc_inv_d_by_unit_cell_parameters():
     res, dder = calc_inv_d_by_unit_cell_parameters(
-        index_hkl, unit_cell_parameters, 
+        index_hkl, unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     assert math.isclose(res[0], inv_d[0], abs_tol=abs_tol)
@@ -528,7 +528,7 @@ def test_calc_m_inv_b_norm_m_by_unit_cell_parameters():
 def test_calc_matrix_t():
     res, dder_m_t = calc_matrix_t(
         index_hkl_2, unit_cell_parameters, flag_unit_cell_parameters=False)
-    
+
     eq_ccs, dder_eq_ccs = calc_eq_ccs_by_unit_cell_parameters(
         index_hkl_2, unit_cell_parameters, flag_unit_cell_parameters=False)
     eq_x = res[0]*eq_ccs[0]+res[1]*eq_ccs[1]+res[2]*eq_ccs[2]

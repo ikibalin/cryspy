@@ -111,10 +111,10 @@ of atom_rho_multipole) does not need it.
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-        
+
     def get_core_shells_populations(self):
         """
-        Give list of shels and their population for core part of all atoms 
+        Give list of shels and their population for core part of all atoms
         """
         ll_res = [item.get_core_shells_populations() for item in self.items]
         return ll_res

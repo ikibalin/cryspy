@@ -106,9 +106,9 @@ chi_sq, delta_chi_sq, delta_chi_sq_f, delta_chi_sq_a = temp_func()
 
 
 print("lengths: ", len(delta_chi_sq), len(density_point.items))
-# 
-# delta_fr_m = 
-# 
+#
+# delta_fr_m =
+#
 
 
 # Numerical Derivatives
@@ -136,7 +136,7 @@ for item, der_anal, der_anal_f, der_anal_a in zip(density_point.items, delta_chi
         if abs(der_anal-delta_chi_sq) > 0.002:
             print("ALARM  "+50*"*")
         item.density = den_orig
-       
+
         # Minus delta
         den_orig = float(item.density_ferro)
         item.density_ferro = den_orig - delta_den
@@ -155,9 +155,9 @@ for item, der_anal, der_anal_f, der_anal_a in zip(density_point.items, delta_chi
         print(f"          {delta_chi_sq:12.3f} {der_anal_f:12.3f} - ferro")
         if abs(der_anal_f-delta_chi_sq) > 0.002:
             print("ALARM  "+50*"*")
-        
+
         item.density_ferro = den_orig
-       
+
         # Minus delta
         den_orig = float(item.density_antiferro)
         item.density_antiferro = den_orig - delta_den
@@ -176,7 +176,6 @@ for item, der_anal, der_anal_f, der_anal_a in zip(density_point.items, delta_chi
         print(f"          {delta_chi_sq:12.3f} {der_anal_a:12.3f} - antiferro")
         if abs(der_anal_a-delta_chi_sq) > 0.002:
             print("ALARM  "+50*"*")
-        
+
         item.density_antiferro = den_orig
-       
-        
+

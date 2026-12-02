@@ -14,7 +14,7 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 class AtomSite(ItemN):
     """AtomSite describes position of atom in unit cell together with type of atomic vibations.
 
-Dummy atoms can be defined by type_symbol "Dummy". 
+Dummy atoms can be defined by type_symbol "Dummy".
 They are not considered in scattering (scattering is zero) but can be used for definition of local coordinate system of magnetic scattering only.
 
 For isotropic atomic vibrations, adp_type is "Uiso" or "Biso" and the value of u_iso_or_equiv or b_iso_or_equiv is considered as isotropic atomic displacement parameter.
@@ -273,7 +273,7 @@ All other parameters can be calculated.
 class AtomSiteL(LoopN):
     """AtomSite describes position of atom in unit cell together with type of atomic vibations.
 
-Dummy atoms can be defined by type_symbol "Dummy". 
+Dummy atoms can be defined by type_symbol "Dummy".
 They are not considered in scattering (scattering is zero) but can be used for definition of local coordinate system of magnetic scattering only.
 
 For isotropic atomic vibrations, adp_type is "Uiso" or "Biso" and the value of u_iso_or_equiv or b_iso_or_equiv is considered as isotropic atomic displacement parameter.

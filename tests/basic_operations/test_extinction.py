@@ -63,7 +63,7 @@ def test_calc_extinction_sphere_primary():
 
 
 def test_calc_extinction_sphere_secondary_gauss():
-    res, dder = calc_extinction_sphere_secondary_gauss(f_sq, radius, mosaicity, volume_unit_cell, 
+    res, dder = calc_extinction_sphere_secondary_gauss(f_sq, radius, mosaicity, volume_unit_cell,
         cos_2theta, wavelength, flag_f_sq=flag_f_sq, flag_radius=flag_radius, flag_mosaicity=flag_mosaicity,
         flag_volume_unit_cell=flag_volume_unit_cell, flag_cos_2theta=flag_cos_2theta, flag_wavelength=flag_wavelength)
     print("res: ", res)
@@ -75,7 +75,7 @@ def test_calc_extinction_sphere_secondary_gauss():
 def test_calc_extinction_sphere_secondary_lorentz():
     res, dder = calc_extinction_sphere_secondary_lorentz(f_sq, radius, mosaicity, volume_unit_cell,
         cos_2theta, wavelength, flag_f_sq=flag_f_sq, flag_radius=flag_radius,
-        flag_mosaicity=flag_mosaicity, flag_volume_unit_cell=flag_volume_unit_cell, 
+        flag_mosaicity=flag_mosaicity, flag_volume_unit_cell=flag_volume_unit_cell,
         flag_cos_2theta=flag_cos_2theta, flag_wavelength=flag_wavelength)
     print("res: ", res)
     print(y_s_s_l)

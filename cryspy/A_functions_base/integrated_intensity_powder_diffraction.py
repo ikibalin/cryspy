@@ -9,7 +9,7 @@ def calc_m_sq_sin_sq_para(tensor_sigma, flag_tensor_sigma: bool = False):
     sigma_11 = tensor_sigma[0]
     sigma_12 = tensor_sigma[1]
     sigma_22 = tensor_sigma[4]
-    
+
     p_1 = 0.5*(numpy.square(numpy.abs(sigma_11)) + numpy.square(numpy.abs(sigma_22))) + \
         numpy.square(numpy.abs(sigma_12))
 
@@ -38,7 +38,7 @@ def calc_m_sq_cos_sq_para(tensor_sigma, flag_tensor_sigma: bool = False):
     """
     sigma_13 = tensor_sigma[2]
     sigma_23 = tensor_sigma[5]
-    
+
     p_2 = numpy.square(numpy.abs(sigma_13)) + numpy.square(numpy.abs(sigma_23))
 
     dder = {}
@@ -64,7 +64,7 @@ def calc_cross_term_para(f_nucl, tensor_sigma, flag_f_nucl: bool = False, flag_t
     """
     sigma_11 = tensor_sigma[0]
     sigma_22 = tensor_sigma[4]
-    
+
     p_3 = f_nucl.real * (sigma_11.real + sigma_22.real) + f_nucl.imag * (sigma_11.imag + sigma_22.imag)
 
     dder = {}
@@ -80,10 +80,10 @@ def calc_cross_term_para(f_nucl, tensor_sigma, flag_f_nucl: bool = False, flag_t
         dder_sigma_22_imag = f_nucl.imag * ones
         zeros = numpy.zeros_like(dder_sigma_11_real)
         dder["tensor_sigma_real"] = numpy.stack([
-            dder_sigma_11_real, zeros, zeros, 
+            dder_sigma_11_real, zeros, zeros,
             zeros, dder_sigma_22_real, zeros, zeros, zeros, zeros], axis=0)
         dder["tensor_sigma_imag"] = numpy.stack([
-            dder_sigma_11_imag, zeros, zeros, 
+            dder_sigma_11_imag, zeros, zeros,
             zeros, dder_sigma_22_imag, zeros, zeros, zeros, zeros], axis=0)
     return p_3, dder
 
@@ -96,7 +96,7 @@ def calc_chiral_term_cos_sin_sq_para(tensor_sigma, flag_tensor_sigma: bool = Fal
     sigma_12 = tensor_sigma[1]
     sigma_21 = tensor_sigma[3]
     sigma_22 = tensor_sigma[4]
-    
+
     p_4 = sigma_21.real*sigma_11.imag - sigma_21.imag*sigma_11.real + \
           sigma_22.real*sigma_12.imag - sigma_22.imag*sigma_12.real
 
@@ -113,10 +113,10 @@ def calc_chiral_term_cos_sin_sq_para(tensor_sigma, flag_tensor_sigma: bool = Fal
         dder_sigma_22_imag = - sigma_12.real * ones
         zeros = numpy.zeros_like(dder_sigma_11_real)
         dder["tensor_sigma_real"] = numpy.stack([
-            dder_sigma_11_real, dder_sigma_12_real, zeros, 
+            dder_sigma_11_real, dder_sigma_12_real, zeros,
             dder_sigma_21_real, dder_sigma_22_real, zeros, zeros, zeros, zeros], axis=0)
         dder["tensor_sigma_imag"] = numpy.stack([
-            dder_sigma_11_imag, dder_sigma_12_imag, zeros, 
+            dder_sigma_11_imag, dder_sigma_12_imag, zeros,
             dder_sigma_21_imag, dder_sigma_22_imag, zeros, zeros, zeros, zeros], axis=0)
     return p_4, dder
 
@@ -127,7 +127,7 @@ def calc_chiral_term_cos_cube_para(tensor_sigma, flag_tensor_sigma: bool = False
     """
     sigma_13 = tensor_sigma[2]
     sigma_23 = tensor_sigma[5]
-    
+
     p_5 = 2*(sigma_23.real*sigma_13.imag - sigma_23.imag*sigma_13.real)
 
     dder = {}
@@ -139,10 +139,10 @@ def calc_chiral_term_cos_cube_para(tensor_sigma, flag_tensor_sigma: bool = False
         dder_sigma_23_imag = -2 * sigma_13.real * ones
         zeros = numpy.zeros_like(dder_sigma_13_real)
         dder["tensor_sigma_real"] = numpy.stack([
-            zeros, zeros, dder_sigma_13_real, 
+            zeros, zeros, dder_sigma_13_real,
             zeros, zeros, dder_sigma_23_real, zeros, zeros, zeros], axis=0)
         dder["tensor_sigma_imag"] = numpy.stack([
-            zeros, zeros, dder_sigma_13_imag, 
+            zeros, zeros, dder_sigma_13_imag,
             zeros, zeros, dder_sigma_23_imag, zeros, zeros, zeros], axis=0)
     return p_5, dder
 
@@ -152,7 +152,7 @@ def calc_cross_term_ordered(f_nucl, f_m_perp, flag_f_nucl: bool = False, flag_f_
     For details see documentation "Integrated intensity from powder diffraction".
     """
     f_m_perp_z = f_m_perp[2]
-    
+
     o_1 = 2*(f_nucl.real*f_m_perp_z.real + f_nucl.imag*f_m_perp_z.imag)
 
     dder = {}
@@ -174,7 +174,7 @@ def calc_chiral_term_ordered(f_m_perp, flag_f_m_perp: bool = False):
     """
     f_m_perp_x = f_m_perp[0]
     f_m_perp_y = f_m_perp[1]
-    
+
     o_2 = 2*(f_m_perp_y.real*f_m_perp_x.imag - f_m_perp_y.imag*f_m_perp_x.real)
 
     dder = {}
@@ -200,8 +200,8 @@ def calc_m_sq_mix(tensor_sigma, f_m_perp, flag_tensor_sigma: bool = False, flag_
     sigma_23 = tensor_sigma[5]
     f_m_perp_x = f_m_perp[0]
     f_m_perp_y = f_m_perp[1]
-    
-    m_1 = 2*(sigma_13.real*f_m_perp_x.real + sigma_13.imag*f_m_perp_x.imag + 
+
+    m_1 = 2*(sigma_13.real*f_m_perp_x.real + sigma_13.imag*f_m_perp_x.imag +
             sigma_23.real*f_m_perp_y.real + sigma_23.imag*f_m_perp_y.imag)
 
     dder = {}
@@ -241,7 +241,7 @@ def calc_chiral_term_sin_sq_mix(
     sigma_12 = tensor_sigma[1]
     sigma_21 = tensor_sigma[3]
     f_m_perp_z = f_m_perp[2]
-    
+
     m_2 = sigma_12.real*f_m_perp_z.imag - sigma_12.imag*f_m_perp_z.real + \
         sigma_21.imag*f_m_perp_z.real - sigma_21.real*f_m_perp_z.imag
 
@@ -281,7 +281,7 @@ def calc_chiral_term_cos_sq_mix(
     sigma_23 = tensor_sigma[5]
     f_m_perp_x = f_m_perp[0]
     f_m_perp_y = f_m_perp[1]
-    
+
     m_3 = 2.*(
         sigma_23.real*f_m_perp_x.imag - sigma_23.imag*f_m_perp_x.real + \
         sigma_13.imag*f_m_perp_y.real - sigma_13.real*f_m_perp_y.imag)
@@ -295,7 +295,7 @@ def calc_chiral_term_cos_sq_mix(
         zeros = numpy.zeros_like(dder_sigma_13_real)
         dder["tensor_sigma_real"] = numpy.stack([
             zeros, zeros, dder_sigma_13_real,
-            zeros, zeros, dder_sigma_23_real, 
+            zeros, zeros, dder_sigma_23_real,
             zeros, zeros, zeros], axis=0)
         dder["tensor_sigma_imag"] = numpy.stack([
             zeros, zeros, dder_sigma_13_imag,
@@ -321,7 +321,7 @@ def calc_powder_iint_1d_para(f_nucl, tensor_sigma, polarization, flipper, magnet
     Output is two integrated intensities (plus and minus) with derivatives.
     """
     p_u = polarization
-    p_d = polarization*(2.*flipper-1.)    
+    p_d = polarization*(2.*flipper-1.)
 
     f_nucl_sq = numpy.square(numpy.abs(f_nucl))
     p_1, dder_p_1 = calc_m_sq_sin_sq_para(tensor_sigma, flag_tensor_sigma=flag_tensor_sigma)
@@ -401,8 +401,8 @@ def calc_powder_iint_1d_mix(f_nucl, f_m_perp, tensor_sigma, polarization, flippe
     dder_plus = {}
     dder_minus = {}
     if flag_f_nucl:
-        dder_plus["f_nucl_real"] = dder_plus_para["f_nucl_real"] 
-        dder_minus["f_nucl_real"] = dder_minus_para["f_nucl_real"] 
+        dder_plus["f_nucl_real"] = dder_plus_para["f_nucl_real"]
+        dder_minus["f_nucl_real"] = dder_minus_para["f_nucl_real"]
     if flag_f_m_perp_ordered:
         dder_plus["f_m_perp_ordered_real"] = 2*f_m_perp.real + p_u * magnetic_field * dder_m_2["f_m_perp_real"]
         dder_plus["f_m_perp_ordered_imag"] = 2*f_m_perp.imag + p_u * magnetic_field * dder_m_2["f_m_perp_imag"]
@@ -434,7 +434,7 @@ def calc_powder_iint_2d_para(f_nucl, tensor_sigma, beam_polarization, flipper_ef
     Output is two integrated intensities (plus and minus) with derivatives.
     """
     p_u = beam_polarization
-    p_d = beam_polarization*(2.*flipper_efficiency-1.)    
+    p_d = beam_polarization*(2.*flipper_efficiency-1.)
 
     s_a_sq = numpy.square(numpy.sin(alpha_det))[:, :, na]
     c_a = numpy.cos(alpha_det)[:, :, na]
@@ -463,7 +463,7 @@ def calc_powder_iint_2d_para(f_nucl, tensor_sigma, beam_polarization, flipper_ef
     dder_plus = {}
     dder_minus = {}
     if flag_polarization:
-        dder_plus["beam_polarization"] = magnetic_field*p_3*s_a_sq + magnetic_field_sq * ((p_4-p_5)*s_a_sq + p_5)*c_a 
+        dder_plus["beam_polarization"] = magnetic_field*p_3*s_a_sq + magnetic_field_sq * ((p_4-p_5)*s_a_sq + p_5)*c_a
         dder_minus["beam_polarization"] = -(2*flipper_efficiency-1)*dder_plus["beam_polarization"]
     if flag_flipper:
         dder_minus["flipper_efficiency"] = -2*beam_polarization*(magnetic_field*p_3*s_a_sq + magnetic_field_sq * ((p_4-p_5)*s_a_sq + p_5)*c_a)
@@ -481,7 +481,7 @@ def calc_powder_iint_2d_para(f_nucl, tensor_sigma, beam_polarization, flipper_ef
 
 
 def calc_powder_iint_2d_ordered(f_nucl, f_m_perp, beam_polarization, flipper_efficiency,
-        alpha_det, dict_in_out, 
+        alpha_det, dict_in_out,
         flag_f_nucl: bool = False, flag_f_m_perp: bool = False,
         flag_polarization: bool = False, flag_flipper: bool = False):
     """Calculated powderly averaged integrated intensity for paramagnetic sublattice in equatorial plane (alpha=90 deg.)
@@ -490,7 +490,7 @@ def calc_powder_iint_2d_ordered(f_nucl, f_m_perp, beam_polarization, flipper_eff
     Output is two integrated intensities (plus and minus) with derivatives.
     """
     p_u = beam_polarization
-    p_d = beam_polarization*(2.*flipper_efficiency-1.)    
+    p_d = beam_polarization*(2.*flipper_efficiency-1.)
 
     c_a = numpy.cos(alpha_det)[:, :, na]
 
@@ -512,10 +512,10 @@ def calc_powder_iint_2d_ordered(f_nucl, f_m_perp, beam_polarization, flipper_eff
     if flag_flipper:
         dder_minus["flipper_efficiency"] = -beam_polarization * (o_1 + o_2) * c_a
     if flag_f_nucl:
-        dder_plus["f_nucl_real"] = 2 * f_nucl.real 
-        dder_plus["f_nucl_imag"] = 2 * f_nucl.imag 
-        dder_minus["f_nucl_real"] = 2 * f_nucl.real 
-        dder_minus["f_nucl_imag"] = 2 * f_nucl.imag 
+        dder_plus["f_nucl_real"] = 2 * f_nucl.real
+        dder_plus["f_nucl_imag"] = 2 * f_nucl.imag
+        dder_minus["f_nucl_real"] = 2 * f_nucl.real
+        dder_minus["f_nucl_imag"] = 2 * f_nucl.imag
     if flag_f_m_perp:
         dder_plus["tensor_sigma_real"] = None
         dder_plus["tensor_sigma_imag"] = None
@@ -535,7 +535,7 @@ def calc_powder_iint_2d_mix(f_nucl, tensor_sigma, f_m_perp_ordered, beam_polariz
     Output is two integrated intensities (plus and minus) with derivatives.
     """
     p_u = beam_polarization
-    p_d = beam_polarization*(2.*flipper_efficiency-1.)    
+    p_d = beam_polarization*(2.*flipper_efficiency-1.)
 
     s_a_sq = numpy.square(numpy.sin(alpha_det))[:, :, na]
     c_a = numpy.cos(alpha_det)[:, :, na]
@@ -574,7 +574,7 @@ def calc_powder_iint_2d_mix(f_nucl, tensor_sigma, f_m_perp_ordered, beam_polariz
     iint_plus = (f_nucl_sq + magnetic_field_sq * p_2 + f_m_perp_sq)[na, na, :] + p_u*magnetic_field*m_3+\
         (magnetic_field_sq * p_1 - magnetic_field_sq * p_2 + p_u * magnetic_field*p_3 + p_u*magnetic_field*m_2-p_u*magnetic_field*m_3)[na, na, :] * s_a_sq + \
          (p_u * magnetic_field_sq)[na, na, :] * ((p_4-p_5)*s_a_sq + p_5[na, na, :])*c_a + \
-         + (p_u*o_1+p_u*o_2+magnetic_field*m_1)[na, na, :] * c_a 
+         + (p_u*o_1+p_u*o_2+magnetic_field*m_1)[na, na, :] * c_a
     iint_minus = (f_nucl_sq + magnetic_field_sq * p_2 + f_m_perp_sq)[na, na, :] - p_d*magnetic_field*m_3+\
         (magnetic_field_sq * p_1 - magnetic_field_sq * p_2 - p_d * magnetic_field*p_3 - p_d*magnetic_field*m_2-p_d*magnetic_field*m_3)[na, na, :] * s_a_sq - \
         (p_d * magnetic_field_sq)[na, na, :] * ((p_4-p_5)[na, na, :]*s_a_sq + p_5[na, na, :])*c_a +\

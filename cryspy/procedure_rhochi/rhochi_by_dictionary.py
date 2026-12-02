@@ -274,7 +274,7 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_in_out=dict_in_out,
             flag_use_precalculated_data=flag_use_precalculated_data,
             flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)[0]
-        
+
         chi_sq_punishement = calc_punishement_function(global_dict)
         if progress_callback is not None:
             d_recent_chi_sq[tuple(numpy.asarray(l_param, dtype=float))] = chi_sq + chi_sq_punishement

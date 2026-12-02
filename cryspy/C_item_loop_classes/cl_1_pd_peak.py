@@ -8,7 +8,7 @@ from cryspy.B_parent_classes.cl_3_hkl_cell import calc_d_sthovl_for_hkl
 
 class PdPeak(ItemN):
     """Peak information calculated for diffraction pattern.
-        
+
     This section contains peak information extracted from the
     measured or, if present, the processed diffractogram. Each
     peak in this table will have a unique label (see _pd_peak_id).

@@ -461,10 +461,10 @@ class Diffrn(DataN):
             if self.is_attribute("chi2"):
                 chi2 = self.chi2
                 if chi2.is_attribute("asymmetry"):
-                    # IK: Asymetry parameter only for FR and not for Intensity 
+                    # IK: Asymetry parameter only for FR and not for Intensity
                     # probably later it can be changed and instead of intensity use square root of intensity
                     # but there are potential problem with negative intensities
-                    flag_asymmetry = chi2.asymmetry and diffrn_refln.is_attribute("fr") 
+                    flag_asymmetry = chi2.asymmetry and diffrn_refln.is_attribute("fr")
 
             if flag_asymmetry:
                 fig_ax = diffrn_refln.plot_asymmetry_vs_asymmetry_calc()
@@ -481,7 +481,7 @@ class Diffrn(DataN):
             if not(fig_ax is None):
                 l_res.append(fig_ax)
         return l_res
-    
+
     def plot_circles_fm(self):  # noqa: PLR0915
         flag = self.is_attribute("diffrn_refln")
         if not flag:
@@ -497,7 +497,7 @@ class Diffrn(DataN):
         flag = self.is_attribute(refln_name)
         if not flag:
             return None
-        
+
         l_data = []
         for item_fr, item_n in zip(self.diffrn_refln.items, getattr(self, refln_name).items):
             if item_fr.index_h != item_n.index_h:
@@ -519,20 +519,20 @@ class Diffrn(DataN):
         sizes = max_size * (numpy.abs(y) / numpy.max(y))
         sizes_model = max_size * (numpy.abs(y_calc) / numpy.max(y))
         ax.set_aspect('equal')
-        
+
         flag_plus = y>0
         flag_model_plus = y_calc > 0
         diff_h = np_data['h'].max()-np_data['h'].min()
         diff_k = np_data['k'].max()-np_data['k'].min()
         diff_l = np_data['l'].max()-np_data['l'].min()
         x,y,z=np_data['h'],np_data['k'],np_data['l']
-        x_label, y_label, z_label = "Index H", "Index K", "Index L" 
-        
+        x_label, y_label, z_label = "Index H", "Index K", "Index L"
+
         if diff_l <= min([diff_h, diff_k]):
             ax.view_init(elev=-90, azim=0)
-        elif diff_h <= min([diff_k, diff_l]): 
+        elif diff_h <= min([diff_k, diff_l]):
             ax.view_init(elev=0, azim=0)
-        else: 
+        else:
             ax.view_init(elev=0, azim=-90)
 
         # Predefined ticks
@@ -546,21 +546,21 @@ class Diffrn(DataN):
 
         # # Draw 3D grid lines manually
         # for x0 in xticks:
-        #     ax.plot([x0, x0], [yticks[0], yticks[-1]], [zticks[0], zticks[0]], 
+        #     ax.plot([x0, x0], [yticks[0], yticks[-1]], [zticks[0], zticks[0]],
         #             color='gray', alpha=0.4)
-        #     ax.plot([x0, x0], [yticks[0], yticks[0]], [zticks[0], zticks[-1]], 
+        #     ax.plot([x0, x0], [yticks[0], yticks[0]], [zticks[0], zticks[-1]],
         #             color='gray', alpha=0.4)
 
         # for y0 in yticks:
-        #     ax.plot([xticks[0], xticks[-1]], [y0, y0], [zticks[0], zticks[0]], 
+        #     ax.plot([xticks[0], xticks[-1]], [y0, y0], [zticks[0], zticks[0]],
         #             color='gray', alpha=0.4)
-        #     ax.plot([xticks[0], xticks[0]], [y0, y0], [zticks[0], zticks[-1]], 
+        #     ax.plot([xticks[0], xticks[0]], [y0, y0], [zticks[0], zticks[-1]],
         #             color='gray', alpha=0.4)
 
         # for z0 in zticks:
-        #     ax.plot([xticks[0], xticks[-1]], [yticks[0], yticks[0]], [z0, z0], 
+        #     ax.plot([xticks[0], xticks[-1]], [yticks[0], yticks[0]], [z0, z0],
         #             color='gray', alpha=0.4)
-        #     ax.plot([xticks[0], xticks[0]], [yticks[0], yticks[-1]], [z0, z0], 
+        #     ax.plot([xticks[0], xticks[0]], [yticks[0], yticks[-1]], [z0, z0],
         #             color='gray', alpha=0.4)
 
         ax.scatter(x[flag_plus], y[flag_plus], z[flag_plus], s=sizes[flag_plus], c="salmon", alpha=1, edgecolor=None)

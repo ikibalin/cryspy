@@ -101,7 +101,7 @@ def calc_sc_ordered(mag_symm_elems, unit_cell_parameters, flag_unit_cell_paramet
     theta_s = numpy.expand_dims(mag_symm_elems[13], axis=(0,))
     # r_ccs is [9, Ns]
     r_ccs, dder_r_ccs = calc_m1_m2_inv_m1(m_m, r_direct, flag_m1=False, flag_m2=False)
-    
+
     # theta_s is [1, Ns]
     det_r_ccs = numpy.expand_dims(calc_det_m(r_ccs)[0], axis=(0,))
 

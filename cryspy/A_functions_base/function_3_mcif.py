@@ -128,18 +128,18 @@ F_MAG_DATA = os.path.join(os.path.dirname(__file__), "magnetic_data.txt")
 
 D_CENTRING_TYPE_SHIFT = {
     "P": numpy.array([[0, 0, 0, 1], ], dtype=int).transpose(),
-    "A": numpy.array([[0, 0, 0, 1], [0, 1, 1, 2]], dtype=int).transpose(),    
-    "B": numpy.array([[0, 0, 0, 1], [1, 0, 1, 2]], dtype=int).transpose(),    
-    "C": numpy.array([[0, 0, 0, 1], [1, 1, 0, 2]], dtype=int).transpose(),    
+    "A": numpy.array([[0, 0, 0, 1], [0, 1, 1, 2]], dtype=int).transpose(),
+    "B": numpy.array([[0, 0, 0, 1], [1, 0, 1, 2]], dtype=int).transpose(),
+    "C": numpy.array([[0, 0, 0, 1], [1, 1, 0, 2]], dtype=int).transpose(),
     "F": numpy.array([[0, 0, 0, 1], [0, 1, 1, 2], [1, 0, 1, 2], [1, 1, 0, 2]],
-                     dtype=int).transpose(),    
-    "I": numpy.array([[0, 0, 0, 1], [1, 1, 1, 2]], dtype=int).transpose(),    
+                     dtype=int).transpose(),
+    "I": numpy.array([[0, 0, 0, 1], [1, 1, 1, 2]], dtype=int).transpose(),
     "R": numpy.array([[0, 0, 0, 1], [2, 1, 1, 3], [1, 2, 2, 3]],
-                     dtype=int).transpose(),    
+                     dtype=int).transpose(),
     "Rrev": numpy.array([[0, 0, 0, 1], [1, 2, 1, 3], [2, 1, 2, 3]],
-                        dtype=int).transpose(),    
+                        dtype=int).transpose(),
     "H": numpy.array([[0, 0, 0, 1], [2, 1, 0, 3], [1, 2, 0, 3]],
-                     dtype=int).transpose(),    
+                     dtype=int).transpose(),
         }
 
 def read_magnetic_data():  # noqa: C901, PLR0912, PLR0915
@@ -437,7 +437,7 @@ def get_str_for_sym_elem(sym_elem, labels=("x", "y", "z", "mx", "my", "mz")):  #
         flag_minus_one[12], "-"+labels[2], ""))
 
     if flag_moment:
-        str_empty[13] = numpy.where((flag_plus_one[4]*flag_plus_one[13] | 
+        str_empty[13] = numpy.where((flag_plus_one[4]*flag_plus_one[13] |
                                      flag_minus_one[4]*flag_minus_one[13]),
                                     "+1", "-1")
 

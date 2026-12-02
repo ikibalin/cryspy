@@ -17,7 +17,7 @@ class TOFIntensityIncident(ItemN):
     ----------
         - a1, a2, a3, a4, a5, a6, a7, a8 (mandatory)
         - spectrum (optional)
-        
+
 
     spectrum is "Maxwell" (default), "Empirical-Exponents"
         """
@@ -83,18 +83,18 @@ class TOFIntensityIncident(ItemN):
 
     def calc_spectrum(self, time):
         """Calculate spectrum for time in microseconds
-        
+
         Two spectra can be calculated:
             (i) Maxwell (by default);
-            
-            spectrum = A0 + A1*exp[-A2 time**2]/time**5 + A3*exp[-A4 time**2] + 
+
+            spectrum = A0 + A1*exp[-A2 time**2]/time**5 + A3*exp[-A4 time**2] +
                 A5*exp[-A6 time**3] + A7*exp[-A8 time**4]
-            
+
             (ii) Empirical-Exponents.
 
-            spectrum = A0 + A1*exp[-A2 time] + A3*exp[-A4 time**2] + 
+            spectrum = A0 + A1*exp[-A2 time] + A3*exp[-A4 time**2] +
                 A5*exp[-A6 time**3] + A7*exp[-A8 time**4]
-            
+
         Parameters
         ----------
         time : TYPE
@@ -113,37 +113,37 @@ class TOFIntensityIncident(ItemN):
             res = self.a0 + self.a1 * exp(-self.a2 * time) + \
                 self.a3 * exp(-self.a4 * time_sq) + \
                 self.a5 * exp(-self.a6 * time*time_sq) + \
-                self.a7 * exp(-self.a8 * time_4) 
+                self.a7 * exp(-self.a8 * time_4)
         else:  # self.spectrum == "Maxwell"
             res = self.a0 + self.a1 * exp(-self.a2 * time_sq)/(time*time_4) + \
                 self.a3 * exp(-self.a4 * time_sq) + \
                 self.a5 * exp(-self.a6 * time*time_sq) + \
-                self.a7 * exp(-self.a8 * numpy.square(time_sq)) 
+                self.a7 * exp(-self.a8 * numpy.square(time_sq))
         return res
 
 
     def get_coefficients(self):
         coefficients = numpy.array([
-            self.a0, self.a1, self.a2, self.a3, 
-            self.a4, self.a5, self.a6, self.a7, 
+            self.a0, self.a1, self.a2, self.a3,
+            self.a4, self.a5, self.a6, self.a7,
             self.a8], dtype=float)
         return coefficients
 
     def get_flags_coefficients(self):
         flags_coefficients = numpy.array([
-            self.a0_refinement, self.a1_refinement, self.a2_refinement, self.a3_refinement, 
-            self.a4_refinement, self.a5_refinement, self.a6_refinement, self.a7_refinement, 
+            self.a0_refinement, self.a1_refinement, self.a2_refinement, self.a3_refinement,
+            self.a4_refinement, self.a5_refinement, self.a6_refinement, self.a7_refinement,
             self.a8_refinement], dtype=bool)
         return flags_coefficients
 
     def plots(self):
         return [self.plot_spectrum()]
-    
+
     def plot_spectrum(self):
         time_min, time_max = 4000, 18000
         time = numpy.linspace(time_min, time_max, 100)
         spectrum = self.calc_spectrum(time)
-        
+
         fig, ax = plt.subplots()
         ax.set_title("Incident spectrum")
         ax.set_xlabel("time (mc. sec.)")
@@ -153,14 +153,14 @@ class TOFIntensityIncident(ItemN):
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
-    
+
     def get_dictionary(self):
         res = {}
         res["spectrum_incident_type"] = self.spectrum
         res["spectrum_incident_coefficients"] = self.get_coefficients()
         res["flags_spectrum_incident_coefficients"] = self.get_flags_coefficients()
         return res
-        
+
 
 class TOFIntensityIncidentL(LoopN):
     """Correction of incident intensity for time-of-flight experiment.

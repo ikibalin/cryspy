@@ -1172,10 +1172,10 @@ def calc_chi_atoms(
     l_hhh3 = []
     for ind in range(hhh2.shape[2]):
         hhhh3 = (
-            
+
                 numpy.expand_dims(hhh2[:, :, ind : (ind + 1), :], axis=(3, 4))
                 * numpy.expand_dims(hh2, axis=(0, 2))
-            
+
         ).sum(axis=1)
         l_hhh4 = [
             (

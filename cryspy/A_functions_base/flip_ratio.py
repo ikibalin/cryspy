@@ -4,14 +4,14 @@ import numpy
 
 
 def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
-        beam_polarization: float, 
-        flipper_efficiency: float, 
+        beam_polarization: float,
+        flipper_efficiency: float,
         f_nucl, f_m_perp,
-        axis_z, 
+        axis_z,
         func_extinction: Callable = None,
-        flag_beam_polarization: bool = False, 
+        flag_beam_polarization: bool = False,
         flag_flipper_efficiency: bool = False,
-        flag_f_nucl: bool = False, 
+        flag_f_nucl: bool = False,
         flag_f_m_perp: bool = False,
         dict_in_out: dict = None):
     """Calculate integrated intensities.
@@ -42,11 +42,11 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
         f_m_perp = numpy.expand_dims(f_m_perp , -1)
     if len(axis_z.shape) == 1:
         axis_z = numpy.expand_dims(axis_z, -1)
-    
+
     f_m_perp_sq = numpy.sum(numpy.square(f_m_perp.real), axis=0) + \
         numpy.sum(numpy.square(f_m_perp.imag), axis=0)
-    
-    f_m_perp_zlab = numpy.sum(f_m_perp * axis_z, axis=0) 
+
+    f_m_perp_zlab = numpy.sum(f_m_perp * axis_z, axis=0)
 
     f_m_perp_zlab_sq =  numpy.square(f_m_perp_zlab.real) + \
         numpy.square(f_m_perp_zlab.imag)
@@ -78,7 +78,7 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
         axis_z[0] * (fmpy_i * fmpz_r - fmpy_r * fmpz_i) +
         axis_z[1] * (fmpz_i * fmpx_r - fmpz_r * fmpx_i) +
         axis_z[2] * (fmpx_i * fmpy_r - fmpx_r * fmpy_i))
-    
+
     if flag_dict:
         dict_in_out["chiral_term"] = chiral_term
 
@@ -106,42 +106,42 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
     dder_minus = {}
     if flag_beam_polarization:
         dder_plus["beam_polarization"] = 0.5 * (
-            y_plus * f_plus_sq - 
-            y_minus * f_minus_sq + 
+            y_plus * f_plus_sq -
+            y_minus * f_minus_sq +
             2. * chiral_term) * \
             numpy.ones_like(beam_polarization)
         dder_minus["beam_polarization"] = 0.5 * (
-            -y_plus * f_plus_sq + 
-            y_minus * f_minus_sq - 
+            -y_plus * f_plus_sq +
+            y_minus * f_minus_sq -
             2. * chiral_term) * \
             numpy.ones_like(beam_polarization)*(2.*flipper_efficiency-1.)
 
     if flag_flipper_efficiency:
         dder_minus["flipper_efficiency"] = beam_polarization*(
-            -y_plus * f_plus_sq + 
-            y_minus * f_minus_sq - 
+            -y_plus * f_plus_sq +
+            y_minus * f_minus_sq -
             2. * chiral_term) * \
             numpy.ones_like(flipper_efficiency)
-    
-    if flag_f_nucl:
-        f_plus_sq_f_n_real = 2. * f_plus.real 
-        f_plus_sq_f_n_imag = 2. * f_plus.imag 
-        f_minus_sq_f_n_real = 2. * f_minus.real 
-        f_minus_sq_f_n_imag = 2. * f_minus.imag 
 
-        y_plus_f_n_real, y_minus_f_n_real = 0, 0 
-        y_plus_f_n_imag, y_minus_f_n_imag = 0, 0 
-        if "f_sq" in dder_y_plus.keys(): 
+    if flag_f_nucl:
+        f_plus_sq_f_n_real = 2. * f_plus.real
+        f_plus_sq_f_n_imag = 2. * f_plus.imag
+        f_minus_sq_f_n_real = 2. * f_minus.real
+        f_minus_sq_f_n_imag = 2. * f_minus.imag
+
+        y_plus_f_n_real, y_minus_f_n_real = 0, 0
+        y_plus_f_n_imag, y_minus_f_n_imag = 0, 0
+        if "f_sq" in dder_y_plus.keys():
             y_plus_f_n_real = dder_y_plus["f_sq"] * f_plus_sq_f_n_real
             y_plus_f_n_imag = dder_y_plus["f_sq"] * f_plus_sq_f_n_imag
-        if "f_sq" in dder_y_minus.keys(): 
+        if "f_sq" in dder_y_minus.keys():
             y_minus_f_n_real = dder_y_minus["f_sq"] * f_minus_sq_f_n_real
             y_minus_f_n_imag = dder_y_minus["f_sq"] * f_minus_sq_f_n_imag
 
         dder_plus["f_nucl_real"] =  0.5 * (
             (1.+p_u)*(y_plus*f_plus_sq_f_n_real+y_plus_f_n_real*f_plus_sq) +
             (1.-p_u)*(y_minus*f_minus_sq_f_n_real+y_minus_f_n_real*f_minus_sq))
-        
+
         dder_plus["f_nucl_imag"] =  0.5 * (
             (1.+p_u)*(y_plus*f_plus_sq_f_n_imag+y_plus_f_n_imag*f_plus_sq) +
             (1.-p_u)*(y_minus*f_minus_sq_f_n_imag+y_minus_f_n_imag*f_minus_sq))
@@ -149,27 +149,27 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
         dder_minus["f_nucl_real"] =  0.5 * (
             (1.-p_d)*(y_plus*f_plus_sq_f_n_real+y_plus_f_n_real*f_plus_sq) +
             (1.+p_d)*(y_minus*f_minus_sq_f_n_real+y_minus_f_n_real*f_minus_sq))
-        
+
         dder_minus["f_nucl_imag"] =  0.5 * (
             (1.-p_d)*(y_plus*f_plus_sq_f_n_imag+y_plus_f_n_imag*f_plus_sq) +
             (1.+p_d)*(y_minus*f_minus_sq_f_n_imag+y_minus_f_n_imag*f_minus_sq))
 
 
     if flag_f_m_perp:
-        f_plus_sq_f_m_perp_x_real = 2. * f_plus.real * axis_z[0] 
-        f_plus_sq_f_m_perp_x_imag = 2. * f_plus.imag * axis_z[0] 
-        f_plus_sq_f_m_perp_y_real = 2. * f_plus.real * axis_z[1] 
-        f_plus_sq_f_m_perp_y_imag = 2. * f_plus.imag * axis_z[1] 
-        f_plus_sq_f_m_perp_z_real = 2. * f_plus.real * axis_z[2] 
+        f_plus_sq_f_m_perp_x_real = 2. * f_plus.real * axis_z[0]
+        f_plus_sq_f_m_perp_x_imag = 2. * f_plus.imag * axis_z[0]
+        f_plus_sq_f_m_perp_y_real = 2. * f_plus.real * axis_z[1]
+        f_plus_sq_f_m_perp_y_imag = 2. * f_plus.imag * axis_z[1]
+        f_plus_sq_f_m_perp_z_real = 2. * f_plus.real * axis_z[2]
         f_plus_sq_f_m_perp_z_imag = 2. * f_plus.imag * axis_z[2]
-        
-        f_minus_sq_f_m_perp_x_real = -2. * f_minus.real * axis_z[0] 
-        f_minus_sq_f_m_perp_x_imag = -2. * f_minus.imag * axis_z[0] 
-        f_minus_sq_f_m_perp_y_real = -2. * f_minus.real * axis_z[1] 
-        f_minus_sq_f_m_perp_y_imag = -2. * f_minus.imag * axis_z[1] 
-        f_minus_sq_f_m_perp_z_real = -2. * f_minus.real * axis_z[2] 
-        f_minus_sq_f_m_perp_z_imag = -2. * f_minus.imag * axis_z[2] 
-        
+
+        f_minus_sq_f_m_perp_x_real = -2. * f_minus.real * axis_z[0]
+        f_minus_sq_f_m_perp_x_imag = -2. * f_minus.imag * axis_z[0]
+        f_minus_sq_f_m_perp_y_real = -2. * f_minus.real * axis_z[1]
+        f_minus_sq_f_m_perp_y_imag = -2. * f_minus.imag * axis_z[1]
+        f_minus_sq_f_m_perp_z_real = -2. * f_minus.real * axis_z[2]
+        f_minus_sq_f_m_perp_z_imag = -2. * f_minus.imag * axis_z[2]
+
         zx, zy, zz = axis_z[0], axis_z[1], axis_z[2]
         z_sq = numpy.square(axis_z)
         zx_sq, zy_sq, zz_sq = z_sq[0], z_sq[1], z_sq[2]
@@ -190,35 +190,35 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
         chiral_term_f_m_perp_x_real = 2. * (zy * fmpz_i - zz * fmpy_i)
         chiral_term_f_m_perp_x_imag = -2. * (zy * fmpz_r - zz * fmpy_r)
         chiral_term_f_m_perp_y_real = -2. * (zx * fmpz_i - zz * fmpx_i)
-        chiral_term_f_m_perp_y_imag = 2. * (zx * fmpz_r - zz * fmpx_r) 
-        chiral_term_f_m_perp_z_real = 2. * (zx * fmpy_i - zy * fmpx_i) 
+        chiral_term_f_m_perp_y_imag = 2. * (zx * fmpz_r - zz * fmpx_r)
+        chiral_term_f_m_perp_z_real = 2. * (zx * fmpy_i - zy * fmpx_i)
         chiral_term_f_m_perp_z_imag = -2. * (zx * fmpy_r - zy * fmpx_r)
 
 
-        y_plus_f_m_perp_x_real, y_plus_f_m_perp_x_imag = 0., 0. 
-        y_plus_f_m_perp_y_real, y_plus_f_m_perp_y_imag = 0., 0. 
-        y_plus_f_m_perp_z_real, y_plus_f_m_perp_z_imag = 0., 0. 
-        y_minus_f_m_perp_x_real, y_minus_f_m_perp_x_imag = 0., 0. 
-        y_minus_f_m_perp_y_real, y_minus_f_m_perp_y_imag = 0., 0. 
-        y_minus_f_m_perp_z_real, y_minus_f_m_perp_z_imag = 0., 0. 
-        y_m_perp_xy_f_m_perp_x_real, y_m_perp_xy_f_m_perp_x_imag = 0., 0. 
-        y_m_perp_xy_f_m_perp_y_real, y_m_perp_xy_f_m_perp_y_imag = 0., 0. 
-        y_m_perp_xy_f_m_perp_z_real, y_m_perp_xy_f_m_perp_z_imag = 0., 0. 
-        if "f_sq" in dder_y_plus.keys(): 
+        y_plus_f_m_perp_x_real, y_plus_f_m_perp_x_imag = 0., 0.
+        y_plus_f_m_perp_y_real, y_plus_f_m_perp_y_imag = 0., 0.
+        y_plus_f_m_perp_z_real, y_plus_f_m_perp_z_imag = 0., 0.
+        y_minus_f_m_perp_x_real, y_minus_f_m_perp_x_imag = 0., 0.
+        y_minus_f_m_perp_y_real, y_minus_f_m_perp_y_imag = 0., 0.
+        y_minus_f_m_perp_z_real, y_minus_f_m_perp_z_imag = 0., 0.
+        y_m_perp_xy_f_m_perp_x_real, y_m_perp_xy_f_m_perp_x_imag = 0., 0.
+        y_m_perp_xy_f_m_perp_y_real, y_m_perp_xy_f_m_perp_y_imag = 0., 0.
+        y_m_perp_xy_f_m_perp_z_real, y_m_perp_xy_f_m_perp_z_imag = 0., 0.
+        if "f_sq" in dder_y_plus.keys():
             y_plus_f_m_perp_x_real = dder_y_plus["f_sq"]*f_plus_sq_f_m_perp_x_real
             y_plus_f_m_perp_x_imag = dder_y_plus["f_sq"]*f_plus_sq_f_m_perp_x_imag
             y_plus_f_m_perp_y_real = dder_y_plus["f_sq"]*f_plus_sq_f_m_perp_y_real
             y_plus_f_m_perp_y_imag = dder_y_plus["f_sq"]*f_plus_sq_f_m_perp_y_imag
             y_plus_f_m_perp_z_real = dder_y_plus["f_sq"]*f_plus_sq_f_m_perp_z_real
             y_plus_f_m_perp_z_imag = dder_y_plus["f_sq"]*f_plus_sq_f_m_perp_z_imag
-        if "f_sq" in dder_y_minus.keys(): 
+        if "f_sq" in dder_y_minus.keys():
             y_minus_f_m_perp_x_real = dder_y_minus["f_sq"]*f_minus_sq_f_m_perp_x_real
             y_minus_f_m_perp_x_imag = dder_y_minus["f_sq"]*f_minus_sq_f_m_perp_x_imag
             y_minus_f_m_perp_y_real = dder_y_minus["f_sq"]*f_minus_sq_f_m_perp_y_real
             y_minus_f_m_perp_y_imag = dder_y_minus["f_sq"]*f_minus_sq_f_m_perp_y_imag
             y_minus_f_m_perp_z_real = dder_y_minus["f_sq"]*f_minus_sq_f_m_perp_z_real
             y_minus_f_m_perp_z_imag = dder_y_minus["f_sq"]*f_minus_sq_f_m_perp_z_imag
-        if "f_sq" in dder_y_m_perp_xy.keys(): 
+        if "f_sq" in dder_y_m_perp_xy.keys():
             y_m_perp_xy_f_m_perp_x_real = dder_y_m_perp_xy["f_sq"]*f_m_perp_xy_sq_f_m_perp_x_real
             y_m_perp_xy_f_m_perp_x_imag = dder_y_m_perp_xy["f_sq"]*f_m_perp_xy_sq_f_m_perp_x_imag
             y_m_perp_xy_f_m_perp_y_real = dder_y_m_perp_xy["f_sq"]*f_m_perp_xy_sq_f_m_perp_y_real
@@ -262,14 +262,14 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
 
         dder_plus["f_m_perp_real"] = numpy.stack([
-            dder_plus_f_m_perp_x_real, 
-            dder_plus_f_m_perp_y_real, 
+            dder_plus_f_m_perp_x_real,
+            dder_plus_f_m_perp_y_real,
             dder_plus_f_m_perp_z_real],
-            axis=0) 
+            axis=0)
 
         dder_plus["f_m_perp_imag"] = numpy.stack([
             dder_plus_f_m_perp_x_imag,
-            dder_plus_f_m_perp_y_imag, 
+            dder_plus_f_m_perp_y_imag,
             dder_plus_f_m_perp_z_imag],
             axis=0)
 
@@ -309,13 +309,13 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
 
         dder_minus["f_m_perp_real"] = numpy.stack([
-            dder_minus_f_m_perp_x_real, 
-            dder_minus_f_m_perp_y_real, 
+            dder_minus_f_m_perp_x_real,
+            dder_minus_f_m_perp_y_real,
             dder_minus_f_m_perp_z_real],
-            axis=0) 
+            axis=0)
         dder_minus["f_m_perp_imag"] = numpy.stack([
-            dder_minus_f_m_perp_x_imag, 
-            dder_minus_f_m_perp_y_imag, 
+            dder_minus_f_m_perp_x_imag,
+            dder_minus_f_m_perp_y_imag,
             dder_minus_f_m_perp_z_imag],
             axis=0)
 
@@ -339,15 +339,15 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
 def calc_flip_ratio_by_iint(
         iint_plus, iint_minus, c_lambda2: float = None, iint_2hkl = None,
-        flag_iint_plus: bool = False, flag_iint_minus: bool = False, 
+        flag_iint_plus: bool = False, flag_iint_minus: bool = False,
         flag_c_lambda2: bool = False, flag_iint_2hkl: bool = False):
     """Calculate flip ratio by given integrated intensities.
     """
     dder = {}
     cond = (c_lambda2 is None) or (iint_2hkl is None)
     if cond:
-        signal_plus = iint_plus 
-        signal_minus = iint_minus 
+        signal_plus = iint_plus
+        signal_minus = iint_minus
     else:
         signal_plus = iint_plus + c_lambda2*iint_2hkl
         signal_minus = iint_minus + c_lambda2*iint_2hkl
@@ -369,7 +369,7 @@ def calc_flip_ratio_by_iint(
 
 def calc_asymmetry_by_iint(
         iint_plus, iint_minus, c_lambda2: float = None, iint_2hkl = None,
-        flag_iint_plus: bool = False, flag_iint_minus: bool = False, 
+        flag_iint_plus: bool = False, flag_iint_minus: bool = False,
         flag_c_lambda2: bool = False, flag_iint_2hkl: bool = False):
     """Calculate asymmetry (I^+ - I^-)/(I^+ + I^-).
     """
@@ -432,7 +432,7 @@ def calc_intensities_by_structure_factors(  # noqa: C901, PLR0912, PLR0913, PLR0
             dict_in_out=None)
         iint_2hkl = iint_plus_2hkl
         dder_2hkl = dder_plus_2hkl
-        
+
         iint_plus += c_lambda2*iint_2hkl
         iint_minus += c_lambda2*iint_2hkl
 
@@ -442,7 +442,7 @@ def calc_intensities_by_structure_factors(  # noqa: C901, PLR0912, PLR0913, PLR0
         if flag_f_m_perp_2hkl:
             dder_2hkl["f_m_perp_2hkl_real"] = dder_2hkl.pop("f_m_perp_real")
             dder_2hkl["f_m_perp_2hkl_imag"] = dder_2hkl.pop("f_m_perp_imag")
-    
+
     dder_plus = {}
     dder_minus = {}
     keys_plus = dder_plus_hkl.keys()
@@ -463,10 +463,10 @@ def calc_intensities_by_structure_factors(  # noqa: C901, PLR0912, PLR0913, PLR0
         if flag_1 and flag_3:
             dder_plus[key] = term_1 + c_lambda2 * term_3
         elif flag_1:
-            dder_plus[key] = term_1 
+            dder_plus[key] = term_1
         elif flag_3:
             dder_plus[key] = c_lambda2 * term_3
-        
+
         if flag_2 and flag_3:
             dder_minus[key] = term_2 + c_lambda2 * term_3
         elif flag_2:

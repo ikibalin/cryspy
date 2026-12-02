@@ -47,8 +47,8 @@ class AtomSiteSusceptibility(ItemN):
     """AtomSiteSusceptibility describes paramagnetic properties of the ions that occupy the atom sites.
 Thus, the label of ion should be the same as in atom_site loop.
 
-The susceptibility is given by 3x3 matrix. It can be isotropic (type 'Ciso') or anisotropic (type 'Cani'). 
-In the first case, only chi_11 is considered and other parameters are calculated from it. 
+The susceptibility is given by 3x3 matrix. It can be isotropic (type 'Ciso') or anisotropic (type 'Cani').
+In the first case, only chi_11 is considered and other parameters are calculated from it.
 In the second case, all parameters are considered as independent and only symmetry constraints are applied.
 
 The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
@@ -272,8 +272,8 @@ class AtomSiteSusceptibilityL(LoopN):
     """AtomSiteSusceptibility describes paramagnetic properties of the ions that occupy the atom sites.
 Thus, the label of ion should be the same as in atom_site loop.
 
-The susceptibility is given by 3x3 matrix. It can be isotropic (type 'Ciso') or anisotropic (type 'Cani'). 
-In the first case, only chi_11 is considered and other parameters are calculated from it. 
+The susceptibility is given by 3x3 matrix. It can be isotropic (type 'Ciso') or anisotropic (type 'Cani').
+In the first case, only chi_11 is considered and other parameters are calculated from it.
 In the second case, all parameters are considered as independent and only symmetry constraints are applied.
 
 The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
@@ -342,5 +342,5 @@ The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
             dtype=float)
         d_out["atom_para_label"] = atom_para_label
         d_out["atom_para_susceptibility"] = atom_para_susceptibility
-        d_out["flags_atom_para_susceptibility"] = self.get_flags_susceptibility()           
+        d_out["flags_atom_para_susceptibility"] = self.get_flags_susceptibility()
         return d_out

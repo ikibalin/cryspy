@@ -101,7 +101,7 @@ class SpaceGroupSymop(ItemN):
     @classmethod
     def define_by_el_symm(cls, el_symm):
         """Define object by element of symmetry (class method).
-        
+
         Arguments
         ---------
             - el_symm is [b_1, r_11, r_12, r_13,
@@ -143,7 +143,7 @@ class SpaceGroupSymop(ItemN):
         r, b = self.r, self.b
         symop = []
         W_g, w_g = transform_string_to_r_b(generator_xyz, labels=("x", "y", "z"))
-        
+
         flag = True
         W_i = copy.deepcopy(r)
         w_i = copy.deepcopy(b)%1

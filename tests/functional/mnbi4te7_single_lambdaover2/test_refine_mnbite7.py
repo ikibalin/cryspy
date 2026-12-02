@@ -17,7 +17,7 @@ def test_estimate_fm():
     dir = os.path.dirname(__file__)
     f_name = os.path.join(dir, "main.rcif")
     rhochi = cryspy.file_to_globaln(f_name)
-    diffrn = rhochi.diffrn_exp_mnbite 
+    diffrn = rhochi.diffrn_exp_mnbite
     crystal = rhochi.crystal_mnbite
     estim = diffrn.estimate_FM(crystal)
     l_f_m = estim.f_m
