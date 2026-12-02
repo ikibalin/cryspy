@@ -218,7 +218,7 @@ def propose_orbital_of_ion(ion: str) -> dict:
                     "reason": f"the open shell of {ion} ({d_ion['configuration']})"}
     try:
         element, _, configuration = get_atom_name_ion_charge_shell(ion)
-    except Exception:  # noqa: BLE001 (an unknown symbol: the orbital is asked)
+    except (KeyError, ValueError):  # an unknown symbol or charge: the orbital is asked
         element, configuration = take_element_of_symbol(ion), ""
     l_orbital = take_orbitals_of_element(element)
     l_shell = [match.group(1) for match in

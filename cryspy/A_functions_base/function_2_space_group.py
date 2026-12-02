@@ -1679,23 +1679,6 @@ def get_transform_pp_abc_choice_by_it_number_it_coordinate_system_code(
     return transform_pp_abc, choice
 
 
-def print_long_list(ll):
-    ls_out, s_line = [], []
-    max_size = max([len(str(_)) for _ in ll])
-    length_size = 80
-    number_per_line = int(length_size // max_size)
-    _i = Fraction(1, number_per_line)
-    for _ in ll:
-        s_line.append(str(_).rjust(max_size))
-        if _i.denominator == 1:
-            ls_out.append(", ".join(s_line))
-            s_line = []
-        _i += Fraction(1, number_per_line)
-    ls_out.append(", ".join(s_line))
-    print("\n".join(ls_out).rstrip())
-    return
-
-
 def devide(l_a, b, dev):
     if dev is not None:
         l_a_o = [a / dev for a in l_a]

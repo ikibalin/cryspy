@@ -12,7 +12,6 @@ ALLOWED = {
     ("__main__.py", None),
     ("__init__.py", "functions"),
     ("__init__.py", "classes"),
-    (os.path.join("A_functions_base", "function_2_space_group.py"), "print_long_list"),
 }
 
 

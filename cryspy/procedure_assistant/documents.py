@@ -129,7 +129,7 @@ def read_pdf_pages(path: str) -> List[str]:
     for page in reader.pages:
         try:
             l_page.append(page.extract_text() or "")
-        except Exception as error:  # a broken page must not lose the others
+        except Exception as error:  # noqa: BLE001 (pypdf may raise anything; a broken page must not lose the others)
             logger.debug("Page of %s is not read: %s", path, error)
             l_page.append("")
     return l_page
@@ -317,7 +317,7 @@ class DocumentIndex:
             except ImportError as error:  # pypdf is not installed: read it later
                 d_error[name] = str(error)
                 continue
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 (a file the reader cannot read is reported, the others are read)
                 d_record["error"] = f"{type(error).__name__:}: {error:}"
             if d_record["error"]:
                 d_error[name] = d_record["error"]

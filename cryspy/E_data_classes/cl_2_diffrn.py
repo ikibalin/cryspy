@@ -355,7 +355,7 @@ class Diffrn(DataN):
                     ls_out.append(
                         f"{ind_h:} {ind_k:} {ind_l:} {f_mag:.3f}  {f_sig:.3f} {f_mm[2].real:.3f} {f_mm[2].imag:.3f} {f_mm[2].real-f_mag:.3f}"
                     )
-                except Exception:
+                except (TypeError, ValueError):  # a reflection without an estimate (None)
                     ls_out.append(f"{ind_h:} {ind_k:} {ind_l:} . . . . .")
         else:
             for ind_h, ind_k, ind_l, f_mag, f_sig, eq_mag_m, f_mag_m in zip(
@@ -373,7 +373,7 @@ class Diffrn(DataN):
                     ls_out.append(
                         f"{ind_h:} {ind_k:} {ind_l:} {f_vm[0].real:.3f} {f_vm[0].imag:.3f} {f_vm[1].real:.3f} {f_vm[1].imag:.3f} {f_vm[2].real:.3f} {f_vm[2].imag:.3f}  {f_sig:.3f} {f_mm[0].real:.3f} {f_mm[0].imag:.3f} {f_mm[1].real:.3f} {f_mm[1].imag:.3f} {f_mm[2].real:.3f} {f_mm[2].imag:.3f}"
                     )
-                except Exception:
+                except (TypeError, ValueError):  # a reflection without an estimate (None)
                     ls_out.append(
                         f"{ind_h:} {ind_k:} {ind_l:} . . . . . . . . . . . . ."
                     )

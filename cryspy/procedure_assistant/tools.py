@@ -31,6 +31,7 @@ the user calls a tool directly (e.g. '@set_parameter' typed in a chat)
 call_assistant_tool(..., ask_required=True) asks every required argument
 that is not given; a chat model gets an error instead and corrects its call.
 """
+import logging
 import inspect
 import json
 from fractions import Fraction
@@ -94,6 +95,8 @@ from cryspy.procedure_assistant.tools_model import (
     tool_add_crystal_from_cod,
     tool_add_fullprof_files,
     tool_save_fullprof_files)
+
+logger = logging.getLogger(__name__)
 
 CORRELATION_LIMIT = 0.7
 MISSING_KEYS = ("type", "items", "minItems", "maxItems", "enum", "aliases",
@@ -2260,7 +2263,8 @@ def run_assistant_tool(cryspy_object, name: str, arguments: Optional[dict] = Non
     except ArgumentsNeeded as error:
         return {"text": form_missing_text(name, error.l_missing, error.message),
                 "flag_object_changed": False, "missing": error.l_missing}
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 (the error is the answer of the tool to the model)
+        logger.debug("Tool %s failed", name, exc_info=True)
         return {"text": f"Error in {name:}: {type(error).__name__:}: {error:}",
                 "flag_object_changed": tool.flag_object_changed,
                 "error_type": type(error).__name__}

@@ -9,6 +9,7 @@ run such a loop itself, so refine_one_by_one does it:
     >>> result = refine_one_by_one(cryspy_object, "atom_site_moment_fourier")
     >>> [(step["path"], step["decision"]) for step in result["steps"]]
 """
+import logging
 import math
 from typing import Callable, List, Optional
 
@@ -20,6 +21,8 @@ from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import find_changed_dict_name
 from cryspy.procedure_assistant.parameters import (
     ParameterRecord, find_parameter_records, form_block_records, is_number, take_parameter_records)
+
+logger = logging.getLogger(__name__)
 
 SIGNIFICANCE = 0.95  # confidence level of the F-test a kept parameter must pass
 CORRELATION_LIMIT = 0.9  # |r| of a new pair of refined parameters that rejects a parameter
@@ -96,7 +99,8 @@ def take_used_paths(cryspy_object, l_record: List[ParameterRecord]) -> set:
                     try:
                         way = find_changed_dict_name(
                             data, data_name, dict_global[data_name], record.set_value, record.value)
-                    except Exception:  # a value that cannot change (the model rejects it)
+                    except Exception:  # noqa: BLE001 (a value that cannot change: the model rejects it)
+                        logger.debug("%s cannot change", record.path, exc_info=True)
                         way = None
                     if way is not None:
                         s_used.add(record.path)
@@ -227,7 +231,8 @@ def refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFI
             d_new = {pair: value for pair, value in
                      find_high_correlations(result_step, correlation_limit).items() if pair not in d_high}
             s_error = ""
-        except Exception as error:  # a diverged step rejects the candidate only
+        except Exception as error:  # noqa: BLE001 (a diverged step rejects the candidate only)
+            logger.debug("Step with %s failed", record.path, exc_info=True)
             result_step, chi_sq_per_n_step, d_new = {}, math.inf, {}
             s_error = f"{type(error).__name__:}: {error:}"
         if d_stop["stopped"]:
