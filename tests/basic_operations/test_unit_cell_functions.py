@@ -1,7 +1,4 @@
-"""Unit cell functions on a triclinic cell against tabulated values.
-
-The hkl list contains (0, 0, 0): 1/d and sin(theta)/lambda are checked
-without the derivatives there."""
+"""Unit cell functions on a triclinic cell against tabulated values."""
 import math
 
 import numpy
@@ -382,7 +379,7 @@ def test_calc_eq_ccs_by_unit_cell_parameters():
 def test_calc_inv_d_by_unit_cell_parameters():
     res, dder = calc_inv_d_by_unit_cell_parameters(
         index_hkl, unit_cell_parameters, 
-        flag_unit_cell_parameters=False)
+        flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     assert math.isclose(res[0], inv_d[0], abs_tol=abs_tol)
     assert math.isclose(res[1], inv_d[1], abs_tol=abs_tol)
@@ -394,7 +391,7 @@ def test_calc_inv_d_by_unit_cell_parameters():
 def test_calc_sthovl_by_unit_cell_parameters():
     res, dder = calc_sthovl_by_unit_cell_parameters(
         index_hkl, unit_cell_parameters,
-        flag_unit_cell_parameters=False)
+        flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     assert math.isclose(res[0], sthovl[0], abs_tol=abs_tol)
     assert math.isclose(res[1], sthovl[1], abs_tol=abs_tol)
@@ -541,3 +538,28 @@ def test_calc_matrix_t():
     assert numpy.all(numpy.isclose(eq_x, 0.))
     assert numpy.all(numpy.isclose(eq_y, 0.))
     assert numpy.all(numpy.isclose(eq_z, 1.))
+
+
+def test_inv_d_derivatives_by_finite_difference():
+    # hkl = 0 is the degenerate case: 1/d = 0 for every cell, the derivative is 0
+    res, dder = calc_inv_d_by_unit_cell_parameters(
+        index_hkl, unit_cell_parameters, flag_unit_cell_parameters=True)
+    step = 1e-6
+    der_numerical = numpy.zeros((6, index_hkl.shape[1]))
+    for i_p in range(6):
+        ucp_plus, ucp_minus = unit_cell_parameters.copy(), unit_cell_parameters.copy()
+        ucp_plus[i_p] += step
+        ucp_minus[i_p] -= step
+        der_numerical[i_p] = (
+            calc_inv_d_by_unit_cell_parameters(index_hkl, ucp_plus)[0] -
+            calc_inv_d_by_unit_cell_parameters(index_hkl, ucp_minus)[0]) / (2. * step)
+    assert numpy.all(dder["unit_cell_parameters"][:, 3] == 0.)
+    # central difference of a smooth function: the error is O(step^2)
+    assert numpy.allclose(dder["unit_cell_parameters"], der_numerical, rtol=1e-6, atol=1e-9)
+
+
+def test_inv_d_derivatives_of_one_reflection():
+    res, dder = calc_inv_d_by_unit_cell_parameters(
+        numpy.array([0, 0, 0]), unit_cell_parameters, flag_unit_cell_parameters=True)
+    assert res == 0.
+    assert numpy.all(dder["unit_cell_parameters"] == 0.)

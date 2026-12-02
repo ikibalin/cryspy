@@ -668,7 +668,11 @@ def calc_inv_d_by_unit_cell_parameters(
         s_a = numpy.sin(unit_cell_parameters[3])
         s_b = numpy.sin(unit_cell_parameters[4])
         s_g = numpy.sin(unit_cell_parameters[5])
-        coeff = 0.5/(inv_d * numpy.square(A))
+        # 1/d = 0 for hkl = 0 whatever the cell is: the derivatives are 0
+        denominator = inv_d * numpy.square(A)
+        coeff = numpy.divide(
+            0.5, denominator, out=numpy.zeros_like(denominator, dtype=float),
+            where=inv_d > 0.)
         dder_a = coeff * A * (-2.*s_a_sq*numpy.square(h)/a**3 + (
             2.*(h*l*(c_b-c_a*c_g))/(a*c) + 2.*(h*k*(c_g-c_a*c_b))/(a*b))/a)
         dder_b = coeff * A * (-2.*s_b_sq*numpy.square(k)/b**3 + (
