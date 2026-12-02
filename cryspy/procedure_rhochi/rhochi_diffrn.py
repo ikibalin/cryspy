@@ -353,11 +353,11 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         if flag_dict:
             dict_in_out["f_m_perp"] = f_m_perp
 
-    try:
-        c_lambda2 = float(c_lambda2.squeeze())*1
+    # c_lambda2 is None without the lambda/2 contamination
+    flag_c_lambda = False
+    if c_lambda2 is not None and numpy.size(c_lambda2) == 1:
+        c_lambda2 = float(numpy.squeeze(c_lambda2))
         flag_c_lambda = bool(not numpy.isnan(c_lambda2))
-    except Exception:
-        flag_c_lambda = False
     if flag_c_lambda:
         if (flag_use_precalculated_data and (f"dict_in_out_2hkl_{dict_crystal['name']:}" in dict_in_out_keys)):
             dict_in_out_crystal_2hkl = dict_in_out[f"dict_in_out_2hkl_{dict_crystal['name']:}"]

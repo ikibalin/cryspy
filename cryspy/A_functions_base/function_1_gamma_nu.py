@@ -82,7 +82,7 @@ def app_grid(mat_xy, x_grid, y_grid, l_point):
         try:
             val_x = point[0]
             val_y = point[1]
-        except Exception:
+        except (TypeError, IndexError):  # not a point (x, y)
             return []
 
         n_tot_x = (val_x - min_x)/step_x
@@ -107,6 +107,6 @@ def app_2d(f11, f12, f21, f22, nx, ny):
         res2 = f21 - nx*(f21-f22)
         res1 = f11 - nx*(f11-f12)
         res = res1 - ny*(res1-res2)
-    except Exception:
+    except TypeError:  # a node of the grid without a value (None)
         res = None
     return res

@@ -82,7 +82,7 @@ distance-dirty = '{base_version}+devdirty{distance}'
 extend-exclude = ['*.ipynb']
 
 [tool.ruff.lint]
-select = ['F', 'E722', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
+select = ['F', 'E722', 'BLE', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
 
 # Size of the functions: a new function above these limits fails the check
 # (cyclomatic complexity C901, branches PLR0912, arguments PLR0913,

@@ -769,7 +769,6 @@ To defince magnetic space group instead this item use two loops: space_group_sym
 
         # if symop is not None:
         #    print("Symop: ")  # pcentr
-        #    print_long_list([f"\"{_:}\"" for _ in symop])
 
         if self.is_attribute("space_group_wyckoff"):
             s_g_w = self.space_group_wyckoff
