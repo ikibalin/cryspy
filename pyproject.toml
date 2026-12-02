@@ -93,7 +93,7 @@ filterwarnings = [
 extend-exclude = ['*.ipynb']
 
 [tool.ruff.lint]
-select = ['F', 'E722', 'BLE', 'B', 'UP', 'I', 'S', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
+select = ['F', 'E722', 'BLE', 'B', 'UP', 'I', 'S', 'NPY', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
 # zip(..., strict=True) would raise where lengths differ: to be decided
 # call by call, not by a fix of all 299 at once
 # warnings of the input are attributed to cryspy (stacklevel 1): pytest

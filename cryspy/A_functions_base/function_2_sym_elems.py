@@ -168,12 +168,12 @@ def transform_to_p1(points_abc, sym_elems, shift, centrosymmetry, indexes_xyz,  
     shift_denom = shift[3]
 
     # checking:
-    flag_b_x = numpy.alltrue(numpy.mod(denom_x, sym_elems_b_denom) == 0)
-    flag_b_y = numpy.alltrue(numpy.mod(denom_y, sym_elems_b_denom) == 0)
-    flag_b_z = numpy.alltrue(numpy.mod(denom_z, sym_elems_b_denom) == 0)
-    flag_shift_x = numpy.alltrue(numpy.mod(denom_x, shift_denom) == 0)
-    flag_shift_y = numpy.alltrue(numpy.mod(denom_y, shift_denom) == 0)
-    flag_shift_z = numpy.alltrue(numpy.mod(denom_z, shift_denom) == 0)
+    flag_b_x = numpy.all(numpy.mod(denom_x, sym_elems_b_denom) == 0)
+    flag_b_y = numpy.all(numpy.mod(denom_y, sym_elems_b_denom) == 0)
+    flag_b_z = numpy.all(numpy.mod(denom_z, sym_elems_b_denom) == 0)
+    flag_shift_x = numpy.all(numpy.mod(denom_x, shift_denom) == 0)
+    flag_shift_y = numpy.all(numpy.mod(denom_y, shift_denom) == 0)
+    flag_shift_z = numpy.all(numpy.mod(denom_z, shift_denom) == 0)
 
     if not(flag_b_x):
         raise ValueError("The number of points along a is not compatible with \
