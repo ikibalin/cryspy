@@ -823,7 +823,8 @@ To defince magnetic space group instead this item use two loops: space_group_sym
             attributes = ["name_hm_alt", "it_coordinate_system_code"]
             related_attributes = ["name_H-M_alt", "IT_coordinate_system_code"]
             for _attr, cif_attr in zip(attributes, related_attributes):
-                if self.is_attribute(_attr):
+                # a group with one setting (P 1) has the code None: '.'
+                if self.is_attribute(_attr) and getattr(self, _attr) is not None:
                     _val = getattr(self, _attr)
                     s_val = str(_val)
                     if len(s_val.split(" ")) > 1:

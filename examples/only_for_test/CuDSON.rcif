@@ -2776,7 +2776,7 @@ _cell_angle_beta 104.32403(98)
 _cell_angle_gamma 97.29071(51)
 
 _space_group_name_H-M_alt "P -1"
-_space_group_IT_coordinate_system_code None
+_space_group_IT_coordinate_system_code .
 
 loop_
 _atom_site_label
