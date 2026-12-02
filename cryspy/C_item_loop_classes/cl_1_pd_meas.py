@@ -160,10 +160,6 @@ class PdMeasL(LoopN):
 
             ax.fill_between(np_tth, (np_up-np_sup), (np_up+np_sup), color="r", alpha=0.4, label="plus")
             ax.fill_between(np_tth, (np_down-np_sdown), (np_down+np_sdown), color="b", alpha=0.4, label="minus")
-            # ax.plot(np_tth, np_up, "r-", alpha=0.2)
-            # ax.errorbar(np_tth, np_up, yerr=np_sup, fmt="ro", alpha=0.2, label="up")
-            # ax.plot(np_tth, np_down, "b-", alpha=0.2)
-            # ax.errorbar(np_tth, np_down, yerr=np_sdown, fmt="bs", alpha=0.2, label="down")
             ax.legend(loc='upper right')
             fig.tight_layout()
 
@@ -196,16 +192,12 @@ class PdMeasL(LoopN):
             np_sum = np_up + np_down
             np_ssum = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
             ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")        
-            # ax_1.plot(np_tth, np_sum, "k-", alpha=0.2)
-            # ax_1.errorbar(np_tth, np_sum, yerr=np_ssum, fmt="ko", alpha=0.2, label="experiment")
             ax_1.legend(loc='upper right')
 
             np_diff = np_up - np_down
             np_sdiff = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
             ax_2.plot([np_tth.min(), np_tth.max()], [0., 0.], "k:")
             ax_2.fill_between(np_tth, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")        
-            # ax_2.plot(np_tth, np_diff, "k-", alpha=0.2)
-            # ax_2.errorbar(np_tth, np_diff, yerr=np_sdiff, fmt="ko", alpha=0.2, label="experiment")
             ax_2.legend(loc='upper right')
             fig.tight_layout()
             return (fig, ax_1)
@@ -233,16 +225,12 @@ class PdMeasL(LoopN):
             np_sum = np_up + np_down
             np_ssum = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
             ax.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-            # ax.plot(np_tth, np_sum, "k-", alpha=0.2)
-            # ax.errorbar(np_tth, np_sum, yerr=np_ssum, fmt="ko", alpha=0.2, label="experiment")
         elif (self.is_attribute("ttheta") & self.is_attribute("intensity") & 
               self.is_attribute("intensity_sigma")):
             np_tth = numpy.array(self.ttheta, dtype=float)
             np_sum = numpy.array(self.intensity, dtype=float)
             np_ssum = numpy.array(self.intensity_sigma, dtype=float)
             ax.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-            # ax.plot(np_tth, np_sum, "k-", alpha=0.2)
-            # ax.errorbar(np_tth, np_sum, yerr=np_ssum, fmt="ko", alpha=0.2, label="experiment")
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
@@ -269,8 +257,6 @@ class PdMeasL(LoopN):
         np_sdiff = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
         ax.plot([np_tth.min(), np_tth.max()], [0., 0.], "k:")
         ax.fill_between(np_tth, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")
-        # ax.plot(np_tth, np_diff, "k-", alpha=0.2)
-        # ax.errorbar(np_tth, np_diff, yerr=np_sdiff, fmt="ko", alpha=0.2, label="experiment")
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)

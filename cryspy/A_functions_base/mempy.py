@@ -622,7 +622,6 @@ def transform_to_spin_density_for_mcif(
         ),
         axis=0,
     )
-    # point_index = point_index.reshape(point_index.shape[0], numpy.prod(point_index.shape[1:]))
     spin_density_3d = numpy.zeros(point_index.shape[1:], dtype=float)
 
     elem_r = full_mcif_elems[4:13]
@@ -640,7 +639,6 @@ def transform_to_spin_density_for_mcif(
             symm_elems, index_xyz, n_abc
         )
         for ind_xys, coeff in zip(index_xyz_s.transpose(), projection_h_s):
-            # spin_density_3d[ind_xys[0], ind_xys[1], ind_xys[2]] += coeff * (den_plus_minus[0] + den_plus_minus[1]) / mult
             spin_density_3d[ind_xys[0], ind_xys[1], ind_xys[2]] = coeff * (
                 den_plus_minus[0] + den_plus_minus[1]
             )
@@ -1044,7 +1042,6 @@ def calc_point_susceptibility(
     l_scm_chi = []
     for ind in range(flag_2d.shape[1]):
         symm_elem_direct = full_symm_elems[:, flag_2d[:, ind]]
-        # r_ccs = calc_m_r_inv_m(unit_cell_parameters, symm_elem_direct, flag_unit_cell_parameters=False)[0]
         # [9, 9]
         scm_chi = calc_sc_chi_full(
             symm_elem_direct,

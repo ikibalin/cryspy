@@ -36,12 +36,8 @@ na = numpy.newaxis
 
 
 def calc_background(gamma, nu, background_gamma, background_nu, background_intensity, flag_background_intensity: bool = False):
-    # f = scipy.interpolate.interp2d( 
     #     background_gamma, background_nu, background_intensity.transpose(), kind="linear", fill_value=None) #FIXME: not sure about transpose
-    # intensity = f(gamma, nu).transpose()
-    # dder = {}
     # if flag_background_intensity:
-    #     dder["background_intensity"] = None
 
     ga_p = background_gamma
     nu_p = background_nu
@@ -288,8 +284,6 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
                 index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
                     sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems_p1, translation_elems_p1, False, flag_only_nuclear=flag_only_nuclear)
-                # index_hkl = numpy.reshape(numpy.stack([index_hkl, -1*index_hkl], axis=2), (3, 2*index_hkl.shape[1]))
-                # multiplicity_hkl = numpy.ones_like(index_hkl[0])
             else:
                 if "reduced_symm_elems" in dict_crystal_keys:
                     centrosymmetry = dict_crystal["centrosymmetry"]

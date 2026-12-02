@@ -54,8 +54,6 @@ from cryspy.D_functions_item_loop.function_1_magnetic_k import (
 )
 from cryspy.E_data_classes.cl_1_crystal import Crystal
 
-# from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
-
 
 def derivative(f, x, dx=1e-6, n=1):
     if n == 1:
@@ -109,7 +107,6 @@ class Diffrn(DataN):
         ExptlAbsorpt,
         ExptlCrystal,
     )
-    # CLASSES_INTERNAL = ()
 
     CLASSES = CLASSES_MANDATORY + CLASSES_OPTIONAL
 
@@ -265,9 +262,6 @@ class Diffrn(DataN):
             flip_ratio : float
                 flip ratio.
             """
-            # mag_loc_1 = u_matrix[2, 0]*f_mag*0.2695
-            # mag_loc_2 = u_matrix[2, 1]*f_mag*0.2695
-            # mag_loc_3 = u_matrix[2, 2]*f_mag*0.2695
             mag_loc_1 = eq_mag_model[0, i_hkl] * f_mag * 0.2695
             mag_loc_2 = eq_mag_model[1, i_hkl] * f_mag * 0.2695
             mag_loc_3 = eq_mag_model[2, i_hkl] * f_mag * 0.2695

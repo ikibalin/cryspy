@@ -96,7 +96,6 @@ class AtomSiteExchange(ItemN):
         sc_exchange = calc_constr_matrix(sc_exchange)
         
 
-        # l_numb = atom_site.calc_constr_number(space_group)
 
         flag_j = self.is_attribute("j_type")
         if flag_j:

@@ -32,44 +32,6 @@ na = numpy.newaxis
 
 
 
-#     if optimization_method == "basinhopping":
-#         # basinhopping
-#         res = scipy.optimize.basinhopping(
-#             tempfunc, param_0, niter=10, T=10, stepsize=0.1, interval=20,
-#             disp=disp)
-#         _dict_out = {"flag": flag, "res": res}
-#
-#     elif optimization_method == "simplex":
-#         # simplex
-#         res = scipy.optimize.minimize(
-#             tempfunc, param_0, method='Nelder-Mead',
-#             callback=lambda x: _f_callback(
-#                 disp, coeff_norm, x, param_name=l_var_name, d_info=d_info),
-#             options={"fatol": 0.01*n})
-#         m_error, dist_hh = error_estimation_simplex(
-#             res["final_simplex"][0], res["final_simplex"][1], tempfunc)
-#         l_sigma = []
-#         for i, val_2 in zip(range(m_error.shape[0]), dist_hh):
-#             # slightly change definition, instead of (n-k) here is n
-#             error = (abs(m_error[i, i])*1./n)**0.5
-#             if m_error[i, i] < 0.:
-#                 warn("Negative diagonal elements of Hessian.", UserWarning)
-#             if val_2 > error:
-#                 warn("Minimum is not found.", UserWarning)
-#             l_sigma.append(max(error, val_2))
-#         obj_hm = cryspy.InversedHessian()
-#         obj_hm.set_inversed_hessian(m_error*1./float(n))
-#         l_label = [var_name[-1][0] for var_name in l_var_name]
-#         obj_hm.set_labels(l_label)
-#         obj_hm.form_inversed_hessian()
-#         obj_hm.form_object()
-#         cryspy_object.inversed_hessian = obj_hm
-#         for var_name, sigma, coeff in \
-#                 zip(l_var_name, l_sigma, coeff_norm):
-#             hh = tuple((f"{var_name[-1][0]:}_sigma", ) + var_name[-1][1:])
-#             var_name_sigma = tuple(var_name[:-1]+(hh, ))
-#             cryspy_object.set_variable_by_name(var_name_sigma, sigma*coeff)
-#         _dict_out = {"flag": flag, "res": res}
 
 def calc_punishement_function(dict_obj):
     chi_sq_punishement = 0.
@@ -341,14 +303,6 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
 
     logger.info("\nMinimization procedure of chi_sq is running... ")
-    #if linear_constraint is not None:
-    #    method="SLSQP"
-    #    print(f"User constraints are used in the refinement by method '{method:}'.")
-    #    res = scipy.optimize.minimize(tempfunc, param_0, method=method, constraints=linear_constraint)
-    #    hess_inv, np_first_der = estimate_inversed_hessian_matrix(tempfunc, res.x)
-    #    if hess_inv is not None:
-    #        res["hess_inv"] = hess_inv
-    #else:
     if method.lower().startswith("basinhopping"):
         logger.info("Basinhopping method is used for minimization.")
         niter=10
@@ -444,8 +398,6 @@ def rhochi_calc_chi_sq_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     for name_key in dict_keys:
         if name_key.startswith("crystal_"):
             l_dict_crystal.append((name_key, global_dict[name_key]))
-        # if name_key.startswith("magcrystal_"):
-        #     l_dict_magcrystal.append((name_key, global_dict[name_key]))
         if name_key.startswith("diffrn_"):
             l_dict_diffrn.append((name_key, global_dict[name_key]))
         if name_key.startswith("pd_"):

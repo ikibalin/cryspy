@@ -141,28 +141,3 @@ The symmetry operation is given in the form of xyz string. For example, "x,y,z,+
         res = numpy.array([item.sym_elem for item in self.items], dtype=int
                           ).transpose()
         return res
-
-# s_cont = """
-# loop_
-# _space_group_symop_magn_operation_id
-# _space_group_symop_magn_operation_xyz
-# 1    x,y,z,+1
-# 2    -y,x-y+1/2,z,+1
-# 3    -x+y+1/2,-x,z,+1
-# 4    x-y+1/2,-y,-z,+1
-# 5    y,x,-z,+1
-# 6    -x,-x+y+1/2,-z,+1
-# 7    -x+y+1/2,-x,-z,-1
-# 8    x,y,-z,-1
-# 9    -y,x-y+1/2,-z,-1
-# 10   -x,-x+y+1/2,z,-1
-# 11   x-y+1/2,-y,z,-1
-# 12   y,x,z,-1
-# """
-
-# obj = SpaceGroupSymopMagnOperationL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["3"], end="\n\n")
-# print(obj.get_sym_elems(), end="\n\n")
-# print(obj.get_sym_elems().shape)
-

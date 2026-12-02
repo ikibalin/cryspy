@@ -129,13 +129,6 @@ class PdBackgroundL(LoopN):
         delta_0 = res["x"]
         intensity_bkg += delta_0
 
-        # n_points = int((ttheta.max()-ttheta.min())/step_ttheta + 2)
-        # ttheta_bkgr = numpy.linspace(ttheta.min(), ttheta.max(), n_points, endpoint=True)
-        #
-        # flags = numpy.abs(ttheta[na, :]-ttheta_bkgr[:, na])<step_ttheta
-        #
-        # int_bkrg = numpy.array([numpy.nanmin(intensity_bkg[flag], axis=0) for flag in flags], dtype=float)
-        # int_bkrg = numpy.round(int_bkrg, decimals=5)
         self.numpy_ttheta = ttheta
         self.numpy_intensity = intensity_bkg
         self.items = []
@@ -155,9 +148,6 @@ def estimate_background(y_exp, step_n: int = 10):
     y_min = y_exp.min()
     flag = y_exp < y_aver + 2*(y_aver-y_min)
 
-    # y_bkg_es = numpy.zeros_like(y_exp)
-    # y_bkg_es[flag] = y_exp[flag]
-    # y_bkg_es[numpy.logical_not(flag)] = y_aver+2*(y_aver-y_min)
     y_bkg_es = numpy.copy(y_exp)
 
     n_total = y_bkg_es.size

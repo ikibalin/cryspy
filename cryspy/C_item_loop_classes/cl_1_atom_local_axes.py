@@ -161,18 +161,3 @@ For a more precise definition of local axes, dummy atoms (defined in the atom_si
         d_out = super().get_dictionary()
         d_out["atom_local_axes_label"] = numpy.array( self.atom_label, dtype=str)
         return d_out
-
-# s_cont = """
-#   loop_
-#   _atom_local_axes_atom_label
-#   _atom_local_axes_atom0
-#   _atom_local_axes_ax1
-#   _atom_local_axes_atom1
-#   _atom_local_axes_atom2
-#   _atom_local_axes_ax2
-#       Ni2+(1)  DUM0      Z    Ni2+(1)  N(1)      X
-#   """
-
-# obj = AtomLocalAxesL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["Ni2+(1)"], end="\n\n")

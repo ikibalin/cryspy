@@ -147,7 +147,6 @@ def calc_moment_perp(k_hkl, moment_2d):
                         numpy.square(k_3))
     k_norm[k_norm == 0.] = 1.
     k_1, k_2, k_3 = k_1/k_norm, k_2/k_norm, k_3/k_norm
-    # k_hkl_2d = (k_1[:, newaxis], k_2[:, newaxis], k_3[:, newaxis])
     h_1 = calc_vector_product(moment_2d, k_hkl)
     moment_perp = calc_vector_product(k_hkl, h_1)
     return moment_perp

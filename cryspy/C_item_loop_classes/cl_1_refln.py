@@ -130,33 +130,3 @@ class ReflnL(LoopN):
         """Calculate d and sin(theta)/lambda for the reflections in the loop.
         """
         calc_d_sthovl_for_hkl(cell, self)
-
-# s_cont = """
-#   loop_
-#   _refln_index_h
-#   _refln_index_k
-#   _refln_index_l
-#   _refln_d_spacing
-#   _refln_A_calc
-#   _refln_B_calc
-#   _refln_f_calc
-#   0 0 2 2.315 3.25  1.232 3.25+1.232j
-#   2 2 0 4.213 5.00 -4.05 4.5
-#   """
-
-# obj = ReflnL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj.numpy_f_calc, end="\n\n")
-
-# import numpy
-
-# index_h = numpy.array([1,2,1,2], dtype=int)
-# index_k = numpy.array([2,0,2,0], dtype=int)
-# index_l = numpy.array([1,1,1,0], dtype=int)
-
-# obj_2 = ReflnL()
-# obj_2.numpy_index_h = index_h
-# obj_2.numpy_index_k = index_k
-# obj_2.numpy_index_l = index_l
-# obj_2.numpy_to_items()
-# print(obj_2)

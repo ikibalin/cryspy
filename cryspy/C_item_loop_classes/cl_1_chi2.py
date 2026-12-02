@@ -93,25 +93,5 @@ class Chi2L(LoopN):
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
-# s_cont = """
-# loop_
-#   _chi2_sum
-#   _chi2_diff
-#   _chi2_up
-#   _chi2_down
-#   False True  False False
-#   False False True True
-# """
 
 # """
-
-
-# val_2 = Cell()
-# val_2.length_a = 3.
-# val_2.angle_alpha = 750
-
-# """
-# obj = Chi2L.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj.get_variable_names(), end="\n\n")
-

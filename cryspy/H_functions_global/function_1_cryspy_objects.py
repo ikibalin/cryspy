@@ -144,8 +144,6 @@ from cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation import (
 )
 from cryspy.C_item_loop_classes.cl_3_density_point import DensityPoint, DensityPointL
 from cryspy.E_data_classes.cl_1_crystal import Crystal
-
-# from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
 from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.E_data_classes.cl_2_pd import Pd
 from cryspy.E_data_classes.cl_2_pd2d import Pd2d
@@ -497,7 +495,6 @@ def str_to_globaln(s_cont: str, item_classes=(), loop_classes=(),  # noqa: C901,
     l_loop_class = L_LOOP_CLASS + list(loop_classes)
     l_data_class = L_DATA_CLASS + list(data_classes)
     l_global_class = L_GLOBAL_CLASS + list(global_classes)
-    # l_global_class = []
     if len(global_cif.items)+len(global_cif.loops) > 0:
         l_item_obj = items_to_itemsn(global_cif.items, l_item_class)
         l_global_item.extend(l_item_obj)
@@ -528,7 +525,6 @@ def str_to_globaln(s_cont: str, item_classes=(), loop_classes=(),  # noqa: C901,
                     flag_t = data_cif.is_value(m_p)
                 l_flag.append(flag_t)
             if all(l_flag):
-                #print("all(l_flag): \n", all(l_flag), end="\n\n")
                 data_obj = cls_data.from_cif_data(data_cif)
                 if data_obj is not None:
                     l_global_item.append(data_obj)
@@ -578,10 +574,6 @@ def find_name_prefix(loop_name, l_item_cls):
             if name.lower() in l_attr_cif:
                 separator = loop_name.strip("_")[len(prefix)]
                 return prefix, name, separator
-        # prefix = l_loop[-1]
-        # name = loop_name.strip("_")[len(prefix)+1:]
-        # separator = loop_name.strip("_")[len(prefix)]
-        # return prefix, name, separator
     return None, None, None
 
 
@@ -693,9 +685,6 @@ def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:  # noqa: C901, P
         if loopn is None:
             loop_cls = LoopN
             loopn = loop_cls.from_cif_data(obj)
-        # if len(loopn.items) == 0:
-        #     print("obj:", loop_cls)
-        #     print(obj)
         if not(loopn is None):
             l_loopn.append(loopn)
         else:

@@ -22,7 +22,6 @@ def ciftext_to_html(text: str) -> str:
             line_new = line
         l_text_new.append(line_new)
     text_html = "<br>".join(l_text_new)
-    # text_html = "<b>"+text.replace("\n", "<br>")+"<\b>"
     return text_html
 
 

@@ -618,7 +618,6 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
         ddict["mag_atom_kappa"] = mag_atom_kappa
         ddict["flags_mag_atom_lande_factor"] = flags_mag_atom_lande_factor
         ddict["flags_mag_atom_kappa"] = flags_mag_atom_kappa
-        # l_ats = atom_site_scat.atom_type_scat
         if "atom_label" in ddict.keys():
             flag_2d = numpy.expand_dims(
                 ddict["atom_label"], axis=1
@@ -1206,7 +1205,6 @@ def take_crystal_parameters_from_dictionary(crystal, ddict_crystal, l_parameter_
             ddict_crystal["atom_ordered_sc_m"],
             ddict_crystal["atom_ordered_moment_crystalaxis_dn"],
         )[0]
-        # hh = ddict_crystal["atom_ordered_moment_crystalaxis_xyz"]
         for i_item, item in enumerate(crystal.atom_site_moment.items):
             item.crystalaxis_x = hh[0, i_item]
             item.crystalaxis_y = hh[1, i_item]

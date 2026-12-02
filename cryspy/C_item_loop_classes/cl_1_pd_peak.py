@@ -125,19 +125,3 @@ class PdPeakL(LoopN):
         """Calculate d and sin(theta)/lambda for the reflections in the loop.
         """
         calc_d_sthovl_for_hkl(cell, self)
-
-# s_cont = """
-#  loop_
-#  _pd_peak_index_h
-#  _pd_peak_index_k
-#  _pd_peak_index_l
-#  _pd_peak_index_mult
-#  _pd_peak_2theta
-#  _pd_peak_intensity_plus
-#  _pd_peak_intensity_minus
-#  _pd_peak_width_2theta
-#   2  2  0  4 17.2 100.0  90.0  2.3
-# """
-
-# obj = PdPeakL.from_cif(s_cont)
-# print(obj, end="\n\n")

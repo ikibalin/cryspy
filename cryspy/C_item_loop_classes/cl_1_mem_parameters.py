@@ -137,8 +137,6 @@ class MEMParameters(ItemN):
         "prior_density": "uniform",
         "use_asymmetry": True,
         "gof_desired": 1.0,
-        # "spin_density_to_den_file": "mem_spin_density.den",
-        # "magnetization_density_to_den_file": "mem_magnetization_density.den",
     }
     for key in ATTR_SIGMA:
         D_DEFAULT[key] = 0.0

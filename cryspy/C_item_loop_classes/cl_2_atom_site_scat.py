@@ -209,16 +209,3 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
     def get_flags_kappa(self):
         flags_kappa = numpy.stack([item.get_flags_kappa() for item in self.items], axis=0)
         return flags_kappa
-
-# s_cont = """
-#  loop_
-#  _atom_site_scat_label
-#  _atom_site_scat_Lande
-#  _atom_site_scat_kappa
-#   Fe3A    2.00 1.00
-#   Fe3B    2.00 1.00(12)
-#   """
-
-# obj = AtomSiteScatL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["Fe3B"], end="\n\n")

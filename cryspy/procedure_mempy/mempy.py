@@ -412,7 +412,6 @@ def mempy_cycle_with_parameters(  # noqa: PLR0915
         flags_atom_para_susceptibility = dict_crystal[
             "flags_atom_para_susceptibility"
         ]
-        # obj.take_parameters_from_dictionary(dict_obj, l_parameter_name = parameter_name, l_sigma=sigma_p)
         # FIXME: temporary solution
         obj_crystal = getattr(obj, f"crystal_{dict_crystal['name']:}")
         atom_site_susceptibility = obj_crystal.atom_site_susceptibility

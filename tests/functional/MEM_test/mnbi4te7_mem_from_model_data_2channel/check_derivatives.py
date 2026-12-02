@@ -99,7 +99,6 @@ def temp_func(numpy_den=None):
         l_der_chi_sq.append(der_chi_sq)
         l_der_chi_sq_f.append(der_chi_sq_f)
         l_der_chi_sq_a.append(der_chi_sq_a)
-    # print(" ".join([f" {val:10.2f}" for val in l_chi_sq]))
     return sum(l_chi_sq), sum(l_der_chi_sq), sum(l_der_chi_sq_f), \
         sum(l_der_chi_sq_a)
 
@@ -107,11 +106,9 @@ chi_sq, delta_chi_sq, delta_chi_sq_f, delta_chi_sq_a = temp_func()
 
 
 print("lengths: ", len(delta_chi_sq), len(density_point.items))
-# fr_m = numpy.array(diffrn_refln.fr_calc, dtype=float)
 # 
 # delta_fr_m = 
 # 
-# chi_sq_0, der_chi_sq = calc_chi_sq(fr_e, fr_s, fr_m, delta_fr_m)
 
 
 # Numerical Derivatives

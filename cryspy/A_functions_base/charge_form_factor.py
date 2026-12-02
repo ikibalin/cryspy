@@ -126,13 +126,6 @@ def calc_jl_for_shell_of_ion(sthovl, ion_name: str, shell: str, kappa:float = 1.
         shell = f"{n_shell:}{orbit_name:}"
         try:
             n, zeta, coeff = d_radial_slater[(atom_name.capitalize(), shell.lower())]
-            # 
-            # d_atom = D_ATOM_RHO_ORBITAL_RADIAL_SLATER[atom_name.capitalize(), orbit_name.lower()]
-            # n = d_atom["n0"]
-            # zeta = d_atom["zeta0"]
-            # coeff = d_atom[shell]
-            # if numpy.any(numpy.isnan(coeff)):
-            #     raise KeyError
         except KeyError:
             raise RcifFormatError(f"Parameters for '{s_name:}' are not found") from None
 

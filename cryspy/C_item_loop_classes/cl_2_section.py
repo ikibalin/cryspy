@@ -273,24 +273,3 @@ class SectionL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-
-
-# s_cont = """
-# loop_
-# _section_id
-# _section_size_x
-# _section_size_y
-# _section_atom_center
-# _section_atom_along_axis_x
-# _section_atom_along_axis_x_symop
-# _section_atom_along_axis_y
-# _section_atom_along_axis_y_symop
-# _section_points_x
-# _section_points_y
-# _section_url_out
-#   core 5 5 Ho1 O1 x,y,z O2 x,y,z 100 100 s_ho1.dat
-#   """
-
-# obj = SectionL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["core"], end="\n\n")

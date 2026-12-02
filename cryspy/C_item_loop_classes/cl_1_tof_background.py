@@ -208,25 +208,3 @@ class TOFBackgroundL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-
-
-# s_cont = """
-# _tof_background_time_max 30000
-# _tof_background_coeff1 24832.850
-# _tof_background_coeff2 6139.244
-# _tof_background_coeff3 8063.472
-# _tof_background_coeff4 3125.050
-# _tof_background_coeff5 2566.956
-# _tof_background_coeff6 311.077
-# _tof_background_coeff7 837.348
-# _tof_background_coeff8 -103.742
-# _tof_background_coeff9 -11.806
-# """
-
-# obj = TOFBackground.from_cif(s_cont)
-# print(obj, end="\n\n")
-# time = numpy.linspace(1, 30000, 10)
-# y = obj.calc_background(time)
-# print("time bbackground")
-# for h1, h2 in zip(time, y):
-#     print(f"{h1:10.2f} {h2:10.2f}")

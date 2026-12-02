@@ -22,8 +22,6 @@ from cryspy.procedure_assistant.parameters import (
     take_dict_paths,
     take_parameter_records,
 )
-
-# from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
     calc_punishement_function,
     rhochi_calc_chi_sq_by_dictionary,
@@ -311,9 +309,6 @@ def _f_callback(*arg, d_info: dict = None) -> bool:
         logger.info(f"Average shift of parameters is {shift:.5f} ({DICT_PARAMS['iteration']:}).", extra=PROGRESS)
         DICT_PARAMS["previous_arg"] = res_x
     return flag_out
-    # ls_out = ["{:12.5f}".format(_1) for _1 in res_x]
-    # print(" ".join(ls_out), end="\r")
-    # return flag_out
 
 
 def form_hessian_labels(parameter_names, parameter_paths: dict = None) -> list:

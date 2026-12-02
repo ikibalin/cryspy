@@ -283,7 +283,6 @@ To defince magnetic space group instead this item use two loops: space_group_sym
             it_number = get_it_number_by_name_hall(self.name_hall)
         elif self.is_attribute("it_number"):
             it_number = self.it_number
-            # it_coordinate_system_code = self.it_coordinate_system_code
         elif self.is_attribute("name_schoenflies"):
             it_number = get_it_number_by_name_schoenflies(
                 self.name_schoenflies)
@@ -377,10 +376,6 @@ To defince magnetic space group instead this item use two loops: space_group_sym
 
         if centrosymmetry is not None:
             self.__dict__["centrosymmetry"] = centrosymmetry
-        # if name_hm_extended is not None:
-        #     self.__dict__["name_hm_alt"] = name_hm_extended
-        #     self.__dict__["name_hm_alt_description"] = \
-        #         "The extended Hermann-Mauguin space-group symbol."
         if name_hm_full is not None:
             self.__dict__["name_hm_full"] = name_hm_full
         if name_hm_short is not None:
@@ -522,16 +517,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
         z_s = (np_r[:, 2, 0]*x + np_r[:, 2, 1]*y + np_r[:, 2, 2]*z +
                np_b[:, 2]) % 1
 
-        # l_shift = self.shift
-        # l_x, l_y, l_z = [], [], []
-        # for _shift in l_shift:
-        #    l_x.extend(numpy.mod(x_s+_shift[0],1))
-        #    l_y.extend(numpy.mod(y_s+_shift[1],1))
-        #    l_z.extend(numpy.mod(z_s+_shift[2],1))
         multiplicity = wyckoff.multiplicity
-        # x_out = numpy.array(l_x, dtype=float)
-        # y_out = numpy.array(l_y, dtype=float)
-        # z_out = numpy.array(l_z, dtype=float)
 
         return x_s, y_s, z_s, multiplicity
 
@@ -627,9 +613,6 @@ To defince magnetic space group instead this item use two loops: space_group_sym
 
         orig_x, orig_y, orig_z = shift[:, 0], shift[:, 1], shift[:, 2]
 
-        # orig_x = [hh[0] for hh in shift]
-        # orig_y = [hh[1] for hh in shift]
-        # orig_z = [hh[2] for hh in shift]
 
         np_h_2d, np_orig_x_2d = numpy.meshgrid(index_h, orig_x, indexing="ij")
         np_k_2d, np_orig_y_2d = numpy.meshgrid(index_k, orig_y, indexing="ij")
@@ -678,7 +661,6 @@ To defince magnetic space group instead this item use two loops: space_group_sym
         z_s = numpy.round(numpy.mod(e_31*x + e_32*y + e_33*z + e_3, 1), decimals=5)
         # o_11, o_12, o_13, o_21, o_22, o_23, o_31, o_32, o_33, o_1, o_2, o_3 \
         #    = self.calc_el_symm_for_xyz(x, y, z)
-        # np_x, np_y, np_z, mult = self.calc_xyz_mult(x, y, z)
 
         l_ind, l_xyz = [], []
         _ind = 0
@@ -692,7 +674,6 @@ To defince magnetic space group instead this item use two loops: space_group_sym
             _11, _12, _13 = e_11[_ind], e_12[_ind], e_13[_ind]
             _21, _22, _23 = e_21[_ind], e_22[_ind], e_23[_ind]
             _31, _32, _33 = e_31[_ind], e_32[_ind], e_33[_ind]
-            # _1, _2, _3 = e_1[_ind], e_2[_ind], e_3[_ind]
             matrix_r = numpy.array([[_11, _12, _13], [_21, _22, _23],
                                     [_31, _32, _33]], dtype=float)
             matrix_rt = matrix_r.transpose()
@@ -774,8 +755,6 @@ To defince magnetic space group instead this item use two loops: space_group_sym
         #    f"Generators: ".rjust(width_left) +
         #    ", ".join([f"\"{_}\"" for _ in generators]).ljust(width_right))
 
-        # if symop is not None:
-        #    print("Symop: ")  # pcentr
 
         if self.is_attribute("space_group_wyckoff"):
             s_g_w = self.space_group_wyckoff

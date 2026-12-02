@@ -172,18 +172,3 @@ class TOFIntensityIncidentL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-   
-
-# s_cont = """
-# _tof_intensity_incident_a1 0
-# _tof_intensity_incident_a2 0
-# _tof_intensity_incident_a3 0
-# _tof_intensity_incident_a4 0
-# _tof_intensity_incident_a5 0
-# _tof_intensity_incident_a6 0
-# _tof_intensity_incident_a7 0
-# _tof_intensity_incident_a8 0
-# """
-
-# obj = TOFCorrectionIntensityIncident.from_cif(s_cont)
-# print(obj, end="\n\n")

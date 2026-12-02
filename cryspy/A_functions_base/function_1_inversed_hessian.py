@@ -29,13 +29,7 @@ def estimate_inversed_hessian_matrix(func, param_0):
         param_m = copy.deepcopy(param_0)
         param_p[i_p_1] += delta_p_1
         param_m[i_p_1] -= delta_p_1
-        # chi_sq_p = func(param_p)
-        # chi_sq_m = func(param_m)
-        # der_second = (chi_sq_p + chi_sq_m - 2.*chi_sq)/(delta_p_1**2)
-        # np_hessian[i_p_1, i_p_1] = der_second
 
-        # der_first = (chi_sq_p - chi_sq_m) / (2.*delta_p_1)
-        # np_first_der[i_p_1] = der_first
 
         param_pp = copy.deepcopy(param_0)
         param_pm = copy.deepcopy(param_0)

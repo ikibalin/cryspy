@@ -223,11 +223,8 @@ def calc_dwf(index_hkl, sthovl, b_iso, beta, symm_elems_r,
     power_aniso_3d, dder_power_aniso_3d = calc_power_dwf_aniso(
         index_hkl, beta,
         symm_elems_r, flag_beta=flag_beta)
-    #    index_hkl[:, :, na, na], beta[:, na, :, na],
-    #    symm_elems_r[:, na, na, :], flag_beta=flag_beta)
 
     power_3d = power_iso_2d + power_aniso_3d
-    #power_3d = power_iso_2d[:, :, na] + power_aniso_3d
     dwf = numpy.exp(-power_3d)
     dder = {}
     if flag_sthovl:

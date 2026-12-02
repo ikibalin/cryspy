@@ -55,8 +55,6 @@ from cryspy.D_functions_item_loop.function_1_report_powder import (
     report_powder_experiment,
 )
 
-# from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
-
 
 def form_satellite_peaks(dict_in_out_phase: dict, phase_label: str):
     """Loop pd_peak_magnetic_k of a phase from its calculated satellites.
@@ -150,7 +148,6 @@ class Pd(DataN):
         ReflnL,
         ReflnSusceptibilityL,
     )
-    # CLASSES_INTERNAL = ()
 
     CLASSES = CLASSES_MANDATORY + CLASSES_OPTIONAL
 

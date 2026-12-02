@@ -108,57 +108,7 @@ NORMALIZATION_WAFE_FUNCTION = numpy.sqrt(
 #     Output size [l_max, n_xyz]
 #     Order of Plm parameters
 #     """
-#     n_xyz = tuple([hh for hh in range(1, len(xyz.shape), 1)])
 
-#     n_lm = Plm.shape[0]
-#     if flag_density_function:
-#         coeff = NORMALIZATION_DENSITY_FUNCTION
-#     else:
-#         coeff = NORMALIZATION_WAFE_FUNCTION
-#     y_l_0 = numpy.stack([numpy.ones(shape=xyz.shape[1:], dtype=float)], axis=0)
-#     res_l_0 = numpy.sum(numpy.expand_dims(coeff[:1]*Plm[:1], axis=n_xyz) * y_l_0, axis=0)
-#     l_res = [res_l_0]
-#     if l_max >= 1:
-#         x, y, z = xyz[0], xyz[1], xyz[2]
-#         y_l_1 = numpy.stack([x, y, z], axis=0)
-#         res_l_1 = numpy.sum(numpy.expand_dims(coeff[1:4]*Plm[1:4], axis=n_xyz) * y_l_1, axis=0)
-#         l_res.append(res_l_1)
-#     if l_max >= 2:
-#         x_sq, y_sq, z_sq = numpy.square(x), numpy.square(y), numpy.square(z)
-#         x_sq_minus_y_sq = x_sq - y_sq
-#         y_l_2 = numpy.stack([2.*z_sq - x_sq - y_sq, z*x, z*y, x*y, 0.5*x_sq_minus_y_sq], axis=0)
-#         res_l_2 = numpy.sum(numpy.expand_dims(coeff[4:9]*Plm[4:9], axis=n_xyz) * y_l_2, axis=0)
-#         l_res.append(res_l_2)
-#     if l_max >= 3:
-#         x_cube, y_cube, z_cube = x_sq*x, y_sq*y, z_sq*z
-#         x_sq_plus_y_sq = x_sq + y_sq
-#         y_l_3 = numpy.stack([
-#             2.*z_cube - 3.*z*x_sq_plus_y_sq,
-#             x*(4.*z_sq-x_sq_plus_y_sq),
-#             y*(4.*z_sq-x_sq_plus_y_sq),
-#             z*x_sq_minus_y_sq,
-#             2.*x*y*z,
-#             x_cube-3.*x*y_sq,
-#             y_cube-3.*y*x_sq,
-#         ], axis=0)
-#         res_l_3 = numpy.sum(numpy.expand_dims(coeff[9:16]*Plm[9:16], axis=n_xyz) * y_l_3, axis=0)
-#         l_res.append(res_l_3)
-#     if l_max >= 4:
-#         y_l_4 = numpy.stack([
-#             8.*z_sq*z_sq-24.*z_sq*x_sq_plus_y_sq + 3.*x_sq_plus_y_sq*x_sq_plus_y_sq,
-#             x*(4.*z_cube-3.*z*x_sq_plus_y_sq),
-#             y*(4.*z_cube-3.*z*x_sq_plus_y_sq),
-#             x_sq_minus_y_sq*(6.*z_sq-x_sq_plus_y_sq),
-#             2*x*y*(6.*z_sq-x_sq_plus_y_sq),
-#             z*y_l_3[5],
-#             z*y_l_3[6],
-#             x_sq*x_sq-6.*x_sq*y_sq+y_sq*y_sq,
-#             4.*(x_cube*y-x*y_cube)
-#         ], axis=0)
-#         res_l_4 = numpy.sum(numpy.expand_dims(coeff[16:25]*Plm[16:25], axis=n_xyz) * y_l_4, axis=0)
-#         l_res.append(res_l_4)
-#     res = numpy.stack(l_res, axis=0)
-#     return res
 
 
 # Constants of the density normalized real spherical harmonics of the

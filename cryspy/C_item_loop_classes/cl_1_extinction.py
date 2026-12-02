@@ -78,17 +78,11 @@ If model is "qani", then the following parameters are considered:
 
     #     Parameters
     #     ----------
-    #     cell : TYPE
     #         DESCRIPTION.
-    #     h : TYPE
     #         DESCRIPTION.
-    #     k : TYPE
     #         DESCRIPTION.
-    #     l : TYPE
     #         DESCRIPTION.
-    #     f_sq : TYPE
     #         DESCRIPTION.
-    #     wavelength : TYPE
     #         DESCRIPTION.
     #     flag_derivatives : TYPE, optional
     #         DESCRIPTION. The default is False.
@@ -98,16 +92,6 @@ If model is "qani", then the following parameters are considered:
     #     TYPE
     #         DESCRIPTION.
 
-    #     """
-    #     radius, mosaicity, model = self.radius, self.mosaicity, self.model
-    #     volume_unit_cell = cell.volume
-    #     sthovl = cell.calc_sthovl(h, k, l)
-    #     y_ext, dder = calc_extinction_2(radius, mosaicity, model, f_sq,
-    #                                     volume_unit_cell, sthovl, wavelength)
-    #     if flag_derivatives:
-    #         return y_ext, dder
-    #     else:
-    #         return y_ext
 
     def get_dictionary(self):
         res = {}
@@ -151,15 +135,3 @@ if model is "qani", then the following parameters are considered:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-
-# s_cont = """
-#   loop_
-#  _extinction_mosaicity
-#  _extinction_radius
-#  _extinction_model
-#  100() 50 gauss
-#  3 7() lorentz
-# """
-
-# obj = ExtinctionL.from_cif(s_cont)
-# print(obj, end="\n\n")

@@ -180,8 +180,6 @@ class PdProcL(LoopN):
             ax_3.set_yticks([])
             ax_2 = fig.add_subplot(gs[2, 0], sharex=ax_1)
 
-            # fig, axs = plt.subplots(nrows = 2, sharex=True)
-            # ax_1, ax_2 = axs
             ax_2.set_xlabel(r"$2\theta$ (degrees)")
             ax_2.set_ylabel('Intensity (arb.u.)')
             ax_1.set_ylabel('Intensity (arb.u.)')
@@ -210,10 +208,6 @@ class PdProcL(LoopN):
             ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_notexcl, color="k", alpha=0.4, label="experiment")
             if numpy.any(np_excl):
                 ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded")
-            # ax_button = plt.axes([0.25, 0.1, 0.08, 0.05])
-            # grid_button = wdg.Button(ax_button, 'Grid', color='white', hovercolor='grey')
-            # ax_1.errorbar(np_tth[np_notexcl], np_sum[np_notexcl], yerr=np_ssum[np_notexcl], color="k", alpha=0.2, label="experiment")
-            # ax_1.errorbar(np_tth[np_excl], np_sum[np_excl], yerr=np_ssum[np_excl], color="r", alpha=0.2, label="excluded")
 
             y_min_d, y_max_d = ax_1.get_ylim()
             param = y_min_d-((np_sum - np_sum_mod)[np_notexcl]).max()
@@ -228,7 +222,6 @@ class PdProcL(LoopN):
 
             ax_2.fill_between(np_tth, np_diff-np_ssum, np_diff+np_ssum, color="k", alpha=0.4, label="experiment")
 
-            # ax_2.errorbar(np_tth, np_diff, yerr=np_ssum, color="k", alpha=0.2, label="experiment") # fmt="k."
 
             y_min_d, y_max_d = ax_2.get_ylim()
             param = y_min_d-(np_diff-np_diff_mod).max()
@@ -271,8 +264,6 @@ class PdProcL(LoopN):
             ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_notexcl, color="k", alpha=0.4, label="experiment")
             ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded")
 
-            # ax_1.errorbar(np_tth[np_notexcl], np_sum[np_notexcl], yerr=np_ssum[np_notexcl], fmt="k.", alpha=0.2, label="experiment")
-            # ax_1.errorbar(np_tth[np_excl], np_sum[np_excl], yerr=np_ssum[np_excl], fmt="rs", alpha=0.2, label="excluded")
 
             y_min_d, y_max_d = ax_1.get_ylim()
             param = y_min_d-(np_sum - np_sum_mod).max()
@@ -326,7 +317,6 @@ class PdProcL(LoopN):
 
         ax.plot([np_tth.min(), np_tth.max()], [0., 0.], "b:")
         ax.fill_between(np_tth, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")        
-        # ax.errorbar(np_tth, np_diff, yerr=np_sdiff, fmt="ko", alpha=0.2, label="experiment")
         
         y_min_d, y_max_d = ax.get_ylim()
         param = y_min_d-(np_diff-np_diff_mod).max()

@@ -71,7 +71,6 @@ def calc_roots(f, a: float, b: float, eps: float = 0):
         a2 = x2
         root = bisect(f, x1, x2, 1)
         if root is not None:
-            # res.append( (round(root,-int(math.log(eps, 10)))))
             l_res.append(root)
         x1, x2 = rootsearch(f, a2, b, eps)
     return l_res

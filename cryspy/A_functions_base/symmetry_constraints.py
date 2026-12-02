@@ -22,11 +22,6 @@ def calc_sc_fract_sc_b(symm_elems, atom_fract_xyz):
     n_s = numpy.expand_dims(atom_fract_xyz, axis=1)-r_s_x-b_s
     sc_b = (b_s + n_s).sum(axis=1)/n_s.shape[1]
 
-    # sc_b = ().sum(axis=1)
-    # x_new = calc_m_v(symm_elems[4:13], atom_fract_xyz, flag_m=False, flag_v=False)[0]
-    # n_s, x0 = numpy.divmod(x_new,1)
-    # n_s = -n_s.sum(axis=1)/n_s.shape[1]
-    # sc_b = sc_b + n_s
     return sc_fract, sc_b
 
 
@@ -60,19 +55,10 @@ def calc_sc_chi(symm_elems, unit_cell_parameters, flag_unit_cell_parameters: boo
 
     r_ccs, dder_r_ccs = calc_m1_m2_inv_m1(m_m, r_direct, flag_m1=False, flag_m2=False)
 
-    # if symm_elems.shape[0] == 14:
-    #     theta = numpy.expand_dims(symm_elems[13], axis=(0,1))
-    #     # det_r_ccs = calc_det_m(r_ccs, flag_m=False)[0]
-    #     # res = theta_s*det_r_ccs
-    # else:
-    #     theta = numpy.expand_dims(numpy.ones_like(symm_elems[0]), axis=(0,1))
 
     res, dder_mm = calc_mm_as_m_q_inv_m(r_ccs, flag_m= flag_unit_cell_parameters)
 
-    # if r_direct.shape[1] == 2:
-    #     print("r_ccs: ", r_ccs)
 
-    # mm = (res*theta).sum(axis=2)/res.shape[2]
     mm = (res).sum(axis=2)/res.shape[2]
 
     sc_chi = numpy.stack([mm[0,:], mm[4,:], mm[8,:], mm[1,:], mm[2,:], mm[5,:]], axis=0)
@@ -94,7 +80,6 @@ def calc_sc_chi_full(symm_elems, unit_cell_parameters, flag_unit_cell_parameters
     # [9, 9, Ns]
     res, dder_mm = calc_mm_as_m1_m2_inv_m1(r_ccs, flag_m1= flag_unit_cell_parameters)
 
-    # sc_chi_full = (res*theta).sum(axis=2)/res.shape[2]
     # [9, 9, ]
     sc_chi_full = (res).sum(axis=2)/res.shape[2]
     dder_sc_chi_full = {}

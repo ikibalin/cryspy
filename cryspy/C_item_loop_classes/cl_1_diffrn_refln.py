@@ -241,9 +241,6 @@ class DiffrnReflnL(LoopN):
                         (_val_1 - _val_average) / (_val_1 - 1.0 + _sval_1)
                     )
                 l_ag_exp.append(ag_exp)
-                # print("hkl: {:4} {:4} {:4}".format(_hkl[0], _hkl[1], _hkl[2]))
-                # print("chi_sq_exp: {:.3f} ".format(chi_sq_exp))
-                # print("ag_f_exp: {:.3f} ".format(ag_f_exp))
         s_val = "FR" if flag_fr else "I"
         n = len(l_hkl)
         ls_out = ["# Measured reflections", ""]
@@ -588,7 +585,6 @@ class DiffrnReflnL(LoopN):
             + f"{chi_sq_per_n:.2f}."
         )
 
-        # plt.style.use('_mpl-gallery')
 
         # make data:
 
@@ -615,11 +611,9 @@ class DiffrnReflnL(LoopN):
         )
 
         ax.set_xlim(0, asymmetry_calc.size)
-        # ax.set_ylim(-1, 1)
 
         ax.set_xlabel("Peaks")
         ax.set_ylabel("Asymmetry")
-        # ax.set_aspect(1)
         fig.tight_layout()
         return (fig, ax)
 
@@ -695,7 +689,6 @@ class DiffrnReflnL(LoopN):
 
         ax.set_xlabel("Intensity (model)")
         ax.set_ylabel("Intensity (experiment)")
-        # ax.set_aspect(1)
         fig.tight_layout()
 
         return (fig, ax)
@@ -777,21 +770,7 @@ class DiffrnReflnL(LoopN):
         calc_d_sthovl_for_hkl(cell, self)
 
 
-# s_cont = """
-#   loop_
-#   _diffrn_refln_index_h
-#   _diffrn_refln_index_k
-#   _diffrn_refln_index_l
-#   _diffrn_refln_fr
-#   _diffrn_refln_fr_sigma
-#       0    0    8   0.64545   0.01329
-#       2    0    6   1.75682   0.0454
-# """
 
-# obj = DiffrnReflnL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj.report_agreement_factor_exp(), end="\n\n")
-# print(obj.numpy_fr_sigma, end="\n\n")
 
 
 

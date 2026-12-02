@@ -194,20 +194,3 @@ class AtomSiteAnisoL(LoopN):
         """Space group constraint."""
         for item in self.items:
             item.apply_space_group_constraint(atom_site, space_group)
-
-# s_cont = """
-#  loop_
-#  _atom_site_aniso_label
-#  _atom_site_aniso_U_11
-#  _atom_site_aniso_U_22
-#  _atom_site_aniso_U_33
-#  _atom_site_aniso_U_12
-#  _atom_site_aniso_U_13
-#  _atom_site_aniso_U_23
-#   O1   .071(1) .076(1) .0342(9) .008(1)   .0051(9) -.0030(9)
-#   C2   .060(2) .072(2) .047(1)  .002(2)   .013(1)  -.009(1)
-#   """
-
-# obj = AtomSiteAnisoL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["O1"], end="\n\n")

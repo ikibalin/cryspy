@@ -122,8 +122,6 @@ def calc_vector_product_v1_v2_v1(v1, v2, flag_v1: bool = False, flag_v2: bool = 
     vv, dder_vv = calc_vv_as_v1_v2_v1(v1, flag_v1=flag_v1)
     res = (vv*numpy.expand_dims(v2, axis=0)).sum(axis=1)
 
-    # v1_1, v1_2, v1_3 = v1[0], v1[1], v1[2]
-    # v2_1, v2_2, v2_3 = v2[0], v2[1], v2[2]
 
     dder = {}
     if flag_v1:

@@ -279,21 +279,3 @@ class SpaceGroupSymopL(LoopN):
         b_i = (self.b_1, self.b_2, self.b_3)
         symm_elems = form_symm_elems_by_b_i_r_ij(b_i, r_ij)
         return symm_elems
-    
-# s_cont = """
-# loop_
-# _space_group_symop.id
-# _space_group_symop.operation_xyz
-# _space_group_symop.operation_description
-#   1    x,y,z              'identity mapping'
-#   2    -x,-y,-z           'inversion'
-#   3    -x,1/2+y,1/2-z '2-fold screw rotation with axis in (0,y,1/4)'
-#   4    x,1/2-y,1/2+z  'c glide reflection through the plane (x,1/4,y)'
-# """
-
-# obj = SpaceGroupSymopL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["3"], end="\n\n")
-# print(obj["3"].r_11, end="\n\n")
-# print(obj.numpy_operation_xyz, end="\n\n")
-# print(obj.numpy_r_11.astype(int), end="\n\n")

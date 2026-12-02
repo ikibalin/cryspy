@@ -490,7 +490,6 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             for key, item in dder_minus.items():
                 dder_minus[key] = (item.reshape(item.shape[:-1]+(n_hkl, -1,), order='F')*numpy.expand_dims(twin_fraction, axis=tuple(range(item.ndim)))).sum(axis=item.ndim)
         # iint_plus = iint_plus * numpy.power(wavelength, 4) # FIXME: It should be for the TOF
-        # iint_minus = iint_minus * numpy.power(wavelength, 4)
         if flag_dict:
             dict_in_out["iint_plus"] = iint_plus
             dict_in_out["iint_minus"] = iint_minus

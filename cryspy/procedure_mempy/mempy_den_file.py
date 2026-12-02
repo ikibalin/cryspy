@@ -238,7 +238,6 @@ def save_density_to_den_file(  # noqa: C901, PLR0912, PLR0915
     elif channel_ani and (file_magnetization_density is not None):
         density_ani_best = dict_in_out.get("density_channel_ani", None)
 
-        # spin_density = numpy.stack([density_ani_best, numpy.zeros_like(density_ani_best)], axis=0)
         if flag_moment_ordered:
             index_full, moment_3d = transform_to_density_auc_to_moments(
                 index_auc,
@@ -322,10 +321,6 @@ def save_density_to_den_file(  # noqa: C901, PLR0912, PLR0915
             )
             centrosymmetry = False
             centrosymmetry_position = None
-        # save_spin_density_into_file(file_magnetization_density, index_auc, spin_density, n_abc, unit_cell_parameters,
-        #       reduced_symm_elems, translation_elems, centrosymmetry, centrosymmetry_position)
-        # print(f"\nReconstructed magnetization density is written in file '{file_magnetization_density:}'.")
-        # np_atom_label_unique = numpy.unique(atom_label_auc_ani)
         for ind_atom, label in enumerate(mag_atom_label):
             spin_density_atom = numpy.stack(
                 [

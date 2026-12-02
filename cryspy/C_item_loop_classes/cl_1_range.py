@@ -81,16 +81,3 @@ class RangeL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-
-# s_cont = """
-#   loop_
-#  _range_phi_min
-#  _range_2theta_min
-#  _range_2theta_max
-#  7 4 80
-#  7 -9 780
-#   """
-
-# obj = RangeL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj[0], end="\n\n")

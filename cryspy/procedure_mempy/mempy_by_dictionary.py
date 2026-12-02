@@ -511,17 +511,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             logger.info(f"Twin (or magnetic) domains: {twin_fraction.size:}, fractions "
                         f"{', '.join(f'{value:.3f}' for value in twin_fraction):}.")
 
-        # flag_twin = "twin_fraction" in dict_diffrn.keys()
-        # flag_twin_fraction = False
-        # if flag_twin:
-        #     twin_fraction = dict_diffrn["twin_fraction"]
-        #     flags_twin_fraction = dict_diffrn["flags_twin_fraction"]
-        #     flag_twin_fraction = numpy.any(flags_twin_fraction)
-        #     twin_fraction = numpy.concatenate(([1-twin_fraction.sum(),],twin_fraction))
-        #     twin_matrices  = dict_diffrn["twin_matrices"]
-        #     for twin_m in twin_matrices.transpose():
-        #         index_hkl_twin = calc_m_v(twin_m, index_hkl)[0]
-        #         index_hkl = numpy.concatenate((index_hkl, index_hkl_twin), axis=1)
 
         h_ccs = dict_diffrn["magnetic_field"]
         eh_ccs = dict_diffrn["matrix_u"][6:]
@@ -879,12 +868,9 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             if flag_pol:
                 beam_polarization = dict_diffrn["beam_polarization"]
                 flipper_efficiency = dict_diffrn["flipper_efficiency"]
-                #  flip_ratio_es = dict_diffrn["flip_ratio_es"]
             else:
                 beam_polarization = 1.0
                 flipper_efficiency = 1.0
-                # phase_scale = dict_diffrn["phase_scale"]
-                # intensity_es = dict_diffrn["intensity_es"]
 
             matrix_u = dict_diffrn["matrix_u"]
 
@@ -1210,10 +1196,6 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             ) - delta_density
             if not flag_multipole:
                 hh = numpy.where(hh > 0, hh, 0)
-            # else:
-            #     flag_pos = density_ani >= 0
-            #     hh[flag_pos] = numpy.where(hh[flag_pos]>=0, hh[flag_pos], 0)
-            #     hh[numpy.logical_not(flag_pos)] = numpy.where(hh[numpy.logical_not(flag_pos)]<0, hh[numpy.logical_not(flag_pos)], 0)
 
             density_ani_next = renormailize_density_ani_2(
                 hh,
@@ -1428,10 +1410,8 @@ def mempy_parameters_refinement(  # noqa: PLR0915
             error = (abs(m_error[i, i]) * 1.0 / n) ** 0.5
             if m_error[i, i] < 0.0:
                 pass
-                # warn("Negative diagonal elements of Hessian.", UserWarning)
             if val_2 > error:
                 pass
-                # warn("Minimum is not found.", UserWarning)
             l_sigma.append(max(error, val_2))
         sigma_p = numpy.array(l_sigma)
         atom_para_susceptibility_sigma = numpy.zeros_like(

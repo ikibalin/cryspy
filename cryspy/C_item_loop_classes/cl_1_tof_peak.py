@@ -115,19 +115,3 @@ class TOFPeakL(LoopN):
         """Calculate d and sin(theta)/lambda for the reflections in the loop.
         """
         calc_d_sthovl_for_hkl(cell, self)
-
-# s_cont = """
-#   loop_
-#   _tof_peak_index_h
-#   _tof_peak_index_k
-#   _tof_peak_index_l
-#   _tof_peak_index_mult
-#   _tof_peak_time
-#   _tof_peak_intensity_plus
-#   _tof_peak_intensity_minus
-#   _tof_peak_width_time
-#   2  2  0  4 17.2 100.0  90.0  2.3
-# """
-
-# obj = TOFPeakL.from_cif(s_cont)
-# print(obj, end="\n\n")

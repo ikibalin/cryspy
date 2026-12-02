@@ -191,8 +191,6 @@ class Pd2dInstrResolutionL(LoopN):
         self.__dict__["loop_name"] = loop_name
    
 
-# s_cont = """
-#   loop_
 
 #   _pd2d_instr_resolution_u 
 #   _pd2d_instr_resolution_v 
@@ -201,6 +199,3 @@ class Pd2dInstrResolutionL(LoopN):
 #   _pd2d_instr_resolution_y 
 # 16.9776(25) -2.8357 0.5763 0. 0.
 # """
-
-# obj = Pd2dInstrResolutionL.from_cif(s_cont)
-# print(obj, end="\n\n")

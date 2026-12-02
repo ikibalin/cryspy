@@ -141,8 +141,6 @@ All other parameters can be calculated.
     def calc_sc_chi(self, space_group, cell):
         """Calc sc_chi
         """
-        # if self.is_attribute("sc_chi"):
-        #     return self.sc_chi
         unit_cell_parameters = cell.get_unit_cell_parameters()
         x, y, z = self.fract_x, self.fract_y, self.fract_z
         o_11, o_12, o_13, o_21, o_22, o_23, o_31, o_32, o_33, o_3, o_2, o_3 =\
@@ -323,23 +321,3 @@ All other parameters can be calculated.
     def get_flags_atom_b_iso(self):
         flags_atom_b_iso = numpy.stack([item.get_flags_atom_b_iso() for item in self.items], axis=0)
         return flags_atom_b_iso
-
-
-# s_cont = """
-#  loop_
-#  _atom_site_label
-#  _atom_site_type_symbol
-#  _atom_site_fract_x
-#  _atom_site_fract_y
-#  _atom_site_fract_z
-#  _atom_site_adp_type
-#  _atom_site_B_iso_or_equiv
-#  _atom_site_occupancy
-#   Fe3A   Fe  0.12500 0.12500 0.12500  Uani   0.0   1.0
-#   Fe3B   Fe  0.50000 0.50000 0.50000  Uani   0.0   1.0
-#   O1     O   0.25521 0.25521 0.25521  Uiso   0.0   1.0
-#   """
-
-# obj = AtomSiteL.from_cif(s_cont)
-# print(obj, end="\n\n")
-# print(obj["O1"].scat_length_neutron, end="\n\n")

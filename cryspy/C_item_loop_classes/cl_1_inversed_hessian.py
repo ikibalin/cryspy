@@ -12,7 +12,6 @@ def inversed_hessian_to_correlation(inv_hessian):
     """Calculate correlation matrix and sigmas for inversed hessian matrix."""
     np_sigma_sq = numpy.diagonal(inv_hessian)
     np_sigma = numpy.sqrt(numpy.abs(np_sigma_sq))
-    # np_sigma_sq_matrix = np_sigma[:, np_na] * np_sigma[np_na, :]
     np_sigma_sq_matrix = numpy.outer(np_sigma, np_sigma)
     eps = 1e-12 
     np_safe_sigma = numpy.where(np_sigma_sq_matrix == 0, eps, np_sigma_sq_matrix)
@@ -112,7 +111,6 @@ class InversedHessian(ItemN):
         self.set_inversed_hessian(np_matrix)
         self.set_correlation_matrix(np_correlation_matrix)
         self.set_sigmas(np_sigma)
-        # self.form_inversed_hessian()
 
     def set_labels(self, labels) -> NoReturn:
         """Form 2theta_phi_intensity from internal attributes."""
