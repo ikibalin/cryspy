@@ -17,8 +17,12 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.procedure_assistant.attributes import (
-    AttributeRecord, find_item_classes, take_block)
+    AttributeRecord,
+    find_item_classes,
+    take_block,
+)
 from cryspy.procedure_assistant.parameters import take_item_label
+
 
 class BlockNeeded(Exception):
     """The data block should be chosen; args[0]: names of the data blocks."""

@@ -22,7 +22,9 @@ import numpy
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
-    AtomSiteSusceptibility, AtomSiteSusceptibilityL)
+    AtomSiteSusceptibility,
+    AtomSiteSusceptibilityL,
+)
 from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import DiffrnRadiation
 from cryspy.C_item_loop_classes.cl_2_atom_site_scat import AtomSiteScat, AtomSiteScatL
 from cryspy.E_data_classes.cl_1_crystal import Crystal
@@ -279,6 +281,7 @@ def scan_twin_time_reversal(cryspy_object, name: str = "", flag_apply: bool = Tr
     depend on it).
     """
     import warnings
+
     from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
     l_row = []
     for diffrn in take_flip_ratio_experiments(cryspy_object, name):

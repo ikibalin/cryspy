@@ -18,7 +18,11 @@ row.
 """
 import os
 
-from cryspy.A_functions_base.knowledge_tables import DIR_KNOWLEDGE, split_ion, split_table_row
+from cryspy.A_functions_base.knowledge_tables import (
+    DIR_KNOWLEDGE,
+    split_ion,
+    split_table_row,
+)
 from cryspy.procedure_assistant import documents
 from cryspy.procedure_assistant.help import split_front_matter
 

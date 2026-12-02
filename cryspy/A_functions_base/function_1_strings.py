@@ -3,8 +3,9 @@ Functions to work with strings.
 """
 
 import re
-import numpy
 from fractions import Fraction
+
+import numpy
 
 
 def ciftext_to_html(text: str) -> str:

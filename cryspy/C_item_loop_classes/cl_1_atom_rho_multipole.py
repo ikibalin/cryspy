@@ -1,19 +1,20 @@
 
 
 import logging
-import numpy
 from typing import NoReturn
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-from cryspy.A_functions_base.charge_form_factor import get_n_zeta_coeff_for_atom_with_orbital, get_atom_name_ion_charge_shell
+import numpy
 
+from cryspy.A_functions_base.charge_form_factor import (
+    get_atom_name_ion_charge_shell,
+    get_n_zeta_coeff_for_atom_with_orbital,
+)
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.A_functions_base.orbital_functions import calc_jl
-
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 
-from cryspy.A_functions_base.optional_import import optional_module
 plt = optional_module("matplotlib.pyplot")
 
 logger = logging.getLogger(__name__)
@@ -118,7 +119,9 @@ It should be noted that used parameters in this block are different from paramet
         of atom_site_scat when its element is not the one of the atom
         (O2- given to F for its dipole form factor)."""
         from cryspy.A_functions_base.charge_form_factor import (
-            propose_orbital_of_ion, take_element_of_symbol)
+            propose_orbital_of_ion,
+            take_element_of_symbol,
+        )
         d_out = {}
         ion = str(d_value.get("atom_type_symbol", "")).strip()
         label = str(d_value.get("atom_label", ""))

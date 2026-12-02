@@ -9,12 +9,12 @@ supercell calculations at H and at M·H.
 """
 import numpy
 import pytest
+import test_magnetic_k_supercell as supercell
 
 import cryspy
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
     rhochi_calc_chi_sq_by_dictionary,
 )
-import test_magnetic_k_supercell as supercell
 
 DOMAIN_MATRIX = numpy.array([[-1., 0., 0.], [0., 1., 0.], [0., 0., -1.]])
 DOMAIN_FRACTION = 0.3

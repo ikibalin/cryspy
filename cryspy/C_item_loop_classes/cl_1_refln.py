@@ -1,13 +1,11 @@
 """Description of classes Refln, ReflnL."""
 from typing import NoReturn
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
-
 from cryspy.B_parent_classes.cl_3_hkl_cell import calc_d_sthovl_for_hkl
+
 
 class Refln(ItemN):
     """Nuclear structure factor of reflection.

@@ -1,52 +1,52 @@
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t, calc_m_v
-
-from cryspy.A_functions_base.unit_cell import (
-    calc_sthovl_by_unit_cell_parameters,
-    calc_matrix_t,
-)
-
-from cryspy.A_functions_base.structure_factor import (
-    calc_f_nucl_by_dictionary,
-    calc_f_charge_by_dictionary,
-    calc_sft_ccs_by_dictionary,
-    calc_index_hkl_multiplicity_in_range,
-    calc_f_m_perp_ordered_by_dictionary,
-)
-
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
-    calc_powder_iint_magnetic_k_by_dictionary,
-)
-
 from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
-    calc_powder_iint_1d_para,
-    calc_powder_iint_1d_ordered,
     calc_powder_iint_1d_mix,
+    calc_powder_iint_1d_ordered,
+    calc_powder_iint_1d_para,
 )
-
-from cryspy.A_functions_base.preferred_orientation import (
-    calc_preferred_orientation_pd,
-)
-
+from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t, calc_m_v
 from cryspy.A_functions_base.powder_diffraction_axial_divergence import (
     take_axial_divergence_by_dictionary,
 )
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
+    calc_lorentz_factor,
     calc_profile_pseudo_voight,
     calc_profile_pseudo_voight_extra_lorentz,
-    calc_lorentz_factor,
+)
+from cryspy.A_functions_base.preferred_orientation import (
+    calc_preferred_orientation_pd,
+)
+from cryspy.A_functions_base.structure_factor import (
+    calc_f_charge_by_dictionary,
+    calc_f_m_perp_ordered_by_dictionary,
+    calc_f_nucl_by_dictionary,
+    calc_index_hkl_multiplicity_in_range,
+    calc_sft_ccs_by_dictionary,
+)
+from cryspy.A_functions_base.structure_factor_magnetic_k import (
+    calc_powder_iint_magnetic_k_by_dictionary,
+)
+from cryspy.A_functions_base.unit_cell import (
+    calc_matrix_t,
+    calc_sthovl_by_unit_cell_parameters,
 )
 
 from .rhochi_diffrn import get_flags
-from .rhochi_texture import calc_texture_sh_for_phase
 from .rhochi_magnetic_broadening import form_y_mag_by_hkl
-from .rhochi_stacking_fault import (
-    take_stacking_fault_of_phase, calc_stacking_fault_profile, calc_stacking_fault_scale)
 from .rhochi_pd_matching import (
-    take_matching_mode, calc_matching_phase, fit_matching_intensities,
-    calc_matching_signal)
+    calc_matching_phase,
+    calc_matching_signal,
+    fit_matching_intensities,
+    take_matching_mode,
+)
+from .rhochi_stacking_fault import (
+    calc_stacking_fault_profile,
+    calc_stacking_fault_scale,
+    take_stacking_fault_of_phase,
+)
+from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
 

@@ -13,12 +13,10 @@
 """
 
 import os
+
 import numpy
 
-
-from cryspy.A_functions_base.function_1_matrices import \
-    calc_determinant_matrix_ij
-
+from cryspy.A_functions_base.function_1_matrices import calc_determinant_matrix_ij
 from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
 
 # for the ith nonhexagonal point operator:

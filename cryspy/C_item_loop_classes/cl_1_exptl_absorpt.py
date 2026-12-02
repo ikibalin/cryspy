@@ -9,13 +9,14 @@ the composition of the measured crystal (the phase of the experiment), at the
 wavelength and at half of it for the lambda/2 contamination.
 """
 from typing import NoReturn
+
 import numpy
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
 from cryspy.A_functions_base.absorption import (
-    calc_euler_zyz_by_rotation_matrix, calc_rotation_matrix_by_euler_zyz)
-
+    calc_euler_zyz_by_rotation_matrix,
+    calc_rotation_matrix_by_euler_zyz,
+)
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 

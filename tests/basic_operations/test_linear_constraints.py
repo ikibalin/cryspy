@@ -6,8 +6,11 @@ import pytest
 
 import cryspy
 from cryspy.A_functions_base.linear_constraints import (
-    calc_dependent_parameters, calc_soft_constraint_chi_sq, parse_linear_constraint,
-    parse_soft_constraint)
+    calc_dependent_parameters,
+    calc_soft_constraint_chi_sq,
+    parse_linear_constraint,
+    parse_soft_constraint,
+)
 
 F_NAME = os.path.join(os.path.dirname(__file__), "..", "functional", "twin_tbte3", "main.rcif")
 

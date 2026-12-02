@@ -6,7 +6,9 @@ import pytest
 
 from cryspy.H_functions_global.fullprof import FullProfFormatError
 from cryspy.H_functions_global.fullprof_multi_pattern import (
-    is_multi_pattern, read_fullprof_multi_pcr)
+    is_multi_pattern,
+    read_fullprof_multi_pcr,
+)
 
 # two patterns (neutrons, X-rays), two phases: 'a' in both patterns, 'b' in the second only
 PHASE_PROFILE = """  {scale:}  0.0 0.0 0.0 0.0 0.0 0

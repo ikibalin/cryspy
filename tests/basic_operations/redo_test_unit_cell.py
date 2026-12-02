@@ -1,39 +1,41 @@
 import math
+
 import numpy
 
-from cryspy.A_functions_base.unit_cell import \
-    calc_reciprocal_by_unit_cell_parameters, \
-    calc_phi_sq_by_unit_cell_parameters, \
-    calc_phi_by_unit_cell_parameters, \
-    calc_volume_uc_by_unit_cell_parameters, \
-    calc_volume_ruc_by_unit_cell_parameters, \
-    calc_m_g_by_unit_cell_parameters, \
-    calc_m_g_norm_by_unit_cell_parameters, \
-    calc_m_reciprocal_g_by_unit_cell_parameters, \
-    calc_m_reciprocal_g_norm_by_unit_cell_parameters, \
-    calc_m_b_by_unit_cell_parameters, \
-    calc_m_inv_b_by_unit_cell_parameters, \
-    calc_m_b_norm_by_unit_cell_parameters, \
-    calc_m_inv_b_norm_by_unit_cell_parameters, \
-    calc_m_m_by_unit_cell_parameters, \
-    calc_m_inv_m_by_unit_cell_parameters, \
-    calc_m_m_norm_by_unit_cell_parameters, \
-    calc_m_inv_m_norm_by_unit_cell_parameters, \
-    calc_q_ccs_by_unit_cell_parameters, \
-    calc_eq_ccs_by_unit_cell_parameters, \
-    calc_inv_d_by_unit_cell_parameters, \
-    calc_sthovl_by_unit_cell_parameters, \
-    transform_quadratic_form_reciprocal_to_ccs, \
-    transform_quadratic_form_ccs_to_reciprocal, \
-    transform_quadratic_form_reciprocal_norm_to_ccs, \
-    transform_quadratic_form_ccs_to_reciprocal_norm, \
-    transform_quadratic_form_direct_to_ccs, \
-    transform_quadratic_form_ccs_to_direct, \
-    transform_quadratic_form_direct_norm_to_ccs, \
-    transform_quadratic_form_ccs_to_direct_norm, \
-    calc_m_inv_m_b_norm_by_unit_cell_parameters, \
-    calc_m_inv_b_norm_m_by_unit_cell_parameters, \
-    calc_matrix_t
+from cryspy.A_functions_base.unit_cell import (
+    calc_eq_ccs_by_unit_cell_parameters,
+    calc_inv_d_by_unit_cell_parameters,
+    calc_m_b_by_unit_cell_parameters,
+    calc_m_b_norm_by_unit_cell_parameters,
+    calc_m_g_by_unit_cell_parameters,
+    calc_m_g_norm_by_unit_cell_parameters,
+    calc_m_inv_b_by_unit_cell_parameters,
+    calc_m_inv_b_norm_by_unit_cell_parameters,
+    calc_m_inv_b_norm_m_by_unit_cell_parameters,
+    calc_m_inv_m_b_norm_by_unit_cell_parameters,
+    calc_m_inv_m_by_unit_cell_parameters,
+    calc_m_inv_m_norm_by_unit_cell_parameters,
+    calc_m_m_by_unit_cell_parameters,
+    calc_m_m_norm_by_unit_cell_parameters,
+    calc_m_reciprocal_g_by_unit_cell_parameters,
+    calc_m_reciprocal_g_norm_by_unit_cell_parameters,
+    calc_matrix_t,
+    calc_phi_by_unit_cell_parameters,
+    calc_phi_sq_by_unit_cell_parameters,
+    calc_q_ccs_by_unit_cell_parameters,
+    calc_reciprocal_by_unit_cell_parameters,
+    calc_sthovl_by_unit_cell_parameters,
+    calc_volume_ruc_by_unit_cell_parameters,
+    calc_volume_uc_by_unit_cell_parameters,
+    transform_quadratic_form_ccs_to_direct,
+    transform_quadratic_form_ccs_to_direct_norm,
+    transform_quadratic_form_ccs_to_reciprocal,
+    transform_quadratic_form_ccs_to_reciprocal_norm,
+    transform_quadratic_form_direct_norm_to_ccs,
+    transform_quadratic_form_direct_to_ccs,
+    transform_quadratic_form_reciprocal_norm_to_ccs,
+    transform_quadratic_form_reciprocal_to_ccs,
+)
 
 abs_tol = 0.00001
 

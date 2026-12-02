@@ -1,16 +1,17 @@
 import numpy
-from cryspy.A_functions_base.database import DATABASE
-from cryspy.A_functions_base.charge_form_factor import get_atom_name_ion_charge_shell
-from cryspy.B_parent_classes.cl_4_global import GlobalN
 
-from cryspy.A_functions_base.structure_factor_magnetic import calc_bulk_susceptibility_by_dictionary
+from cryspy.A_functions_base.charge_form_factor import get_atom_name_ion_charge_shell
+from cryspy.A_functions_base.database import DATABASE
+from cryspy.A_functions_base.structure_factor_magnetic import (
+    calc_bulk_susceptibility_by_dictionary,
+)
 from cryspy.A_functions_base.unit_cell import calc_volume_uc_by_unit_cell_parameters
+from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.E_data_classes.cl_1_crystal import Crystal
+from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.E_data_classes.cl_2_pd import Pd
 from cryspy.E_data_classes.cl_2_pd2d import Pd2d
-from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.E_data_classes.cl_2_tof import TOF
-
 
 COEFF_N_A_MU_B = 6.022*0.927*1000.
 

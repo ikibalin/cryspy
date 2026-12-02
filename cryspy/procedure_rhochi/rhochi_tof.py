@@ -1,28 +1,33 @@
 import numpy
 
-from cryspy.exceptions import CrysPyError
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
+from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
+    calc_powder_iint_1d_para,
+)
 from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t
-
-from cryspy.A_functions_base.unit_cell import \
-    calc_sthovl_by_unit_cell_parameters, calc_matrix_t
-
-from cryspy.A_functions_base.structure_factor import \
-    calc_f_nucl_by_dictionary, calc_sft_ccs_by_dictionary, \
-    calc_index_hkl_multiplicity_in_range
-
-from cryspy.A_functions_base.integrated_intensity_powder_diffraction import \
-    calc_powder_iint_1d_para
-
+from cryspy.A_functions_base.powder_diffraction_tof import (
+    calc_d_by_time_for_thermal_neutrons,
+    calc_d_min_max_by_time_epithermal_neutrons,
+    calc_d_min_max_by_time_thermal_neutrons,
+    calc_lorentz_factor,
+    calc_peak_shape_function,
+    calc_time_for_epithermal_neutrons_by_d,
+    calc_time_for_thermal_neutrons_by_d,
+)
+from cryspy.A_functions_base.powder_diffraction_tof_zcode import (
+    calc_profile_by_zcode_parameters,
+)
 from cryspy.A_functions_base.preferred_orientation import calc_preferred_orientation_pd
-
-from cryspy.A_functions_base.powder_diffraction_tof import \
-    calc_time_for_epithermal_neutrons_by_d, calc_time_for_thermal_neutrons_by_d, \
-    calc_d_by_time_for_thermal_neutrons, calc_d_min_max_by_time_thermal_neutrons, \
-    calc_d_min_max_by_time_epithermal_neutrons, calc_lorentz_factor, calc_peak_shape_function
-
-from cryspy.A_functions_base.powder_diffraction_tof_zcode import \
-    calc_profile_by_zcode_parameters
+from cryspy.A_functions_base.structure_factor import (
+    calc_f_nucl_by_dictionary,
+    calc_index_hkl_multiplicity_in_range,
+    calc_sft_ccs_by_dictionary,
+)
+from cryspy.A_functions_base.unit_cell import (
+    calc_matrix_t,
+    calc_sthovl_by_unit_cell_parameters,
+)
+from cryspy.exceptions import CrysPyError
 
 from .rhochi_diffrn import get_flags
 from .rhochi_pd import calc_background

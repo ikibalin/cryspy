@@ -4,9 +4,10 @@ Functions
 ---------
     - get_j0_j2_by_symbol
 """
+from cryspy.A_functions_base.charge_form_factor import (
+    get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol,
+)
 from cryspy.A_functions_base.database import DATABASE
-from cryspy.A_functions_base.charge_form_factor import get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol
-
 
 
 def get_j0_j2_by_symbol(symbol: str):

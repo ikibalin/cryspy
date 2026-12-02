@@ -4,37 +4,42 @@ The methods of Crystal call these functions (split from cl_1_crystal.py).
 """
 
 import functools
-import warnings
 import logging
+import warnings
+
 import numpy
 
-
-from cryspy.A_functions_base.database import DATABASE
 from cryspy.A_functions_base.charge_form_factor import (
     calc_jl_for_ion,
     calc_scattering_amplitude_tabulated,
     get_atom_name_ion_charge_shell,
     get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol,
 )
+from cryspy.A_functions_base.database import DATABASE
 from cryspy.A_functions_base.debye_waller_factor import (
     calc_param_iso_aniso_by_b_iso_beta,
     calc_u_ij_by_beta,
 )
+from cryspy.A_functions_base.function_3_mcif import calc_multiplicity
+from cryspy.A_functions_base.magnetic_form_factor import get_j0_j2_parameters
+from cryspy.A_functions_base.magnetic_k_symmetry import (
+    calc_fourier_site_projector,
+    form_fourier_symmform,
+    form_symmform_constraint,
+)
 from cryspy.A_functions_base.matrix_operations import (
     calc_m_v,
 )
-from cryspy.A_functions_base.magnetic_form_factor import get_j0_j2_parameters
+from cryspy.A_functions_base.mempy import (
+    calc_symm_elem_points_by_index_points,
+    form_basins_2,
+    save_spin_density_into_file,
+    transform_to_density_auc_to_moments,
+)
 from cryspy.A_functions_base.multipoles import (
-    calc_transformation_matrix_from_global_to_local,
     calc_multipole_density,
+    calc_transformation_matrix_from_global_to_local,
 )
-from cryspy.A_functions_base.unit_cell import (
-    calc_reciprocal_by_unit_cell_parameters,
-    calc_m_m_by_unit_cell_parameters,
-)
-
-from cryspy.A_functions_base.function_3_mcif import calc_multiplicity
-from cryspy.exceptions import CrysPyError
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
     calc_f_m_perp_k_by_dictionary,
     calc_full_symm_elems_by_k_operations,
@@ -42,69 +47,53 @@ from cryspy.A_functions_base.structure_factor_magnetic_k import (
     is_k_equivalent_to_minus_k,
     take_operation_phases,
 )
-from cryspy.A_functions_base.magnetic_k_symmetry import (
-    calc_fourier_site_projector,
-    form_fourier_symmform,
-    form_symmform_constraint,
-)
-from cryspy.A_functions_base.mempy import (
-    form_basins_2,
-    calc_symm_elem_points_by_index_points,
-    save_spin_density_into_file,
-    transform_to_density_auc_to_moments,
+from cryspy.A_functions_base.symmetry_constraints import (
+    calc_sc_beta,
+    calc_sc_chi,
+    calc_sc_fract_sc_b,
+    calc_sc_ordered,
 )
 from cryspy.A_functions_base.symmetry_elements import (
     calc_asymmetric_unit_cell_indexes,
-)
-
-
-from cryspy.A_functions_base.symmetry_elements import (
     calc_full_mag_elems,
     calc_symm_flags,
     define_bravais_type_by_symm_elems,
 )
-from cryspy.A_functions_base.symmetry_constraints import (
-    calc_sc_beta,
-    calc_sc_fract_sc_b,
-    calc_sc_chi,
-    calc_sc_ordered,
+from cryspy.A_functions_base.unit_cell import (
+    calc_m_m_by_unit_cell_parameters,
+    calc_reciprocal_by_unit_cell_parameters,
 )
-
 from cryspy.B_parent_classes.preocedures import take_items_by_class
-
+from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration import (
+    AtomElectronConfigurationL,
+)
 from cryspy.C_item_loop_classes.cl_1_atom_local_axes import AtomLocalAxesL
 from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import (
     AtomRhoMultipoleL,
 )
 from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSiteL
-from cryspy.C_item_loop_classes.cl_1_atom_type import AtomTypeL
 from cryspy.C_item_loop_classes.cl_1_atom_site_aniso import AtomSiteAnisoL
-from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
-    AtomSiteSusceptibilityL,
-)
 from cryspy.C_item_loop_classes.cl_1_atom_site_exchange import (
     AtomSiteExchangeL,
 )
-from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScatL
-from cryspy.C_item_loop_classes.cl_2_atom_site_scat import AtomSiteScatL
 from cryspy.C_item_loop_classes.cl_1_atom_site_moment import (
     AtomSiteMomentL,
 )
-from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration import (
-    AtomElectronConfigurationL,
+from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
+    AtomSiteSusceptibilityL,
 )
+from cryspy.C_item_loop_classes.cl_1_atom_type import AtomTypeL
+from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScatL
 from cryspy.C_item_loop_classes.cl_1_cell import Cell
 from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import (
     SpaceGroupSymopMagnCenteringL,
 )
-
+from cryspy.C_item_loop_classes.cl_2_atom_site_scat import AtomSiteScatL
+from cryspy.C_item_loop_classes.cl_2_space_group import SpaceGroup
 from cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation import (
     SpaceGroupSymopMagnOperationL,
 )
-from cryspy.C_item_loop_classes.cl_2_space_group import SpaceGroup
-from cryspy.exceptions import RcifFormatError
-
-
+from cryspy.exceptions import CrysPyError, RcifFormatError
 
 logger = logging.getLogger(__name__)
 

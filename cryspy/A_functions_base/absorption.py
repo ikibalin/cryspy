@@ -32,6 +32,7 @@ angles in degrees.
 """
 import re
 import warnings
+
 import numpy
 
 from cryspy.A_functions_base.database import DATABASE
@@ -495,7 +496,9 @@ def calc_transmission_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 "Absorption with lambda/2 contamination: no crystal structure, mu at lambda/2 is "
                 "taken equal to mu.", UserWarning, stacklevel=2)
     from cryspy.A_functions_base.unit_cell import (
-        calc_eq_ccs_by_unit_cell_parameters, calc_sthovl_by_unit_cell_parameters)
+        calc_eq_ccs_by_unit_cell_parameters,
+        calc_sthovl_by_unit_cell_parameters,
+    )
     sthovl = calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters)[0]
     eq_ccs = calc_eq_ccs_by_unit_cell_parameters(index_hkl, unit_cell_parameters)[0]
     q_ccs = 2. * sthovl[na, :] * eq_ccs

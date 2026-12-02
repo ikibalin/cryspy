@@ -50,6 +50,7 @@ def test_every_recipe_file_of_cryspy_is_read_and_used():
     only: every file of recipe_files must be a correct recipe."""
     import glob
     import os
+
     from cryspy.procedure_assistant import recipes
     folder = os.path.join(os.path.dirname(recipes.__file__), "recipe_files")
     l_name = {recipe.name for recipe in take_recipes()}
@@ -204,7 +205,10 @@ def test_run_recipe_reports_each_step():
 
 
 def test_condition_with_kinds_of_experiments():
-    from cryspy.procedure_assistant.recipes import check_condition_kinds, take_condition_kinds
+    from cryspy.procedure_assistant.recipes import (
+        check_condition_kinds,
+        take_condition_kinds,
+    )
     assert take_condition_kinds("powder_1d or tof; remark") == [("powder_1d",), ("tof",)]
     assert take_condition_kinds("single_crystal, unpolarized") == [("single_crystal", "unpolarized")]
     assert take_condition_kinds("the user asks for occupancies") is None

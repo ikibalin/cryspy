@@ -2,10 +2,13 @@
 Base crystallographic functions.
 """
 import numpy
-from cryspy.A_functions_base.function_1_matrices import calc_mRmCmRT, \
-    calc_product_matrix_vector, scalar_product
 
 from cryspy.A_functions_base.function_1_deprecation import deprecated
+from cryspy.A_functions_base.function_1_matrices import (
+    calc_mRmCmRT,
+    calc_product_matrix_vector,
+    scalar_product,
+)
 from cryspy.A_functions_base.unit_cell import (
     calc_inv_d_by_unit_cell_parameters,
     calc_sthovl_by_unit_cell_parameters,

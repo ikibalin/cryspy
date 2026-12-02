@@ -1,12 +1,11 @@
 import numpy
 
-from cryspy.A_functions_base.extinction import \
-    calc_extinction_sphere, \
-    calc_extinction_sphere_primary, \
-    calc_extinction_sphere_secondary_gauss, \
-    calc_extinction_sphere_secondary_lorentz
-
-
+from cryspy.A_functions_base.extinction import (
+    calc_extinction_sphere,
+    calc_extinction_sphere_primary,
+    calc_extinction_sphere_secondary_gauss,
+    calc_extinction_sphere_secondary_lorentz,
+)
 
 f_sq = numpy.array([4, 5], dtype=float)
 radius = numpy.array([100], dtype=float)

@@ -1,11 +1,20 @@
 import math
+
 import numpy
 import numpy.linalg
 
-from cryspy.A_functions_base.matrix_operations import \
-    calc_m_q_mt, calc_m1_m2, calc_q1_q2_q1, calc_m_q_inv_m, calc_mt_m, \
-    calc_det_m, calc_inv_m, calc_m1_m2_inv_m1, calc_m1_m2_m1t, \
-    calc_vt_m_v
+from cryspy.A_functions_base.matrix_operations import (
+    calc_det_m,
+    calc_inv_m,
+    calc_m1_m2,
+    calc_m1_m2_inv_m1,
+    calc_m1_m2_m1t,
+    calc_m_q_inv_m,
+    calc_m_q_mt,
+    calc_mt_m,
+    calc_q1_q2_q1,
+    calc_vt_m_v,
+)
 
 m_11, m_12, m_13 =  1., -1., 5.
 m_21, m_22, m_23 =  17., 8., 1.2

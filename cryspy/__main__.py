@@ -8,8 +8,7 @@ the file has refined parameters and writes the result back to the file.
 import os
 import sys
 
-from cryspy.H_functions_global.function_1_cryspy_objects import \
-    file_to_globaln
+from cryspy.H_functions_global.function_1_cryspy_objects import file_to_globaln
 from cryspy.procedure_rhochi.rhochi import rhochi_rietveld_refinement
 
 

@@ -6,22 +6,22 @@ For details see documentation.
 
 import numpy
 
+from .debye_waller_factor import calc_dwf
+from .local_susceptibility import calc_m_r_inv_m
 from .matrix_operations import (
-    calc_m_v,
-    transpose_m,
-    calc_vector_product_v1_v2_v1,
     calc_m_q_inv_m,
+    calc_m_v,
+    calc_vector_product_v1_v2_v1,
+    transpose_m,
+)
+from .symmetry_elements import (
+    calc_equivalent_reflections,
+    calc_full_symm_elems_by_reduced,
+    calc_multiplicity_by_atom_symm_elems,
 )
 from .unit_cell import (
     calc_sthovl_by_unit_cell_parameters,
 )
-from .debye_waller_factor import calc_dwf
-from .symmetry_elements import (
-    calc_multiplicity_by_atom_symm_elems,
-    calc_full_symm_elems_by_reduced,
-    calc_equivalent_reflections,
-)
-from .local_susceptibility import calc_m_r_inv_m
 
 na = numpy.newaxis
 

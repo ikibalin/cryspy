@@ -15,13 +15,17 @@ add_constraint, so the marks and the loop are always consistent.
 import re
 
 from cryspy.A_functions_base.linear_constraints import (
-    parse_linear_constraint, parse_soft_constraint)
+    parse_linear_constraint,
+    parse_soft_constraint,
+)
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.C_item_loop_classes.cl_1_constraint import Constraint, ConstraintL
 from cryspy.exceptions import RcifFormatError
-
 from cryspy.procedure_assistant.parameters import (
-    ParameterRecord, take_parameter_record, take_parameter_records)
+    ParameterRecord,
+    take_parameter_record,
+    take_parameter_records,
+)
 
 RE_MARK = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 

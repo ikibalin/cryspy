@@ -13,15 +13,34 @@ import numpy
 
 from cryspy.A_functions_base.function_1_strings import value_error_mark_to_string
 from cryspy.A_functions_base.structure_geometry import (
-    calc_geometry_sigma, calc_geometry_value, calc_images_near_position,
-    calc_restraint_difference, calc_restraint_value, find_chain_positions,
-    form_position, form_symmetry_code, identity_index)
+    calc_geometry_sigma,
+    calc_geometry_value,
+    calc_images_near_position,
+    calc_restraint_difference,
+    calc_restraint_value,
+    find_chain_positions,
+    form_position,
+    form_symmetry_code,
+    identity_index,
+)
 from cryspy.C_item_loop_classes.cl_1_geom import (
-    GeomAngle, GeomAngleL, GeomBond, GeomBondL, GeomHbond, GeomHbondL,
-    GeomTorsion, GeomTorsionL)
+    GeomAngle,
+    GeomAngleL,
+    GeomBond,
+    GeomBondL,
+    GeomHbond,
+    GeomHbondL,
+    GeomTorsion,
+    GeomTorsionL,
+)
 from cryspy.C_item_loop_classes.cl_1_restr import (
-    RestrAngle, RestrAngleL, RestrDistance, RestrDistanceL, RestrTorsion,
-    RestrTorsionL)
+    RestrAngle,
+    RestrAngleL,
+    RestrDistance,
+    RestrDistanceL,
+    RestrTorsion,
+    RestrTorsionL,
+)
 
 GEOMETRY_KINDS = {2: ("distance", "Å"), 3: ("angle", "°"), 4: ("torsion angle", "°")}
 

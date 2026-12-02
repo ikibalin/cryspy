@@ -13,7 +13,6 @@ import numpy
 from cryspy.A_functions_base.function_3_extinction import calc_extinction_2
 
 
-
 def calc_flip_ratio(  # noqa: PLR0913
         sthovl: numpy.ndarray, wavelength: float, field_norm: float,
         u_matrix: numpy.ndarray, polarization: float,

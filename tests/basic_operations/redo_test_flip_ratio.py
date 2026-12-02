@@ -1,13 +1,16 @@
 import os
+
 import numpy
+
 import cryspy
-import cryspy.A_functions_base.structure_factor as structure_factor
 import cryspy.A_functions_base.extinction as extinction
 import cryspy.A_functions_base.flip_ratio as flip_ratio
+import cryspy.A_functions_base.structure_factor as structure_factor
 import cryspy.A_functions_base.unit_cell as unit_cell
-
-from cryspy.H_functions_global.form_dictionary import form_dictionary_by_crystal, \
-  form_dictionary_by_diffrn
+from cryspy.H_functions_global.form_dictionary import (
+    form_dictionary_by_crystal,
+    form_dictionary_by_diffrn,
+)
 
 f_nucl = numpy.array([
         25.32575171+1.71321270e-14j,   6.46451557+4.27787562e-15j,

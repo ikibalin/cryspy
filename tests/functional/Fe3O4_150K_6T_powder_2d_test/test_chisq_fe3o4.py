@@ -1,5 +1,7 @@
 import os
+
 import cryspy
+
 
 def test_powder2D_Fe3O4():
     dir = os.path.dirname(__file__)

@@ -8,12 +8,12 @@ k = (1/2, 0, 1/2) with I centring: supercell (2a, b, 2c).
 k = (1/3, 0, 0), cos and sin components, tau = 1/10: supercell (3a, b, c).
 """
 import numpy
+from magnetic_k_reference import generate_moments, take_cells
 
 import cryspy
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
     rhochi_calc_chi_sq_by_dictionary,
 )
-from magnetic_k_reference import generate_moments, take_cells
 
 CELL = (3.9, 5.1, 6.3)
 # label, type, position, Fourier components (cos, sin) along a, b, c (μB)
@@ -227,6 +227,7 @@ def test_k_third_exported_supercell():
 
 def test_incommensurate_k_has_no_supercell():
     import pytest
+
     from cryspy.exceptions import CrysPyError
     rcif = form_rcif_k("k_third").replace("0.3333333333", "0.3172000000")
     obj = cryspy.str_to_globaln(rcif)

@@ -1,28 +1,34 @@
 import logging
+
 import numpy
 
-
-
-from cryspy.A_functions_base.function_1_inversed_hessian import \
-    estimate_inversed_hessian_matrix
-
+import cryspy
+from cryspy.A_functions_base.function_1_inversed_hessian import (
+    estimate_inversed_hessian_matrix,
+)
+from cryspy.A_functions_base.progress import PROGRESS
 from cryspy.B_parent_classes.cl_4_global import GlobalN
+from cryspy.C_item_loop_classes.cl_1_inversed_hessian import (
+    InversedHessian,
+    inversed_hessian_to_correlation,
+)
 from cryspy.exceptions import RefinementError
-
-from cryspy.C_item_loop_classes.cl_1_inversed_hessian import InversedHessian, inversed_hessian_to_correlation
+from cryspy.procedure_assistant.parameters import (
+    is_number,
+    take_dict_paths,
+    take_parameter_records,
+)
 
 # from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
-
-from cryspy.procedure_rhochi.rhochi_by_dictionary import \
-    rhochi_lsq_by_dictionary, rhochi_rietveld_refinement_by_dictionary,\
-    rhochi_calc_chi_sq_by_dictionary, split_parameters_by_constraints, \
-    set_dependent_parameters, calc_punishement_function, set_restraints_scale
-
-import cryspy
-from cryspy.procedure_assistant.parameters import (
-    is_number, take_dict_paths, take_parameter_records)
-
-from cryspy.A_functions_base.progress import PROGRESS
+from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+    calc_punishement_function,
+    rhochi_calc_chi_sq_by_dictionary,
+    rhochi_lsq_by_dictionary,
+    rhochi_rietveld_refinement_by_dictionary,
+    set_dependent_parameters,
+    set_restraints_scale,
+    split_parameters_by_constraints,
+)
 
 logger = logging.getLogger(__name__)
 

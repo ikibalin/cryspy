@@ -158,7 +158,10 @@ def _type_name(val_type):
 def _categories_page():
     import cryspy  # noqa: F401  (registers all classes)
     from cryspy.H_functions_global.function_1_cryspy_objects import (
-        L_DATA_CLASS, L_ITEM_CLASS, L_LOOP_CLASS)
+        L_DATA_CLASS,
+        L_ITEM_CLASS,
+        L_LOOP_CLASS,
+    )
 
     ls_out = [
         "# rcif categories", "",

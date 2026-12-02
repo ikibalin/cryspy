@@ -1,5 +1,7 @@
 import os
+
 import cryspy
+
 
 def test_atom_constraints_ch30():
     dir = os.path.dirname(__file__)

@@ -71,7 +71,10 @@ def propose_k(cryspy_object, crystal) -> dict:
     crystal)."""
     from cryspy.exceptions import CrysPyError
     from cryspy.procedure_rhochi.rhochi_magnetic_irreps import (
-        form_k_fraction_text, take_canonical_k, take_propagation_vectors)
+        form_k_fraction_text,
+        take_canonical_k,
+        take_propagation_vectors,
+    )
     d_question = dict(D_K_QUESTION)
     try:
         l_vector = take_propagation_vectors(cryspy_object)["vectors"] \
@@ -106,7 +109,10 @@ def propose_k(cryspy_object, crystal) -> dict:
 
 def propose_magnetic_atoms(crystal, d_missing: dict) -> dict:
     from cryspy.D_functions_item_loop.function_1_magnetic_ions import (
-        guess_magnetic_atoms, guess_magnetic_ion, take_element)
+        guess_magnetic_atoms,
+        guess_magnetic_ion,
+        take_element,
+    )
     l_label = guess_magnetic_atoms(crystal)
     if len(l_label) == 0:
         return d_missing
@@ -137,7 +143,10 @@ def propose_magnetic_ion(crystal, l_label: list) -> dict | None:
     the proposal of guess_magnetic_ion; None for atoms of several elements
     (the error of the method names them)."""
     from cryspy.D_functions_item_loop.function_1_magnetic_ions import (
-        describe_ion, guess_magnetic_ion, take_element)
+        describe_ion,
+        guess_magnetic_ion,
+        take_element,
+    )
     l_element = sorted({take_element(crystal.atom_site[label].type_symbol) for label in l_label})
     if len(l_element) != 1:
         return None

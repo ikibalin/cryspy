@@ -1,24 +1,33 @@
 import numpy
 
-from cryspy.exceptions import CrysPyError
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
+from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
+    calc_powder_iint_2d_mix,
+    calc_powder_iint_2d_ordered,
+    calc_powder_iint_2d_para,
+)
 from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t, calc_m_v
-
-from cryspy.A_functions_base.unit_cell import \
-    calc_sthovl_by_unit_cell_parameters, calc_matrix_t, calc_eq_ccs_by_unit_cell_parameters
-
-from cryspy.A_functions_base.structure_factor import \
-    calc_f_nucl_by_dictionary, calc_sft_ccs_by_dictionary, \
-    calc_index_hkl_multiplicity_in_range, calc_f_m_perp_ordered_by_dictionary
-
-from cryspy.A_functions_base.integrated_intensity_powder_diffraction import \
-    calc_powder_iint_2d_para, calc_powder_iint_2d_ordered, calc_powder_iint_2d_mix
-
-from cryspy.A_functions_base.preferred_orientation import \
-    calc_preferred_orientation_pd2d, calc_gamma_nu_for_textured_peaks
-
-from cryspy.A_functions_base.powder_diffraction_const_wavelength import \
-    calc_profile_pseudo_voight_2d, calc_lorentz_factor, calc_ttheta_phi_by_gamma_nu
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
+    calc_lorentz_factor,
+    calc_profile_pseudo_voight_2d,
+    calc_ttheta_phi_by_gamma_nu,
+)
+from cryspy.A_functions_base.preferred_orientation import (
+    calc_gamma_nu_for_textured_peaks,
+    calc_preferred_orientation_pd2d,
+)
+from cryspy.A_functions_base.structure_factor import (
+    calc_f_m_perp_ordered_by_dictionary,
+    calc_f_nucl_by_dictionary,
+    calc_index_hkl_multiplicity_in_range,
+    calc_sft_ccs_by_dictionary,
+)
+from cryspy.A_functions_base.unit_cell import (
+    calc_eq_ccs_by_unit_cell_parameters,
+    calc_matrix_t,
+    calc_sthovl_by_unit_cell_parameters,
+)
+from cryspy.exceptions import CrysPyError
 
 from .rhochi_diffrn import get_flags
 from .rhochi_texture import calc_texture_sh_for_phase

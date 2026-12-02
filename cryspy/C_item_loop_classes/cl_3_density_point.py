@@ -1,35 +1,38 @@
 """DensityPoint and DensityPointL classes."""
 from typing import NoReturn
-from cryspy.B_parent_classes.cl_1_item import ItemN
-from cryspy.B_parent_classes.cl_2_loop import LoopN
-from cryspy.exceptions import CrysPyError
 
 import numpy
 
-from cryspy.A_functions_base.function_1_matrices import calc_mRmCmRT, \
-    calc_phase_3d, calc_moment_2d_by_susceptibility
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
+from cryspy.A_functions_base.function_1_matrices import (
+    calc_moment_2d_by_susceptibility,
+    calc_mRmCmRT,
+    calc_phase_3d,
+)
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.A_functions_base.function_1_strings import transform_string_to_r_b
-
-from cryspy.A_functions_base.function_2_mem import \
-    calc_factor_in_front_of_density_for_fm,\
-    calc_index_atom_symmetry_closest_to_fract_xyz, calc_moment_perp
+from cryspy.A_functions_base.function_2_mem import (
+    calc_factor_in_front_of_density_for_fm,
+    calc_index_atom_symmetry_closest_to_fract_xyz,
+    calc_moment_perp,
+)
 from cryspy.A_functions_base.symmetry_elements import calc_asymmetric_unit_cell_indexes
-
-
+from cryspy.B_parent_classes.cl_1_item import ItemN
+from cryspy.B_parent_classes.cl_2_loop import LoopN
+from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration import (
+    AtomElectronConfigurationL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSiteL
+from cryspy.C_item_loop_classes.cl_1_atom_site_moment import AtomSiteMomentL
+from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
+    AtomSiteSusceptibilityL,
+)
 from cryspy.C_item_loop_classes.cl_1_cell import Cell
 from cryspy.C_item_loop_classes.cl_1_space_group_symop import SpaceGroupSymopL
-from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSiteL
-from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import \
-    AtomSiteSusceptibilityL
-from cryspy.C_item_loop_classes.cl_1_atom_site_moment import \
-    AtomSiteMomentL
-from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration import \
-    AtomElectronConfigurationL
+from cryspy.C_item_loop_classes.cl_2_atom_rho_orbital_radial_slater import (
+    AtomRhoOrbitalRadialSlaterL,
+)
 from cryspy.C_item_loop_classes.cl_2_space_group import SpaceGroup
-from cryspy.C_item_loop_classes.cl_2_atom_rho_orbital_radial_slater import \
-    AtomRhoOrbitalRadialSlaterL
+from cryspy.exceptions import CrysPyError
 
 
 class DensityPoint(ItemN):

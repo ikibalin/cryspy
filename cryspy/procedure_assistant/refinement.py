@@ -16,11 +16,18 @@ from collections.abc import Callable
 import numpy
 
 from cryspy.A_functions_base.significance_test import calc_f_test_added_parameters
-from cryspy.C_item_loop_classes.cl_1_inversed_hessian import inversed_hessian_to_correlation
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import find_changed_dict_name
+from cryspy.C_item_loop_classes.cl_1_inversed_hessian import (
+    inversed_hessian_to_correlation,
+)
 from cryspy.procedure_assistant.parameters import (
-    ParameterRecord, find_parameter_records, form_block_records, is_number, take_parameter_records)
+    ParameterRecord,
+    find_parameter_records,
+    form_block_records,
+    is_number,
+    take_parameter_records,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +181,10 @@ def refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFI
         that the refinement does not use), "result" (the last refinement or
         calculation of the kept model), "stopped".
     """
-    from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement, rhochi_rietveld_refinement
+    from cryspy.procedure_rhochi.rhochi import (
+        rhochi_no_refinement,
+        rhochi_rietveld_refinement,
+    )
     l_candidate: list[ParameterRecord] = [
         record for record in find_parameter_records(cryspy_object, pattern)
         if not record.flag_constraint]

@@ -1,16 +1,14 @@
 from typing import NoReturn
+
 import numpy
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.A_functions_base.matrix_operations import calc_m1_m2, calc_vt_m_v
-
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
-
 from cryspy.B_parent_classes.cl_3_hkl_cell import calc_d_sthovl_for_hkl
 from cryspy.C_item_loop_classes.cl_2_diffrn_orient_matrix import DiffrnOrientMatrix
+
 
 class ReflnSusceptibility(ItemN):
     """Susceptibility structure factor tensor.

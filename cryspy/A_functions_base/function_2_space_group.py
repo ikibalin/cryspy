@@ -36,11 +36,14 @@ import copy
 import functools
 import logging
 import os
-from numpy import array, transpose, zeros
 from fractions import Fraction
-from cryspy.A_functions_base.function_1_strings import \
-    transform_string_to_r_b, transform_r_b_to_string
 
+from numpy import array, transpose, zeros
+
+from cryspy.A_functions_base.function_1_strings import (
+    transform_r_b_to_string,
+    transform_string_to_r_b,
+)
 
 logger = logging.getLogger(__name__)
 

@@ -1,129 +1,156 @@
 """Transform data to objects of cryspy library."""
 import logging
-import re
-import warnings
 import os
 import os.path
+import re
 import sys
+import warnings
 
-from pycifstar import Global, to_global, Items, Loop, Data
+from pycifstar import Data, Global, Items, Loop, to_global
 
 from cryspy.A_functions_base.function_1_strings import find_prefix
-
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
-from cryspy.exceptions import RcifFileNotFoundError, RcifFormatError
-
-from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSite, \
-    AtomSiteL
-from cryspy.C_item_loop_classes.cl_1_atom_type import AtomType, \
-    AtomTypeL
-from cryspy.C_item_loop_classes.cl_1_atom_site_aniso import \
-    AtomSiteAniso, AtomSiteAnisoL
-from cryspy.C_item_loop_classes.cl_1_atom_site_moment import \
-    AtomSiteMoment, AtomSiteMomentL
-from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import \
-    AtomSiteSusceptibility, AtomSiteSusceptibilityL
-from cryspy.C_item_loop_classes.cl_1_atom_site_exchange import \
-    AtomSiteExchange, AtomSiteExchangeL
-from cryspy.C_item_loop_classes.cl_1_atom_type_scat import \
-    AtomTypeScat, AtomTypeScatL
-from cryspy.C_item_loop_classes.cl_1_atom_local_axes import \
-    AtomLocalAxes, AtomLocalAxesL
-from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration \
-    import AtomElectronConfiguration, AtomElectronConfigurationL
+from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration import (
+    AtomElectronConfiguration,
+    AtomElectronConfigurationL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_local_axes import (
+    AtomLocalAxes,
+    AtomLocalAxesL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSite, AtomSiteL
+from cryspy.C_item_loop_classes.cl_1_atom_site_aniso import (
+    AtomSiteAniso,
+    AtomSiteAnisoL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site_exchange import (
+    AtomSiteExchange,
+    AtomSiteExchangeL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site_moment import (
+    AtomSiteMoment,
+    AtomSiteMomentL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
+    AtomSiteSusceptibility,
+    AtomSiteSusceptibilityL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_type import AtomType, AtomTypeL
+from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScat, AtomTypeScatL
 from cryspy.C_item_loop_classes.cl_1_cell import Cell, CellL
 from cryspy.C_item_loop_classes.cl_1_channel_ani import ChannelAni, ChannelAniL
 from cryspy.C_item_loop_classes.cl_1_channel_col import ChannelCol, ChannelColL
 from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2, Chi2L
-from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import \
-    DiffrnRadiation, DiffrnRadiationL
-from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnRefln, \
-    DiffrnReflnL
+from cryspy.C_item_loop_classes.cl_1_constraint import Constraint, ConstraintL
+from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import (
+    DiffrnRadiation,
+    DiffrnRadiationL,
+)
+from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnRefln, DiffrnReflnL
 from cryspy.C_item_loop_classes.cl_1_exclude import Exclude, ExcludeL
-from cryspy.C_item_loop_classes.cl_1_extinction import Extinction, \
-    ExtinctionL
-from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import ExptlAbsorpt, \
-    ExptlAbsorptL, ExptlCrystal, ExptlCrystalL
+from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import (
+    ExptlAbsorpt,
+    ExptlAbsorptL,
+    ExptlCrystal,
+    ExptlCrystalL,
+)
+from cryspy.C_item_loop_classes.cl_1_extinction import Extinction, ExtinctionL
 from cryspy.C_item_loop_classes.cl_1_inversed_hessian import InversedHessian
 from cryspy.C_item_loop_classes.cl_1_jana_twin import JanaTwin, JanaTwinL
-from cryspy.C_item_loop_classes.cl_1_mem_parameters import \
-    MEMParameters, MEMParametersL
-from cryspy.C_item_loop_classes.cl_1_phase import Phase, PhaseL
-from cryspy.C_item_loop_classes.cl_1_pd2d_instr_reflex_asymmetry import\
-    Pd2dInstrReflexAsymmetry, Pd2dInstrReflexAsymmetryL
-from cryspy.C_item_loop_classes.cl_1_pd2d_instr_resolution import \
-    Pd2dInstrResolution, Pd2dInstrResolutionL
+from cryspy.C_item_loop_classes.cl_1_mem_parameters import MEMParameters, MEMParametersL
+from cryspy.C_item_loop_classes.cl_1_pd2d_background import Pd2dBackground
+from cryspy.C_item_loop_classes.cl_1_pd2d_instr_reflex_asymmetry import (
+    Pd2dInstrReflexAsymmetry,
+    Pd2dInstrReflexAsymmetryL,
+)
+from cryspy.C_item_loop_classes.cl_1_pd2d_instr_resolution import (
+    Pd2dInstrResolution,
+    Pd2dInstrResolutionL,
+)
 from cryspy.C_item_loop_classes.cl_1_pd2d_meas import Pd2dMeas
+from cryspy.C_item_loop_classes.cl_1_pd2d_peak import Pd2dPeak, Pd2dPeakL
 from cryspy.C_item_loop_classes.cl_1_pd2d_proc import Pd2dProc
-from cryspy.C_item_loop_classes.cl_1_pd2d_peak import Pd2dPeak, \
-    Pd2dPeakL
-from cryspy.C_item_loop_classes.cl_1_pd2d_background import \
-    Pd2dBackground
-from cryspy.C_item_loop_classes.cl_1_pd_background import \
-    PdBackground, PdBackgroundL
-from cryspy.C_item_loop_classes.cl_1_pd_instr_axial_divergence import \
-    PdInstrAxialDivergence
-from cryspy.C_item_loop_classes.cl_1_pd_instr_reflex_asymmetry import \
-    PdInstrReflexAsymmetry, PdInstrReflexAsymmetryL
-from cryspy.C_item_loop_classes.cl_1_pd_instr_resolution import \
-    PdInstrResolution, PdInstrResolutionL
+from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackground, PdBackgroundL
+from cryspy.C_item_loop_classes.cl_1_pd_instr_axial_divergence import (
+    PdInstrAxialDivergence,
+)
+from cryspy.C_item_loop_classes.cl_1_pd_instr_reflex_asymmetry import (
+    PdInstrReflexAsymmetry,
+    PdInstrReflexAsymmetryL,
+)
+from cryspy.C_item_loop_classes.cl_1_pd_instr_resolution import (
+    PdInstrResolution,
+    PdInstrResolutionL,
+)
 from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
-from cryspy.C_item_loop_classes.cl_1_pd_proc import PdProc, PdProcL
 from cryspy.C_item_loop_classes.cl_1_pd_peak import PdPeak, PdPeakL
+from cryspy.C_item_loop_classes.cl_1_pd_proc import PdProc, PdProcL
+from cryspy.C_item_loop_classes.cl_1_phase import Phase, PhaseL
 from cryspy.C_item_loop_classes.cl_1_range import Range, RangeL
+from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs, RefineLsL
 from cryspy.C_item_loop_classes.cl_1_refln import Refln, ReflnL
-from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import \
-    ReflnSusceptibility, ReflnSusceptibilityL
-from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs, \
-    RefineLsL
+from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
+    ReflnSusceptibility,
+    ReflnSusceptibilityL,
+)
 from cryspy.C_item_loop_classes.cl_1_setup import Setup, SetupL
-from cryspy.C_item_loop_classes.cl_1_space_group_symop import \
-    SpaceGroupSymop, SpaceGroupSymopL
-from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import \
-    SpaceGroupSymopMagnCentering, SpaceGroupSymopMagnCenteringL
-from cryspy.C_item_loop_classes.cl_1_space_group_wyckoff import \
-    SpaceGroupWyckoff, SpaceGroupWyckoffL
+from cryspy.C_item_loop_classes.cl_1_space_group_symop import (
+    SpaceGroupSymop,
+    SpaceGroupSymopL,
+)
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import (
+    SpaceGroupSymopMagnCentering,
+    SpaceGroupSymopMagnCenteringL,
+)
+from cryspy.C_item_loop_classes.cl_1_space_group_wyckoff import (
+    SpaceGroupWyckoff,
+    SpaceGroupWyckoffL,
+)
 from cryspy.C_item_loop_classes.cl_1_texture import Texture, TextureL
 from cryspy.C_item_loop_classes.cl_1_texture_sh import (
-    TextureSh, TextureShL, TextureShCoefficient, TextureShCoefficientL, SampleGoniometer)
-from cryspy.C_item_loop_classes.cl_1_tof_background import TOFBackground, \
-    TOFBackgroundL
-from cryspy.C_item_loop_classes.cl_1_tof_intensity_incident import \
-    TOFIntensityIncident, TOFIntensityIncidentL
+    SampleGoniometer,
+    TextureSh,
+    TextureShCoefficient,
+    TextureShCoefficientL,
+    TextureShL,
+)
+from cryspy.C_item_loop_classes.cl_1_tof_background import TOFBackground, TOFBackgroundL
+from cryspy.C_item_loop_classes.cl_1_tof_intensity_incident import (
+    TOFIntensityIncident,
+    TOFIntensityIncidentL,
+)
 from cryspy.C_item_loop_classes.cl_1_tof_meas import TOFMeas, TOFMeasL
-from cryspy.C_item_loop_classes.cl_1_tof_parameters import TOFParameters, \
-    TOFParametersL
+from cryspy.C_item_loop_classes.cl_1_tof_parameters import TOFParameters, TOFParametersL
 from cryspy.C_item_loop_classes.cl_1_tof_peak import TOFPeak, TOFPeakL
 from cryspy.C_item_loop_classes.cl_1_tof_proc import TOFProc, TOFProcL
 from cryspy.C_item_loop_classes.cl_1_tof_profile import TOFProfile, TOFProfileL
-
-
-from cryspy.C_item_loop_classes.cl_2_atom_rho_orbital_radial_slater import \
-    AtomRhoOrbitalRadialSlater, AtomRhoOrbitalRadialSlaterL
-from cryspy.C_item_loop_classes.cl_2_atom_site_scat import AtomSiteScat, \
-    AtomSiteScatL
-from cryspy.C_item_loop_classes.cl_2_diffrn_orient_matrix import \
-    DiffrnOrientMatrix, DiffrnOrientMatrixL
+from cryspy.C_item_loop_classes.cl_2_atom_rho_orbital_radial_slater import (
+    AtomRhoOrbitalRadialSlater,
+    AtomRhoOrbitalRadialSlaterL,
+)
+from cryspy.C_item_loop_classes.cl_2_atom_site_scat import AtomSiteScat, AtomSiteScatL
+from cryspy.C_item_loop_classes.cl_2_diffrn_orient_matrix import (
+    DiffrnOrientMatrix,
+    DiffrnOrientMatrixL,
+)
 from cryspy.C_item_loop_classes.cl_2_section import Section, SectionL
 from cryspy.C_item_loop_classes.cl_2_space_group import SpaceGroup
-from cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation import \
-    SpaceGroupSymopMagnOperation, SpaceGroupSymopMagnOperationL
-
-from cryspy.C_item_loop_classes.cl_3_density_point import DensityPoint, \
-    DensityPointL
-
-from cryspy.C_item_loop_classes.cl_1_constraint import Constraint, \
-    ConstraintL
-
+from cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation import (
+    SpaceGroupSymopMagnOperation,
+    SpaceGroupSymopMagnOperationL,
+)
+from cryspy.C_item_loop_classes.cl_3_density_point import DensityPoint, DensityPointL
 from cryspy.E_data_classes.cl_1_crystal import Crystal
+
 # from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
 from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.E_data_classes.cl_2_pd import Pd
 from cryspy.E_data_classes.cl_2_pd2d import Pd2d
 from cryspy.E_data_classes.cl_2_tof import TOF
+from cryspy.exceptions import RcifFileNotFoundError, RcifFormatError
 
 L_ITEM_CLASS = []
 L_LOOP_CLASS = []
@@ -151,17 +178,27 @@ L_ITEM_CLASS.extend([
     TOFIntensityIncident, TOFMeas,
     TOFParameters, TOFPeak, TOFProc, TOFProfile])
 
-from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import (
-    AtomSiteMomentFourier, AtomSiteMomentFourierL)
-from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import (
-    CellWaveVector, CellWaveVectorL)
-from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
-    SpaceGroupSymopMagnSsgOperation, SpaceGroupSymopMagnSsgOperationL)
-from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
-    SpaceGroupSymopMagnSsgCentering, SpaceGroupSymopMagnSsgCenteringL)
 from cryspy.C_item_loop_classes.cl_1_atom_site_fourier_wave_vector import (
-    AtomSiteFourierWaveVector, AtomSiteFourierWaveVectorL)
+    AtomSiteFourierWaveVector,
+    AtomSiteFourierWaveVectorL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import (
+    AtomSiteMomentFourier,
+    AtomSiteMomentFourierL,
+)
+from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import (
+    CellWaveVector,
+    CellWaveVectorL,
+)
 from cryspy.C_item_loop_classes.cl_1_parent_space_group import ParentSpaceGroup
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
+    SpaceGroupSymopMagnSsgCentering,
+    SpaceGroupSymopMagnSsgCenteringL,
+)
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
+    SpaceGroupSymopMagnSsgOperation,
+    SpaceGroupSymopMagnSsgOperationL,
+)
 
 L_ITEM_CLASS.extend([AtomSiteMomentFourier, CellWaveVector, SpaceGroupSymopMagnSsgOperation,
                      SpaceGroupSymopMagnSsgCentering, AtomSiteFourierWaveVector,
@@ -170,33 +207,49 @@ L_LOOP_CLASS.extend([AtomSiteMomentFourierL, CellWaveVectorL, SpaceGroupSymopMag
                      SpaceGroupSymopMagnSsgCenteringL, AtomSiteFourierWaveVectorL])
 
 from cryspy.C_item_loop_classes.cl_1_magnetic_broadening import (
-    MagneticBroadening, MagneticBroadeningL)
+    MagneticBroadening,
+    MagneticBroadeningL,
+)
 
 L_ITEM_CLASS.extend([MagneticBroadening])
 L_LOOP_CLASS.extend([MagneticBroadeningL])
 
 from cryspy.C_item_loop_classes.cl_1_pd_peak_magnetic_k import (
-    PdPeakMagneticK, PdPeakMagneticKL)
+    PdPeakMagneticK,
+    PdPeakMagneticKL,
+)
 
 L_ITEM_CLASS.extend([PdPeakMagneticK])
 L_LOOP_CLASS.extend([PdPeakMagneticKL])
 
 from cryspy.C_item_loop_classes.cl_1_geom import (
-    GeomBond, GeomBondL, GeomAngle, GeomAngleL, GeomTorsion, GeomTorsionL,
-    GeomHbond, GeomHbondL)
+    GeomAngle,
+    GeomAngleL,
+    GeomBond,
+    GeomBondL,
+    GeomHbond,
+    GeomHbondL,
+    GeomTorsion,
+    GeomTorsionL,
+)
 
 L_ITEM_CLASS.extend([GeomBond, GeomAngle, GeomTorsion, GeomHbond])
 L_LOOP_CLASS.extend([GeomBondL, GeomAngleL, GeomTorsionL, GeomHbondL])
 
 from cryspy.C_item_loop_classes.cl_1_restr import (
-    RestrDistance, RestrDistanceL, RestrAngle, RestrAngleL, RestrTorsion, RestrTorsionL,
-    RestrWeight)
+    RestrAngle,
+    RestrAngleL,
+    RestrDistance,
+    RestrDistanceL,
+    RestrTorsion,
+    RestrTorsionL,
+    RestrWeight,
+)
 
 L_ITEM_CLASS.extend([RestrDistance, RestrAngle, RestrTorsion, RestrWeight])
 L_LOOP_CLASS.extend([RestrDistanceL, RestrAngleL, RestrTorsionL])
 
-from cryspy.C_item_loop_classes.cl_1_stacking_fault import (
-    StackingFault, StackingFaultL)
+from cryspy.C_item_loop_classes.cl_1_stacking_fault import StackingFault, StackingFaultL
 
 L_ITEM_CLASS.extend([StackingFault])
 L_LOOP_CLASS.extend([StackingFaultL])

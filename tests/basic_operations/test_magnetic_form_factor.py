@@ -1,10 +1,11 @@
 import numpy
 
-from cryspy.A_functions_base.magnetic_form_factor import \
-    get_j0_j2_parameters, \
-    calc_j0,\
-    calc_j2,\
-    calc_form_factor
+from cryspy.A_functions_base.magnetic_form_factor import (
+    calc_form_factor,
+    calc_j0,
+    calc_j2,
+    get_j0_j2_parameters,
+)
 
 na = numpy.newaxis
 

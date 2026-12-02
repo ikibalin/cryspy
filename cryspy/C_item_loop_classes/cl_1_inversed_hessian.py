@@ -1,10 +1,12 @@
 """InversedHessian class."""
 import html
-import numpy
 from typing import NoReturn
+
+import numpy
 
 from cryspy.A_functions_base.function_1_markdown import HTML_TABLE_OPEN
 from cryspy.B_parent_classes.cl_1_item import ItemN
+
 
 def inversed_hessian_to_correlation(inv_hessian):
     """Calculate correlation matrix and sigmas for inversed hessian matrix."""

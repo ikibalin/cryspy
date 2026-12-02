@@ -6,17 +6,22 @@ Functions
 """
 import numpy
 
+from cryspy.A_functions_base.charge_form_factor import (
+    get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol,
+)
 from cryspy.A_functions_base.database import DATABASE
-from cryspy.A_functions_base.charge_form_factor import get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol
-
-from cryspy.A_functions_base.matrix_operations import calc_m_v, calc_inv_m, calc_m1_m2_inv_m1
-from cryspy.A_functions_base.orbital_functions import calc_jl
-
-
-from cryspy.A_functions_base.unit_cell import calc_m_m_by_unit_cell_parameters, calc_q_ccs_by_unit_cell_parameters
-
-
+from cryspy.A_functions_base.matrix_operations import (
+    calc_inv_m,
+    calc_m1_m2_inv_m1,
+    calc_m_v,
+)
 from cryspy.A_functions_base.multipoles import cartesian_to_spherical, realsphharm2df
+from cryspy.A_functions_base.orbital_functions import calc_jl
+from cryspy.A_functions_base.unit_cell import (
+    calc_m_m_by_unit_cell_parameters,
+    calc_q_ccs_by_unit_cell_parameters,
+)
+
 
 def get_j0_j2_parameters(symbols):
     """Get <j0>, <j2> parameters by symbols."""

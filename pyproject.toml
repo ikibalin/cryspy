@@ -93,7 +93,7 @@ filterwarnings = [
 extend-exclude = ['*.ipynb']
 
 [tool.ruff.lint]
-select = ['F', 'E722', 'BLE', 'B', 'UP', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
+select = ['F', 'E722', 'BLE', 'B', 'UP', 'I', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
 # zip(..., strict=True) would raise where lengths differ: to be decided
 # call by call, not by a fix of all 299 at once
 # warnings of the input are attributed to cryspy (stacklevel 1): pytest
@@ -120,3 +120,6 @@ max-statements = 50
 # the extinction is a closure called within the same iteration of the loop
 'cryspy/A_functions_base/mempy.py' = ['B023']
 'cryspy/procedure_mempy/mempy_by_dictionary.py' = ['B023']
+
+[tool.ruff.lint.isort]
+known-first-party = ['cryspy']

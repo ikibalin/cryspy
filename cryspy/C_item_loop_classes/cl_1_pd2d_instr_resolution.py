@@ -1,5 +1,6 @@
-import numpy
 from typing import NoReturn
+
+import numpy
 
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN

@@ -6,7 +6,9 @@ import sys
 import pytest
 
 from cryspy.A_functions_base.optional_import import (
-    MissingOptionalDependency, optional_module)
+    MissingOptionalDependency,
+    optional_module,
+)
 
 # Run in a fresh interpreter where importing matplotlib and the packages
 # it brings along fails (cryspy must not use them indirectly either).

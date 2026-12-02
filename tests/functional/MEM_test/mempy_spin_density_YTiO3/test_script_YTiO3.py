@@ -1,6 +1,7 @@
-import os 
+import os
 
 import cryspy
+
 
 def test_mem_spin_density():
     f_name = os.path.join(os.path.dirname(__file__), "mempy_spin_density_YTiO3.rcif")

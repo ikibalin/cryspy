@@ -17,15 +17,15 @@ import numpy
 import pytest
 
 import cryspy
+from cryspy.C_item_loop_classes.cl_1_atom_local_axes import AtomLocalAxesL
+from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import AtomRhoMultipoleL
+from cryspy.exceptions import CrysPyError
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
     rhochi_calc_chi_sq_by_dictionary,
 )
 from cryspy.procedure_rhochi.rhochi_diffrn import (
     calc_chi_sq_for_diffrn_by_dictionary,
 )
-from cryspy.exceptions import CrysPyError
-from cryspy.C_item_loop_classes.cl_1_atom_local_axes import AtomLocalAxesL
-from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import AtomRhoMultipoleL
 
 CELL = numpy.array([3.9, 5.1, 6.3])
 K_VECTOR = numpy.array([0.5, 0.0, 0.0])

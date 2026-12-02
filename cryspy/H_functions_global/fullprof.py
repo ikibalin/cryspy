@@ -33,8 +33,8 @@ import warnings
 
 import numpy
 
-from cryspy.exceptions import CrysPyWarning
 from cryspy.B_parent_classes.cl_4_global import GlobalN
+from cryspy.exceptions import CrysPyWarning
 from cryspy.H_functions_global.function_1_cryspy_objects import str_to_globaln
 
 logger = logging.getLogger(__name__)
@@ -216,7 +216,9 @@ def take_space_group_symbol(name: str) -> str:
     """Hermann-Mauguin symbol of a .pcr file in the form of CrysPy: FullProf
     accepts the old cubic symbols without the bar ('F m 3 m', 'I a 3'),
     CrysPy needs 'F m -3 m', 'I a -3'."""
-    from cryspy.A_functions_base.function_2_space_group import get_it_number_by_name_hm_short
+    from cryspy.A_functions_base.function_2_space_group import (
+        get_it_number_by_name_hm_short,
+    )
     if get_it_number_by_name_hm_short(name) is not None:
         return name
     l_word = name.split()
@@ -869,9 +871,13 @@ def load_fullprof(file_pcr: str, file_data: str = "") -> GlobalN:
         The object with the crystals and the powder experiment.
     """
     from cryspy.H_functions_global.fullprof_multi_pattern import (
-        is_multi_pattern, load_fullprof_multi_pattern)
+        is_multi_pattern,
+        load_fullprof_multi_pattern,
+    )
     from cryspy.H_functions_global.fullprof_single_crystal import (
-        load_fullprof_single_crystal, take_cry)
+        load_fullprof_single_crystal,
+        take_cry,
+    )
     if is_multi_pattern(file_pcr):
         if file_data != "":
             raise ValueError("The data files of a multi-pattern .pcr file are named in it.")
@@ -1300,7 +1306,9 @@ def save_fullprof_files(rcif_object: GlobalN, file_pcr: str):
     from cryspy.E_data_classes.cl_1_crystal import Crystal
     from cryspy.E_data_classes.cl_2_diffrn import Diffrn
     from cryspy.E_data_classes.cl_2_pd import Pd
-    from cryspy.H_functions_global.fullprof_single_crystal import save_fullprof_single_crystal
+    from cryspy.H_functions_global.fullprof_single_crystal import (
+        save_fullprof_single_crystal,
+    )
 
     l_crystal = [item for item in rcif_object.items if isinstance(item, Crystal)]
     l_pd = [item for item in rcif_object.items if isinstance(item, Pd)]
@@ -1320,7 +1328,9 @@ def save_fullprof_files(rcif_object: GlobalN, file_pcr: str):
         file_base = base if n_experiment == 1 else f"{base:}_{diffrn.data_name:}"
         l_file.append(save_fullprof_single_crystal(diffrn, l_crystal, file_base))
     if len(l_pd) > 1:
-        from cryspy.H_functions_global.fullprof_multi_pattern import save_fullprof_multi_pattern
+        from cryspy.H_functions_global.fullprof_multi_pattern import (
+            save_fullprof_multi_pattern,
+        )
         l_file.append(save_fullprof_multi_pattern(l_pd, l_crystal, base))
     elif len(l_pd) == 1:
         pd = l_pd[0]

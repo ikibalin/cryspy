@@ -1,5 +1,7 @@
 import os
+
 import cryspy
+
 
 def test_wrong_cif():
     dir = os.path.dirname(__file__)

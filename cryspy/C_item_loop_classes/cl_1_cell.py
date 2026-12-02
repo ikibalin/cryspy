@@ -1,14 +1,13 @@
 from typing import NoReturn
+
 import numpy
 
-from cryspy.A_functions_base.function_1_atomic_vibrations import \
-    apply_constraint_on_cell_by_type_cell
-from cryspy.A_functions_base.function_2_crystallography_base import \
-    ortogonalize_matrix
+from cryspy.A_functions_base.function_1_atomic_vibrations import (
+    apply_constraint_on_cell_by_type_cell,
+)
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.function_2_crystallography_base import ortogonalize_matrix
 from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.exceptions import CrysPyError

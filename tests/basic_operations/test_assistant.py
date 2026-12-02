@@ -9,7 +9,9 @@ import pytest
 import cryspy
 from cryspy.procedure_assistant import help as cryspy_help
 from cryspy.procedure_assistant.parameters import (
-    find_parameter_records, take_parameter_record)
+    find_parameter_records,
+    take_parameter_record,
+)
 
 RCIF = """global_
 
@@ -41,8 +43,7 @@ def take_object():
 
 
 def take_all_cif_tags() -> set:
-    from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import \
-        AtomRhoMultipole
+    from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import AtomRhoMultipole
     set_tag = set()
     for item_class in cryspy.L_ITEM_CLASS + [AtomRhoMultipole]:
         for name in item_class.ATTR_CIF:

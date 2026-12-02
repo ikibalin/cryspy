@@ -23,8 +23,8 @@ summary and description of the docstring (procedures.parse_docstring).
 """
 import inspect
 import re
-from types import FunctionType
 from collections.abc import Callable
+from types import FunctionType
 
 # a submenu of the methods appears when at least so many methods share the
 # first word (a menu set by "Menu:" in the docstring is always a submenu)

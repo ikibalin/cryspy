@@ -31,70 +31,115 @@ the user calls a tool directly (e.g. '@set_parameter' typed in a chat)
 call_assistant_tool(..., ask_required=True) asks every required argument
 that is not given; a chat model gets an error instead and corrects its call.
 """
-import logging
 import inspect
 import json
-from fractions import Fraction
+import logging
 import os
 import re
 from collections.abc import Callable
+from fractions import Fraction
 
 import numpy
 
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
-
-from cryspy.procedure_assistant.attributes import (
-    explain_allowed_value)
+from cryspy.exceptions import CrysPyError
+from cryspy.procedure_assistant import experiments, recipes
+from cryspy.procedure_assistant.attributes import explain_allowed_value
+from cryspy.procedure_assistant.constraints import (
+    add_constraint,
+    take_constraints,
+    take_marked_parameters,
+)
 from cryspy.procedure_assistant.help import get_help
-from cryspy.procedure_assistant.procedures import (
-    describe_procedure, describe_procedures, find_cif_objects, take_procedure_parameters,
-    take_procedures)
+from cryspy.procedure_assistant.history import (
+    find_stuck_at_zero,
+    form_metrics,
+    format_metrics,
+    keep_checkpoint,
+    keep_snapshot,
+    restore_snapshot,
+    take_history,
+)
 from cryspy.procedure_assistant.menus import group_methods_for_menu
 from cryspy.procedure_assistant.methods import (
-    describe_method, find_method_blocks, find_parameter_blocks, format_method, take_method_parameters,
-    take_methods, score_method, take_request_words, count_name_words, score_text,
-    covers_request, take_word_weights)
-from cryspy.procedure_assistant.history import (
-    find_stuck_at_zero, form_metrics, format_metrics, keep_checkpoint, keep_snapshot,
-    restore_snapshot, take_history)
-from cryspy.procedure_assistant import recipes
-from cryspy.procedure_assistant.refinement import (
-    CORRELATION_LIMIT as ONE_BY_ONE_CORRELATION_LIMIT, SIGNIFICANCE, refine_one_by_one,
-    take_numerical_correlation)
-from cryspy.procedure_assistant.recipes import recipes_as_text, suggest_recipes, take_recipe
-from cryspy.procedure_assistant import experiments
-from cryspy.procedure_assistant.constraints import (
-    add_constraint, take_constraints, take_marked_parameters)
+    count_name_words,
+    covers_request,
+    describe_method,
+    find_method_blocks,
+    find_parameter_blocks,
+    format_method,
+    score_method,
+    score_text,
+    take_method_parameters,
+    take_methods,
+    take_request_words,
+    take_word_weights,
+)
 from cryspy.procedure_assistant.parameters import (
-    explain_value_words, find_parameter_records, is_all_pattern, suggest_parameter_names,
+    explain_value_words,
+    find_parameter_records,
+    is_all_pattern,
+    suggest_parameter_names,
     take_parameter_record,
-    take_parameter_records)
+    take_parameter_records,
+)
+from cryspy.procedure_assistant.procedures import (
+    describe_procedure,
+    describe_procedures,
+    find_cif_objects,
+    take_procedure_parameters,
+    take_procedures,
+)
 from cryspy.procedure_assistant.proposals import expand_k_argument, propose_arguments
-from cryspy.exceptions import CrysPyError
+from cryspy.procedure_assistant.recipes import (
+    recipes_as_text,
+    suggest_recipes,
+    take_recipe,
+)
+from cryspy.procedure_assistant.refinement import (
+    CORRELATION_LIMIT as ONE_BY_ONE_CORRELATION_LIMIT,
+)
+from cryspy.procedure_assistant.refinement import (
+    SIGNIFICANCE,
+    refine_one_by_one,
+    take_numerical_correlation,
+)
 from cryspy.procedure_assistant.requirements import (
-    add_requirement_choices, check_requirements, form_requirements_text, has_requirements)
-from cryspy.procedure_assistant.tools_documents import (
-    tool_index_documents, tool_list_documents, tool_search_documents, tool_search_knowledge)
+    add_requirement_choices,
+    check_requirements,
+    form_requirements_text,
+    has_requirements,
+)
 from cryspy.procedure_assistant.tool_base import (
-    MAX_PARAMETERS_IN_LIST, ArgumentsNeeded, format_value)
+    MAX_PARAMETERS_IN_LIST,
+    ArgumentsNeeded,
+    format_value,
+)
+from cryspy.procedure_assistant.tools_documents import (
+    tool_index_documents,
+    tool_list_documents,
+    tool_search_documents,
+    tool_search_knowledge,
+)
 from cryspy.procedure_assistant.tools_model import (
-    tool_show_model,
-    tool_list_attributes,
-    tool_set_attribute,
-    tool_show_item,
-    tool_describe_category,
     tool_add_atom,
-    tool_add_item,
-    tool_remove_item,
-    tool_calculate_structure_factor,
-    tool_list_atoms_in_unit_cell,
-    tool_report_distances_and_angles,
-    tool_convert_to_p1,
-    tool_report_ellipsoids,
     tool_add_crystal_from_cod,
     tool_add_fullprof_files,
-    tool_save_fullprof_files)
+    tool_add_item,
+    tool_calculate_structure_factor,
+    tool_convert_to_p1,
+    tool_describe_category,
+    tool_list_atoms_in_unit_cell,
+    tool_list_attributes,
+    tool_remove_item,
+    tool_report_distances_and_angles,
+    tool_report_ellipsoids,
+    tool_save_fullprof_files,
+    tool_set_attribute,
+    tool_show_item,
+    tool_show_model,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -635,8 +680,8 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
 
 
 def tool_diagnose_fit(cryspy_object, experiment: str = "") -> str:
-    from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
     from cryspy.procedure_assistant.diagnostics import diagnose_object
+    from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
     rhochi_no_refinement(cryspy_object)  # the calculated data of the present parameters
     return diagnose_object(cryspy_object, experiment)
 
@@ -650,8 +695,8 @@ def tool_scan_parameter(cryspy_object, path: str, start: float, stop: float,
     kept (undo_refinement returns the old one). A refinement finds only the
     nearest minimum: a zero shift or a cell parameter far from the truth,
     or a start value of the extinction, is found by the scan."""
-    from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
     from cryspy.procedure_assistant.parameters import take_parameter_record
+    from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
     record = take_parameter_record(cryspy_object, path)
     if record is None:
         return {"text": form_no_match_error(cryspy_object, path)}
@@ -1005,7 +1050,10 @@ def tool_set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> dict:
 def tool_estimate_absorption(cryspy_object, experiment: str = "",
                              crystal_size: float | None = None) -> str:
     from cryspy.procedure_rhochi.rhochi_absorption import (
-        D_VERDICT, estimate_absorption_of_diffrn, take_diffrn_experiments)
+        D_VERDICT,
+        estimate_absorption_of_diffrn,
+        take_diffrn_experiments,
+    )
     l_diffrn = take_diffrn_experiments(cryspy_object, experiment)
     if len(l_diffrn) == 0:
         return ("Error: no single crystal experiment"
@@ -1037,7 +1085,9 @@ def tool_apply_absorption_correction(cryspy_object, correction_type: str = "",  
                                      mu: float | None = None, experiment: str = "") -> dict:
     from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import ExptlAbsorpt, ExptlCrystal
     from cryspy.procedure_rhochi.rhochi_absorption import (
-        apply_absorption_correction, take_diffrn_experiments)
+        apply_absorption_correction,
+        take_diffrn_experiments,
+    )
     l_diffrn = take_diffrn_experiments(cryspy_object, experiment)
     if len(l_diffrn) == 0:
         return {"text": "Error: no single crystal experiment"

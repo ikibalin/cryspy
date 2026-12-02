@@ -5,7 +5,9 @@ import numpy
 import cryspy
 from cryspy.A_functions_base.magnetic_k_symmetry import calc_k_group_flags
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
-    calc_satellite_index_hkl, is_k_equivalent_to_minus_k)
+    calc_satellite_index_hkl,
+    is_k_equivalent_to_minus_k,
+)
 
 CRYSTAL = """global_
 data_tbte3

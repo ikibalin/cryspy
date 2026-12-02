@@ -3,26 +3,25 @@
 __author__ = "ikibalin"
 __version__ = "2020_08_19"
 
-import numpy
 from typing import NoReturn
 
+import numpy
 
-
-
-from cryspy.B_parent_classes.cl_3_data import DataN
-from cryspy.D_functions_item_loop.function_1_report_powder import \
-    report_powder_experiment
-from cryspy.B_parent_classes.preocedures import take_items_by_class
-
-from cryspy.C_item_loop_classes.cl_1_setup import Setup
-from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import DiffrnRadiation
-from cryspy.C_item_loop_classes.cl_1_extinction import Extinction
-from cryspy.C_item_loop_classes.cl_1_phase import PhaseL
-from cryspy.C_item_loop_classes.cl_1_refln import ReflnL
-from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
-    ReflnSusceptibilityL,
+from cryspy.A_functions_base.plot_peak_labels import (
+    add_interactive_peak_labels,
+    form_fractional_hkl_labels,
+    form_hkl_labels,
 )
-from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs
+from cryspy.A_functions_base.structure_factor_magnetic_k import (
+    merge_equivalent_satellites,
+)
+from cryspy.B_parent_classes.cl_3_data import DataN
+from cryspy.B_parent_classes.preocedures import take_items_by_class
+from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2
+from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import DiffrnRadiation
+from cryspy.C_item_loop_classes.cl_1_exclude import ExcludeL
+from cryspy.C_item_loop_classes.cl_1_extinction import Extinction
+from cryspy.C_item_loop_classes.cl_1_magnetic_broadening import MagneticBroadeningL
 from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackgroundL
 from cryspy.C_item_loop_classes.cl_1_pd_instr_axial_divergence import (
     PdInstrAxialDivergence,
@@ -34,23 +33,27 @@ from cryspy.C_item_loop_classes.cl_1_pd_instr_resolution import (
     PdInstrResolution,
 )
 from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeasL
-from cryspy.C_item_loop_classes.cl_1_pd_proc import PdProcL
 from cryspy.C_item_loop_classes.cl_1_pd_peak import PdPeakL
 from cryspy.C_item_loop_classes.cl_1_pd_peak_magnetic_k import PdPeakMagneticKL
-from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2
+from cryspy.C_item_loop_classes.cl_1_pd_proc import PdProcL
+from cryspy.C_item_loop_classes.cl_1_phase import PhaseL
 from cryspy.C_item_loop_classes.cl_1_range import Range
+from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs
+from cryspy.C_item_loop_classes.cl_1_refln import ReflnL
+from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
+    ReflnSusceptibilityL,
+)
+from cryspy.C_item_loop_classes.cl_1_setup import Setup
+from cryspy.C_item_loop_classes.cl_1_stacking_fault import StackingFaultL
 from cryspy.C_item_loop_classes.cl_1_texture import TextureL
 from cryspy.C_item_loop_classes.cl_1_texture_sh import (
-    TextureShL, TextureShCoefficientL, SampleGoniometer)
-from cryspy.C_item_loop_classes.cl_1_exclude import ExcludeL
-from cryspy.C_item_loop_classes.cl_1_magnetic_broadening import (
-    MagneticBroadeningL)
-from cryspy.C_item_loop_classes.cl_1_stacking_fault import StackingFaultL
-from cryspy.A_functions_base.plot_peak_labels import (
-    add_interactive_peak_labels, form_hkl_labels, form_fractional_hkl_labels)
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
-    merge_equivalent_satellites)
-
+    SampleGoniometer,
+    TextureShCoefficientL,
+    TextureShL,
+)
+from cryspy.D_functions_item_loop.function_1_report_powder import (
+    report_powder_experiment,
+)
 
 # from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
 

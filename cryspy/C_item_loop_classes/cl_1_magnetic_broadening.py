@@ -28,11 +28,10 @@ _magnetic_broadening_width_23
 TbTe3  0.004(1) 0.004(1) 0.031(2) 0. 0. 0.
 """
 from typing import NoReturn
+
 import numpy
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 

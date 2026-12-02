@@ -6,12 +6,17 @@ import pytest
 
 import cryspy
 from cryspy.A_functions_base.absorption import (
-    calc_absorption_coefficients_by_composition, calc_absorption_coefficients_by_dictionary,
+    calc_absorption_coefficients_by_composition,
+    calc_absorption_coefficients_by_dictionary,
     calc_beam_directions_by_angles,
-    calc_beam_directions_normal_beam, calc_euler_zyz_by_rotation_matrix,
-    calc_rotation_matrix_busing_levy, calc_rotation_matrix_by_euler_zyz,
-    calc_transmission_ellipsoid, calc_transmission_sphere_zero_angle,
-    take_neutron_cross_sections)
+    calc_beam_directions_normal_beam,
+    calc_euler_zyz_by_rotation_matrix,
+    calc_rotation_matrix_busing_levy,
+    calc_rotation_matrix_by_euler_zyz,
+    calc_transmission_ellipsoid,
+    calc_transmission_sphere_zero_angle,
+    take_neutron_cross_sections,
+)
 from cryspy.procedure_rhochi.rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
 
 DIR_FUNCTIONAL = os.path.join(os.path.dirname(os.path.dirname(__file__)), "functional")
@@ -289,7 +294,9 @@ def test_mu_from_the_phase_of_the_experiment():
     assert cryspy.rhochi_no_refinement(obj)["chi_sq"] == pytest.approx(chi_sq_phase, rel=1e-8)
     assert take_transmission(obj, diffrn).min() == pytest.approx(t_min, rel=1e-8)
     # an element starting with D is not deuterium
-    from cryspy.procedure_rhochi.rhochi_absorption import calc_absorption_coefficient_of_crystal
+    from cryspy.procedure_rhochi.rhochi_absorption import (
+        calc_absorption_coefficient_of_crystal,
+    )
     crystal = obj.crystal_tbte3
     crystal.atom_site.items[0].type_symbol = "Dy"
     d_mu = calc_absorption_coefficient_of_crystal(crystal, 1.)

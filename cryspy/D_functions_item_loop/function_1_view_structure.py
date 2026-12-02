@@ -18,10 +18,14 @@ import numpy
 from cryspy.A_functions_base.function_3_den_file import read_den_file_grid
 from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.A_functions_base.structure_scene import (
-    calc_box_mesh, calc_ellipsoid_matrix_by_adp,
-    calc_ellipsoid_matrix_by_susceptibility, calc_ellipsoid_mesh,
-    calc_flags_non_positive_definite, calc_principal_axes_by_tensor,
-    form_cube_text)
+    calc_box_mesh,
+    calc_ellipsoid_matrix_by_adp,
+    calc_ellipsoid_matrix_by_susceptibility,
+    calc_ellipsoid_mesh,
+    calc_flags_non_positive_definite,
+    calc_principal_axes_by_tensor,
+    form_cube_text,
+)
 
 na = numpy.newaxis
 

@@ -8,8 +8,10 @@
 
 """
 
+from cryspy.A_functions_base.charge_form_factor import (
+    get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol,
+)
 from cryspy.A_functions_base.database import DATABASE
-from cryspy.A_functions_base.charge_form_factor import get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol
 
 
 def apply_constraint_on_cell_by_type_cell(cell, type_cell:str,  # noqa: PLR0912, PLR0915

@@ -1,19 +1,20 @@
 """Description of classes Section, SectionL."""
 from typing import NoReturn
+
 import numpy
 
-from cryspy.A_functions_base.function_2_crystallography_base import \
-    calc_atoms_in_unit_cell
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.function_2_crystallography_base import (
+    calc_atoms_in_unit_cell,
+)
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
-
-from cryspy.C_item_loop_classes.cl_1_cell import Cell
 from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSiteL
-from cryspy.C_item_loop_classes.cl_1_space_group_symop import \
-    SpaceGroupSymop, SpaceGroupSymopL
+from cryspy.C_item_loop_classes.cl_1_cell import Cell
+from cryspy.C_item_loop_classes.cl_1_space_group_symop import (
+    SpaceGroupSymop,
+    SpaceGroupSymopL,
+)
 
 
 class Section(ItemN):

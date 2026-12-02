@@ -1,15 +1,15 @@
 """DiffrnOrientMatrix and DiffrnOrientMatrixL classes."""
 from typing import NoReturn
+
 import numpy
 
-from cryspy.A_functions_base.function_1_matrices import\
-    calc_product_matrices, calc_product_matrix_vector
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-
+from cryspy.A_functions_base.function_1_matrices import (
+    calc_product_matrices,
+    calc_product_matrix_vector,
+)
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
-
 from cryspy.C_item_loop_classes.cl_1_cell import Cell
 
 

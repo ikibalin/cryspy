@@ -54,13 +54,15 @@ from fractions import Fraction
 
 import numpy
 
+from cryspy.A_functions_base.magnetic_form_factor import (
+    calc_form_factor,
+    calc_magnetic_form_factor_with_multipoles_by_dictionary,
+)
 from cryspy.A_functions_base.unit_cell import (
     calc_eq_ccs_by_unit_cell_parameters,
     calc_m_m_norm_by_unit_cell_parameters,
     calc_sthovl_by_unit_cell_parameters,
 )
-from cryspy.A_functions_base.magnetic_form_factor import (
-    calc_form_factor, calc_magnetic_form_factor_with_multipoles_by_dictionary)
 
 na = numpy.newaxis
 

@@ -12,20 +12,35 @@ from math import gcd
 
 import numpy
 
-from cryspy.exceptions import CrysPyError
-from cryspy.A_functions_base.knowledge_tables import take_lande_factor, take_magnetic_ions
+from cryspy.A_functions_base.knowledge_tables import (
+    take_lande_factor,
+    take_magnetic_ions,
+)
 from cryspy.A_functions_base.magnetic_k_symmetry import (
-    calc_axial_moment_matrix, calc_domain_operations, calc_fourier_site_projector,
-    calc_isotropy_subgroups, calc_k_group_flags, calc_minus_k_flags,
-    calc_one_dimensional_irreps, calc_small_irreps, combine_superspace_groups,
-    form_fourier_symmform, form_operation_xyz, form_superspace_group, parse_symmform,
-    split_atom_orbit)
+    calc_axial_moment_matrix,
+    calc_domain_operations,
+    calc_fourier_site_projector,
+    calc_isotropy_subgroups,
+    calc_k_group_flags,
+    calc_minus_k_flags,
+    calc_one_dimensional_irreps,
+    calc_small_irreps,
+    combine_superspace_groups,
+    form_fourier_symmform,
+    form_operation_xyz,
+    form_superspace_group,
+    parse_symmform,
+    split_atom_orbit,
+)
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
-    calc_superspace_operation_arrays, is_k_equivalent_to_minus_k,
-    parse_operation_xyz, parse_ssg_operation)
-from cryspy.A_functions_base.unit_cell import (
-    calc_reciprocal_by_unit_cell_parameters)
+    calc_superspace_operation_arrays,
+    is_k_equivalent_to_minus_k,
+    parse_operation_xyz,
+    parse_ssg_operation,
+)
+from cryspy.A_functions_base.unit_cell import calc_reciprocal_by_unit_cell_parameters
 from cryspy.C_item_loop_classes.cl_1_magnetic_domain import parse_magnetic_operation
+from cryspy.exceptions import CrysPyError
 
 na = numpy.newaxis
 
@@ -160,7 +175,9 @@ def take_magnetic_models(crystal, k_vector, magnetic_atoms: str,
     """
     if not split_labels(str(magnetic_atoms or "")):
         # imported here: function_1_magnetic_ions reads the knowledge base
-        from cryspy.D_functions_item_loop.function_1_magnetic_ions import guess_magnetic_atoms
+        from cryspy.D_functions_item_loop.function_1_magnetic_ions import (
+            guess_magnetic_atoms,
+        )
         l_label = guess_magnetic_atoms(crystal)
         if not l_label:
             raise CrysPyError(
@@ -468,7 +485,9 @@ def add_magnetic_scattering(crystal, labels: list, magnetic_ion: str = "",
     """
     from cryspy.A_functions_base.magnetic_form_factor import get_j0_j2_parameters
     from cryspy.C_item_loop_classes.cl_2_atom_site_scat import (
-        AtomSiteScat, AtomSiteScatL)
+        AtomSiteScat,
+        AtomSiteScatL,
+    )
     l_scat = (list(crystal.atom_site_scat.label)
               if crystal.is_attribute("atom_site_scat") else [])
     l_missing = [label for label in labels if label not in l_scat]
@@ -749,14 +768,22 @@ def form_start_fourier(projector, moment: float, cell_angles=(90., 90., 90.)):
 def form_superspace_items(k_vector, ssg: dict) -> list:
     """cell_wave_vector, superspace operations and centrings, and
     atom_site_Fourier_wave_vector loops of a superspace group."""
-    from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import (
-        CellWaveVector, CellWaveVectorL)
-    from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
-        SpaceGroupSymopMagnSsgOperation, SpaceGroupSymopMagnSsgOperationL)
-    from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
-        SpaceGroupSymopMagnSsgCentering, SpaceGroupSymopMagnSsgCenteringL)
     from cryspy.C_item_loop_classes.cl_1_atom_site_fourier_wave_vector import (
-        AtomSiteFourierWaveVector, AtomSiteFourierWaveVectorL)
+        AtomSiteFourierWaveVector,
+        AtomSiteFourierWaveVectorL,
+    )
+    from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import (
+        CellWaveVector,
+        CellWaveVectorL,
+    )
+    from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
+        SpaceGroupSymopMagnSsgCentering,
+        SpaceGroupSymopMagnSsgCenteringL,
+    )
+    from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
+        SpaceGroupSymopMagnSsgOperation,
+        SpaceGroupSymopMagnSsgOperationL,
+    )
     k_vectors = numpy.asarray(k_vector, dtype=float).reshape(3, -1)
     n_k = k_vectors.shape[1]
     loop_k = CellWaveVectorL()
@@ -784,7 +811,9 @@ def form_fourier_items(rows: list):
     symmforms (6,) and optionally refinement flags (6,) and the wave
     vector seq_id): one row per atom, wave and axis."""
     from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import (
-        AtomSiteMomentFourier, AtomSiteMomentFourierL)
+        AtomSiteMomentFourier,
+        AtomSiteMomentFourierL,
+    )
     l_item = []
     for row in rows:
         label, values, symmform = row[:3]
@@ -1194,9 +1223,10 @@ def add_wave_to_superspace(crystal, k_new, l_magnetic, irrep, moment: float,  # 
         (list of new items and loops, split labels {old: [new]}, report,
         name of the representation, superspace group of the result).
     """
-    from cryspy.E_data_classes.cl_1_crystal_dictionary import take_wave_vectors
     from cryspy.A_functions_base.structure_factor_magnetic_k import (
-        calc_moment_modulation_by_dictionary)
+        calc_moment_modulation_by_dictionary,
+    )
+    from cryspy.E_data_classes.cl_1_crystal_dictionary import take_wave_vectors
     k_old = take_wave_vectors(crystal)
     for vector in k_old.transpose():
         for sign in (1., -1.):

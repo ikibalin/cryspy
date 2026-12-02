@@ -1,5 +1,7 @@
 import os
+
 import cryspy
+
 
 def test_calc_FR_tensorMEM():
     dir = os.path.dirname(__file__)

@@ -11,13 +11,22 @@ import re
 
 import numpy
 
-from cryspy.A_functions_base.function_1_strings import parse_values_by_label, split_list_text
 from cryspy.A_functions_base.charge_form_factor import (
-    propose_orbital_of_ion, take_element_of_symbol)
+    propose_orbital_of_ion,
+    take_element_of_symbol,
+)
+from cryspy.A_functions_base.function_1_strings import (
+    parse_values_by_label,
+    split_list_text,
+)
 from cryspy.C_item_loop_classes.cl_1_atom_local_axes import (
-    AtomLocalAxes, AtomLocalAxesL)
+    AtomLocalAxes,
+    AtomLocalAxesL,
+)
 from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import (
-    AtomRhoMultipole, AtomRhoMultipoleL)
+    AtomRhoMultipole,
+    AtomRhoMultipoleL,
+)
 from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSite
 from cryspy.exceptions import ArgumentsNeeded, CrysPyError
 

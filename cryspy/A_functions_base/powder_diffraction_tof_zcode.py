@@ -1,6 +1,6 @@
 import numpy
-
 from scipy.special import erfc, exp1
+
 
 def calc_n(alpha, beta):
     y = 0.5 * alpha * beta / (alpha + beta)

@@ -1,9 +1,11 @@
 """Markdown of the reports into html for the View tab of CrysPy Editor."""
 import numpy
 
+from cryspy.A_functions_base.function_1_agreement_factors import (
+    calc_agreement_factors,
+    report_powder_agreement,
+)
 from cryspy.A_functions_base.function_1_markdown import md_to_html
-from cryspy.A_functions_base.function_1_agreement_factors import \
-    calc_agreement_factors, report_powder_agreement
 
 
 def test_md_to_html_closes_all_tags():

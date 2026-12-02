@@ -14,8 +14,8 @@ from cryspy.A_functions_base.texture_spherical_harmonics import (
     SAMPLE_SYMMETRIES,
     calc_crystal_harmonics,
     calc_laue_class_by_rotations,
-    calc_sample_harmonics,
     calc_sample_angles,
+    calc_sample_harmonics,
     calc_texture_index,
     calc_texture_sh_correction_by_harmonics,
     calc_texture_sh_harmonics,
@@ -26,9 +26,9 @@ from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.C_item_loop_classes.cl_1_texture_sh import (
     DEFAULT_GONIOMETER_ANGLES,
     TextureSh,
-    TextureShL,
     TextureShCoefficient,
     TextureShCoefficientL,
+    TextureShL,
 )
 from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.E_data_classes.cl_2_pd import Pd

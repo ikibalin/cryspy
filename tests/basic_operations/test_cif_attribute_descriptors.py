@@ -9,7 +9,12 @@ import pytest
 
 import cryspy
 from cryspy.B_parent_classes.cif_attributes import (
-    CifFlag, CifMark, CifPlain, CifSigma, CifValue)
+    CifFlag,
+    CifMark,
+    CifPlain,
+    CifSigma,
+    CifValue,
+)
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.exceptions import CrysPyWarning, RcifFormatError
 

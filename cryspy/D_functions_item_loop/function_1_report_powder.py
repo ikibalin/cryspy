@@ -1,8 +1,7 @@
 """Report of the powder experiments (1d, 2d, TOF) shown in the View tab."""
 import numpy
 
-from cryspy.A_functions_base.function_1_agreement_factors import \
-    report_powder_agreement
+from cryspy.A_functions_base.function_1_agreement_factors import report_powder_agreement
 from cryspy.B_parent_classes.cl_3_data import DataN
 
 # attributes of PdProcL, TOFProcL and Pd2dProc used in the report

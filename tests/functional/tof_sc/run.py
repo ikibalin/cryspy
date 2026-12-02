@@ -1,7 +1,7 @@
 # %%
 import os
-import cryspy
 
+import cryspy
 
 f_dir_examples = os.path.dirname(__file__)
 f_name = os.path.join(f_dir_examples, "C60.rcif")

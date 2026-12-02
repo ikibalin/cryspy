@@ -8,28 +8,26 @@ Functions
 """
 import numpy
 
-from cryspy.A_functions_base.function_3_mcif import \
-    calc_multiplicity, calc_moment_by_sym_elem
-
-from cryspy.A_functions_base.function_2_crystallography_base import \
-    calc_phase_by_hkl_xyz_rb, calc_dwf
-
+from cryspy.A_functions_base.function_2_crystallography_base import (
+    calc_dwf,
+    calc_phase_by_hkl_xyz_rb,
+)
+from cryspy.A_functions_base.function_3_mcif import (
+    calc_moment_by_sym_elem,
+    calc_multiplicity,
+)
 from cryspy.A_functions_base.symmetry_elements import calc_full_mag_elems
-
-from cryspy.C_item_loop_classes.cl_1_cell import Cell
 from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSiteL
-from cryspy.C_item_loop_classes.cl_1_atom_site_aniso import \
-    AtomSiteAnisoL
-
-from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import \
-    SpaceGroupSymopMagnCenteringL
-
-from cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation import \
-    SpaceGroupSymopMagnOperationL
-
+from cryspy.C_item_loop_classes.cl_1_atom_site_aniso import AtomSiteAnisoL
 from cryspy.C_item_loop_classes.cl_1_atom_site_moment import AtomSiteMomentL
-
+from cryspy.C_item_loop_classes.cl_1_cell import Cell
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import (
+    SpaceGroupSymopMagnCenteringL,
+)
 from cryspy.C_item_loop_classes.cl_2_atom_site_scat import AtomSiteScatL
+from cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation import (
+    SpaceGroupSymopMagnOperationL,
+)
 
 
 def calc_b_iso_beta(cell: Cell, atom_site: AtomSiteL,

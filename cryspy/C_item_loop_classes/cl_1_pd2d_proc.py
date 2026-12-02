@@ -1,19 +1,21 @@
 from typing import NoReturn
+
 import numpy
 import scipy
-from cryspy.A_functions_base.function_1_matrices import calc_bilinear_interpolation_on_grid
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
+from cryspy.A_functions_base.function_1_matrices import (
+    calc_bilinear_interpolation_on_grid,
+)
 from cryspy.A_functions_base.optional_import import optional_module
+
 matplotlib = optional_module("matplotlib")
 plt = optional_module("matplotlib.pyplot")
 
-from cryspy.A_functions_base.powder_diffraction_const_wavelength import \
-    calc_ttheta_phi_by_gamma_nu
-
-
-from cryspy.A_functions_base.function_1_agreement_factors import \
-    calc_agreement_factors
+from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
+    calc_ttheta_phi_by_gamma_nu,
+)
 from cryspy.B_parent_classes.cl_1_item import ItemN
 
 from .cl_1_pd2d_background import Pd2dBackground

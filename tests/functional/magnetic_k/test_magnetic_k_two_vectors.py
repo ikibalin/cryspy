@@ -9,6 +9,7 @@ import warnings
 
 import numpy
 import pytest
+from magnetic_k_reference import calc_f_m_perp, generate_moments_multi_k
 
 import cryspy
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
@@ -16,7 +17,6 @@ from cryspy.A_functions_base.structure_factor_magnetic_k import (
     calc_moment_modulation_by_dictionary,
     calc_moments_at_positions,
 )
-from magnetic_k_reference import calc_f_m_perp, generate_moments_multi_k
 
 CELL = (4.1, 5.3, 6.2, 90., 97., 90.)
 K_VECTORS = ((1. / 3., 0., 0.), (0., 0.25, 0.))

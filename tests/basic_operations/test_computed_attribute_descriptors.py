@@ -6,7 +6,11 @@ import pytest
 
 import cryspy
 from cryspy.B_parent_classes.cif_attributes import (
-    CifAsString, CifInternal, LoopColumn, LoopNumpyColumn)
+    CifAsString,
+    CifInternal,
+    LoopColumn,
+    LoopNumpyColumn,
+)
 from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSite, AtomSiteL
 from cryspy.C_item_loop_classes.cl_1_cell import Cell
 

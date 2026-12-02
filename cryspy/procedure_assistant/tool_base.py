@@ -2,7 +2,9 @@
 
 import numpy
 
-from cryspy.exceptions import ArgumentsNeeded  # noqa: F401 (imported from here by the tools)
+from cryspy.exceptions import (
+    ArgumentsNeeded,  # noqa: F401 (imported from here by the tools)
+)
 
 MAX_PARAMETERS_IN_LIST = 200
 

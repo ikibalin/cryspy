@@ -3,9 +3,10 @@ Calculations structure factor based on items and loops
 """
 import numpy
 
-from cryspy.C_item_loop_classes.cl_1_cell import Cell
 from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSiteL
 from cryspy.C_item_loop_classes.cl_1_atom_site_aniso import AtomSiteAnisoL
+from cryspy.C_item_loop_classes.cl_1_cell import Cell
+
 
 def calc_b_iso_beta(atom_site: AtomSiteL, atom_site_aniso: AtomSiteAnisoL, cell: Cell):
     """

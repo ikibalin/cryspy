@@ -1,11 +1,9 @@
 from typing import NoReturn
+
 import numpy
 
-from cryspy.A_functions_base.function_1_objects import \
-    form_items_by_dictionary
-from cryspy.A_functions_base.function_1_strings import \
-    transform_string_to_r_b
-
+from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.function_1_strings import transform_string_to_r_b
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 

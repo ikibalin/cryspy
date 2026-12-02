@@ -1,19 +1,14 @@
 """Write the reconstructed MEM density into .den files (split from mempy_by_dictionary.py)."""
 
 import logging
+
 import numpy
 
 from cryspy.A_functions_base.mempy import (
     save_spin_density_into_file,
-    transform_to_spin_density_for_mcif,
     transform_to_density_auc_to_moments,
+    transform_to_spin_density_for_mcif,
 )
-
-
-
-
-
-
 
 logger = logging.getLogger(__name__)
 
