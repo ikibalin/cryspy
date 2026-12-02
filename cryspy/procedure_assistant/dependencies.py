@@ -376,7 +376,7 @@ def add_rows(cryspy_object, category: str, d_value: dict, block: str = "") -> Op
         raise ArgumentsNeeded(form_questions(cryspy_object, item_class, d_plan["open"]),
                               "To add: " + ", ".join(ls_plan) + ".")
     ls_out = []
-    for row_category, key, d_row in d_plan["rows"]:
+    for row_category, _key, d_row in d_plan["rows"]:
         path, _ = items.add_item(cryspy_object, row_category, d_row, data.get_name())
         ls_out.append(f"{path} is added: " + ", ".join(f"{name} {value}" for name, value in d_row.items()))
     for row_category, l_key_kept in d_plan["kept"].items():

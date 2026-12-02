@@ -140,8 +140,7 @@ class DiffrnOrientMatrix(ItemN):
             cell.angle_alpha = float(alpha*180./numpy.pi)
             cell.angle_beta = float(beta*180./numpy.pi)
             cell.angle_gamma = float(gamma*180./numpy.pi)
-        cell.form_object
-        m_b = cell.m_b
+        m_b = cell.m_b  # computed from the new lengths and angles
         m_ib = numpy.linalg.inv(m_b)
         u_ccsl = numpy.dot(ub_ccsl,  m_ib)
 

@@ -697,9 +697,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
 
     def report_space_group(self) -> str:  # noqa: C901, PLR0912, PLR0915
         """Make a report about space group in string format."""
-        if self.is_defined:
-            self.form_object
-        else:
+        if not self.is_defined():
             return ""
         ls_out = []
         ls_out.append("# Space group")

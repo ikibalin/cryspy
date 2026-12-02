@@ -155,7 +155,7 @@ class TOFProfile(ItemN):
                 "sigma0", "sigma1", "sigma2", "size_g", "strain_g",
                 "gamma0", "gamma1", "gamma2", "strain_l", "size_l",
                 "alpha0", "alpha1", "beta0", "kappa"]}
-        peak_shape = getattr(self, "peak_shape")
+        peak_shape = self.peak_shape
         l_attr_print = d_attributes_peak_shape[peak_shape]
         # REDO: the lines below are fully copied from cl_1_item.py, but the original code should be re-used instead of copying!!!
         ls_out = []
@@ -260,26 +260,26 @@ class TOFProfile(ItemN):
             res["flags_profile_betas"] = numpy.array(l_beta_refinement, dtype=float)
         elif peak_shape in ["type0m", ]:
             profile_alphas = numpy.array([
-                getattr(self, "alpha1"), getattr(self, "alpha2")
+                self.alpha1, self.alpha2
                 ], dtype=float)
             flags_profile_alphas = numpy.array([
-                getattr(self, "alpha1_refinement"), getattr(self, "alpha2_refinement")
+                self.alpha1_refinement, self.alpha2_refinement
                 ], dtype=bool)
             profile_betas = numpy.array([
-                getattr(self, "beta00"), getattr(self, "beta01"), getattr(self, "beta10")
+                self.beta00, self.beta01, self.beta10
                 ], dtype=float)
             flags_profile_betas = numpy.array([
-                getattr(self, "beta00_refinement"),
-                getattr(self, "beta01_refinement"),
-                getattr(self, "beta10_refinement")
+                self.beta00_refinement,
+                self.beta01_refinement,
+                self.beta10_refinement
                 ], dtype=bool)
             profile_rs = numpy.array([
-                getattr(self, "r01"), getattr(self, "r02"), getattr(self, "r03")
+                self.r01, self.r02, self.r03
                 ], dtype=float)
             flags_profile_rs = numpy.array([
-                getattr(self, "r01_refinement"),
-                getattr(self, "r02_refinement"),
-                getattr(self, "r03_refinement")
+                self.r01_refinement,
+                self.r02_refinement,
+                self.r03_refinement
                 ], dtype=bool)
             res["profile_alphas"] = profile_alphas
             res["flags_profile_alphas"] = flags_profile_alphas

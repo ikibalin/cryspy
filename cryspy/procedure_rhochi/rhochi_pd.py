@@ -331,7 +331,7 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         p_scale,
         p_resolution,
         p_ig,
-        flags_p_scale,
+        _flags_p_scale,
         flags_p_resolution,
         flags_p_ig,
     ) in zip(

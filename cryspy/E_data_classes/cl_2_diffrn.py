@@ -305,7 +305,7 @@ class Diffrn(DataN):
         lFMansMin_sigma = []
         for _ind in range(fr_exp.size):
 
-            def f(x):
+            def f(x, _ind=_ind):
                 return function_to_find_fm(x, _ind) - fr_exp[_ind]
 
             FMans = calc_roots(
@@ -503,7 +503,7 @@ class Diffrn(DataN):
             return None
         
         l_data = []
-        for item_fr, item_n in zip(getattr(self, "diffrn_refln").items, getattr(self, refln_name).items):
+        for item_fr, item_n in zip(self.diffrn_refln.items, getattr(self, refln_name).items):
             if item_fr.index_h != item_n.index_h:
                 continue
             elif item_fr.index_k != item_n.index_k:

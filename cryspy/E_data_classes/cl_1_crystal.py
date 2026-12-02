@@ -328,10 +328,10 @@ class Crystal(DataN):
     def calc_f_mag(
         self,
         index_hkl,
-        magnetic_field_ccs: numpy.ndarray = numpy.array(
-            [0.0, 0.0, 0.0], dtype=float
-        ),
+        magnetic_field_ccs: numpy.ndarray = None,
     ):
+        if magnetic_field_ccs is None:
+            magnetic_field_ccs = numpy.zeros(3, dtype=float)
         flag_use_precalculated_data = False
         dict_crystal = self.get_dictionary()
         dict_crystal_keys = dict_crystal.keys()

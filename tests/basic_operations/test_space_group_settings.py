@@ -231,3 +231,10 @@ _space_group_name_H-M_alt "P 1"\n"""
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         cryspy.str_to_globaln(text_written)
+
+
+def test_report_of_undefined_space_group_is_empty():
+    """is_defined was tested as a method object (always true): the report
+    of a space group without a symbol was a title without content."""
+    assert cryspy.SpaceGroup().report_space_group() == ""
+    assert "P 1" in cryspy.SpaceGroup(name_hm_alt="P 1").report_space_group()

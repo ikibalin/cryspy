@@ -231,16 +231,16 @@ class TOF(DataN):
 
         if "zero" in keys:
             tof_parameters = self.tof_parameters
-            setattr(tof_parameters, "zero", float(ddict_diffrn["zero"].squeeze()))
-            setattr(tof_parameters, "dtt1", float(ddict_diffrn["dtt1"].squeeze()))
+            tof_parameters.zero = float(ddict_diffrn["zero"].squeeze())
+            tof_parameters.dtt1 = float(ddict_diffrn["dtt1"].squeeze())
             if "dtt2" in keys:
-                setattr(tof_parameters, "dtt2", float(ddict_diffrn["dtt2"].squeeze()))
+                tof_parameters.dtt2 = float(ddict_diffrn["dtt2"].squeeze())
             if "zerot" in keys:
-                setattr(tof_parameters, "zerot", float(ddict_diffrn["zerot"].squeeze()))
+                tof_parameters.zerot = float(ddict_diffrn["zerot"].squeeze())
             if "dtt1t" in keys:
-                setattr(tof_parameters, "dtt1t", float(ddict_diffrn["dtt1t"].squeeze()))
+                tof_parameters.dtt1t = float(ddict_diffrn["dtt1t"].squeeze())
             if "dtt2t" in keys:
-                setattr(tof_parameters, "dtt2t", float(ddict_diffrn["dtt2t"].squeeze()))
+                tof_parameters.dtt2t = float(ddict_diffrn["dtt2t"].squeeze())
 
         if "background_coefficients" in keys:
             tof_background = self.tof_background
@@ -256,42 +256,42 @@ class TOF(DataN):
         if "profile_peak_shape" in keys:
             profile_peak_shape = ddict_diffrn["profile_peak_shape"]
             tof_profile = self.tof_profile
-            setattr(tof_profile, "peak_shape", profile_peak_shape)
+            tof_profile.peak_shape = profile_peak_shape
             if profile_peak_shape == "non-conv-pseudo-Voigt":
                 profile_sigmas = ddict_diffrn["profile_sigmas"]
                 profile_gammas = ddict_diffrn["profile_gammas"]
-                setattr(tof_profile, "sigma0", profile_sigmas[0])
-                setattr(tof_profile, "sigma1", profile_sigmas[1])
-                setattr(tof_profile, "sigma2", profile_sigmas[2])
-                setattr(tof_profile, "gamma0", profile_gammas[0])
-                setattr(tof_profile, "gamma1", profile_gammas[1])
-                setattr(tof_profile, "gamma2", profile_gammas[2])
+                tof_profile.sigma0 = profile_sigmas[0]
+                tof_profile.sigma1 = profile_sigmas[1]
+                tof_profile.sigma2 = profile_sigmas[2]
+                tof_profile.gamma0 = profile_gammas[0]
+                tof_profile.gamma1 = profile_gammas[1]
+                tof_profile.gamma2 = profile_gammas[2]
             elif profile_peak_shape == "pseudo-Voigt":
                 profile_sigmas = ddict_diffrn["profile_sigmas"]
                 profile_alphas = ddict_diffrn["profile_alphas"]
                 profile_betas = ddict_diffrn["profile_betas"]
                 profile_gammas = ddict_diffrn["profile_gammas"]
-                setattr(tof_profile, "alpha0", profile_alphas[0])
-                setattr(tof_profile, "alpha1", profile_alphas[1])
-                setattr(tof_profile, "beta0", profile_betas[0])
-                setattr(tof_profile, "beta1", profile_betas[1])
-                setattr(tof_profile, "sigma0", profile_sigmas[0])
-                setattr(tof_profile, "sigma1", profile_sigmas[1])
-                setattr(tof_profile, "sigma2", profile_sigmas[2])
-                setattr(tof_profile, "gamma0", profile_gammas[0])
-                setattr(tof_profile, "gamma1", profile_gammas[1])
-                setattr(tof_profile, "gamma2", profile_gammas[2])
+                tof_profile.alpha0 = profile_alphas[0]
+                tof_profile.alpha1 = profile_alphas[1]
+                tof_profile.beta0 = profile_betas[0]
+                tof_profile.beta1 = profile_betas[1]
+                tof_profile.sigma0 = profile_sigmas[0]
+                tof_profile.sigma1 = profile_sigmas[1]
+                tof_profile.sigma2 = profile_sigmas[2]
+                tof_profile.gamma0 = profile_gammas[0]
+                tof_profile.gamma1 = profile_gammas[1]
+                tof_profile.gamma2 = profile_gammas[2]
             elif profile_peak_shape == "Gauss":
                 profile_sigmas = ddict_diffrn["profile_sigmas"]
                 profile_alphas = ddict_diffrn["profile_alphas"]
                 profile_betas = ddict_diffrn["profile_betas"]
-                setattr(tof_profile, "alpha0", profile_alphas[0])
-                setattr(tof_profile, "alpha1", profile_alphas[1])
-                setattr(tof_profile, "beta0", profile_betas[0])
-                setattr(tof_profile, "beta1", profile_betas[1])
-                setattr(tof_profile, "sigma0", profile_sigmas[0])
-                setattr(tof_profile, "sigma1", profile_sigmas[1])
-                setattr(tof_profile, "sigma2", profile_sigmas[2])
+                tof_profile.alpha0 = profile_alphas[0]
+                tof_profile.alpha1 = profile_alphas[1]
+                tof_profile.beta0 = profile_betas[0]
+                tof_profile.beta1 = profile_betas[1]
+                tof_profile.sigma0 = profile_sigmas[0]
+                tof_profile.sigma1 = profile_sigmas[1]
+                tof_profile.sigma2 = profile_sigmas[2]
             elif profile_peak_shape == "Ikeda-Carpenter":
                 for key, names in (
                         ("profile_alphas", ("alpha0", "alpha1")),
@@ -307,20 +307,20 @@ class TOF(DataN):
                 profile_sigmas = ddict_diffrn["profile_sigmas"]
                 profile_gammas = ddict_diffrn["profile_gammas"]
                 profile_rs = ddict_diffrn["profile_rs"]
-                setattr(tof_profile, "alpha1", profile_alphas[0])
-                setattr(tof_profile, "alpha2", profile_alphas[1])
-                setattr(tof_profile, "beta00", profile_betas[0])
-                setattr(tof_profile, "beta01", profile_betas[1])
-                setattr(tof_profile, "beta10", profile_betas[2])
-                setattr(tof_profile, "sigma0", profile_sigmas[0])
-                setattr(tof_profile, "sigma1", profile_sigmas[1])
-                setattr(tof_profile, "sigma2", profile_sigmas[2])
-                setattr(tof_profile, "gamma0", profile_gammas[0])
-                setattr(tof_profile, "gamma1", profile_gammas[1])
-                setattr(tof_profile, "gamma2", profile_gammas[2])
-                setattr(tof_profile, "r01", profile_rs[0])
-                setattr(tof_profile, "r02", profile_rs[1])
-                setattr(tof_profile, "r03", profile_rs[2])
+                tof_profile.alpha1 = profile_alphas[0]
+                tof_profile.alpha2 = profile_alphas[1]
+                tof_profile.beta00 = profile_betas[0]
+                tof_profile.beta01 = profile_betas[1]
+                tof_profile.beta10 = profile_betas[2]
+                tof_profile.sigma0 = profile_sigmas[0]
+                tof_profile.sigma1 = profile_sigmas[1]
+                tof_profile.sigma2 = profile_sigmas[2]
+                tof_profile.gamma0 = profile_gammas[0]
+                tof_profile.gamma1 = profile_gammas[1]
+                tof_profile.gamma2 = profile_gammas[2]
+                tof_profile.r01 = profile_rs[0]
+                tof_profile.r02 = profile_rs[1]
+                tof_profile.r03 = profile_rs[2]
 
         if len(parameter_label) > 0:
             for name, sigma in zip(l_parameter_name, l_sigma):

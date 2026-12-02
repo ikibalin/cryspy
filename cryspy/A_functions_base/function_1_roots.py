@@ -38,7 +38,7 @@ def bisect(f, x1: float, x2: float, switch: int = 0, epsilon: float = 1.0e-12):
         logger.warning('Root is not bracketed')
         return None
     n = int(math.ceil(math.log(abs(x2 - x1)/epsilon)/math.log(2.0)))
-    for i in range(n):
+    for _i in range(n):
         x3 = 0.5*(x1 + x2)
         f3 = f(x3)
         if (switch == 1) and (abs(f3) > abs(f1)) and (abs(f3) > abs(f2)):
