@@ -78,6 +78,22 @@ Text with spaces is put in quotes (`'...'` or `"..."`), multi-line text
 between lines that start with `;`. `#` starts a comment. Tags are not case
 sensitive.
 
+The report of the analysis, `_report_md` (an item of the whole object), is
+Markdown in a text field with the text prefix protocol of CIF 2.0: the
+opening line is `;> \` and every line of the text starts with `> `, so that
+headings (`#`), blank lines, indentation and lines starting with `;` or
+`data_` stay a part of the text. CrysPy Editor shows it as html in the View
+tab; images are kept in the file as `data:image/png;base64,...`.
+
+```text
+_report_md
+;> \
+> # Analysis report
+>
+> - chi_sq/n: 2.31 -> 1.12 after the refinement of the scale
+;
+```
+
 `.` and `?` mean "no value": the attribute stays undefined.
 
 Units are those of the category description (Å and degrees for the cell,
