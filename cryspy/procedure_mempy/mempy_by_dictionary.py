@@ -28,6 +28,7 @@ from cryspy.A_functions_base.mempy import (
     calc_mem_m,
     calc_mem_m_k,
     calc_mem_nucl,
+    calc_mem_step_factor,
     calc_model_value_by_precalculated_data,
     calc_point_amplitude_k,
     calc_point_ordered,
@@ -1177,9 +1178,7 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 * number_unit_cell
                 / (c_desired * volume_unit_cell)
             ) / point_multiplicity
-            hh = (density_col + delta_density) * numpy.exp(
-                -coeff * der_c_den_col
-            ) - delta_density
+            hh = (density_col + delta_density) * calc_mem_step_factor(-coeff * der_c_den_col) - delta_density
             hh = numpy.where(hh > 0, hh, 0)
             density_col_next = renormailize_density_col(
                 hh, point_multiplicity, volume_unit_cell, number_unit_cell
@@ -1195,9 +1194,7 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 * numpy.expand_dims(mag_atom_multiplicity, axis=0)
                 / numpy.expand_dims(point_multiplicity, axis=1)
             )
-            hh = (density_ani + delta_density) * numpy.exp(
-                -coeff * der_c_den_ani
-            ) - delta_density
+            hh = (density_ani + delta_density) * calc_mem_step_factor(-coeff * der_c_den_ani) - delta_density
             if not flag_multipole:
                 hh = numpy.where(hh > 0, hh, 0)
 
@@ -1219,9 +1216,7 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 * numpy.expand_dims(atom_multiplicity, axis=0)
                 / numpy.expand_dims(point_multiplicity, axis=1)
             )
-            hh = (density_nucl + delta_density) * numpy.exp(
-                -coeff * der_c_den_nucl
-            ) - delta_density
+            hh = (density_nucl + delta_density) * calc_mem_step_factor(-coeff * der_c_den_nucl) - delta_density
             hh = numpy.where(hh > 0, hh, 0)
             density_nucl_next = renormailize_density_ani_2(
                 hh,

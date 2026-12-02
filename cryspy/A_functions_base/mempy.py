@@ -583,6 +583,23 @@ def get_uniform_density_ani_2(
     return norm_density_ani
 
 
+# exp(300) = 2e130: larger factors of one step of MEM make the sum of the
+# density overflow (inf, then NaN after the renormalization)
+MAX_MEM_STEP_EXPONENT = 300.
+
+
+def calc_mem_step_factor(exponent):
+    """exp(exponent) of the multiplicative step of MEM, with the exponent
+    limited to MAX_MEM_STEP_EXPONENT.
+
+    The step is density * exp(-lambda dC/drho) (Sakata & Sato, Acta Cryst.
+    A46, 263 (1990)); a strong gradient, e.g. intensities scaled by a strong
+    absorption, may give exp(800) = inf. Factors below the limit are
+    unchanged.
+    """
+    return numpy.exp(numpy.minimum(exponent, MAX_MEM_STEP_EXPONENT))
+
+
 def renormailize_density_ani_2(
     point_density,
     point_multiplicity,
