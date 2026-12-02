@@ -315,7 +315,8 @@ class ItemN(object):
         for name, name_cif in zip(self.ATTR_NAMES, self.ATTR_CIF):
             if name_cif == "":
                 name_cif = name
-            flag_value = self.is_attribute(name)
+            # None is an undefined value ('.'), not the text 'None'
+            flag_value = self.is_attribute(name) and getattr(self, name) is not None
             if (flag_value | flag_all_attributes):
                 if flag_value:
                     s_val = str(getattr(self, name))

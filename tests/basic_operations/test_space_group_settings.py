@@ -217,3 +217,17 @@ def test_old_symmetry_tags_keep_setting(cif_text):
     multiplicity = {atom.label: atom.multiplicity
                     for atom in crystal.atom_site.items}
     assert multiplicity == {"La1": 8, "Cu1": 4, "O1": 8, "O2": 8}
+
+
+def test_group_with_one_setting_is_read_again_without_warning():
+    """P 1 has no IT coordinate system code: to_cif wrote "None", which
+    was refused with a warning when the file was read again."""
+    import warnings
+    text = """global_\n\ndata_c\n_cell_length_a 5.0\n_cell_length_b 5.0\n_cell_length_c 5.0
+_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90
+_space_group_name_H-M_alt "P 1"\n"""
+    text_written = cryspy.str_to_globaln(text).to_cif()
+    assert "None" not in text_written
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        cryspy.str_to_globaln(text_written)

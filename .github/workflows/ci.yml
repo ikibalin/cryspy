@@ -113,6 +113,10 @@ jobs:
             gh api "repos/${{ github.repository }}/issues/$pr/comments" -F body=@coverage.md > /dev/null
           fi
 
+      # after the comment, so that a lower coverage is still reported
+      - name: Coverage threshold
+        run: coverage report --fail-under=78 > /dev/null
+
   unit-tests-os:
     runs-on: ${{ matrix.os }}
     strategy:

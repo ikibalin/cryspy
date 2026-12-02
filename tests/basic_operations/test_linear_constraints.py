@@ -10,6 +10,13 @@ from cryspy.A_functions_base.linear_constraints import (
     parse_soft_constraint)
 
 F_NAME = os.path.join(os.path.dirname(__file__), "..", "functional", "twin_tbte3", "main.rcif")
+
+
+def read_text(f_name: str) -> str:
+    with open(f_name, encoding="utf-8") as fid:
+        return fid.read()
+
+
 PATH_1 = "tbte3.atom_site[Te1].fract_y"
 PATH_2 = "tbte3.atom_site[Te2].fract_y"
 
@@ -70,7 +77,7 @@ def test_add_constraint_errors():
 
 
 def test_unknown_mark_in_constraint_loop():
-    s_cont = open(F_NAME).read().replace("global_", 'global_\n\nloop_\n_constraint_id\n'
+    s_cont = read_text(F_NAME).replace("global_", 'global_\n\nloop_\n_constraint_id\n'
                                          '_constraint_expression\n1 "q = 1"\n', 1)
     obj = cryspy.str_to_globaln(s_cont)
     with pytest.raises(cryspy.RcifFormatError):
@@ -120,7 +127,7 @@ def test_marked_parameters_are_found_in_dictionary():
     transfer_cif_names_to_dict_names: their ways are found in the
     dictionary of the data block (the refinement failed with
     'The constrained parameter ... is not refined')."""
-    s_cont = open(F_NAME).read()
+    s_cont = read_text(F_NAME)
     s_cont = s_cont.replace("Te1     Te   0.000000   0.928930   0.250000   1.0",
                             "Te1     Te   0.000000   0.928930   0.250000   0.79()occ1")
     s_cont = s_cont.replace("Te2     Te   0.000000   0.571030   0.250000   1.0",
@@ -145,7 +152,7 @@ COEFF_B = 8. * numpy.pi ** 2
 
 
 def take_u_constraint_object(s_replace: tuple = ()):
-    s_cont = open(F_NAME).read()
+    s_cont = read_text(F_NAME)
     for old, new in s_replace:
         s_cont = s_cont.replace(old, new)
     obj = cryspy.str_to_globaln(s_cont)
@@ -169,7 +176,7 @@ def test_constraint_in_units_of_the_object():
 
 def test_cell_angle_constraint_in_degrees():
     """Cell angles are in radians in the dictionary."""
-    s_cont = open(F_NAME).read().replace("C m c m", "P -1").replace(
+    s_cont = read_text(F_NAME).replace("C m c m", "P -1").replace(
         "_cell_angle_alpha 90.000000", "_cell_angle_alpha 90.000000()al").replace(
         "_cell_angle_beta 90.000000", "_cell_angle_beta 90.000000()be")
     s_cont = s_cont.replace("global_", 'global_\n\nloop_\n_constraint_id\n_constraint_expression\n'
@@ -200,7 +207,7 @@ def test_not_refined_constrained_parameter_is_refined():
 
 
 def test_equal_marks_refine_both_parameters():
-    s_cont = open(F_NAME).read()
+    s_cont = read_text(F_NAME)
     s_cont = s_cont.replace("Te1     Te   0.000000   0.928930   0.250000   1.0   Uiso   0.0",
                             "Te1     Te   0.000000   0.928930   0.250000   1.0   Uiso   0.01()a")
     s_cont = s_cont.replace("Te2     Te   0.000000   0.571030   0.250000   1.0   Uiso   0.0",
@@ -248,7 +255,7 @@ def test_marks_in_data_block_with_capital_letters():
     """data_Pbcn: names of get_variable_names are in lower case, the
     parameters are found and changed by them (the calculation failed with
     'cannot unpack non-iterable NoneType object')."""
-    s_cont = open(F_NAME).read().replace("data_tbte3", "data_TbTe3")
+    s_cont = read_text(F_NAME).replace("data_tbte3", "data_TbTe3")
     s_cont = s_cont.replace("Te1     Te   0.000000   0.928930   0.250000   1.0   Uiso   0.0",
                             "Te1     Te   0.000000   0.928930   0.250000   1.0   Uiso   0.01()rr")
     s_cont = s_cont.replace("Te2     Te   0.000000   0.571030   0.250000   1.0   Uiso   0.0",

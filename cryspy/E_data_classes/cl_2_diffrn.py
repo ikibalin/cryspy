@@ -567,11 +567,11 @@ class Diffrn(DataN):
         #     ax.plot([xticks[0], xticks[0]], [yticks[0], yticks[-1]], [z0, z0], 
         #             color='gray', alpha=0.4)
 
-        ax.scatter(x[flag_plus], y[flag_plus], z[flag_plus], s=sizes[flag_plus], c="salmon", alpha=1, cmap='coolwarm', edgecolor=None)
-        ax.scatter(x[~flag_plus], y[~flag_plus], z[~flag_plus], s=sizes[~flag_plus], c="lightskyblue", alpha=1, cmap='coolwarm', edgecolor=None)
+        ax.scatter(x[flag_plus], y[flag_plus], z[flag_plus], s=sizes[flag_plus], c="salmon", alpha=1, edgecolor=None)
+        ax.scatter(x[~flag_plus], y[~flag_plus], z[~flag_plus], s=sizes[~flag_plus], c="lightskyblue", alpha=1, edgecolor=None)
 
-        ax.scatter(x[flag_model_plus], y[flag_model_plus], z[flag_model_plus], s=sizes_model[flag_model_plus], facecolors="none", edgecolor='crimson', marker='o', alpha=1.0, linewidths=2, cmap='coolwarm', )
-        ax.scatter(x[~flag_model_plus], y[~flag_model_plus], z[~flag_model_plus], s=sizes_model[~flag_model_plus], facecolors="none", edgecolor='blue', marker='o', alpha=0.5, linewidths=2, cmap='coolwarm', )
+        ax.scatter(x[flag_model_plus], y[flag_model_plus], z[flag_model_plus], s=sizes_model[flag_model_plus], facecolors="none", edgecolor='crimson', marker='o', alpha=1.0, linewidths=2)
+        ax.scatter(x[~flag_model_plus], y[~flag_model_plus], z[~flag_model_plus], s=sizes_model[~flag_model_plus], facecolors="none", edgecolor='blue', marker='o', alpha=0.5, linewidths=2)
         ax.grid(True, which='both', linestyle='--', linewidth=0.7)
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)

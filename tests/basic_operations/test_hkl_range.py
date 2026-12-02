@@ -24,7 +24,7 @@ def test_calc_index_hkl_multiplicity_in_range():
         vals = [int(fr.numerator * lcm / fr.denominator) for fr in shift[ind]]
         vals.append(lcm)
         l_vals.append(vals)
-    translation_elems = numpy.array(l_vals, dtype=int)
+    translation_elems = numpy.array(l_vals, dtype=int).transpose()  # (4, n_centring)
     centrosymmetry = spgr.centrosymmetry
     hkl_1, _ = calc_index_hkl_multiplicity_in_range(
         sthovl_min,
