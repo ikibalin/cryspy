@@ -661,6 +661,9 @@ class LoopN:
         return None
 
 def get_prefix_of_loop(item: LoopN):
+    """PREFIX of the items of the loop (the CIF category, e.g. "atom_site");
+    "" when item is not a loop.
+    """
     if not(isinstance(item, LoopN)):
         return ""
     return item.ITEM_CLASS.PREFIX

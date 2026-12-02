@@ -34,6 +34,13 @@ N_POINT_MAX = 100000
 
 def simulation_paramagnetic_crystal(cryspy_object: GlobalN):
     """Add example of paramagnetic crystal to the cryspy object
+
+    The crystal is Ho2Ti2O7 with the susceptibility of Ho.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object to add the crystal to.
     """
     f_crystal_para = os.path.join(DIR, "crystal_Ho2Ti2O7.rcif")
     rcif_crystal = file_to_globaln(f_crystal_para).crystal_ho2Ti2o7
@@ -42,6 +49,13 @@ def simulation_paramagnetic_crystal(cryspy_object: GlobalN):
 
 def simulation_magnetic_crystal(cryspy_object: GlobalN):
     """Add example of magnetic crystal to the cryspy object
+
+    The crystal is URu0.96Rh0.04Si2 with ordered moments of U.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object to add the crystal to.
     """
     f_crystal_mag = os.path.join(DIR, "crystal_URu0.96Rh0.04Si2.rcif")
     rcif_crystal = file_to_globaln(f_crystal_mag).crystal_ururhsi
@@ -351,6 +365,16 @@ def simulation_single_crystal(  # noqa: PLR0912, PLR0915
 
 def simulation_fliping_ratio(cryspy_object: GlobalN):
     """Simulate FR experiment with default parameters
+
+    A flipping ratio experiment (diffrn) is added for every crystal of
+    the object, with the reflections up to sin(theta)/lambda = 0.85/λ
+    that are not extinct; their calculated flipping ratios become the
+    measured ones.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object with the crystals.
     """
     f_diffrn_fr = os.path.join(DIR, "diffrn_fr.rcif")
 
@@ -447,6 +471,15 @@ def remove_extinct_reflections(cryspy_object: GlobalN, l_diffrn: list):
 
 def simulation_current_experiments(cryspy_object: GlobalN):
     """Simulate existing experiments
+
+    The experiments of the object are calculated and the calculated
+    values become the measured ones (flipping ratios, intensities and
+    powder patterns), so that a refinement can be tried on them.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object with the crystals and the experiments.
     """
     rhochi_no_refinement(cryspy_object)
     l_diffrn = []

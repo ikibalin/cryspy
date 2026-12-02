@@ -73,6 +73,12 @@ def rhochi_check_items(cryspy_object: GlobalN):
 def rhochi_rietveld_refinement(cryspy_object: GlobalN, *, callback=None) -> dict:
     """Run refinement by RhoChi procedure.
 
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object with the crystals, the experiments and the parameters
+        marked to refine; it gets the refined values.
+
     callback (keyword-only, optional) is called after every iteration of the
     minimizer as callback(info); info is a dict with "iteration", "chi_sq",
     "n_point", "chi_sq_per_n", "parameter_names" and "parameter_values".
@@ -268,6 +274,19 @@ def log_refined_parameters(cryspy_object: GlobalN):
 
 def rhochi_no_refinement(cryspy_object: GlobalN) -> dict:
     """Run calculations by RhoChi procedure.
+
+    The calculated values of the experiments are written into the object;
+    no parameter is refined.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object with the crystals and the experiments.
+
+    Returns
+    -------
+    dict
+        "chi_sq" and "n_point" of all experiments.
     """
     return calculate_by_rhochi(cryspy_object)
 
@@ -337,7 +356,17 @@ def form_hessian_labels(parameter_names, parameter_paths: dict = None) -> list:
 
 
 def rhochi_inversed_hessian(global_object: GlobalN):
-    """Estimate inversed Hessian matrix."""
+    """Estimate inversed Hessian matrix.
+
+    The matrix of the refined parameters is found by numerical
+    derivatives of chi_sq and added to the object (inversed_hessian);
+    the sigmas of the parameters are taken from its diagonal.
+
+    Parameters
+    ----------
+    global_object : GlobalN
+        The object with the refined parameters.
+    """
     return estimate_inversed_hessian_by_rhochi(global_object)
 
 

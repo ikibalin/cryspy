@@ -327,6 +327,9 @@ from cryspy.procedure_simulation.simulation import (
 
 
 def repr_function(function, flag_long: bool = False):  # noqa: PLR0912
+    """Text of a function for functions(): its call with the default
+    values and its docstring (the first line only unless flag_long).
+    """
     ls_out = []
     name = function.__name__
     code = function.__code__
@@ -521,6 +524,15 @@ L_FUNCTION = [
 
 
 def functions(s_name: str = "", flag_long: bool = False):
+    """Print the CrysPy functions whose name or docstring contains s_name.
+
+    Parameters
+    ----------
+    s_name : str
+        Part of the name or of the docstring; "" gives all functions.
+    flag_long : bool
+        Print the whole docstrings, not only their first lines.
+    """
     l_function = L_FUNCTION + L_FUNCTION_ADD
     ls_out = []
     for function in l_function:
@@ -538,6 +550,9 @@ def functions(s_name: str = "", flag_long: bool = False):
 
 
 def repr_class(obj_class):
+    """One row of the table of classes: the name and the first line of
+    the docstring of the class (Markdown table, used by classes()).
+    """
     s_name = obj_class.__name__
     doc = obj_class.__doc__
     if doc is None:
@@ -548,6 +563,13 @@ def repr_class(obj_class):
 
 
 def classes(s_name: str = ""):
+    """Print the table of the CrysPy classes whose name contains s_name.
+
+    Parameters
+    ----------
+    s_name : str
+        Part of the class name; "" gives all classes.
+    """
     l_class = L_GLOBAL_CLASS + L_DATA_CLASS + L_LOOP_CLASS + L_ITEM_CLASS
     ls_out = [
         "|class                         |description                                                           |"

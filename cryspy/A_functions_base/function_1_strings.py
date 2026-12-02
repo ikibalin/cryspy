@@ -221,6 +221,9 @@ def transform_string_to_digits(name: str, labels: tuple[str]):
 
 
 def transform_fraction_with_label_to_string(number: Fraction, label: str) -> str:
+    """A coefficient times a label as text: (1/2, "x") gives "x/2",
+    (-2, "y") gives "-2y", 0 gives "" (denominators up to 24).
+    """
     if isinstance(number, Fraction):
         val = number
     else:
@@ -279,6 +282,9 @@ x+1/2y+2/3
 
 
 def transform_r_b_to_string(r, b, labels=("x", "y", "z")) -> str:
+    """Symmetry operation (rotation matrix r, translation b) as text,
+    e.g. "x,-y,z+1/2"; labels are the names of the coordinates.
+    """
     l_res = [transform_digits_to_string(labels, _ri, _bi) for _ri, _bi in zip(r, b)]
     return ",".join(l_res)
 

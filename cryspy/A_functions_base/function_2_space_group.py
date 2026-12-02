@@ -137,6 +137,9 @@ WYCKOFF = read_wyckoff()
 
 
 def get_crystal_system_by_it_number(it_number: int) -> str:
+    """Crystal system ("triclinic", ..., "cubic") of the space group with this
+    number of International Tables (1-230); None for None.
+    """
     if it_number is None:
         return None
     if (it_number >= 1) & (it_number <= 2):
@@ -448,6 +451,9 @@ def get_it_number_by_name_hall(name: str) -> int:
 
 
 def get_name_hm_short_by_it_number(it_number: int) -> str:
+    """Short Hermann-Mauguin symbol of the space group with this number of
+    International Tables; None for a number out of 1-230.
+    """
     if (it_number in ACCESIBLE_IT_NUMBER):
         name = ACCESIBLE_NAME_HM_SHORT[it_number - 1]
     else:
@@ -456,6 +462,9 @@ def get_name_hm_short_by_it_number(it_number: int) -> str:
 
 
 def get_name_schoenflies_by_it_number(it_number: int) -> str:
+    """Schoenflies symbol of the space group with this number of
+    International Tables; None for a number out of 1-230.
+    """
     if it_number in ACCESIBLE_IT_NUMBER:
         name = ACCESIBLE_NAME_SCHOENFLIES[it_number - 1]
     else:
@@ -464,6 +473,9 @@ def get_name_schoenflies_by_it_number(it_number: int) -> str:
 
 
 def get_name_hall_by_it_number(it_number: int) -> str:
+    """Hall symbol of the space group with this number of International Tables
+    (standard setting); None for a number out of 1-230.
+    """
     if it_number in ACCESIBLE_IT_NUMBER:
         name = ACCESIBLE_NAME_HALL_SHORT[it_number - 1]
     else:
@@ -761,6 +773,10 @@ def get_it_number_it_coordinate_system_codes_by_name_hm_extended(name: str) -> i
 
 
 def get_name_hm_extended_by_it_number_it_coordinate_system_code(it_number: int, it_coordinate_system_code) -> str:
+    """Extended Hermann-Mauguin symbol of the space group with this number of
+    International Tables in the setting it_coordinate_system_code ("1",
+    "2", "h", "r", "abc", ...); None when there is no such setting.
+    """
     name_hm_extended = None
     for _it_number, _it_coordinate_system_code, _name in REFERENCE_TABLE_IT_COORDINATE_SYSTEM_CODE_NAME_HM_EXTENDED:
         if ((it_number == _it_number) & (it_coordinate_system_code == _it_coordinate_system_code)):
@@ -1212,6 +1228,9 @@ def get_it_number_by_name_hm_full(name: str) -> int:
 
 
 def get_name_hm_full_by_it_number(it_number: int) -> str:
+    """Full Hermann-Mauguin symbol of the space group with this number of
+    International Tables; None for a number out of 1-230.
+    """
     _l = [_name for _it_number, _name in REFERENCE_TABLE_IT_NUMBER_NAME_HM_FULL if (it_number == _it_number)]
     if len(_l) == 0:
         name_hm_full = None

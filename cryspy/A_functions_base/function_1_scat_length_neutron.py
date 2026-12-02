@@ -16,6 +16,22 @@ from cryspy.A_functions_base.database import DATABASE
 
 def apply_constraint_on_cell_by_type_cell(cell, type_cell:str,  # noqa: PLR0912, PLR0915
                                           it_coordinate_system_code:str):
+    """Constrain the lengths and angles of a cell by its Bravais lattice.
+
+    Undefined lengths become 1 Å and undefined angles 90 degrees; the
+    lengths and angles fixed by the lattice are set, marked as
+    constrained and not refined.
+
+    Parameters
+    ----------
+    cell : Cell
+        The cell; it is changed in place.
+    type_cell : str
+        The Bravais lattice: "aP", "mP", "oP", "tP", "hP", "hR", "cP", ...
+        (the first letter is the crystal family).
+    it_coordinate_system_code : str
+        For "hR": "h" for hexagonal axes, otherwise rhombohedral axes.
+    """
     length_a, length_b, length_c = cell.length_a, cell.length_b, cell.length_c
     angle_alpha, angle_beta = cell.angle_alpha, cell.angle_beta
     angle_gamma = cell.angle_gamma
