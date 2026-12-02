@@ -246,7 +246,9 @@ def calc_extinction_qani(np_hkl,  # noqa: PLR0913
     y =  1./numpy.sqrt(1. + coeff * x * q_hkl )
     dder = {}
     if flag_f_sq:
-        dder["f_sq"] = numpy.ones_like(f_sq)*(-0.5*y**3*coeff*q_hkl*numpy.power(wavelength, 5) / (numpy.power(sin_theta,3) * cos_theta))
+        dder["f_sq"] = numpy.ones_like(f_sq) * (
+            -0.5 * y**3 * coeff * q_hkl * numpy.power(wavelength, 5) / (numpy.power(sin_theta, 3) * cos_theta)
+        )
     if flag_q_hh:
         dder["q_hh"] = numpy.ones_like(q_hh)*(-0.5*y**3*coeff*x*hh)
     if flag_q_kk:
@@ -264,6 +266,15 @@ def calc_extinction_qani(np_hkl,  # noqa: PLR0913
         der_x_cos_2theta = x * (0.75/numpy.square(sin_theta) - 0.25/numpy.square(cos_theta))
         dder["cos_2theta"] = -0.5*y**3*coeff*q_hkl*der_x_cos_2theta
     if flag_wavelength:
-        dder["wavelength"] = numpy.ones_like(wavelength)*(-0.5*y**3*coeff*q_hkl*f_sq*5*numpy.power(wavelength, 4) / (numpy.power(sin_theta,3) * cos_theta))
+        dder["wavelength"] = numpy.ones_like(wavelength) * (
+            -0.5
+            * y**3
+            * coeff
+            * q_hkl
+            * f_sq
+            * 5
+            * numpy.power(wavelength, 4)
+            / (numpy.power(sin_theta, 3) * cos_theta)
+        )
 
     return y, dder

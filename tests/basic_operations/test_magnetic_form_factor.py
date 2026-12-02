@@ -85,8 +85,17 @@ def test_calc_j2():
 
 
 def test_calc_form_factor():
-    res, dder = calc_form_factor(sthovl[na, :], lande_factor[:, na], kappa[:, na], j0_parameters[:, :, na],  j2_parameters[:, :, na],
-        flag_only_orbital=False, flag_sthovl=True, flag_kappa=True, flag_lande_factor=True)
+    res, dder = calc_form_factor(
+        sthovl[na, :],
+        lande_factor[:, na],
+        kappa[:, na],
+        j0_parameters[:, :, na],
+        j2_parameters[:, :, na],
+        flag_only_orbital=False,
+        flag_sthovl=True,
+        flag_kappa=True,
+        flag_lande_factor=True,
+    )
     print("res:", res)
     print(form_factor)
 

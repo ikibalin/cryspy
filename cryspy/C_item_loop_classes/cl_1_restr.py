@@ -92,9 +92,21 @@ translation is the one that puts the atom closest to the previous atom of
 the chain (to the middle atom for an angle).
     """
 
-    ATTR_MANDATORY_NAMES = ("atom_site_label_1", "atom_site_label_2", "atom_site_label_3", "target", "target_weight_param",)
+    ATTR_MANDATORY_NAMES = (
+        "atom_site_label_1",
+        "atom_site_label_2",
+        "atom_site_label_3",
+        "target",
+        "target_weight_param",
+    )
     ATTR_MANDATORY_TYPES = (str, str, str,  float, float,)
-    ATTR_MANDATORY_CIF = ("atom_site_label_1", "atom_site_label_2", "atom_site_label_3", "target", "target_weight_param",)
+    ATTR_MANDATORY_CIF = (
+        "atom_site_label_1",
+        "atom_site_label_2",
+        "atom_site_label_3",
+        "target",
+        "target_weight_param",
+    )
 
     ATTR_OPTIONAL_NAMES = ("site_symmetry_1", "site_symmetry_2", "site_symmetry_3", "diff", "details",)
     ATTR_OPTIONAL_TYPES = (str, str, str,  float, str,)
@@ -162,11 +174,32 @@ translation is the one that puts the atom closest to the previous atom of
 the chain (to the middle atom for an angle).
     """
 
-    ATTR_MANDATORY_NAMES = ("atom_site_label_1", "atom_site_label_2", "atom_site_label_3", "atom_site_label_4", "target", "target_weight_param",)
+    ATTR_MANDATORY_NAMES = (
+        "atom_site_label_1",
+        "atom_site_label_2",
+        "atom_site_label_3",
+        "atom_site_label_4",
+        "target",
+        "target_weight_param",
+    )
     ATTR_MANDATORY_TYPES = (str, str, str, str,  float, float,)
-    ATTR_MANDATORY_CIF = ("atom_site_label_1", "atom_site_label_2", "atom_site_label_3", "atom_site_label_4", "target", "target_weight_param",)
+    ATTR_MANDATORY_CIF = (
+        "atom_site_label_1",
+        "atom_site_label_2",
+        "atom_site_label_3",
+        "atom_site_label_4",
+        "target",
+        "target_weight_param",
+    )
 
-    ATTR_OPTIONAL_NAMES = ("site_symmetry_1", "site_symmetry_2", "site_symmetry_3", "site_symmetry_4", "diff", "details",)
+    ATTR_OPTIONAL_NAMES = (
+        "site_symmetry_1",
+        "site_symmetry_2",
+        "site_symmetry_3",
+        "site_symmetry_4",
+        "diff",
+        "details",
+    )
     ATTR_OPTIONAL_TYPES = (str, str, str, str,  float, str,)
     ATTR_OPTIONAL_CIF = ("site_symmetry_1", "site_symmetry_2", "site_symmetry_3", "site_symmetry_4", "diff", "details",)
 

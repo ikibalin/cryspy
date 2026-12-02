@@ -91,14 +91,17 @@ filterwarnings = [
 # more rule sets later. Run `ruff check .` or `pre-commit run --all-files`.
 [tool.ruff]
 extend-exclude = ['*.ipynb']
+# long formulas of numpy arrays read better on one line than wrapped at 88
+line-length = 120
 
 [tool.ruff.lint]
-select = ['F', 'E722', 'BLE', 'B', 'UP', 'I', 'S', 'NPY', 'W', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
+select = ['F', 'E', 'BLE', 'B', 'UP', 'I', 'S', 'NPY', 'W', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
 # zip(..., strict=True) would raise where lengths differ: to be decided
 # call by call, not by a fix of all 299 at once
 # warnings of the input are attributed to cryspy (stacklevel 1): pytest
 # keeps them as warnings by this module (filterwarnings)
-ignore = ['B905', 'B028']
+# h, k, l are the Miller indices (E741 takes l for an ambiguous name)
+ignore = ['B905', 'B028', 'E741']
 
 # Size of the functions: a new function above these limits fails the check
 # (cyclomatic complexity C901, branches PLR0912, arguments PLR0913,
@@ -115,6 +118,10 @@ max-statements = 50
 [tool.ruff.lint.per-file-ignores]
 # the package namespace re-exports the public API
 '**/__init__.py' = ['F401']
+# the logger of the package gets its handler before the submodules are imported
+'cryspy/__init__.py' = ['F401', 'E402']
+# formulas of 3x3 matrices written out by computer algebra
+'cryspy/A_functions_base/matrix_operations.py' = ['E501']
 # tests read an attribute to check the exception it raises; they check with
 # assert, copy objects by pickle and run the console of cryspy
 'tests/**' = ['B018', 'S101', 'S301', 'S603']

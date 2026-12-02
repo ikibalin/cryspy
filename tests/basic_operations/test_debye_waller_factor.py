@@ -264,7 +264,9 @@ def test_calc_power_dwf_iso():
 
 
 def test_calc_power_dwf_aniso():
-    res, dder = calc_power_dwf_aniso(index_hkl[:, :, na, na], beta[:, na, :, na], symm_elems_r[:, na, na, :], flag_beta=True)
+    res, dder = calc_power_dwf_aniso(
+        index_hkl[:, :, na, na], beta[:, na, :, na], symm_elems_r[:, na, na, :], flag_beta=True
+    )
     print("res: ", res)
     print(power_dwf_aniso)
 

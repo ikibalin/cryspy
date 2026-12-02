@@ -132,18 +132,29 @@ def test_calc_flip_ratio_intensity_f_nucl():  # noqa: PLR0915
 
     sthovl = unit_cell.calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters)[0]
 
-    sft_ccs, dder_sft_ccs = structure_factor.calc_structure_factor_tensor_ccs(index_hkl, full_symm_elems, unit_cell_parameters,
-      mag_atom_fract_xyz, mag_atom_occupancy, mag_atom_b_iso, mag_atom_beta,
-      lande_factor, kappa, mag_atom_susceptibility, j0_parameters, j2_parameters,
-      mag_atom_multiplicity = mag_atom_multiplicity,
-      flag_unit_cell_parameters = flag_unit_cell_parameters,
-      flag_mag_atom_fract_xyz = flag_mag_atom_fract_xyz,
-      flag_mag_atom_occupancy = flag_mag_atom_occupancy,
-      flag_mag_atom_b_iso = flag_mag_atom_b_iso,
-      flag_mag_atom_beta = flag_mag_atom_beta,
-      flag_lande_factor = flag_lande_factor,
-      flag_kappa = flag_kappa,
-      flag_susceptibility = flag_susceptibility)
+    sft_ccs, dder_sft_ccs = structure_factor.calc_structure_factor_tensor_ccs(
+        index_hkl,
+        full_symm_elems,
+        unit_cell_parameters,
+        mag_atom_fract_xyz,
+        mag_atom_occupancy,
+        mag_atom_b_iso,
+        mag_atom_beta,
+        lande_factor,
+        kappa,
+        mag_atom_susceptibility,
+        j0_parameters,
+        j2_parameters,
+        mag_atom_multiplicity=mag_atom_multiplicity,
+        flag_unit_cell_parameters=flag_unit_cell_parameters,
+        flag_mag_atom_fract_xyz=flag_mag_atom_fract_xyz,
+        flag_mag_atom_occupancy=flag_mag_atom_occupancy,
+        flag_mag_atom_b_iso=flag_mag_atom_b_iso,
+        flag_mag_atom_beta=flag_mag_atom_beta,
+        flag_lande_factor=flag_lande_factor,
+        flag_kappa=flag_kappa,
+        flag_susceptibility=flag_susceptibility,
+    )
 
     eq_ccs, dder_eq_ccs = unit_cell.calc_eq_ccs_by_unit_cell_parameters(index_hkl, unit_cell_parameters)
     flag_sft_ccs = True

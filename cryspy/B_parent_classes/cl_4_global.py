@@ -616,7 +616,7 @@ class GlobalN:
         if flag:
             cls_items = [type(item) for item in self.items]
             for cls_mand in self.CLASSES_MANDATORY:
-                if not(cls_mand in cls_items):
+                if cls_mand not in cls_items:
                     flag = False
                     warn(f"The object of {cls_mand.__name__:} is not defined.",
                          CrysPyWarning)
@@ -1039,7 +1039,9 @@ class GlobalN:
                         l_parameter_name_data.append(parameter_name[1:])
                         l_sigma_data.append(sigma)
                 dict_data = dict_global[item_name]
-                item.take_parameters_from_dictionary(dict_data, l_parameter_name=l_parameter_name_data, l_sigma=l_sigma_data)
+                item.take_parameters_from_dictionary(
+                    dict_data, l_parameter_name=l_parameter_name_data, l_sigma=l_sigma_data
+                )
 
 
 def transfer_cif_names_to_dict_names(variable_names):  # noqa: C901, PLR0912, PLR0915

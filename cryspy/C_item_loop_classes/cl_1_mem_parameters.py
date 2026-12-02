@@ -27,8 +27,10 @@ class MEMParameters(ItemN):
         procedure. In the case of unpolarized single crystal data in this case the root of intensity is used
         for the reconstruction procedure.
     - gof_desired is the value of chi_sq at which the MEM reconstruction procedure should be stopped.
-    - spin_density_to_den_file if the name of file with extension .den in which the reconstructed spin density should be saved
-    - magnetization_density_to_den_file is the name of file with extension .den in which the reconstructed magnetisation density should be saved
+    - spin_density_to_den_file if the name of file with extension .den in which the reconstructed spin density should be
+    saved
+    - magnetization_density_to_den_file is the name of file with extension .den in which the reconstructed magnetisation
+    density should be saved
 
         Attributes
         ----------

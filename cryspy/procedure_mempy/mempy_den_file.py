@@ -298,7 +298,9 @@ def save_density_to_den_file(  # noqa: C901, PLR0912, PLR0915
                     centrosymmetry,
                     centrosymmetry_position,
                 )
-                logger.info(f"\nReconstructed spin density is written in file '{file_magnetization_density_component:}'.")
+                logger.info(
+                    f"\nReconstructed spin density is written in file '{file_magnetization_density_component:}'."
+                )
 
         if flag_mcif:
             reduced_symm_elems = full_mcif_elems[:13, :]
@@ -346,5 +348,8 @@ def save_density_to_den_file(  # noqa: C901, PLR0912, PLR0915
                 centrosymmetry,
                 centrosymmetry_position,
             )
-            logger.info(f"Reconstructed magnetization density around atom '{label:}' is written in file '{file_magnetization_density_atom:}'.")
+            logger.info(
+                f"Reconstructed magnetization density around atom '{label:}' is written in file "
+                f"'{file_magnetization_density_atom:}'."
+            )
     return

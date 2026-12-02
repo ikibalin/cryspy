@@ -100,7 +100,7 @@ NORMALIZATION_WAFE_FUNCTION = numpy.sqrt(
 # def calc_real_spherical_harmonic_functions(Plm, xyz, l_max:int = 4, flag_density_function: bool=True):
 #     """
 #     Order lm in Plm parameters:
-#     00, 11+, 11-, 10, 20 ,21+, 21-, 22+, 22-, 30, 31+, 31-, 32+, 32-, 33+, 33-, 40, 41+, 41-, 42+, 42-, 43+, 43-, 44+, 44-
+# 00, 11+, 11-, 10, 20 ,21+, 21-, 22+, 22-, 30, 31+, 31-, 32+, 32-, 33+, 33-, 40, 41+, 41-, 42+, 42-, 43+, 43-, 44+, 44-
 
 #     Calculate
 #     sum_{m=-l}^{l} P_lm y_lm for l = 0, 1, 2, 3, 4

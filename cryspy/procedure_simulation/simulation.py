@@ -472,13 +472,21 @@ def simulation_current_experiments(cryspy_object: GlobalN):
         np_bkg_calc = rcif_pd.pd_proc.numpy_intensity_bkg_calc
         np_sigma = numpy.ones_like(np_plus_net) * 0.1
 
-        flag_polarized = rcif_pd.pd_meas.items[0].is_attribute("intensity_plus") and rcif_pd.pd_meas.items[0].is_attribute("intensity_minus")
+        flag_polarized = rcif_pd.pd_meas.items[0].is_attribute("intensity_plus") and rcif_pd.pd_meas.items[
+            0
+        ].is_attribute("intensity_minus")
         flag_unpolarized = rcif_pd.pd_meas.items[0].is_attribute("intensity")
 
         if flag_polarized:
             l_item_meas = []
             for tth, plus, minus, bkg_calc, sigma in zip(np_tth, np_plus_net, np_minus_net, np_bkg_calc, np_sigma):
-                item_meas = PdMeas(ttheta=tth, intensity_plus=plus + 0.5*bkg_calc, intensity_plus_sigma=sigma,intensity_minus=minus + 0.5*bkg_calc, intensity_minus_sigma=sigma,)
+                item_meas = PdMeas(
+                    ttheta=tth,
+                    intensity_plus=plus + 0.5 * bkg_calc,
+                    intensity_plus_sigma=sigma,
+                    intensity_minus=minus + 0.5 * bkg_calc,
+                    intensity_minus_sigma=sigma,
+                )
                 l_item_meas.append(item_meas)
         elif flag_unpolarized:
             l_item_meas = []

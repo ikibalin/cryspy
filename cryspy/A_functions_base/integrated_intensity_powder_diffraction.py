@@ -344,10 +344,18 @@ def calc_powder_iint_1d_para(f_nucl, tensor_sigma, polarization, flipper, magnet
         dder_minus["f_nucl_real"] = 2 * f_nucl.real - p_d * magnetic_field * dder_p_3["f_nucl_real"]
         dder_minus["f_nucl_imag"] = 2 * f_nucl.imag - p_d * magnetic_field * dder_p_3["f_nucl_imag"]
     if flag_tensor_sigma:
-        dder_plus["tensor_sigma_real"] = magnetic_field_sq * dder_p_1["tensor_sigma_real"] + p_u * magnetic_field*dder_p_3["tensor_sigma_real"]
-        dder_plus["tensor_sigma_imag"] = magnetic_field_sq * dder_p_1["tensor_sigma_imag"] + p_u * magnetic_field*dder_p_3["tensor_sigma_imag"]
-        dder_minus["tensor_sigma_real"] = magnetic_field_sq * dder_p_1["tensor_sigma_real"] - p_d * magnetic_field*dder_p_3["tensor_sigma_real"]
-        dder_minus["tensor_sigma_imag"] = magnetic_field_sq * dder_p_1["tensor_sigma_imag"] - p_d * magnetic_field*dder_p_3["tensor_sigma_imag"]
+        dder_plus["tensor_sigma_real"] = (
+            magnetic_field_sq * dder_p_1["tensor_sigma_real"] + p_u * magnetic_field * dder_p_3["tensor_sigma_real"]
+        )
+        dder_plus["tensor_sigma_imag"] = (
+            magnetic_field_sq * dder_p_1["tensor_sigma_imag"] + p_u * magnetic_field * dder_p_3["tensor_sigma_imag"]
+        )
+        dder_minus["tensor_sigma_real"] = (
+            magnetic_field_sq * dder_p_1["tensor_sigma_real"] - p_d * magnetic_field * dder_p_3["tensor_sigma_real"]
+        )
+        dder_minus["tensor_sigma_imag"] = (
+            magnetic_field_sq * dder_p_1["tensor_sigma_imag"] - p_d * magnetic_field * dder_p_3["tensor_sigma_imag"]
+        )
     return iint_plus, iint_minus, dder_plus, dder_minus
 
 
@@ -377,7 +385,8 @@ def calc_powder_iint_1d_mix(f_nucl, f_m_perp, tensor_sigma, polarization, flippe
         flag_f_nucl: bool = False, flag_f_m_perp_ordered: bool = False, flag_tensor_sigma: bool = False,
         flag_polarization: bool = False, flag_flipper: bool = False,
         flag_magnetic_field: bool = False):
-    """Calculated powderly averaged integrated intensity in case of coexisting paramagnetic and magnetically ordered sublattice at
+    """Calculated powderly averaged integrated intensity in case of coexisting paramagnetic and magnetically ordered
+    sublattice at
     scattering in equatorial plane (alpha=90 deg.).
     For details see documentation "Integrated intensity from powder diffraction".
 
@@ -409,15 +418,29 @@ def calc_powder_iint_1d_mix(f_nucl, f_m_perp, tensor_sigma, polarization, flippe
         dder_minus["f_m_perp_ordered_real"] = 2*f_m_perp.real + p_d * magnetic_field * dder_m_2["f_m_perp_real"]
         dder_minus["f_m_perp_ordered_imag"] = 2*f_m_perp.imag + p_d * magnetic_field * dder_m_2["f_m_perp_imag"]
     if flag_tensor_sigma:
-        dder_plus["tensor_sigma_real"] = dder_plus_para["tensor_sigma_real"] + p_u * magnetic_field * dder_m_2["tensor_sigma_real"]
-        dder_plus["tensor_sigma_imag"] = dder_plus_para["tensor_sigma_imag"] + p_u * magnetic_field * dder_m_2["tensor_sigma_imag"]
-        dder_minus["tensor_sigma_real"] = dder_minus_para["tensor_sigma_real"] + p_d * magnetic_field * dder_m_2["tensor_sigma_real"]
-        dder_minus["tensor_sigma_imag"] = dder_minus_para["tensor_sigma_imag"] + p_d * magnetic_field * dder_m_2["tensor_sigma_imag"]
+        dder_plus["tensor_sigma_real"] = (
+            dder_plus_para["tensor_sigma_real"] + p_u * magnetic_field * dder_m_2["tensor_sigma_real"]
+        )
+        dder_plus["tensor_sigma_imag"] = (
+            dder_plus_para["tensor_sigma_imag"] + p_u * magnetic_field * dder_m_2["tensor_sigma_imag"]
+        )
+        dder_minus["tensor_sigma_real"] = (
+            dder_minus_para["tensor_sigma_real"] + p_d * magnetic_field * dder_m_2["tensor_sigma_real"]
+        )
+        dder_minus["tensor_sigma_imag"] = (
+            dder_minus_para["tensor_sigma_imag"] + p_d * magnetic_field * dder_m_2["tensor_sigma_imag"]
+        )
     if flag_polarization:
-        dder_plus["polarization"] = dder_plus_para["polarization"] + magnetic_field * m_2 * numpy.ones_like(polarization)
-        dder_minus["polarization"] = dder_minus_para["polarization"] + magnetic_field * m_2 * (2.*flipper-1.)* numpy.ones_like(polarization)
+        dder_plus["polarization"] = dder_plus_para["polarization"] + magnetic_field * m_2 * numpy.ones_like(
+            polarization
+        )
+        dder_minus["polarization"] = dder_minus_para["polarization"] + magnetic_field * m_2 * (
+            2.0 * flipper - 1.0
+        ) * numpy.ones_like(polarization)
     if flag_flipper:
-        dder_minus["flipper"] = dder_minus_para["flipper"] + magnetic_field * m_2 * 2*polarization* numpy.ones_like(flipper)
+        dder_minus["flipper"] = dder_minus_para["flipper"] + magnetic_field * m_2 * 2 * polarization * numpy.ones_like(
+            flipper
+        )
     if flag_magnetic_field:
         dder_plus["magnetic_field"] = dder_plus_para["magnetic_field"] + p_u* m_2 * numpy.ones_like(magnetic_field)
         dder_minus["magnetic_field"] = dder_minus_para["magnetic_field"] + p_d* m_2 * numpy.ones_like(magnetic_field)
@@ -466,7 +489,11 @@ def calc_powder_iint_2d_para(f_nucl, tensor_sigma, beam_polarization, flipper_ef
         dder_plus["beam_polarization"] = magnetic_field*p_3*s_a_sq + magnetic_field_sq * ((p_4-p_5)*s_a_sq + p_5)*c_a
         dder_minus["beam_polarization"] = -(2*flipper_efficiency-1)*dder_plus["beam_polarization"]
     if flag_flipper:
-        dder_minus["flipper_efficiency"] = -2*beam_polarization*(magnetic_field*p_3*s_a_sq + magnetic_field_sq * ((p_4-p_5)*s_a_sq + p_5)*c_a)
+        dder_minus["flipper_efficiency"] = (
+            -2
+            * beam_polarization
+            * (magnetic_field * p_3 * s_a_sq + magnetic_field_sq * ((p_4 - p_5) * s_a_sq + p_5) * c_a)
+        )
     if flag_f_nucl:
         dder_plus["f_nucl_real"] = 2 * f_nucl.real + p_u * magnetic_field * s_a_sq * dder_p_3["f_nucl_real"]
         dder_plus["f_nucl_imag"] = 2 * f_nucl.imag + p_u * magnetic_field * s_a_sq * dder_p_3["f_nucl_imag"]
@@ -525,10 +552,21 @@ def calc_powder_iint_2d_ordered(f_nucl, f_m_perp, beam_polarization, flipper_eff
 
 
 
-def calc_powder_iint_2d_mix(f_nucl, tensor_sigma, f_m_perp_ordered, beam_polarization, flipper_efficiency, magnetic_field,  # noqa: PLR0913
-        alpha_det, dict_in_out_phase,
-        flag_f_nucl: bool = False, flag_tensor_sigma: bool = False, flag_f_m_perp_ordered: bool = False,
-        flag_polarization: bool = False, flag_flipper: bool = False):
+def calc_powder_iint_2d_mix(  # noqa: PLR0913
+    f_nucl,
+    tensor_sigma,
+    f_m_perp_ordered,
+    beam_polarization,
+    flipper_efficiency,
+    magnetic_field,
+    alpha_det,
+    dict_in_out_phase,
+    flag_f_nucl: bool = False,
+    flag_tensor_sigma: bool = False,
+    flag_f_m_perp_ordered: bool = False,
+    flag_polarization: bool = False,
+    flag_flipper: bool = False,
+):
     """Calculated powderly averaged integrated intensity for paramagnetic sublattice in equatorial plane (alpha=90 deg.)
     For details see documentation "Integrated intensity from powder diffraction".
 
@@ -555,7 +593,9 @@ def calc_powder_iint_2d_mix(f_nucl, tensor_sigma, f_m_perp_ordered, beam_polariz
     dict_in_out_phase["p_5"] = p_5
 
     f_m_perp_sq = ((f_m_perp_ordered *numpy.conjugate(f_m_perp_ordered)).real).sum(axis=0)
-    o_1, dder_o_1 = calc_cross_term_ordered(f_nucl, f_m_perp_ordered, flag_f_nucl=flag_f_nucl, flag_f_m_perp=flag_f_m_perp_ordered)
+    o_1, dder_o_1 = calc_cross_term_ordered(
+        f_nucl, f_m_perp_ordered, flag_f_nucl=flag_f_nucl, flag_f_m_perp=flag_f_m_perp_ordered
+    )
     o_2, dder_o_2 = calc_chiral_term_ordered(f_m_perp_ordered, flag_f_m_perp=flag_f_m_perp_ordered)
     dict_in_out_phase["o_1"] = o_1
     dict_in_out_phase["o_2"] = o_2
@@ -571,14 +611,34 @@ def calc_powder_iint_2d_mix(f_nucl, tensor_sigma, f_m_perp_ordered, beam_polariz
     dict_in_out_phase["m_2"] = m_2
     dict_in_out_phase["m_3"] = m_3
 
-    iint_plus = (f_nucl_sq + magnetic_field_sq * p_2 + f_m_perp_sq)[na, na, :] + p_u*magnetic_field*m_3+\
-        (magnetic_field_sq * p_1 - magnetic_field_sq * p_2 + p_u * magnetic_field*p_3 + p_u*magnetic_field*m_2-p_u*magnetic_field*m_3)[na, na, :] * s_a_sq + \
-         (p_u * magnetic_field_sq)[na, na, :] * ((p_4-p_5)*s_a_sq + p_5[na, na, :])*c_a + \
-         + (p_u*o_1+p_u*o_2+magnetic_field*m_1)[na, na, :] * c_a
-    iint_minus = (f_nucl_sq + magnetic_field_sq * p_2 + f_m_perp_sq)[na, na, :] - p_d*magnetic_field*m_3+\
-        (magnetic_field_sq * p_1 - magnetic_field_sq * p_2 - p_d * magnetic_field*p_3 - p_d*magnetic_field*m_2-p_d*magnetic_field*m_3)[na, na, :] * s_a_sq - \
-        (p_d * magnetic_field_sq)[na, na, :] * ((p_4-p_5)[na, na, :]*s_a_sq + p_5[na, na, :])*c_a +\
-        (-p_d*o_1-p_d*o_2+magnetic_field*m_1)[na, na, :] * c_a
+    iint_plus = (
+        (f_nucl_sq + magnetic_field_sq * p_2 + f_m_perp_sq)[na, na, :]
+        + p_u * magnetic_field * m_3
+        + (
+            magnetic_field_sq * p_1
+            - magnetic_field_sq * p_2
+            + p_u * magnetic_field * p_3
+            + p_u * magnetic_field * m_2
+            - p_u * magnetic_field * m_3
+        )[na, na, :]
+        * s_a_sq
+        + (p_u * magnetic_field_sq)[na, na, :] * ((p_4 - p_5) * s_a_sq + p_5[na, na, :]) * c_a
+        + +(p_u * o_1 + p_u * o_2 + magnetic_field * m_1)[na, na, :] * c_a
+    )
+    iint_minus = (
+        (f_nucl_sq + magnetic_field_sq * p_2 + f_m_perp_sq)[na, na, :]
+        - p_d * magnetic_field * m_3
+        + (
+            magnetic_field_sq * p_1
+            - magnetic_field_sq * p_2
+            - p_d * magnetic_field * p_3
+            - p_d * magnetic_field * m_2
+            - p_d * magnetic_field * m_3
+        )[na, na, :]
+        * s_a_sq
+        - (p_d * magnetic_field_sq)[na, na, :] * ((p_4 - p_5)[na, na, :] * s_a_sq + p_5[na, na, :]) * c_a
+        + (-p_d * o_1 - p_d * o_2 + magnetic_field * m_1)[na, na, :] * c_a
+    )
 
     dder_plus = {}
     dder_minus = {}

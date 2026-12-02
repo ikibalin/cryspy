@@ -36,7 +36,9 @@ from .rhochi_texture import calc_texture_sh_for_phase
 na = numpy.newaxis
 
 
-def calc_background_by_cosines(x, background_coefficients, x_min: float = 0., x_max: float = None, flag_background_coefficients: bool = False):
+def calc_background_by_cosines(
+    x, background_coefficients, x_min: float = 0.0, x_max: float = None, flag_background_coefficients: bool = False
+):
     if x_max is None:
         x_max = numpy.max(x)
     x_rel = ((x-x_min)/x_max)*numpy.pi
@@ -151,8 +153,11 @@ def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         if (flag_use_precalculated_data and ("signal_background" in dict_in_out) and not(flag_background_coefficients)):
             signal_background = dict_in_out["signal_background"]
         else:
-            signal_background, dder_s_bkgr = calc_background_by_cosines(time, background_coefficients,
-                                                                        flag_background_coefficients=(flag_background_coefficients and flag_calc_analytical_derivatives))
+            signal_background, dder_s_bkgr = calc_background_by_cosines(
+                time,
+                background_coefficients,
+                flag_background_coefficients=(flag_background_coefficients and flag_calc_analytical_derivatives),
+            )
             dict_in_out["signal_background"] = signal_background
     elif "background_time" in dict_tof_keys:
         background_time = dict_tof["background_time"]
@@ -178,7 +183,11 @@ def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         flags_spectrum_incident_coefficients = dict_tof["flags_spectrum_incident_coefficients"]
         flag_spectrum_incident_coefficients = numpy.any(
             flags_spectrum_incident_coefficients)
-        if (flag_use_precalculated_data and ("spectrum_incident" in dict_in_out) and not(flag_spectrum_incident_coefficients)):
+        if (
+            flag_use_precalculated_data
+            and ("spectrum_incident" in dict_in_out)
+            and not (flag_spectrum_incident_coefficients)
+        ):
             spectrum_incident = dict_in_out["spectrum_incident"]
         else:
             spectrum_incident, dder_si = calc_spectrum_incident(
@@ -320,10 +329,24 @@ def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 translation_elems_p1 = numpy.array(
                     [[0], [0], [0], [1]], dtype=int)
                 index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                    sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems_p1, translation_elems_p1, centrosymmetry, flag_only_nuclear=flag_only_nuclear)
+                    sthovl_min,
+                    sthovl_max,
+                    unit_cell_parameters,
+                    reduced_symm_elems_p1,
+                    translation_elems_p1,
+                    centrosymmetry,
+                    flag_only_nuclear=flag_only_nuclear,
+                )
             else:
                 index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                    sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems, translation_elems, centrosymmetry, flag_only_nuclear=flag_only_nuclear)
+                    sthovl_min,
+                    sthovl_max,
+                    unit_cell_parameters,
+                    reduced_symm_elems,
+                    translation_elems,
+                    centrosymmetry,
+                    flag_only_nuclear=flag_only_nuclear,
+                )
 
             if (("index_hkl" in dict_in_out_phase_keys) and flag_use_precalculated_data):
                 if index_hkl.shape != dict_in_out_phase["index_hkl"].shape:
@@ -335,8 +358,9 @@ def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_in_out_phase["index_hkl"] = index_hkl
             dict_in_out_phase["multiplicity_hkl"] = multiplicity_hkl
 
-        sthovl_hkl, dder_sthovl_hkl = calc_sthovl_by_unit_cell_parameters(index_hkl,
-                                                                          unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
+        sthovl_hkl, dder_sthovl_hkl = calc_sthovl_by_unit_cell_parameters(
+            index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+        )
 
         d_hkl = 0.5/sthovl_hkl
         if neutron_type == "thermal":

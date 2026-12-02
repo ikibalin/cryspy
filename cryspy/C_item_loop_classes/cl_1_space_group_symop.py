@@ -161,8 +161,12 @@ class SpaceGroupSymop(ItemN):
                 symop.append(_symop)
         res = []
         gen_orig = ""
-        if not(self.generator_xyz is None): gen_orig = f"{self.generator_xyz:}"
-        res =[SpaceGroupSymop(id=f"{_i+1:}", operation_xyz=_symop, generator_xyz=f"{gen_orig:}_{generator_xyz:}") for _i, _symop in enumerate(symop)]
+        if self.generator_xyz is not None:
+            gen_orig = f"{self.generator_xyz:}"
+        res = [
+            SpaceGroupSymop(id=f"{_i + 1:}", operation_xyz=_symop, generator_xyz=f"{gen_orig:}_{generator_xyz:}")
+            for _i, _symop in enumerate(symop)
+        ]
         return res
 
     def get_coords_xyz_by_coord_xyz(self, coord_xyz: str) -> tuple:
@@ -213,7 +217,7 @@ class SpaceGroupSymopL(LoopN):
         item_uniq = []
         _i = 0
         for _item in items_1:
-            if not(_item.operation_xyz in symop):
+            if _item.operation_xyz not in symop:
                 _i += 1
                 symop.append(_item.operation_xyz)
                 _item.id = f"{_i:}"

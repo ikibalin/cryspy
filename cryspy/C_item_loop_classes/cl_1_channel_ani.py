@@ -122,7 +122,9 @@ class ChannelAniL(LoopN):
     def get_dictionary(self):
         atom_multiplicity_channel_ani = numpy.array(self.atom_multiplicity, dtype=int)
         point_multiplicity_channel_ani = numpy.array(self.point_multiplicity, dtype=int)
-        symm_elem_channel_ani = numpy.array([self.numerator_x, self.numerator_y, self.numerator_z, self.denominator_xyz], dtype=int)
+        symm_elem_channel_ani = numpy.array(
+            [self.numerator_x, self.numerator_y, self.numerator_z, self.denominator_xyz], dtype=int
+        )
         density_channel_ani = numpy.array(self.density, dtype=float)
 
         dict_out = {

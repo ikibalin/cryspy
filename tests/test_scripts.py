@@ -7,7 +7,9 @@ L_RIETVELD_REFINEMENT_FILE = [
     os.path.join("rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T", "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T.rcif"),
     os.path.join("rhochi_polarized_powder_2d_DyAl_5K_5T", "rhochi_polarized_powder_2d_DyAl_5K_5T.rcif"),
     os.path.join("rhochi_single_susceptibility_Ho2Ti2O7", "rhochi_single_susceptibility_Ho2Ti2O7.rcif"),
-    os.path.join("rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2", "rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2.rcif"),
+    os.path.join(
+        "rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2", "rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2.rcif"
+    ),
     os.path.join("rhochi_unpolarized_powder_1d_k_Ho2BaNiO5", "rhochi_unpolarized_powder_1d_k_Ho2BaNiO5.rcif"),
     os.path.join("rhochi_unpolarized_single_crystal_k_Cs3Cr2Br9", "rhochi_unpolarized_single_crystal_k_Cs3Cr2Br9.rcif"),
     os.path.join("rhochi_unpolarized_powder_1d_PbSO4", "rhochi_unpolarized_powder_1d_PbSO4.rcif"),

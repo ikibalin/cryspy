@@ -75,7 +75,7 @@ def read_el_cards():
     for hh in lcontent:
         lhelp = hh.split()
         if lhelp[0].isdigit():
-            if dcard != None:
+            if dcard is not None:
                 ldcard.append(dcard)
             dcard = {"it_number": int(lhelp[0]), "name": lhelp[1], "singony": lhelp[2]}
         else:
@@ -409,12 +409,18 @@ ACCESIBLE_NAME_HALL_SHORT = (
 ACCESIBLE_REFERENCE_SETTING = tuple(
     [f"{str(_1).zfill(3):}: {_2:}" for _1, _2 in zip(range(1, 231), ACCESIBLE_NAME_HALL_SHORT)])
 
-DEFAULT_REFERENCE_TABLE_IT_NUMBER_NAME_HALL_NAME_SCHOENFLIES_NAME_HM_SHORT_REFERENCE_SETTING_IT_COORDINATE_SYSTEM_CODE = tuple(
+DEFAULT_REFERENCE_TABLE_IT_NUMBER_NAME_HALL_NAME_SCHOENFLIES_NAME_HM_SHORT_REFERENCE_SETTING_IT_COORDINATE_SYSTEM_CODE = tuple(  # noqa: E501 (public name)
     [
-        (_1, _2, _3, _4, _5, get_default_it_coordinate_system_code_by_it_number(_1)) for _1, _2, _3, _4, _5 in
-        zip(range(1, 231), ACCESIBLE_NAME_HALL_SHORT, ACCESIBLE_NAME_SCHOENFLIES, ACCESIBLE_NAME_HM_SHORT,
-            ACCESIBLE_REFERENCE_SETTING)
-    ])
+        (_1, _2, _3, _4, _5, get_default_it_coordinate_system_code_by_it_number(_1))
+        for _1, _2, _3, _4, _5 in zip(
+            range(1, 231),
+            ACCESIBLE_NAME_HALL_SHORT,
+            ACCESIBLE_NAME_SCHOENFLIES,
+            ACCESIBLE_NAME_HM_SHORT,
+            ACCESIBLE_REFERENCE_SETTING,
+        )
+    ]
+)
 
 
 def get_it_number_by_name_hm_short(name: str) -> int:
@@ -1253,7 +1259,7 @@ def get_shift_by_centring_type(centring_type: str):
 
 def get_centring_type_by_name_hm_extended(hm_extended: str) -> str:
     centring_type = hm_extended[0]  # it is not correct for Rrev
-    if not (centring_type in ACCESIBLE_CENTRING_TYPE):
+    if centring_type not in ACCESIBLE_CENTRING_TYPE:
         centring_type = None
     return centring_type
 
@@ -1263,7 +1269,7 @@ ACCESIBLE_LATTICE_TYPE = ("P", "C", "I", "F", "R")
 
 def get_lattice_type_by_name_hm_short(hm_short: str) -> str:
     lattice_type = hm_short[0]
-    if not (lattice_type in ACCESIBLE_LATTICE_TYPE):
+    if lattice_type not in ACCESIBLE_LATTICE_TYPE:
         lattice_type = None
     return lattice_type
 
@@ -1341,9 +1347,12 @@ def get_type_hm(_name: str) -> str:
 
 def get_notation(_name: str) -> str:
     res = None
-    if len(get_type_hm(_name)) != 0: res = "Hermann-Mauguin"
-    if _name in ACCESIBLE_NAME_HALL_SHORT: res = "Hall"
-    if _name in ACCESIBLE_NAME_SCHOENFLIES: res = "Schoenflies"
+    if len(get_type_hm(_name)) != 0:
+        res = "Hermann-Mauguin"
+    if _name in ACCESIBLE_NAME_HALL_SHORT:
+        res = "Hall"
+    if _name in ACCESIBLE_NAME_SCHOENFLIES:
+        res = "Schoenflies"
     return res
 
 
@@ -1462,7 +1471,7 @@ def get_point_group_hm_short_by_name_schoenflies(name: str) -> str:
 
 def get_centrosymmetry_by_name_hall(name: str) -> str:
     centrosymmetry = name.startswith("-")
-    if not (name in ACCESIBLE_NAME_HALL_SHORT):
+    if name not in ACCESIBLE_NAME_HALL_SHORT:
         centrosymmetry = None
     return centrosymmetry
 
@@ -1494,7 +1503,8 @@ def calc_setting_tables(it_number: int, it_coordinate_system_code: str):
     for _el_card in EL_CARDS:
         if ((_el_card["it_number"] == it_number) & (_el_card["choice"][0] == choice)):
             symop = tuple(_el_card["symmetry"])
-            # FIXME: It looks that definition of p_centr is inversed one compare with parameters given in card (at least for 227 choise 1)
+            # FIXME: It looks that definition of p_centr is inversed one compare with parameters given in card (at least
+            # for 227 choise 1)
             # It should be checked for all space group. It is why here factor -1.
             p_centr = -1*array([Fraction(_).limit_denominator(24) for _ in _el_card["pcentr"][0].split(",")],
                              dtype=Fraction)
@@ -1599,7 +1609,7 @@ def auto_choose_it_coordinate_system_code(it_number:int, it_coordinate_system_co
             it_coordinate_system_code = default_i_c_s_c
             logger.info(f"The default value has been choosen:'{it_coordinate_system_code:}'.")
         else:
-            l_1 = [_ for _ in it_coordinate_system_codes if not ("-" in _)]
+            l_1 = [_ for _ in it_coordinate_system_codes if "-" not in _]
             if len(l_1) != 0:
                 _choice = l_1[0]
             else:
@@ -1695,7 +1705,7 @@ def one_line(l_a, b, l_ind_exclude):
     l_ind_non_zeros = [i_a for i_a, a in enumerate(l_a) if (not (i_a in l_ind_exclude) & (a != 0))]
     l_ind_non_zeros = []
     for i_a, a in enumerate(l_a):
-        flag_1 = not (i_a in l_ind_exclude)
+        flag_1 = i_a not in l_ind_exclude
         flag_2 = (a != 0)
         if (flag_1 & flag_2):
             l_ind_non_zeros.append(i_a)

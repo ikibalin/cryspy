@@ -234,8 +234,9 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_names = rhochi_calc_chi_sq_by_dictionary(
         global_dict,
         dict_in_out=dict_in_out,
-        flag_use_precalculated_data=flag_use_precalculated_data, flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
-
+        flag_use_precalculated_data=flag_use_precalculated_data,
+        flag_calc_analytical_derivatives=flag_calc_analytical_derivatives,
+    )
 
     # equal marks and the constraint loop: the dependent parameters are
     # calculated from the free ones
@@ -341,7 +342,9 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     chi_sq, n_point = rhochi_calc_chi_sq_by_dictionary(
         global_dict,
         dict_in_out=dict_in_out,
-        flag_use_precalculated_data=flag_use_precalculated_data, flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)[:2]
+        flag_use_precalculated_data=flag_use_precalculated_data,
+        flag_calc_analytical_derivatives=flag_calc_analytical_derivatives,
+    )[:2]
     logger.info(f"Optimal chi_sq per n is {chi_sq/n_point:.2f}")
 
     return chi_sq, parameter_names, dict_in_out, res
@@ -362,13 +365,19 @@ def rhochi_lsq_by_dictionary(global_dict):
     dict_in_out = {}
     dict_in_out_2 = {}
     flag_use_precalculated_data = False
-    chi_sq_sum, n_point, delta_p, parameter_name_sum, der_chi_sq_sum, dder_chi_sq_sum = rhochi_one_iteration_by_dictionary(
-        global_dict, dict_in_out=dict_in_out, flag_use_precalculated_data=flag_use_precalculated_data)
+    chi_sq_sum, n_point, delta_p, parameter_name_sum, der_chi_sq_sum, dder_chi_sq_sum = (
+        rhochi_one_iteration_by_dictionary(
+            global_dict, dict_in_out=dict_in_out, flag_use_precalculated_data=flag_use_precalculated_data
+        )
+    )
     flag = True
     flag_use_precalculated_data = True
     while flag:
-        chi_sq_sum_2, n_point, delta_p_2, parameter_name_sum_2, der_chi_sq_sum_2, dder_chi_sq_sum_2 = rhochi_one_iteration_by_dictionary(
-            global_dict, dict_in_out=dict_in_out_2, flag_use_precalculated_data=flag_use_precalculated_data)
+        chi_sq_sum_2, n_point, delta_p_2, parameter_name_sum_2, der_chi_sq_sum_2, dder_chi_sq_sum_2 = (
+            rhochi_one_iteration_by_dictionary(
+                global_dict, dict_in_out=dict_in_out_2, flag_use_precalculated_data=flag_use_precalculated_data
+            )
+        )
         if chi_sq_sum_2 < chi_sq_sum:
             chi_sq_sum = chi_sq_sum_2
             delta_p = delta_p_2

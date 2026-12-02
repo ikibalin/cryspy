@@ -156,7 +156,9 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     flags_unit_cell_parameters = dict_crystal["flags_unit_cell_parameters"]
     flag_unit_cell_parameters = numpy.any(flags_unit_cell_parameters)
     flag_volume_unit_cell = flag_unit_cell_parameters
-    volume_unit_cell, dder_vuc = calc_volume_uc_by_unit_cell_parameters(unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
+    volume_unit_cell, dder_vuc = calc_volume_uc_by_unit_cell_parameters(
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+    )
     flag_sthovl = flag_unit_cell_parameters
     magnetic_field = dict_diffrn["magnetic_field"]
     flag_magnetic_field=False
@@ -215,7 +217,9 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     if (flag_use_precalculated_data and not(flag_eq_ccs) and ("eq_ccs" in dict_in_out_keys)):
         eq_ccs = dict_in_out["eq_ccs"]
     else:
-        eq_ccs, dder_eq_ccs = calc_eq_ccs_by_unit_cell_parameters(index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
+        eq_ccs, dder_eq_ccs = calc_eq_ccs_by_unit_cell_parameters(
+            index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+        )
         if flag_dict:
             dict_in_out["eq_ccs"] = eq_ccs
 
@@ -237,7 +241,14 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             flags_extinction_q_hl = dict_diffrn["flags_extinction_q_hl"]
             q_kl = dict_diffrn["extinction_q_kl"]
             flags_extinction_q_kl = dict_diffrn["flags_extinction_q_kl"]
-            flag_extincton = flags_extinction_q_hh or flags_extinction_q_kk or flags_extinction_q_ll or flags_extinction_q_hk or flags_extinction_q_hl or flags_extinction_q_kl
+            flag_extincton = (
+                flags_extinction_q_hh
+                or flags_extinction_q_kk
+                or flags_extinction_q_ll
+                or flags_extinction_q_hk
+                or flags_extinction_q_hl
+                or flags_extinction_q_kl
+            )
         else:
             extinction_radius = dict_diffrn["extinction_radius"]
             flags_extinction_radius = dict_diffrn["flags_extinction_radius"]
@@ -249,7 +260,9 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         if (flag_use_precalculated_data and not(flag_sthovl) and ("sthovl" in dict_in_out_keys)):
             sthovl = dict_in_out["sthovl"]
         else:
-            sthovl, dder_sthovl = calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
+            sthovl, dder_sthovl = calc_sthovl_by_unit_cell_parameters(
+                index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+            )
             if flag_dict:
                 dict_in_out["sthovl"] = sthovl
 
@@ -264,7 +277,8 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         flag_extincton = flag_extincton or flags_wavelength
 
         def func_extinction(f_sq, flag_f_sq: bool = False):
-            if extinction_model == 'qani':return calc_extinction_qani(index_hkl,
+            if extinction_model == 'qani':
+                return calc_extinction_qani(index_hkl,
                     f_sq, q_hh, q_kk, q_ll, q_hk, q_hl, q_kl, cos_2theta, wavelength,
                     flag_f_sq=flag_f_sq,
                     flag_cos_2theta=flag_cos_2theta, flag_wavelength=flags_wavelength,
@@ -294,13 +308,17 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_in_out[f"dict_in_out_hkl_{dict_crystal['name']:}"] = dict_in_out_crystal_hkl
 
     dict_in_out[f"dict_in_out_hkl_{dict_crystal['name']:}"] = dict_in_out_crystal_hkl
-    f_nucl, dder_f_nucl = calc_f_nucl_by_dictionary(dict_crystal, dict_in_out_crystal_hkl, flag_use_precalculated_data=flag_use_precalculated_data)
+    f_nucl, dder_f_nucl = calc_f_nucl_by_dictionary(
+        dict_crystal, dict_in_out_crystal_hkl, flag_use_precalculated_data=flag_use_precalculated_data
+    )
     flag_f_nucl = len(dder_f_nucl.keys()) > 0
 
     flag_para = False
     flag_sft_ccs = False
     if "atom_para_index" in dict_crystal.keys():
-        sft_ccs, dder_sft_ccs = calc_sft_ccs_by_dictionary(dict_crystal, dict_in_out_crystal_hkl, flag_use_precalculated_data=flag_use_precalculated_data)
+        sft_ccs, dder_sft_ccs = calc_sft_ccs_by_dictionary(
+            dict_crystal, dict_in_out_crystal_hkl, flag_use_precalculated_data=flag_use_precalculated_data
+        )
         flag_sft_ccs = len(dder_sft_ccs.keys()) > 0
         flag_para = True
 
@@ -346,7 +364,13 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     else:
         if flag_para:
             f_m_perp, dder_f_m_perp = calc_f_m_perp_by_sft(
-                sft_ccs, magnetic_field, eq_ccs, flag_sft_ccs=flag_sft_ccs, flag_magnetic_field=flag_magnetic_field, flag_eq_ccs=flag_eq_ccs)
+                sft_ccs,
+                magnetic_field,
+                eq_ccs,
+                flag_sft_ccs=flag_sft_ccs,
+                flag_magnetic_field=flag_magnetic_field,
+                flag_eq_ccs=flag_eq_ccs,
+            )
         else:
             f_m_perp = numpy.zeros(eq_ccs.shape, dtype=complex)
             dder_f_m_perp = {}
@@ -375,7 +399,9 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_in_out_crystal_2hkl = {"index_hkl": index_2hkl}
             dict_in_out[f"dict_in_out_2hkl_{dict_crystal['name']:}"] = dict_in_out_crystal_2hkl
 
-        f_nucl_2hkl, dder_f_nucl_2hkl = calc_f_nucl_by_dictionary(dict_crystal, dict_in_out_crystal_2hkl, flag_use_precalculated_data=flag_use_precalculated_data)
+        f_nucl_2hkl, dder_f_nucl_2hkl = calc_f_nucl_by_dictionary(
+            dict_crystal, dict_in_out_crystal_2hkl, flag_use_precalculated_data=flag_use_precalculated_data
+        )
         # lambda/2 contamination: 2H of a satellite can be a nuclear
         # reflection (k = 1/2) or another satellite (k = 1/3: 2H = h' - k).
         flag_integer_2hkl = numpy.all(
@@ -387,7 +413,9 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
         flag_sft_ccs_2hkl = False
         if flag_para:
-            sft_ccs_2hkl, dder_sft_ccs_2hkl = calc_sft_ccs_by_dictionary(dict_crystal, dict_in_out_crystal_2hkl, flag_use_precalculated_data=flag_use_precalculated_data)
+            sft_ccs_2hkl, dder_sft_ccs_2hkl = calc_sft_ccs_by_dictionary(
+                dict_crystal, dict_in_out_crystal_2hkl, flag_use_precalculated_data=flag_use_precalculated_data
+            )
             flag_sft_ccs_2hkl = len(dder_sft_ccs_2hkl.keys()) > 0
             if flag_dict:
                 dict_in_out["sft_ccs_2hkl"] = sft_ccs_2hkl
@@ -405,7 +433,13 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         else:
             if flag_para:
                 f_m_perp_2hkl, dder_f_m_perp_2hkl = calc_f_m_perp_by_sft(
-                    sft_ccs_2hkl, magnetic_field, eq_ccs, flag_sft_ccs=flag_sft_ccs_2hkl, flag_magnetic_field=flag_magnetic_field, flag_eq_ccs=flag_eq_ccs)
+                    sft_ccs_2hkl,
+                    magnetic_field,
+                    eq_ccs,
+                    flag_sft_ccs=flag_sft_ccs_2hkl,
+                    flag_magnetic_field=flag_magnetic_field,
+                    flag_eq_ccs=flag_eq_ccs,
+                )
             else:
                 f_m_perp_2hkl = numpy.zeros(eq_ccs.shape, dtype=complex)
             if flag_ordered:
@@ -485,10 +519,29 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             iint_plus = (iint_plus_twin*numpy.expand_dims(twin_fraction, axis=0)).sum(axis=1)
             iint_minus = (iint_minus_twin*numpy.expand_dims(twin_fraction, axis=0)).sum(axis=1)
             for key, item in dder_plus.items():
-
-                dder_plus[key] = (item.reshape(item.shape[:-1]+(n_hkl, -1,), order='F')*numpy.expand_dims(twin_fraction, axis=tuple(range(item.ndim)))).sum(axis=item.ndim)
+                dder_plus[key] = (
+                    item.reshape(
+                        item.shape[:-1]
+                        + (
+                            n_hkl,
+                            -1,
+                        ),
+                        order="F",
+                    )
+                    * numpy.expand_dims(twin_fraction, axis=tuple(range(item.ndim)))
+                ).sum(axis=item.ndim)
             for key, item in dder_minus.items():
-                dder_minus[key] = (item.reshape(item.shape[:-1]+(n_hkl, -1,), order='F')*numpy.expand_dims(twin_fraction, axis=tuple(range(item.ndim)))).sum(axis=item.ndim)
+                dder_minus[key] = (
+                    item.reshape(
+                        item.shape[:-1]
+                        + (
+                            n_hkl,
+                            -1,
+                        ),
+                        order="F",
+                    )
+                    * numpy.expand_dims(twin_fraction, axis=tuple(range(item.ndim)))
+                ).sum(axis=item.ndim)
         # iint_plus = iint_plus * numpy.power(wavelength, 4) # FIXME: It should be for the TOF
         if flag_dict:
             dict_in_out["iint_plus"] = iint_plus
@@ -501,7 +554,12 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
     if flag_asymmetry:
         asymmetry_e = (flip_ratio_es[0] -1.)/(flip_ratio_es[0] + 1.)
-        asymmetry_s = numpy.sqrt(2.)*flip_ratio_es[1] * numpy.sqrt(numpy.square(flip_ratio_es[0]) + 1.)/numpy.square(flip_ratio_es[0] + 1.)
+        asymmetry_s = (
+            numpy.sqrt(2.0)
+            * flip_ratio_es[1]
+            * numpy.sqrt(numpy.square(flip_ratio_es[0]) + 1.0)
+            / numpy.square(flip_ratio_es[0] + 1.0)
+        )
         exp_value = numpy.stack([asymmetry_e, asymmetry_s], axis=0)
 
         model_exp, dder_model_exp = calc_asymmetry_by_iint(
@@ -547,8 +605,11 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         flag_mag_atom_susceptibility = False
     if flag_mag_atom_susceptibility:
         dder_f_m_perp_mas = (
-            dder_f_m_perp['sft_ccs_real'][:,:, na, :, na]*dder_sft_ccs["mag_atom_susceptibility"].real[na, :, :, : , :]+
-            dder_f_m_perp['sft_ccs_imag'][:,:, na, :, na]*dder_sft_ccs["mag_atom_susceptibility"].imag[na, :, :, : , :]).sum(axis=1)
+            dder_f_m_perp["sft_ccs_real"][:, :, na, :, na]
+            * dder_sft_ccs["mag_atom_susceptibility"].real[na, :, :, :, :]
+            + dder_f_m_perp["sft_ccs_imag"][:, :, na, :, na]
+            * dder_sft_ccs["mag_atom_susceptibility"].imag[na, :, :, :, :]
+        ).sum(axis=1)
         dder_plus_mas = (
             dder_plus["f_m_perp_real"][:, na, :, na] * dder_f_m_perp_mas.real +
             dder_plus["f_m_perp_imag"][:, na, :, na] * dder_f_m_perp_mas.imag).sum(axis=0)
@@ -557,8 +618,11 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dder_minus["f_m_perp_imag"][:, na, :, na] * dder_f_m_perp_mas.imag).sum(axis=0)
         if c_lambda2 is not None:
             dder_f_m_perp_mas_2hkl = (
-                dder_f_m_perp_2hkl['sft_ccs_real'][:,:, na, :, na]*dder_sft_ccs_2hkl["mag_atom_susceptibility"].real[na, :, :, : , :]+
-                dder_f_m_perp_2hkl['sft_ccs_imag'][:,:, na, :, na]*dder_sft_ccs_2hkl["mag_atom_susceptibility"].imag[na, :, :, : , :]).sum(axis=1)
+                dder_f_m_perp_2hkl["sft_ccs_real"][:, :, na, :, na]
+                * dder_sft_ccs_2hkl["mag_atom_susceptibility"].real[na, :, :, :, :]
+                + dder_f_m_perp_2hkl["sft_ccs_imag"][:, :, na, :, na]
+                * dder_sft_ccs_2hkl["mag_atom_susceptibility"].imag[na, :, :, :, :]
+            ).sum(axis=1)
             dder_plus_mas += (
             dder_plus["f_m_perp_2hkl_real"][:, na, :, na] * dder_f_m_perp_mas_2hkl.real +
             dder_plus["f_m_perp_2hkl_imag"][:, na, :, na] * dder_f_m_perp_mas_2hkl.imag).sum(axis=0)
@@ -653,7 +717,9 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     l_dder_minus_p = []
     l_parameter_name = []
     der_chi_sq, dder_chi_sq = numpy.array([], dtype=float), numpy.array([[]], dtype=float)
-    if True: # len(dder_plus_diffrn_keys) + len(dder_minus_diffrn_keys) + len(dder_plus_crystal_keys) + len(dder_minus_crystal_keys) > 0
+    # len(dder_plus_diffrn_keys) + len(dder_minus_diffrn_keys) + len(dder_plus_crystal_keys) +
+    # len(dder_minus_crystal_keys) > 0
+    if True:
         # Cacluation first and second derivatives over refinement parameters
         diffrn_type_name = dict_diffrn["type_name"]
         crystal_type_name = dict_crystal["type_name"]

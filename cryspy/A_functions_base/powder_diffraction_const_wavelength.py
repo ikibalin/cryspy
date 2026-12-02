@@ -94,7 +94,9 @@ def func_gauss_by_h_pv(z, h_pv, flag_z: bool = False, flag_h_pv: bool = False):
     z_deg_sq = numpy.square(z_deg)
     a_g = 2.*inv_h_pv*numpy.sqrt(numpy.log(2)/numpy.pi)
     b_g = 4.*numpy.log(2)*inv_h_pv_sq
-    res = numpy.expand_dims(a_g, axis=-1) * numpy.exp(-numpy.expand_dims(b_g, axis=-1) * z_deg_sq) # numpy.where(val_1 < 5., numpy.exp(-val_1), 0.)
+    res = numpy.expand_dims(a_g, axis=-1) * numpy.exp(
+        -numpy.expand_dims(b_g, axis=-1) * z_deg_sq
+    )  # numpy.where(val_1 < 5., numpy.exp(-val_1), 0.)
     dder = {}
     if  flag_z:
         dder["z"] = -2.*z_deg*res * 180./numpy.pi
@@ -116,7 +118,15 @@ def func_lorentz_by_h_pv(z, h_pv, flag_z: bool = False, flag_h_pv: bool = False)
     res = numpy.expand_dims(a_l, axis=-1) /(1+ numpy.expand_dims(b_l, axis=-1) * z_deg_sq)
     dder = {}
     if  flag_z:
-        dder["z"] = -2.*z_deg*numpy.expand_dims(b_l,axis=-1)*res/(1.+numpy.expand_dims(b_l, axis=-1)*z_deg_sq) * 180./numpy.pi
+        dder["z"] = (
+            -2.0
+            * z_deg
+            * numpy.expand_dims(b_l, axis=-1)
+            * res
+            / (1.0 + numpy.expand_dims(b_l, axis=-1) * z_deg_sq)
+            * 180.0
+            / numpy.pi
+        )
     if flag_h_pv:
         dder["h_pv"] = (c_a * (numpy.expand_dims(h_pv, axis=-1) + 4*z_deg_sq) - \
             c_a * numpy.expand_dims(h_pv, axis=-1))/numpy.square(numpy.expand_dims(h_pv, axis=-1) + 4*z_deg_sq)

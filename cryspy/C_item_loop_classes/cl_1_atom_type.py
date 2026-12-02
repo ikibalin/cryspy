@@ -6,7 +6,8 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 
 
 class AtomType(ItemN):
-    """AtomType records details about properties of the atoms that occupy the atom sites, such as the atomic scattering factors.
+    """AtomType records details about properties of the atoms that occupy the atom sites, such as the atomic scattering
+    factors.
     """
     ATTR_MANDATORY_NAMES = ("symbol", )
     ATTR_MANDATORY_TYPES = (str, )
@@ -77,7 +78,8 @@ class AtomType(ItemN):
 
 
 class AtomTypeL(LoopN):
-    """AtomType records details about properties of the atoms that occupy the atom sites, such as the atomic scattering factors.
+    """AtomType records details about properties of the atoms that occupy the atom sites, such as the atomic scattering
+    factors.
     """
     ITEM_CLASS = AtomType
     ATTR_INDEX = "symbol"

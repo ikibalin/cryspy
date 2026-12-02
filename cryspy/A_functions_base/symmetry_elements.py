@@ -257,11 +257,27 @@ def calc_full_symm_elems_by_reduced(reduced_symm_elems, centrosymmetry, centrosy
 
 
 def calc_equivalent_reflections(index_hkl, reduced_symm_elems, centrosymmetry: bool = False):
-    r_11, r_12, r_13 = numpy.expand_dims(reduced_symm_elems[4], axis=0), numpy.expand_dims(reduced_symm_elems[5], axis=0), numpy.expand_dims(reduced_symm_elems[6], axis=0)
-    r_21, r_22, r_23 = numpy.expand_dims(reduced_symm_elems[7], axis=0), numpy.expand_dims(reduced_symm_elems[8], axis=0), numpy.expand_dims(reduced_symm_elems[9], axis=0)
-    r_31, r_32, r_33 = numpy.expand_dims(reduced_symm_elems[10], axis=0), numpy.expand_dims(reduced_symm_elems[11], axis=0), numpy.expand_dims(reduced_symm_elems[12], axis=0)
+    r_11, r_12, r_13 = (
+        numpy.expand_dims(reduced_symm_elems[4], axis=0),
+        numpy.expand_dims(reduced_symm_elems[5], axis=0),
+        numpy.expand_dims(reduced_symm_elems[6], axis=0),
+    )
+    r_21, r_22, r_23 = (
+        numpy.expand_dims(reduced_symm_elems[7], axis=0),
+        numpy.expand_dims(reduced_symm_elems[8], axis=0),
+        numpy.expand_dims(reduced_symm_elems[9], axis=0),
+    )
+    r_31, r_32, r_33 = (
+        numpy.expand_dims(reduced_symm_elems[10], axis=0),
+        numpy.expand_dims(reduced_symm_elems[11], axis=0),
+        numpy.expand_dims(reduced_symm_elems[12], axis=0),
+    )
 
-    h, k, l = numpy.expand_dims(index_hkl[0], axis=1), numpy.expand_dims(index_hkl[1], axis=1), numpy.expand_dims(index_hkl[2], axis=1)
+    h, k, l = (
+        numpy.expand_dims(index_hkl[0], axis=1),
+        numpy.expand_dims(index_hkl[1], axis=1),
+        numpy.expand_dims(index_hkl[2], axis=1),
+    )
 
     index_hkl_equivalent = numpy.stack([
         r_11*h + r_21*k + r_31*l,

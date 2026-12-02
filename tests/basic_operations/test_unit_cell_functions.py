@@ -59,7 +59,9 @@ m_direct_g_norm_ij = numpy.array([1., 1., 1., -0.5591929, -0.20791169, 0.0523359
 m_reciprocal_g_ij = numpy.array([0.13201, 0.02603, 0.00730, 0.03290, 0.00670, 0.00109], dtype=float)
 m_reciprocal_g_norm_ij = numpy.array([1., 1., 1., 0.56133054, 0.21578149, 0.07883231], dtype=float)
 
-m_b_ij = numpy.array([ 0.36332942,  0.0905601,  0.0184409,   0., 0.13351631, -0.00436731, 0., 0., 0.08333333], dtype=float)
+m_b_ij = numpy.array(
+    [0.36332942, 0.0905601, 0.0184409, 0.0, 0.13351631, -0.00436731, 0.0, 0.0, 0.08333333], dtype=float
+)
 m_inv_b_ij = numpy.array([2.75232, -1.86682, -0.70690, 0.0, 7.48972, 0.39252, 0., 0., 12.0], dtype=float)
 m_b_norm_ij = numpy.array([1.0, 0.56133, 0.21578, 0., 0.82759, -0.05110, 0., 0., 0.97510], dtype=float)
 m_inv_b_norm_ij = numpy.array([1.0, -0.67827, -0.25684, 0., 1.20833, 0.06333, 0., 0., 1.02553], dtype=float)
@@ -71,9 +73,9 @@ m_inv_m_norm_ij = numpy.array([1.23532, 0., 0., 0.67920, 1.00137, 0., 0.22129, -
 
 m_q_reciprocal_norm_ij = numpy.array([3.1, 2.9, 5.7, 0.4, -0.7, 5.2], dtype=float)
 m_q_xyz_ij = numpy.array([3.1, 5.00464377,  7.24204832, -1.61930656, -1.48873842,  7.55124895], dtype=float)
-m_q_reciprocal_ij = numpy.array([0.40922562,  0.07548044,  0.04163043,  0.02344654, -0.02173535,  0.07169512], dtype=float)
+m_q_reciprocal_ij = numpy.array([0.40922562, 0.07548044, 0.04163043, 0.02344654, -0.02173535, 0.07169512], dtype=float)
 m_q_direct_ij = numpy.array([86.90688, 326.25521, 1042.85496, -152.48631, -279.76439, 712.79278], dtype=float)
-m_q_direct_norm_ij = numpy.array([7.51789858,  5.80008894,  7.24205,    -5.9798562,  -6.8569725,   7.91992089], dtype=float)
+m_q_direct_norm_ij = numpy.array([7.51789858, 5.80008894, 7.24205, -5.9798562, -6.8569725, 7.91992089], dtype=float)
 
 index_hkl = numpy.array([
     [0,0,2,0,1],

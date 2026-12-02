@@ -65,7 +65,8 @@ class SpaceGroup(ItemN):
 Use it_number, name_hm_alt, name_hm_ref, name_hall, name_schoenflies to define the space group.
 For non classicla choise of the system use IT_coordinate_system_code.
 
-To defince magnetic space group instead this item use two loops: space_group_symop_magn_operation and space_group_symop_magn_centering (mcif).
+To defince magnetic space group instead this item use two loops: space_group_symop_magn_operation and
+space_group_symop_magn_centering (mcif).
     """
 
     ATTR_MANDATORY_NAMES = ()
@@ -257,8 +258,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
                 it_number, it_coordinate_system_codes = \
                     get_it_number_it_coordinate_system_codes_by_name_hm_extended(
                         self.name_hm_alt)
-                if (not(it_coordinate_system_code in
-                        it_coordinate_system_codes)):
+                if (it_coordinate_system_code not in it_coordinate_system_codes):
                     it_coordinate_system_code = \
                         auto_choose_it_coordinate_system_code(
                             it_number, it_coordinate_system_codes)
@@ -268,8 +268,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
                 it_number, it_coordinate_system_codes = \
                     get_it_number_it_coordinate_system_codes_by_name_hm_extended(
                         self.name_hm_alt)
-                if (not(it_coordinate_system_code in
-                        it_coordinate_system_codes)):
+                if (it_coordinate_system_code not in it_coordinate_system_codes):
                     it_coordinate_system_code = \
                         auto_choose_it_coordinate_system_code(
                             it_number, it_coordinate_system_codes)
@@ -292,7 +291,7 @@ To defince magnetic space group instead this item use two loops: space_group_sym
             it_coordinate_system_codes = \
                 get_it_coordinate_system_codes_by_it_number(it_number)
             self.__dict__["it_number"] = it_number
-            if (not(it_coordinate_system_code in it_coordinate_system_codes)):
+            if (it_coordinate_system_code not in it_coordinate_system_codes):
                 it_coordinate_system_code = \
                     auto_choose_it_coordinate_system_code(
                         it_number, it_coordinate_system_codes)
@@ -834,7 +833,8 @@ class SpaceGroupL(LoopN):
 Use it_number, name_H-M_alt, name_H-M_ref, name_Hall, name_Schoenflies to define the space group.
 For non classicla choise of the system use IT_coordinate_system_code.
 
-To defince magnetic space group instead this item use two loops: space_group_symop_magn_operation and space_group_symop_magn_centering (mcif).
+To defince magnetic space group instead this item use two loops: space_group_symop_magn_operation and
+space_group_symop_magn_centering (mcif).
     """
 
     ITEM_CLASS = SpaceGroup

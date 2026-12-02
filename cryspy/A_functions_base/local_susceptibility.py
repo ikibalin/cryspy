@@ -7,14 +7,14 @@ For details see documentation.
 import numpy
 import numpy.linalg
 
-na = numpy.newaxis
-
 from .matrix_operations import calc_m1_m2_inv_m1, calc_m_q_inv_m, calc_mt_q_m, calc_q_sq
 from .unit_cell import (
     calc_m_inv_b_norm_by_unit_cell_parameters,
     calc_m_m_by_unit_cell_parameters,
     calc_m_reciprocal_g_norm_by_unit_cell_parameters,
 )
+
+na = numpy.newaxis
 
 
 def calc_magnetization_ellipsoid_as_u(
@@ -25,11 +25,17 @@ def calc_magnetization_ellipsoid_as_u(
     The magnetization ellipsoid shows the magnitude of induced magnetic
     moment at given orientation of applied field.
     """
-    m_inv_g_norm, dder_inv_g_norm = calc_m_reciprocal_g_norm_by_unit_cell_parameters(unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
-    inv_b_norm, dder_inv_b_norm = calc_m_inv_b_norm_by_unit_cell_parameters(unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
+    m_inv_g_norm, dder_inv_g_norm = calc_m_reciprocal_g_norm_by_unit_cell_parameters(
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+    )
+    inv_b_norm, dder_inv_b_norm = calc_m_inv_b_norm_by_unit_cell_parameters(
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+    )
 
     flag_hh_1 = flag_unit_cell_parameters or flag_susceptibility
-    hh_1, dder_hh_1 = calc_m_q_inv_m(inv_b_norm, susceptibility, flag_m=flag_unit_cell_parameters, flag_q=flag_susceptibility)
+    hh_1, dder_hh_1 = calc_m_q_inv_m(
+        inv_b_norm, susceptibility, flag_m=flag_unit_cell_parameters, flag_q=flag_susceptibility
+    )
     res, dder_res = calc_mt_q_m(hh_1, m_inv_g_norm, flag_m=flag_hh_1, flag_q=flag_susceptibility)
 
     dder = {}
@@ -132,7 +138,9 @@ def calc_chi_direct_norm_with_symmetry(susceptibility, symm_elems_r, flag_suscep
 def calc_m_r_inv_m(unit_cell_parameters, symm_elems, flag_unit_cell_parameters: bool=False):
     """Calculate M Rs M^-1
     """
-    m_r, dder_hh = calc_m_m_by_unit_cell_parameters(unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
+    m_r, dder_hh = calc_m_m_by_unit_cell_parameters(
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+    )
     res, dder_res = calc_m1_m2_inv_m1(m_r, symm_elems[4:, :], flag_m1 = flag_unit_cell_parameters, flag_m2 = False)
     dder = {}
     return res, dder

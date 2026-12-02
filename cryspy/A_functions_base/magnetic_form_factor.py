@@ -148,12 +148,16 @@ def calc_magnetic_form_factor_by_multipole_model(index_hkl, r_d,
     q_ccs = calc_q_ccs_by_unit_cell_parameters(unit_cell_parameters=unit_cell_parameters, index_hkl=index_hkl)[0]
     sthovl = 0.5*numpy.sqrt(numpy.sum(numpy.square(q_ccs), axis=0))
     eq_ccs = q_ccs/numpy.expand_dims(2.*sthovl, axis=0)
-    m_m = calc_m_m_by_unit_cell_parameters(unit_cell_parameters=unit_cell_parameters, flag_unit_cell_parameters=False)[0]
+    m_m = calc_m_m_by_unit_cell_parameters(unit_cell_parameters=unit_cell_parameters, flag_unit_cell_parameters=False)[
+        0
+    ]
     r_xyz = calc_m1_m2_inv_m1(m_m, r_d)[0]
 
     l_ff = []
     l_max = 4
-    for kappa, n, zeta, coeff, transformation_matrix, np_plm in zip(l_kappa, l_n, l_zeta, l_coeff, atom_rho_multipole_transformation_matrix.T, atom_rho_multipole_plm.T):
+    for kappa, n, zeta, coeff, transformation_matrix, np_plm in zip(
+        l_kappa, l_n, l_zeta, l_coeff, atom_rho_multipole_transformation_matrix.T, atom_rho_multipole_plm.T
+    ):
         inv_r_g_to_l = calc_inv_m(transformation_matrix)[0]
         # for coordinate the inversed one is used
         eq_ccs_local = calc_m_v(inv_r_g_to_l, eq_ccs, flag_m=False, flag_v=False)[0]
@@ -174,7 +178,9 @@ def calc_magnetic_form_factor_by_multipole_model(index_hkl, r_d,
             if numpy.any(numpy.logical_not(numpy.isclose(plm,0)),axis=0):
                 np_orient = plm * realsphharm2df(int(lm[0]), int(lm[1]), theta_sph, phi_sph)
                 # FIXME: .real is not correct but for 0,2,4,6 should be ok
-                np_ff +=  numpy.power(1j,lm[0]).real * np_orient * numpy.expand_dims(jl[int(lm[0])], axis=1) *  4 * numpy.pi
+                np_ff += (
+                    numpy.power(1j, lm[0]).real * np_orient * numpy.expand_dims(jl[int(lm[0])], axis=1) * 4 * numpy.pi
+                )
         l_ff.append(np_ff)
     # [N_hkl, N_symm, N_atom_rho_multipole]
     magnetic_form_factor = numpy.stack(l_ff, axis=2)

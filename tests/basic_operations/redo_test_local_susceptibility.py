@@ -21,7 +21,9 @@ flag_unit_cell_parameters = True
 
 susceptibility_ij = numpy.array([3.1, 2.9, 5.7, 0.4, -0.7, 5.2], dtype=float)
 
-reciprocal_u_norm = numpy.array([10.67146199, 40.18752035, 58.88475685,  7.31809478,  8.62285557, 47.60932752], dtype=float)
+reciprocal_u_norm = numpy.array(
+    [10.67146199, 40.18752035, 58.88475685, 7.31809478, 8.62285557, 47.60932752], dtype=float
+)
 
 ellipsoid_factor = -0.006104671061403277
 

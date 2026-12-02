@@ -11,7 +11,8 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 
 
 def calc_d_sthovl_for_hkl(cell:ItemN, obj_hkl:LoopN | ItemN):
-    """The object cell should have method 'get_unit_cell_parameters' and the object obj_hkl should have attributes 'index_h', 'index_k', 'index_l'
+    """The object cell should have method 'get_unit_cell_parameters' and the object obj_hkl should have attributes
+    'index_h', 'index_k', 'index_l'
     """
     try:
         index_hkl = numpy.array([obj_hkl.index_h,obj_hkl.index_k,obj_hkl.index_l], dtype=float)

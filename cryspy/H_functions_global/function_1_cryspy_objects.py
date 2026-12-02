@@ -5,6 +5,7 @@ import os.path
 import re
 import sys
 import warnings
+from importlib import import_module
 
 from pycifstar import Data, Global, Items, Loop, to_global
 
@@ -30,9 +31,17 @@ from cryspy.C_item_loop_classes.cl_1_atom_site_exchange import (
     AtomSiteExchange,
     AtomSiteExchangeL,
 )
+from cryspy.C_item_loop_classes.cl_1_atom_site_fourier_wave_vector import (
+    AtomSiteFourierWaveVector,
+    AtomSiteFourierWaveVectorL,
+)
 from cryspy.C_item_loop_classes.cl_1_atom_site_moment import (
     AtomSiteMoment,
     AtomSiteMomentL,
+)
+from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import (
+    AtomSiteMomentFourier,
+    AtomSiteMomentFourierL,
 )
 from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
     AtomSiteSusceptibility,
@@ -41,6 +50,10 @@ from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
 from cryspy.C_item_loop_classes.cl_1_atom_type import AtomType, AtomTypeL
 from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScat, AtomTypeScatL
 from cryspy.C_item_loop_classes.cl_1_cell import Cell, CellL
+from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import (
+    CellWaveVector,
+    CellWaveVectorL,
+)
 from cryspy.C_item_loop_classes.cl_1_channel_ani import ChannelAni, ChannelAniL
 from cryspy.C_item_loop_classes.cl_1_channel_col import ChannelCol, ChannelColL
 from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2, Chi2L
@@ -58,9 +71,24 @@ from cryspy.C_item_loop_classes.cl_1_exptl_absorpt import (
     ExptlCrystalL,
 )
 from cryspy.C_item_loop_classes.cl_1_extinction import Extinction, ExtinctionL
+from cryspy.C_item_loop_classes.cl_1_geom import (
+    GeomAngle,
+    GeomAngleL,
+    GeomBond,
+    GeomBondL,
+    GeomHbond,
+    GeomHbondL,
+    GeomTorsion,
+    GeomTorsionL,
+)
 from cryspy.C_item_loop_classes.cl_1_inversed_hessian import InversedHessian
 from cryspy.C_item_loop_classes.cl_1_jana_twin import JanaTwin, JanaTwinL
+from cryspy.C_item_loop_classes.cl_1_magnetic_broadening import (
+    MagneticBroadening,
+    MagneticBroadeningL,
+)
 from cryspy.C_item_loop_classes.cl_1_mem_parameters import MEMParameters, MEMParametersL
+from cryspy.C_item_loop_classes.cl_1_parent_space_group import ParentSpaceGroup
 from cryspy.C_item_loop_classes.cl_1_pd2d_background import Pd2dBackground
 from cryspy.C_item_loop_classes.cl_1_pd2d_instr_reflex_asymmetry import (
     Pd2dInstrReflexAsymmetry,
@@ -87,6 +115,10 @@ from cryspy.C_item_loop_classes.cl_1_pd_instr_resolution import (
 )
 from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
 from cryspy.C_item_loop_classes.cl_1_pd_peak import PdPeak, PdPeakL
+from cryspy.C_item_loop_classes.cl_1_pd_peak_magnetic_k import (
+    PdPeakMagneticK,
+    PdPeakMagneticKL,
+)
 from cryspy.C_item_loop_classes.cl_1_pd_proc import PdProc, PdProcL
 from cryspy.C_item_loop_classes.cl_1_phase import Phase, PhaseL
 from cryspy.C_item_loop_classes.cl_1_range import Range, RangeL
@@ -95,6 +127,15 @@ from cryspy.C_item_loop_classes.cl_1_refln import Refln, ReflnL
 from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
     ReflnSusceptibility,
     ReflnSusceptibilityL,
+)
+from cryspy.C_item_loop_classes.cl_1_restr import (
+    RestrAngle,
+    RestrAngleL,
+    RestrDistance,
+    RestrDistanceL,
+    RestrTorsion,
+    RestrTorsionL,
+    RestrWeight,
 )
 from cryspy.C_item_loop_classes.cl_1_setup import Setup, SetupL
 from cryspy.C_item_loop_classes.cl_1_space_group_symop import (
@@ -105,10 +146,19 @@ from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_centering import (
     SpaceGroupSymopMagnCentering,
     SpaceGroupSymopMagnCenteringL,
 )
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
+    SpaceGroupSymopMagnSsgCentering,
+    SpaceGroupSymopMagnSsgCenteringL,
+)
+from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
+    SpaceGroupSymopMagnSsgOperation,
+    SpaceGroupSymopMagnSsgOperationL,
+)
 from cryspy.C_item_loop_classes.cl_1_space_group_wyckoff import (
     SpaceGroupWyckoff,
     SpaceGroupWyckoffL,
 )
+from cryspy.C_item_loop_classes.cl_1_stacking_fault import StackingFault, StackingFaultL
 from cryspy.C_item_loop_classes.cl_1_texture import Texture, TextureL
 from cryspy.C_item_loop_classes.cl_1_texture_sh import (
     SampleGoniometer,
@@ -176,27 +226,6 @@ L_ITEM_CLASS.extend([
     TOFIntensityIncident, TOFMeas,
     TOFParameters, TOFPeak, TOFProc, TOFProfile])
 
-from cryspy.C_item_loop_classes.cl_1_atom_site_fourier_wave_vector import (
-    AtomSiteFourierWaveVector,
-    AtomSiteFourierWaveVectorL,
-)
-from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import (
-    AtomSiteMomentFourier,
-    AtomSiteMomentFourierL,
-)
-from cryspy.C_item_loop_classes.cl_1_cell_wave_vector import (
-    CellWaveVector,
-    CellWaveVectorL,
-)
-from cryspy.C_item_loop_classes.cl_1_parent_space_group import ParentSpaceGroup
-from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_centering import (
-    SpaceGroupSymopMagnSsgCentering,
-    SpaceGroupSymopMagnSsgCenteringL,
-)
-from cryspy.C_item_loop_classes.cl_1_space_group_symop_magn_ssg_operation import (
-    SpaceGroupSymopMagnSsgOperation,
-    SpaceGroupSymopMagnSsgOperationL,
-)
 
 L_ITEM_CLASS.extend([AtomSiteMomentFourier, CellWaveVector, SpaceGroupSymopMagnSsgOperation,
                      SpaceGroupSymopMagnSsgCentering, AtomSiteFourierWaveVector,
@@ -204,50 +233,22 @@ L_ITEM_CLASS.extend([AtomSiteMomentFourier, CellWaveVector, SpaceGroupSymopMagnS
 L_LOOP_CLASS.extend([AtomSiteMomentFourierL, CellWaveVectorL, SpaceGroupSymopMagnSsgOperationL,
                      SpaceGroupSymopMagnSsgCenteringL, AtomSiteFourierWaveVectorL])
 
-from cryspy.C_item_loop_classes.cl_1_magnetic_broadening import (
-    MagneticBroadening,
-    MagneticBroadeningL,
-)
 
 L_ITEM_CLASS.extend([MagneticBroadening])
 L_LOOP_CLASS.extend([MagneticBroadeningL])
 
-from cryspy.C_item_loop_classes.cl_1_pd_peak_magnetic_k import (
-    PdPeakMagneticK,
-    PdPeakMagneticKL,
-)
 
 L_ITEM_CLASS.extend([PdPeakMagneticK])
 L_LOOP_CLASS.extend([PdPeakMagneticKL])
 
-from cryspy.C_item_loop_classes.cl_1_geom import (
-    GeomAngle,
-    GeomAngleL,
-    GeomBond,
-    GeomBondL,
-    GeomHbond,
-    GeomHbondL,
-    GeomTorsion,
-    GeomTorsionL,
-)
 
 L_ITEM_CLASS.extend([GeomBond, GeomAngle, GeomTorsion, GeomHbond])
 L_LOOP_CLASS.extend([GeomBondL, GeomAngleL, GeomTorsionL, GeomHbondL])
 
-from cryspy.C_item_loop_classes.cl_1_restr import (
-    RestrAngle,
-    RestrAngleL,
-    RestrDistance,
-    RestrDistanceL,
-    RestrTorsion,
-    RestrTorsionL,
-    RestrWeight,
-)
 
 L_ITEM_CLASS.extend([RestrDistance, RestrAngle, RestrTorsion, RestrWeight])
 L_LOOP_CLASS.extend([RestrDistanceL, RestrAngleL, RestrTorsionL])
 
-from cryspy.C_item_loop_classes.cl_1_stacking_fault import StackingFault, StackingFaultL
 
 L_ITEM_CLASS.extend([StackingFault])
 L_LOOP_CLASS.extend([StackingFaultL])
@@ -305,7 +306,6 @@ F_PACKAGES = take_packages_file()
 # while the user's file does not exist yet
 F_OLD_PACKAGES = os.path.join(os.path.dirname(__file__), "packages.dat")
 
-from importlib import import_module
 
 logger = logging.getLogger(__name__)
 
@@ -350,16 +350,16 @@ def load_packages():  # noqa: C901, PLR0912
             try:
                 for obj in module.CRYSPY_CLASSES:
                     if issubclass(obj, ItemN):
-                        if not(obj in L_ITEM_CLASS):
+                        if obj not in L_ITEM_CLASS:
                             L_ITEM_CLASS.append(obj)
                     elif issubclass(obj, LoopN):
-                        if not(obj in L_LOOP_CLASS):
+                        if obj not in L_LOOP_CLASS:
                             L_LOOP_CLASS.append(obj)
                     elif issubclass(obj, DataN):
-                        if not(obj in L_DATA_CLASS):
+                        if obj not in L_DATA_CLASS:
                             L_DATA_CLASS.append(obj)
                     elif issubclass(obj, GlobalN):
-                        if not(obj in L_GLOBAL_CLASS):
+                        if obj not in L_GLOBAL_CLASS:
                             L_GLOBAL_CLASS.append(obj)
             except AttributeError:
                 warnings.warn(f"Module '{module_name:}' in folder: \n {module_way}\n\
@@ -528,7 +528,7 @@ def str_to_globaln(s_cont: str, item_classes=(), loop_classes=(),  # noqa: C901,
                 data_obj = cls_data.from_cif_data(data_cif)
                 if data_obj is not None:
                     l_global_item.append(data_obj)
-                    if not(cls_data in l_cls_global):
+                    if cls_data not in l_cls_global:
                         l_cls_global.append(cls_data)
                     flag = True
         if not(flag):
@@ -601,7 +601,7 @@ def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:  # noqa: C901, P
         if prefix is not None:
             l_name_allowed = [h.lower() for h in l_loop_class[
                 l_loop_prefix.index(prefix)].ITEM_CLASS.ATTR_CIF]
-            if not(name.lower() in l_name_allowed):
+            if name.lower() not in l_name_allowed:
                 prefix = None
                 name = None
 
@@ -611,7 +611,7 @@ def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:  # noqa: C901, P
             if prefix is not None:
                 l_name_allowed = [h.lower() for h in l_item_class[
                     l_item_prefix.index(prefix)].ATTR_CIF]
-                if not(name.lower() in l_name_allowed):
+                if name.lower() not in l_name_allowed:
                     prefix = None
                     name = None
 
@@ -685,7 +685,7 @@ def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:  # noqa: C901, P
         if loopn is None:
             loop_cls = LoopN
             loopn = loop_cls.from_cif_data(obj)
-        if not(loopn is None):
+        if loopn is not None:
             l_loopn.append(loopn)
         else:
             logger.debug("l_loop_name_cif: %s", l_loop_name_cif)

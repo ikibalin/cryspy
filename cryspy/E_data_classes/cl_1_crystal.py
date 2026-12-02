@@ -181,9 +181,11 @@ class Crystal(DataN):
     - space_group for crystal structures.
     - space_group_symop_magn_operation and space_group_symop_magn_centering for magnetic structures (MCIF format).
 
-    The atom_site_susceptibility loop describes the paramagnetic properties of the crystal and can be defined in both nuclear and magnetic space groups.
+    The atom_site_susceptibility loop describes the paramagnetic properties of the crystal and can be defined in both
+    nuclear and magnetic space groups.
 
-    The atom_site_moment loop describes the ordered magnetic moments of the crystal and is only required if the magnetic space group (MCIF format) is defined.
+    The atom_site_moment loop describes the ordered magnetic moments of the crystal and is only required if the magnetic
+    space group (MCIF format) is defined.
 
     To define the magnetic form factor in the dipolar approximation, use the atom_site_scat loop.
 
@@ -201,7 +203,8 @@ class Crystal(DataN):
      In this case, use the atom_rho_multipole loop and the atom_local_axes loop.
      The latter is necessary to define the local coordinate system in which the multipole functions are defined.
 
-    Please note that the programme currently does not check the symmetry constraint on multipole parameters. Therefore, the user should verify this themselves.
+    Please note that the programme currently does not check the symmetry constraint on multipole parameters. Therefore,
+    the user should verify this themselves.
     """
 
     CLASSES_MANDATORY = (
@@ -2201,7 +2204,8 @@ class Crystal(DataN):
         magnetic_ion : str
             Ion (as Cu2+), or ions of the atoms as "Mn: Mn2+, F: F1-"; empty takes it from atom_site_scat or atom_site.
         orbital : str
-            Orbital of the radial function (as 3d or 4f), or orbitals of the atoms as "Mn: 3d, F: 2p"; empty takes the open shell of the ion.
+            Orbital of the radial function (as 3d or 4f), or orbitals of the atoms as "Mn: 3d, F: 2p"; empty takes the
+            open shell of the ion.
         coefficients : str
             Multipole coefficients besides P00 = 1, as "P20 0.1, P22 -0.05"; empty gives a spherical density.
         kappa : float

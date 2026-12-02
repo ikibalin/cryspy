@@ -3,14 +3,13 @@ from typing import NoReturn
 
 import numpy
 
-from cryspy.A_functions_base.optional_import import optional_module
-
-plt = optional_module("matplotlib.pyplot")
-
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScat, AtomTypeScatL
+
+plt = optional_module("matplotlib.pyplot")
 
 
 class AtomSiteScat(ItemN):
@@ -22,7 +21,8 @@ type_symbol defines <j0> and <j2>.
 
 Magnetic form-factor is calculated in dipolar approximation and it is spherical.
 
-The label of ion should be the same as label in atom_site_susceptibility loop (for paramagnetic compounds) or atom_site_moment loop (for ordered magnetic moments).
+The label of ion should be the same as label in atom_site_susceptibility loop (for paramagnetic compounds) or
+atom_site_moment loop (for ordered magnetic moments).
     """
 
     ATTR_MANDATORY_NAMES = ("label", )
@@ -140,7 +140,8 @@ type_symbol defines <j0> and <j2>.
 
 Magnetic form-factor is calculated in dipolar approximation and it is spherical.
 
-The label of ion should be the same as label in atom_site_susceptibility loop (for paramagnetic compounds) or atom_site_moment loop (for ordered magnetic moments).
+The label of ion should be the same as label in atom_site_susceptibility loop (for paramagnetic compounds) or
+atom_site_moment loop (for ordered magnetic moments).
     """
 
     ITEM_CLASS = AtomSiteScat

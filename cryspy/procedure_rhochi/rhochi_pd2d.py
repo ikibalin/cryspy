@@ -35,8 +35,11 @@ from .rhochi_texture import calc_texture_sh_for_phase
 na = numpy.newaxis
 
 
-def calc_background(gamma, nu, background_gamma, background_nu, background_intensity, flag_background_intensity: bool = False):
-    #     background_gamma, background_nu, background_intensity.transpose(), kind="linear", fill_value=None) #FIXME: not sure about transpose
+def calc_background(
+    gamma, nu, background_gamma, background_nu, background_intensity, flag_background_intensity: bool = False
+):
+    # background_gamma, background_nu, background_intensity.transpose(), kind="linear", fill_value=None) #FIXME: not
+    # sure about transpose
     # if flag_background_intensity:
 
     ga_p = background_gamma
@@ -182,16 +185,26 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     if (flag_use_precalculated_data and ("signal_background" in dict_in_out) and not(flag_background_intensity)):
         signal_background = dict_in_out["signal_background"]
     else:
-        signal_background, dder_s_bkgr = calc_background(gamma, nu, background_gamma, background_nu, background_intensity,
-            flag_background_intensity= (flag_background_intensity and flag_calc_analytical_derivatives))
+        signal_background, dder_s_bkgr = calc_background(
+            gamma,
+            nu,
+            background_gamma,
+            background_nu,
+            background_intensity,
+            flag_background_intensity=(flag_background_intensity and flag_calc_analytical_derivatives),
+        )
         dict_in_out["signal_background"] = signal_background
 
     pd_phase_name = dict_pd["phase_name"]
     pd_phase_scale = dict_pd["phase_scale"]
-    pd_phase_resolution_parameters = dict_pd["phase_resolution_parameters"] # U_phase, V_phase, W_phase, X_phase, Y_phase
+    pd_phase_resolution_parameters = dict_pd[
+        "phase_resolution_parameters"
+    ]  # U_phase, V_phase, W_phase, X_phase, Y_phase
     pd_phase_ig = dict_pd["phase_ig"] # IG_phase
     flags_pd_phase_scale = dict_pd["flags_phase_scale"]
-    flags_pd_phase_resolution_parameters = dict_pd["flags_phase_resolution_parameters"] # U_phase, V_phase, W_phase, X_phase, Y_phase
+    flags_pd_phase_resolution_parameters = dict_pd[
+        "flags_phase_resolution_parameters"
+    ]  # U_phase, V_phase, W_phase, X_phase, Y_phase
     flags_pd_phase_ig = dict_pd["flags_phase_ig"] # IG_phase
 
     resolution_parameters = dict_pd["resolution_parameters"] # U, V, W, X, Y
@@ -280,25 +293,50 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             multiplicity_hkl = dict_in_out_phase["multiplicity_hkl"]
         else:
             if flag_phase_texture:
-                reduced_symm_elems_p1 = numpy.array([[0], [0], [0], [1], [1], [0], [0], [0], [1], [0], [0], [0], [1]], dtype=int)
+                reduced_symm_elems_p1 = numpy.array(
+                    [[0], [0], [0], [1], [1], [0], [0], [0], [1], [0], [0], [0], [1]], dtype=int
+                )
                 translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
                 index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                    sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems_p1, translation_elems_p1, False, flag_only_nuclear=flag_only_nuclear)
+                    sthovl_min,
+                    sthovl_max,
+                    unit_cell_parameters,
+                    reduced_symm_elems_p1,
+                    translation_elems_p1,
+                    False,
+                    flag_only_nuclear=flag_only_nuclear,
+                )
             else:
                 if "reduced_symm_elems" in dict_crystal_keys:
                     centrosymmetry = dict_crystal["centrosymmetry"]
                     index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                        sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems, translation_elems, centrosymmetry, flag_only_nuclear=flag_only_nuclear    )
+                        sthovl_min,
+                        sthovl_max,
+                        unit_cell_parameters,
+                        reduced_symm_elems,
+                        translation_elems,
+                        centrosymmetry,
+                        flag_only_nuclear=flag_only_nuclear,
+                    )
                 else:
                     translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
                     index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                        sthovl_min, sthovl_max, unit_cell_parameters, full_mcif_elems[:13], translation_elems_p1, False, flag_only_nuclear=flag_only_nuclear)
+                        sthovl_min,
+                        sthovl_max,
+                        unit_cell_parameters,
+                        full_mcif_elems[:13],
+                        translation_elems_p1,
+                        False,
+                        flag_only_nuclear=flag_only_nuclear,
+                    )
 
             if (("index_hkl" in dict_in_out_phase_keys) and flag_use_precalculated_data):
                 if index_hkl.shape != dict_in_out_phase["index_hkl"].shape:
                     flag_use_precalculated_data = False
                 else:
-                    flag_use_precalculated_data = numpy.all(numpy.logical_and(dict_in_out_phase["index_hkl"], index_hkl))
+                    flag_use_precalculated_data = numpy.all(
+                        numpy.logical_and(dict_in_out_phase["index_hkl"], index_hkl)
+                    )
 
             dict_in_out_phase["index_hkl"] = index_hkl
             dict_in_out_phase["multiplicity_hkl"] = multiplicity_hkl
@@ -324,7 +362,9 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
             flag_tensor_sigma = flag_sft_ccs or flag_unit_cell_parameters
-            tensor_sigma, dder_tensor_sigma = calc_m1_m2_m1t(matrix_t, sft_ccs, flag_m1=flag_sft_ccs, flag_m2=flag_unit_cell_parameters)
+            tensor_sigma, dder_tensor_sigma = calc_m1_m2_m1t(
+                matrix_t, sft_ccs, flag_m1=flag_sft_ccs, flag_m2=flag_unit_cell_parameters
+            )
             flag_para = True
 
         flag_ordered = False
@@ -336,11 +376,14 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
             matrix_t, dder_matrix_t = calc_matrix_t(
                 index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
-            f_m_perp_o, dder_f_m_perp_o = calc_m_v(matrix_t, f_m_perp_o_ccs, flag_m=flag_unit_cell_parameters, flag_v=flag_f_m_perp_o)
-
+            f_m_perp_o, dder_f_m_perp_o = calc_m_v(
+                matrix_t, f_m_perp_o_ccs, flag_m=flag_unit_cell_parameters, flag_v=flag_f_m_perp_o
+            )
 
         if flag_para and not(flag_ordered):
-            flag_iint_plus_minus = flag_f_nucl or flag_tensor_sigma or flags_beam_polarization or flags_flipper_efficiency
+            flag_iint_plus_minus = (
+                flag_f_nucl or flag_tensor_sigma or flags_beam_polarization or flags_flipper_efficiency
+            )
             if (("iint_plus" in dict_in_out_phase_keys) and ("iint_minus" in dict_in_out_phase_keys) and
                     flag_use_precalculated_data and not(flag_iint_plus_minus)):
                 iint_plus, iint_minus = dict_in_out_phase["iint_plus"], dict_in_out_phase["iint_minus"]
@@ -368,7 +411,13 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                     flag_flipper=flags_flipper_efficiency and flag_calc_analytical_derivatives)
 
         elif flag_para and flag_ordered:
-            flag_iint_plus_minus = flag_f_nucl or flag_tensor_sigma or flag_f_m_perp_o or flags_beam_polarization or flags_flipper_efficiency
+            flag_iint_plus_minus = (
+                flag_f_nucl
+                or flag_tensor_sigma
+                or flag_f_m_perp_o
+                or flags_beam_polarization
+                or flags_flipper_efficiency
+            )
             if (("iint_plus" in dict_in_out_phase_keys) and ("iint_minus" in dict_in_out_phase_keys) and
                     flag_use_precalculated_data and not(flag_iint_plus_minus)):
                 iint_plus, iint_minus = dict_in_out_phase["iint_plus"], dict_in_out_phase["iint_minus"]
@@ -412,7 +461,9 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 if "eq_ccs" in dict_in_out_phase_keys:
                     eq_ccs = dict_in_out_phase["eq_ccs"]
                 else:
-                    eq_ccs = calc_eq_ccs_by_unit_cell_parameters(index_hkl, unit_cell_parameters=unit_cell_parameters, flag_unit_cell_parameters=False)[0]
+                    eq_ccs = calc_eq_ccs_by_unit_cell_parameters(
+                        index_hkl, unit_cell_parameters=unit_cell_parameters, flag_unit_cell_parameters=False
+                    )[0]
                     dict_in_out_phase["eq_ccs"] = eq_ccs
                 ttheta_hkl = dict_in_out_phase["ttheta_hkl"]
                 gamma_hkl, nu_hkl = calc_gamma_nu_for_textured_peaks(
@@ -439,7 +490,12 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
         hh = resolution_parameters + p_resolution
         u, v, w, x, y = hh[0], hh[1], hh[2], hh[3], hh[4]
-        p_1, p_2, p_3, p_4 = asymmetry_parameters[0], asymmetry_parameters[1], asymmetry_parameters[2], asymmetry_parameters[3]
+        p_1, p_2, p_3, p_4 = (
+            asymmetry_parameters[0],
+            asymmetry_parameters[1],
+            asymmetry_parameters[2],
+            asymmetry_parameters[3],
+        )
 
         flag_profile_pv = flag_rp or flag_asymmetry_parameters or flag_p_phi
         if flag_use_precalculated_data and ("profile_pv" in dict_in_out_keys) and not(flag_profile_pv):
@@ -469,7 +525,9 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
         if intensity_texture is not None:
             # 0.5 to have the same meaning for the scale factor as in FullProf
-            signal_plus = 0.5 * p_scale * lorentz_factor * (profile_pv * iint_m_plus * intensity_texture).sum(axis=2) # sum over hkl
+            signal_plus = (
+                0.5 * p_scale * lorentz_factor * (profile_pv * iint_m_plus * intensity_texture).sum(axis=2)
+            )  # sum over hkl
             signal_minus = 0.5 * p_scale * lorentz_factor * (profile_pv * iint_m_minus * intensity_texture).sum(axis=2)
 
         else:

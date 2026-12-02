@@ -1,7 +1,7 @@
 import os
 import sys
 
-if not(os.getcwd()  in sys.path):
+if os.getcwd() not in sys.path:
     sys.path.append(os.getcwd())
 
 from cryspy.D_functions_item_loop.function_1_report_magnetization_ellipsoid import (

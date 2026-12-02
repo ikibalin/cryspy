@@ -2,17 +2,15 @@ from typing import NoReturn
 
 import numpy
 
-from cryspy.A_functions_base.optional_import import optional_module
-
-matplotlib = optional_module("matplotlib")
-plt = optional_module("matplotlib.pyplot")
-
-
 from cryspy.A_functions_base.function_1_gamma_nu import recal_int_to_gammanu_grid
+from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_ttheta_phi_by_gamma_nu,
 )
 from cryspy.B_parent_classes.cl_1_item import ItemN
+
+matplotlib = optional_module("matplotlib")
+plt = optional_module("matplotlib.pyplot")
 
 na = numpy.newaxis
 
@@ -205,7 +203,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.phi):12} " + " ".join([f"{_:6.2f}      " for _ in self.ttheta]))
             ll_intensity = self.intensity_plus
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for phi, l_intensity in zip(self.phi, ll_intensity):
                 ls_out.append(f"{phi:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["ttheta_phi_intensity_plus"] = "\n".join(ls_out)
@@ -216,7 +216,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.phi):12} " + " ".join([f"{_:6.2f}      " for _ in self.ttheta]))
             ll_intensity = self.intensity_plus_sigma
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for phi, l_intensity in zip(self.phi, ll_intensity):
                 ls_out.append(f"{phi:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["ttheta_phi_intensity_plus_sigma"] = "\n".join(ls_out)
@@ -227,7 +229,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.phi):12} " + " ".join([f"{_:6.2f}      " for _ in self.ttheta]))
             ll_intensity = self.intensity_minus
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for phi, l_intensity in zip(self.phi, ll_intensity):
                 ls_out.append(f"{phi:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["ttheta_phi_intensity_minus"] = "\n".join(ls_out)
@@ -238,7 +242,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.phi):12} " + " ".join([f"{_:6.2f}      " for _ in self.ttheta]))
             ll_intensity = self.intensity_minus_sigma
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for phi, l_intensity in zip(self.phi, ll_intensity):
                 ls_out.append(f"{phi:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["ttheta_phi_intensity_minus_sigma"] = "\n".join(ls_out)
@@ -249,7 +255,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_plus
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus"] = "\n".join(ls_out)
@@ -260,7 +268,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_plus_sigma
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus_sigma"] = "\n".join(ls_out)
@@ -271,7 +281,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_minus
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus"] = "\n".join(ls_out)
@@ -282,7 +294,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_minus_sigma
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus_sigma"] = "\n".join(ls_out)
@@ -294,7 +308,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity"] = "\n".join(ls_out)
@@ -305,7 +321,9 @@ class Pd2dMeas(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.gn_intensity_sigma
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_sigma"] = "\n".join(ls_out)
@@ -342,10 +360,18 @@ class Pd2dMeas(ItemN):
         l_gamma_grid = numpy.linspace(min_gamma, max_gamma, num=num_gamma)
         l_nu_grid = numpy.linspace(min_nu, max_nu, num=num_nu)
 
-        int_u_out = numpy.array(recal_int_to_gammanu_grid(l_tth_grid, l_phi_grid, int_u, l_gamma_grid, l_nu_grid), dtype=float)
-        int_d_out = numpy.array(recal_int_to_gammanu_grid(l_tth_grid, l_phi_grid, int_d, l_gamma_grid, l_nu_grid), dtype=float)
-        int_sum_out = numpy.array(recal_int_to_gammanu_grid(l_tth_grid, l_phi_grid, int_sum, l_gamma_grid, l_nu_grid), dtype=float)
-        int_diff_out = numpy.array(recal_int_to_gammanu_grid(l_tth_grid, l_phi_grid, int_diff, l_gamma_grid, l_nu_grid), dtype=float)
+        int_u_out = numpy.array(
+            recal_int_to_gammanu_grid(l_tth_grid, l_phi_grid, int_u, l_gamma_grid, l_nu_grid), dtype=float
+        )
+        int_d_out = numpy.array(
+            recal_int_to_gammanu_grid(l_tth_grid, l_phi_grid, int_d, l_gamma_grid, l_nu_grid), dtype=float
+        )
+        int_sum_out = numpy.array(
+            recal_int_to_gammanu_grid(l_tth_grid, l_phi_grid, int_sum, l_gamma_grid, l_nu_grid), dtype=float
+        )
+        int_diff_out = numpy.array(
+            recal_int_to_gammanu_grid(l_tth_grid, l_phi_grid, int_diff, l_gamma_grid, l_nu_grid), dtype=float
+        )
 
         return l_gamma_grid*180./numpy.pi, l_nu_grid*180./numpy.pi, [int_u_out, int_d_out, int_sum_out, int_diff_out]
 
@@ -422,7 +448,9 @@ class Pd2dMeas(ItemN):
                 points = numpy.sum(flag)
                 if points != 0:
                     signal_projection_exp_difference[ind] += numpy.sum(signal_exp_difference[flag])/points
-                    signal_projection_exp_difference_sigma[ind] += numpy.sqrt(numpy.sum(signal_exp_sum_sigma_sq[flag]))/points
+                    signal_projection_exp_difference_sigma[ind] += (
+                        numpy.sqrt(numpy.sum(signal_exp_sum_sigma_sq[flag])) / points
+                    )
                 else:
                     signal_projection_exp_difference[ind] = numpy.nan
                     signal_projection_exp_difference_sigma[ind] = numpy.nan
@@ -477,8 +505,12 @@ class Pd2dMeas(ItemN):
             ax2.set_title(r"Polarized signal")
 
             ax4.fill_between(
-                ttheta[:gamma.size],(signal_projection_exp_difference-signal_projection_exp_difference_sigma)[:gamma.size],
-                (signal_projection_exp_difference+signal_projection_exp_difference_sigma)[:gamma.size], color="k", alpha=0.4)
+                ttheta[: gamma.size],
+                (signal_projection_exp_difference - signal_projection_exp_difference_sigma)[: gamma.size],
+                (signal_projection_exp_difference + signal_projection_exp_difference_sigma)[: gamma.size],
+                color="k",
+                alpha=0.4,
+            )
 
             # ax4.errorbar(
             #     yerr=signal_projection_exp_difference_sigma[:gamma.size], fmt="ko", alpha=0.2)

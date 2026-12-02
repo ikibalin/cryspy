@@ -1,20 +1,21 @@
 from typing import NoReturn
 
 import numpy
-
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.A_functions_base.optional_import import optional_module
-
-plt = optional_module("matplotlib.pyplot")
 import scipy
 import scipy.optimize
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
+from cryspy.A_functions_base.function_1_agreement_factors import (
+    calc_agreement_factors,
+    calc_chi_sq_by_signal,
+)
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 
 from .cl_1_pd_background import PdBackgroundL
+
+plt = optional_module("matplotlib.pyplot")
 
 
 class PdProc(ItemN):
@@ -204,10 +205,30 @@ class PdProcL(LoopN):
             chi_sq_diff_points = calc_agreement_factors(
                 np_diff, np_ssum, np_diff_mod)["chi_sq_per_n"]
 
-            ax_1.set_title(f"Unpolarized ($\\chi^2/n = ${chi_sq_points:.2f}) and polarized ($\\chi^2/n = ${chi_sq_diff_points:.2f}) signals")
-            ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_notexcl, color="k", alpha=0.4, label="experiment")
+            ax_1.set_title(
+                f"Unpolarized ($\\chi^2/n = ${chi_sq_points:.2f}) and polarized ($\\chi^2/n = "
+                f"${chi_sq_diff_points:.2f}) "
+                f"signals"
+            )
+            ax_1.fill_between(
+                np_tth,
+                (np_sum - np_ssum),
+                (np_sum + np_ssum),
+                where=np_notexcl,
+                color="k",
+                alpha=0.4,
+                label="experiment",
+            )
             if numpy.any(np_excl):
-                ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded")
+                ax_1.fill_between(
+                    np_tth,
+                    (np_sum - np_ssum),
+                    (np_sum + np_ssum),
+                    where=np_excl,
+                    color="r",
+                    alpha=0.5,
+                    label="excluded",
+                )
 
             y_min_d, y_max_d = ax_1.get_ylim()
             param = y_min_d-((np_sum - np_sum_mod)[np_notexcl]).max()
@@ -261,9 +282,18 @@ class PdProcL(LoopN):
                 np_sum, np_ssum, np_sum_mod, flag_in=np_notexcl)["chi_sq_per_n"]
             ax_1.set_title(f"Unpolarized signal $\\chi^2/n = ${chi_sq_points:.2f}")
 
-            ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_notexcl, color="k", alpha=0.4, label="experiment")
-            ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded")
-
+            ax_1.fill_between(
+                np_tth,
+                (np_sum - np_ssum),
+                (np_sum + np_ssum),
+                where=np_notexcl,
+                color="k",
+                alpha=0.4,
+                label="experiment",
+            )
+            ax_1.fill_between(
+                np_tth, (np_sum - np_ssum), (np_sum + np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded"
+            )
 
             y_min_d, y_max_d = ax_1.get_ylim()
             param = y_min_d-(np_sum - np_sum_mod).max()

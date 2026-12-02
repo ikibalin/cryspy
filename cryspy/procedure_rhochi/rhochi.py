@@ -287,7 +287,9 @@ def calculate_by_rhochi(cryspy_object: GlobalN, *, prepare_dictionary=None) -> d
     chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_names = rhochi_calc_chi_sq_by_dictionary(
         obj_dict,
         dict_in_out=dict_in_out,
-        flag_use_precalculated_data=flag_use_precalculated_data, flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
+        flag_use_precalculated_data=flag_use_precalculated_data,
+        flag_calc_analytical_derivatives=flag_calc_analytical_derivatives,
+    )
 
     cryspy_object.take_parameters_from_dictionary(obj_dict, l_parameter_name = None, l_sigma=None)
     cryspy_object.take_parameters_from_dictionary(dict_in_out, l_parameter_name = None, l_sigma=None)
@@ -361,7 +363,9 @@ def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dicti
     chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_names = rhochi_calc_chi_sq_by_dictionary(
         obj_dict,
         dict_in_out=dict_in_out,
-        flag_use_precalculated_data=flag_use_precalculated_data, flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
+        flag_use_precalculated_data=flag_use_precalculated_data,
+        flag_calc_analytical_derivatives=flag_calc_analytical_derivatives,
+    )
 
     set_restraints_scale(global_dict, chi_sq, n_point)
     # constrained parameters (equal marks, constraint loop) follow the free ones

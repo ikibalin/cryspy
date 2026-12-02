@@ -15,11 +15,15 @@ class AtomSite(ItemN):
     """AtomSite describes position of atom in unit cell together with type of atomic vibations.
 
 Dummy atoms can be defined by type_symbol "Dummy".
-They are not considered in scattering (scattering is zero) but can be used for definition of local coordinate system of magnetic scattering only.
+They are not considered in scattering (scattering is zero) but can be used for definition of local coordinate system of
+magnetic scattering only.
 
-For isotropic atomic vibrations, adp_type is "Uiso" or "Biso" and the value of u_iso_or_equiv or b_iso_or_equiv is considered as isotropic atomic displacement parameter.
+For isotropic atomic vibrations, adp_type is "Uiso" or "Biso" and the value of u_iso_or_equiv or b_iso_or_equiv is
+considered as isotropic atomic displacement parameter.
 
-For anisotropic atomic vibrations, adp_type is "Uani" or "Bani". In this case atom_site_aniso loop should be used to define anisotropic atomic displacement parameters. The value of u_iso_or_equiv or b_iso_or_equiv is not considered in this case but should be defined as zero to avoid errors in scattering calculations.
+For anisotropic atomic vibrations, adp_type is "Uani" or "Bani". In this case atom_site_aniso loop should be used to
+define anisotropic atomic displacement parameters. The value of u_iso_or_equiv or b_iso_or_equiv is not considered in
+this case but should be defined as zero to avoid errors in scattering calculations.
 
 The refined parameters are fract_x, fract_y, fract_z, occupancy, u_iso_or_equiv, b_iso_or_equiv.
 
@@ -274,11 +278,15 @@ class AtomSiteL(LoopN):
     """AtomSite describes position of atom in unit cell together with type of atomic vibations.
 
 Dummy atoms can be defined by type_symbol "Dummy".
-They are not considered in scattering (scattering is zero) but can be used for definition of local coordinate system of magnetic scattering only.
+They are not considered in scattering (scattering is zero) but can be used for definition of local coordinate system of
+magnetic scattering only.
 
-For isotropic atomic vibrations, adp_type is "Uiso" or "Biso" and the value of u_iso_or_equiv or b_iso_or_equiv is considered as isotropic atomic displacement parameter.
+For isotropic atomic vibrations, adp_type is "Uiso" or "Biso" and the value of u_iso_or_equiv or b_iso_or_equiv is
+considered as isotropic atomic displacement parameter.
 
-For anisotropic atomic vibrations, adp_type is "Uani" or "Bani". In this case atom_site_aniso loop should be used to define anisotropic atomic displacement parameters. The value of u_iso_or_equiv or b_iso_or_equiv is not considered in this case but should be defined as zero to avoid errors in scattering calculations.
+For anisotropic atomic vibrations, adp_type is "Uani" or "Bani". In this case atom_site_aniso loop should be used to
+define anisotropic atomic displacement parameters. The value of u_iso_or_equiv or b_iso_or_equiv is not considered in
+this case but should be defined as zero to avoid errors in scattering calculations.
 
 The refined parameters are fract_x, fract_y, fract_z, occupancy, u_iso_or_equiv, b_iso_or_equiv.
 

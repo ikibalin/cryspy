@@ -282,7 +282,8 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
             numpy.dot(sc_uc, unit_cell_parameters) + v_uc
         )
         unit_cell_parameters = ddict["unit_cell_parameters"]
-        # ddict["flags_unit_cell_parameters"] = cell.get_flags_unit_cell_parameters() : it should be already defined from cell.get_dictionary()
+        # ddict["flags_unit_cell_parameters"] = cell.get_flags_unit_cell_parameters() : it should be already defined
+        # from cell.get_dictionary()
 
     if atom_site is not None:
         atom_label = numpy.array(atom_site.label, dtype=str)
@@ -1155,7 +1156,9 @@ def take_tensor_sigma_through_constraint(item, prefix: str, column, sigma: float
                 float(abs(column[i_comp]) * sigma))
 
 
-def take_crystal_parameters_from_dictionary(crystal, ddict_crystal, l_parameter_name: list = None, l_sigma: list = None):  # noqa: C901, PLR0912, PLR0915
+def take_crystal_parameters_from_dictionary(  # noqa: C901, PLR0912, PLR0915
+    crystal, ddict_crystal, l_parameter_name: list = None, l_sigma: list = None
+):
     """Body of Crystal.take_parameters_from_dictionary, see its docstring."""
     keys = ddict_crystal.keys()
 
@@ -1496,7 +1499,9 @@ def take_crystal_parameters_from_dictionary(crystal, ddict_crystal, l_parameter_
 
 
 
-def save_crystal_multipole_density_to_den(crystal, file_den: str = 'file.den', Na: int = 48, Nb: int = 48, Nc: int = 48):
+def save_crystal_multipole_density_to_den(
+    crystal, file_den: str = "file.den", Na: int = 48, Nb: int = 48, Nc: int = 48
+):
     """Body of Crystal.save_atom_rho_multipole_density_to_den, see its docstring."""
     crystal.form_object()
     n_abc = numpy.array([Na, Nb, Nc], dtype=int)
@@ -1610,7 +1615,9 @@ def save_crystal_multipole_density_to_den(crystal, file_den: str = 'file.den', N
 
 
 
-def save_crystal_multipole_magnetization_density_to_den(crystal, file_den: str = 'file.den', Na: int = 48, Nb: int = 48, Nc: int = 48):
+def save_crystal_multipole_magnetization_density_to_den(
+    crystal, file_den: str = "file.den", Na: int = 48, Nb: int = 48, Nc: int = 48
+):
     """Body of Crystal.save_atom_rho_multipole_magnetization_density_to_den, see its docstring."""
     n_abc = numpy.array([Na, Nb, Nc], dtype=int)
     (
@@ -1687,7 +1694,9 @@ def save_crystal_multipole_magnetization_density_to_den(crystal, file_den: str =
                     centrosymmetry,
                     centrosymmetry_position,
                 )
-                logger.info(f"\nReconstructed spin density is written in file '{file_magnetization_density_component:}'.")
+                logger.info(
+                    f"\nReconstructed spin density is written in file '{file_magnetization_density_component:}'."
+                )
 
 
 def calc_sc_v_unit_cell_parameters(  # noqa: PLR0915

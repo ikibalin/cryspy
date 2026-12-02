@@ -415,7 +415,7 @@ class DataN:
         if flag:
             cls_items = [type(item) for item in self.items]
             for cls_mand in self.CLASSES_MANDATORY:
-                if not(cls_mand in cls_items):
+                if cls_mand not in cls_items:
                     flag = False
                     warn(f"The object of {cls_mand.__name__:} is not defined.",
                          CrysPyWarning)
@@ -509,7 +509,7 @@ class DataN:
                             flag_loop = False
             if flag_loop:
                 loopn = LoopN.from_cif_data(Data(loops=[cif_loop]))
-                if not(loopn is None):
+                if loopn is not None:
                     items.append(loopn)
 
 

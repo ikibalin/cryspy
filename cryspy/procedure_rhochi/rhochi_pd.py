@@ -165,9 +165,18 @@ def calc_index_hkl_multiplicity_for_phase(
     flag_only_nuclear = dict_crystal.get('flag_only_nuclear', False)
     translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
     if flag_p1:
-        reduced_symm_elems_p1 = numpy.array([[0], [0], [0], [1], [1], [0], [0], [0], [1], [0], [0], [0], [1]], dtype=int)
+        reduced_symm_elems_p1 = numpy.array(
+            [[0], [0], [0], [1], [1], [0], [0], [0], [1], [0], [0], [0], [1]], dtype=int
+        )
         return calc_index_hkl_multiplicity_in_range(
-            sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems_p1, translation_elems_p1, False, flag_only_nuclear=flag_only_nuclear)
+            sthovl_min,
+            sthovl_max,
+            unit_cell_parameters,
+            reduced_symm_elems_p1,
+            translation_elems_p1,
+            False,
+            flag_only_nuclear=flag_only_nuclear,
+        )
     if "reduced_symm_elems" in dict_crystal.keys():
         return calc_index_hkl_multiplicity_in_range(
             sthovl_min, sthovl_max, unit_cell_parameters, dict_crystal["reduced_symm_elems"],

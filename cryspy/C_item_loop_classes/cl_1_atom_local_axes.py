@@ -11,7 +11,8 @@ class AtomLocalAxes(ItemN):
     """AtomLocalAxes defines local axes around each atom using vectors between neighbouring atoms.
 
 This is used to characterise chemical interactions (Coppens, 1997; Koritsanszky & Coppens, 2001).
-The process involves constructing a mathematical model of the charge or magnetisation density within a crystal and then fitting the model’s parameters.
+The process involves constructing a mathematical model of the charge or magnetisation density within a crystal and then
+fitting the model’s parameters.
 This dictionary is based on the multipole formalism proposed by Hansen and Coppens in 1978.
 
 In this model, the electron density within a crystal is described as a sum of aspherical “pseudoatoms”.
@@ -142,7 +143,8 @@ class AtomLocalAxesL(LoopN):
     """AtomLocalAxes defines local axes around each atom using vectors between neighbouring atoms.
 
 This is used to characterise chemical interactions (Coppens, 1997; Koritsanszky & Coppens, 2001).
-The process involves constructing a mathematical model of the charge or magnetisation density within a crystal and then fitting the model’s parameters.
+The process involves constructing a mathematical model of the charge or magnetisation density within a crystal and then
+fitting the model’s parameters.
 This dictionary is based on the multipole formalism proposed by Hansen and Coppens in 1978.
 
 In this model, the electron density within a crystal is described as a sum of aspherical “pseudoatoms”.

@@ -401,17 +401,28 @@ class Cell(ItemN):
                 for l in range(lmin, lmax+1, 1):
                     flag=(abs(sum(numpy.exp(2.*numpy.pi*1j*(np_orig_x*h+np_orig_y*k+np_orig_z*l))))>0.00001)
                     if (flag):
-                        lhkls = [(_1, _2, _3) for _1, _2, _3 in zip(h*r_11+k*r_21+l*r_31, h*r_12+k*r_22+l*r_32, h*r_13+k*r_23+l*r_33)]
+                        lhkls = [
+                            (_1, _2, _3)
+                            for _1, _2, _3 in zip(
+                                h * r_11 + k * r_21 + l * r_31,
+                                h * r_12 + k * r_22 + l * r_32,
+                                h * r_13 + k * r_23 + l * r_33,
+                            )
+                        ]
                         lhkls.extend([(-hkl[0],-hkl[1],-hkl[2]) for hkl in lhkls])
                         lhkls.sort(key=lambda x:10000*x[0]+100*x[1]+x[2])
-                        if (not(lhkls[-1] in lhkl)):
+                        if (lhkls[-1] not in lhkl):
                             lhkl.append(lhkls[-1])
                             lmult.append(len(set(lhkls)))
 
         l_hklsthovl=[(hkl, self.calc_sthovl(hkl[0], hkl[1], hkl[2]), mult) for hkl, mult in zip(lhkl, lmult)]
         l_hklsthovl.sort(key=lambda x: x[1])
-        l_hklres = [hklsthovl[0] for hklsthovl in l_hklsthovl if ((hklsthovl[1]>sthovl_min) & (hklsthovl[1]<sthovl_max))]
-        l_multres = [hklsthovl[2] for hklsthovl in l_hklsthovl if ((hklsthovl[1]>sthovl_min) & (hklsthovl[1]<sthovl_max))]
+        l_hklres = [
+            hklsthovl[0] for hklsthovl in l_hklsthovl if ((hklsthovl[1] > sthovl_min) & (hklsthovl[1] < sthovl_max))
+        ]
+        l_multres = [
+            hklsthovl[2] for hklsthovl in l_hklsthovl if ((hklsthovl[1] > sthovl_min) & (hklsthovl[1] < sthovl_max))
+        ]
 
         h = numpy.array([hh[0] for hh in l_hklres], dtype=int)
         k = numpy.array([hh[1] for hh in l_hklres], dtype=int)
@@ -547,8 +558,14 @@ class Cell(ItemN):
         ls_out.append(f"|Volume:| {self.volume: 9.2f} Ang.**3|")
 
         ls_out.append("\n## Reciprocal unit cell (1/Ang.)\n")
-        ls_out.append(f"|{float(self.reciprocal_length_a):9.5f} |{float(self.reciprocal_length_b):9.5f} |{float(self.reciprocal_length_c):9.5f}|")
-        ls_out.append(f"|{float(self.reciprocal_angle_alpha):9.3f} |{float(self.reciprocal_angle_beta):9.3f} |{float(self.reciprocal_angle_gamma):9.3f}|")
+        ls_out.append(
+            f"|{float(self.reciprocal_length_a):9.5f} |{float(self.reciprocal_length_b):9.5f} "
+            f"|{float(self.reciprocal_length_c):9.5f}|"
+        )
+        ls_out.append(
+            f"|{float(self.reciprocal_angle_alpha):9.3f} |{float(self.reciprocal_angle_beta):9.3f} "
+            f"|{float(self.reciprocal_angle_gamma):9.3f}|"
+        )
 
         ls_out.append("\n## B matrix (x||a*, z||c)\n")
         ls_out.append(f"|{self.m_b[0, 0]: 10.5f}|{self.m_b[0, 1]: 10.5f}|{self.m_b[0, 2]: 10.5f}|")
@@ -566,9 +583,18 @@ class Cell(ItemN):
         ls_out.append(f"|{self.m_g[2, 0]: 10.5f}|{self.m_g[2, 1]: 10.5f}|{self.m_g[2, 2]: 10.5f}|")
 
         ls_out.append("\n## Metric tensor for reciprocal unit cell\n")
-        ls_out.append(f"|{self.m_g_reciprocal[0, 0]: 10.5f}|{self.m_g_reciprocal[0, 1]: 10.5f}|{self.m_g_reciprocal[0, 2]: 10.5f}|")
-        ls_out.append(f"|{self.m_g_reciprocal[1, 0]: 10.5f}|{self.m_g_reciprocal[1, 1]: 10.5f}|{self.m_g_reciprocal[1, 2]: 10.5f}|")
-        ls_out.append(f"|{self.m_g_reciprocal[2, 0]: 10.5f}|{self.m_g_reciprocal[2, 1]: 10.5f}|{self.m_g_reciprocal[2, 2]: 10.5f}|")
+        ls_out.append(
+            f"|{self.m_g_reciprocal[0, 0]: 10.5f}|{self.m_g_reciprocal[0, 1]: 10.5f}|"
+            f"{self.m_g_reciprocal[0, 2]: 10.5f}|"
+        )
+        ls_out.append(
+            f"|{self.m_g_reciprocal[1, 0]: 10.5f}|{self.m_g_reciprocal[1, 1]: 10.5f}|"
+            f"{self.m_g_reciprocal[1, 2]: 10.5f}|"
+        )
+        ls_out.append(
+            f"|{self.m_g_reciprocal[2, 0]: 10.5f}|{self.m_g_reciprocal[2, 1]: 10.5f}|"
+            f"{self.m_g_reciprocal[2, 2]: 10.5f}|"
+        )
 
         return "\n".join(ls_out)
 

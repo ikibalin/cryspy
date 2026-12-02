@@ -15,7 +15,8 @@ from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScat
 
 
 class AtomRhoOrbitalRadialSlater(ItemN):
-    """AtomRhoOrbitalRadialSlater is used when the radial dependence of the electron density, R(k(l), l, r), of the atom specified is expressed as a Slater-type function [Hansen & Coppens (1978), equation (3)]:
+    """AtomRhoOrbitalRadialSlater is used when the radial dependence of the electron density, R(k(l), l, r), of the atom
+    specified is expressed as a Slater-type function [Hansen & Coppens (1978), equation (3)]:
     """
 
     ATTR_MANDATORY_NAMES = ("n0", "zeta0")
@@ -126,7 +127,8 @@ class AtomRhoOrbitalRadialSlater(ItemN):
 
 
 class AtomRhoOrbitalRadialSlaterL(LoopN):
-    """AtomRhoOrbitalRadialSlater is used when the radial dependence of the electron density, R(k(l), l, r), of the atom specified is expressed as a Slater-type function [Hansen & Coppens (1978), equation (3)]:
+    """AtomRhoOrbitalRadialSlater is used when the radial dependence of the electron density, R(k(l), l, r), of the atom
+    specified is expressed as a Slater-type function [Hansen & Coppens (1978), equation (3)]:
     """
 
     ITEM_CLASS = AtomRhoOrbitalRadialSlater
