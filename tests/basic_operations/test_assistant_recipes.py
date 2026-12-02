@@ -91,7 +91,7 @@ def test_snapshot_restores_values_sigmas_and_flags():
     record.set_refinement(True)  # marked after the checkpoint (refine_parameters)
     history.keep_snapshot(obj)
     record.set_value(-1.)  # as a refinement would do
-    setattr(record.item, "b_iso_or_equiv_sigma", 0.5)
+    record.item.b_iso_or_equiv_sigma = 0.5
     history.keep_checkpoint(obj, {"chi_sq_per_n": 20.})
     snapshot = history.restore_snapshot(obj)
     assert snapshot is not None

@@ -123,8 +123,8 @@ def take_linear_equations(global_dict: dict, parameter_names: list) -> list:
     for (coeff_1, name_1), (coeff_2, name_2) in global_dict.get("linear_constraints", []):
         l_equation.append(([(coeff_1, name_1), (coeff_2, name_2)], 0.))
     l_equation.extend(global_dict.get("linear_equations", []))
-    for l_term, const in l_equation:
-        for coeff, name in l_term:
+    for l_term, _const in l_equation:
+        for _coeff, name in l_term:
             if name not in parameter_names:
                 raise RefinementError(
                     f"The constrained parameter {name:} is not refined.")

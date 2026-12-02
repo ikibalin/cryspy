@@ -194,7 +194,7 @@ class TOFBackground(ItemN):
 
     def get_dictionary(self):
         res = {}
-        res["background_time_max"] = getattr(self, "time_max")
+        res["background_time_max"] = self.time_max
         res["background_coefficients"] = self.get_coefficients()
         res["flags_background_coefficients"] = self.get_flags_coefficients()
         return res

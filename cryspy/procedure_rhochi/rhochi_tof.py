@@ -258,7 +258,7 @@ def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
     total_signal_plus = numpy.zeros_like(time)
     total_signal_minus = numpy.zeros_like(time)
-    for p_name, p_scale, p_ig, flags_p_scale, flags_p_ig in zip(
+    for p_name, p_scale, _p_ig, _flags_p_scale, _flags_p_ig in zip(
             pd_phase_name, phase_scale, phase_ig, flags_phase_scale, flags_phase_ig):
         p_name = p_name.lower()
         flag_phase_texture = False

@@ -496,7 +496,7 @@ class DataN(object):
         
         for cif_loop in cif_loops:
             flag_loop = True
-            for i_cls, cls_ in enumerate(cls.CLASSES):
+            for _i_cls, cls_ in enumerate(cls.CLASSES):
                 if issubclass(cls_, LoopN):
                     prefix_cls = cls_.ITEM_CLASS.PREFIX
                     if cif_loop.is_prefix("_"+prefix_cls):
@@ -581,7 +581,7 @@ class DataN(object):
     def get_dictionary(self):
         self.form_object()
         res = {}
-        res["name"] = getattr(self, "data_name")
+        res["name"] = self.data_name
         res["type_name"] = self.get_name()
         for item in self.items:
             if isinstance(item, (LoopN, ItemN)):

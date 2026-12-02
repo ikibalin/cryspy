@@ -247,7 +247,6 @@ class DensityPointL(LoopN):
         None.
 
         """
-        cell.form_object
         self.volume_unit_cell = cell.volume
 
         r_11 = numpy.array(space_group_symop.r_11, dtype=float)
@@ -769,7 +768,6 @@ class DensityPointL(LoopN):
         moment_2d_antiferro : TYPE
             DESCRIPTION.
         """
-        cell.form_object
         m_norm = cell.m_m_norm
         m_norm_ij = (m_norm[0, 0], m_norm[0, 1], m_norm[0, 2],
                      m_norm[1, 0], m_norm[1, 1], m_norm[1, 2],

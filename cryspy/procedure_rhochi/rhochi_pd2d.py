@@ -218,7 +218,7 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
     total_signal_plus = numpy.zeros_like(ttheta_zs)
     total_signal_minus = numpy.zeros_like(ttheta_zs)
-    for p_name, p_scale, p_resolution, p_ig, flags_p_scale, flags_p_resolution, flags_p_ig in zip(pd_phase_name, 
+    for p_name, p_scale, p_resolution, p_ig, _flags_p_scale, flags_p_resolution, flags_p_ig in zip(pd_phase_name, 
             pd_phase_scale, pd_phase_resolution_parameters.transpose(), pd_phase_ig,
             flags_pd_phase_scale, flags_pd_phase_resolution_parameters.transpose(), flags_pd_phase_ig):
         p_name=p_name.lower()

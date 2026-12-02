@@ -610,7 +610,7 @@ def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:  # noqa: C901, P
         l_loop_name_cif = []
         ll_val_cif = []
         separator = "_"
-        for loop_name, prefix_in, name_in, separator_in in zip(
+        for loop_name, prefix_in, _name_in, separator_in in zip(
                 l_loop_name, l_loop_prefix_in, l_loop_name_in,
                 l_loop_separator_in):
             if prefix == prefix_in:

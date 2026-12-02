@@ -117,7 +117,6 @@ def get_full_shell(atom_name: str, ion_charge: int = 0):
 def calc_jl_for_shell_of_ion(sthovl, ion_name: str, shell: str, kappa:float = 1., l_max:int=5):
     n_shell, orbit_name = shell[0], shell[1]
     atom_name, ion_charge, full_shell = get_atom_name_ion_charge_shell(ion_name)
-    n_total_el = sum([get_shell_orbit_electrons(orbital)[2] for orbital in full_shell.split()])
     jl_res = None
     d_radial_slater = DATABASE["Orbitals by radial Slater functions"]
     for orbital in shell.strip().split():
@@ -133,11 +132,8 @@ def calc_jl_for_shell_of_ion(sthovl, ion_name: str, shell: str, kappa:float = 1.
             # coeff = d_atom[shell]
             # if numpy.any(numpy.isnan(coeff)):
             #     raise KeyError
-        except KeyError: #FIXME
-            n = numpy.array([n_shell,], dtype=int)
-            zeta = numpy.array([n_total_el,], dtype=float)
-            coeff = numpy.array([1,], dtype=float)
-            raise RcifFormatError(f"Parameters for '{s_name:}' are not found")
+        except KeyError:
+            raise RcifFormatError(f"Parameters for '{s_name:}' are not found") from None
 
         jl = calc_jl(sthovl, coeff, n, zeta, kappa=kappa, l_max=l_max)
         if jl_res is None:

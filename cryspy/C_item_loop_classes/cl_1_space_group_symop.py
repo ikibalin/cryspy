@@ -115,7 +115,9 @@ class SpaceGroupSymop(ItemN):
         obj = cls(operation_xyz=symop)
         return obj
 
-    def get_symop_inversed(self, pcentr=numpy.zeros(3, float)):
+    def get_symop_inversed(self, pcentr=None):
+        if pcentr is None:
+            pcentr = numpy.zeros(3, float)
         r, b = self.r, self.b
         r_new = -1*r
         b_new = -1*b+2*pcentr

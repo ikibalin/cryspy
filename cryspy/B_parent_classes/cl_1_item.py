@@ -256,7 +256,7 @@ class ItemN(object):
             # val = getattr(self, name)
             # if val is None:  # temporary solution
             #     flag = False
-        except AttributeError or KeyError:
+        except (AttributeError, KeyError):
             flag = False
         return flag
 
@@ -391,7 +391,7 @@ class ItemN(object):
         atr_ref = self.ATTR_REF
         atr_ref_flag = self.ATTR_REF_FLAG
         flag = False
-        for name, name_flag in zip(atr_ref, atr_ref_flag):
+        for _name, name_flag in zip(atr_ref, atr_ref_flag):
             if getattr(self, name_flag):
                 flag = True
                 break

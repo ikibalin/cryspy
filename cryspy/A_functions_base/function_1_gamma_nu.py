@@ -78,7 +78,7 @@ def app_grid(mat_xy, x_grid, y_grid, l_point):
     n_x, n_y = len(x_grid), len(y_grid)
     step_x = (max_x - min_x)/float(n_x-1)
     step_y = (max_y - min_y)/float(n_y-1)
-    for ipoint, point in enumerate(l_point):
+    for _ipoint, point in enumerate(l_point):
         try:
             val_x = point[0]
             val_y = point[1]

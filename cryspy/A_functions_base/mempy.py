@@ -631,7 +631,7 @@ def transform_to_spin_density_for_mcif(
     theta_s = full_mcif_elems[13]
     det_r = calc_det_m(elem_r)[0]
     sign_s = det_r * theta_s
-    for index_xyz, mult, den_plus_minus in zip(
+    for index_xyz, _mult, den_plus_minus in zip(
         index_auc.transpose(), multiplicity_auc, spin_density_auc.transpose()
     ):
         projection_h_s = sign_s * (
@@ -697,7 +697,7 @@ def transform_to_density_auc_to_moments(
     det_r = calc_det_m(r_xyz)[0]
     sign_s = det_r * theta_s
 
-    for index_xyz, atom_symm_elems, mult, den_auc in zip(
+    for index_xyz, atom_symm_elems, _mult, den_auc in zip(
         index_auc.transpose(),
         atom_symm_elems_auc,
         multiplicity_auc,
