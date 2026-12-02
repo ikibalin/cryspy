@@ -138,8 +138,10 @@ for example `"sqrt(a**2+b**2)=2.5"` with sigma `0.05`; a hard constraint has
 has "Add constraint...", with the check box "Soft constraint" for a soft one.
 
 Marks are also the names of the parameters in a punishment function: a
-Python expression in `_punishment_function` that is added to chi-square
-(for example a soft restraint `"(a-2.0)**2"`).
+formula in `_punishment_function` that is added to chi-square (for example
+a soft restraint `"(a-2.0)**2"`). It allows the same as a soft constraint
+(numbers, marks of refined parameters, `+ - * / **`, parentheses and the
+functions above); anything else is an error, so a file cannot run code.
 
 Parameters fixed by symmetry (a coordinate on a mirror plane, `chi_22 =
 chi_11` in a cubic group, ...) cannot be refined; CrysPy applies these

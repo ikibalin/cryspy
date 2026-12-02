@@ -248,6 +248,44 @@ def parse_soft_constraint(expression: str):
     return node, marks
 
 
+def parse_formula(expression: str):
+    """Parse a formula of marks without ``=`` (a punishment function).
+
+    The same arithmetic as in a soft constraint is allowed: numbers, marks,
+    ``+ - * / **``, parentheses and the functions sqrt, exp, log, abs, sin,
+    cos, tan (radians), sind, cosd (degrees). Nothing else is evaluated, so
+    a formula read from a file cannot run code.
+
+    Parameters
+    ----------
+    expression : str
+        Formula such as ``"(a - 0.4)**2"``.
+
+    Returns
+    -------
+    node : ast.expr
+        Tree of the formula, for ``calc_formula_value``.
+    marks : set of str
+        Marks used in the formula.
+
+    Raises
+    ------
+    ValueError
+        The formula cannot be read or uses something not allowed.
+    """
+    try:
+        node = ast.parse(expression.strip(), mode="eval").body
+    except SyntaxError:
+        raise ValueError(f"formula '{expression:}' cannot be read") from None
+    return node, _check_soft_node(node, expression)
+
+
+def calc_formula_value(node, d_value: dict) -> float:
+    """Value of a formula parsed by ``parse_formula``; d_value gives the
+    value of each mark."""
+    return float(_calc_soft_node(node, d_value))
+
+
 def _calc_soft_node(node, d_value: dict) -> float:
     if isinstance(node, ast.Constant):
         return float(node.value)

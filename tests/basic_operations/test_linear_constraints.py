@@ -261,3 +261,41 @@ def test_marks_in_data_block_with_capital_letters():
     name = (("global", ""), ("crystal", "tbte3"), ("atom_site", ""), ("u_iso_or_equiv", 1))
     obj.set_variable_by_name(name, 0.02)
     assert obj.get_variable_by_name(name) == 0.02
+
+
+RCIF_PUNISHMENT = """global_g
+_punishment_function "{expression}"
+
+data_fe
+_cell_length_a 5.0()a
+_cell_length_b 5.0
+_cell_length_c 5.0
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt "P m -3 m"
+"""
+
+
+def test_punishment_function_is_a_formula_of_marks():
+    """_punishment_function adds a formula of the marks to chi-square;
+    (5.0 - 4.6)**2 = 0.16 for the refined cell parameter a = 5.0."""
+    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_punishement_function
+    obj = cryspy.str_to_globaln(RCIF_PUNISHMENT.format(expression="(a-4.6)**2"))
+    assert calc_punishement_function(obj.get_dictionary()) == pytest.approx(0.16)
+
+
+def test_punishment_function_does_not_run_code():
+    """The file of somebody else must not run code: only numbers, marks,
+    arithmetic and the functions of soft constraints are read."""
+    obj = cryspy.str_to_globaln(RCIF_PUNISHMENT.format(
+        expression="__import__('os').getcwd() and a"))
+    with pytest.raises(cryspy.RcifFormatError, match="punishment_function"):
+        obj.get_dictionary()
+
+
+def test_punishment_function_with_not_refined_mark_is_told():
+    obj = cryspy.str_to_globaln(RCIF_PUNISHMENT.format(expression="(b-4.6)**2"))
+    with pytest.warns(cryspy.CrysPyWarning, match="b"):
+        d_obj = obj.get_dictionary()
+    assert "punishment_function" not in d_obj

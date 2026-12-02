@@ -8,7 +8,7 @@ from typing import Union, NoReturn
 from pycifstar import Global, to_global
 
 from cryspy.A_functions_base.function_1_markdown import md_to_html
-from cryspy.A_functions_base.linear_constraints import parse_soft_constraint
+from cryspy.A_functions_base.linear_constraints import parse_formula, parse_soft_constraint
 from cryspy.A_functions_base.function_1_objects import \
     get_functions_of_objet, get_table_html_for_variables
 
@@ -828,18 +828,35 @@ class GlobalN(object):
                       for restraint in item.get_restraints()]
         if len(restraints) > 0:
             dict_out["restraints"] = restraints
-        try:
-            expression = self.punishment.function
-            d_mark_dict_name = {}
-            for rcif_name, dict_name in zip(variable_names, dict_names):
-                rcif_name_mark = rcif_name[:-1]+ ((rcif_name[-1][0]+"_mark", rcif_name[-1][1]),)
-                mark = self.get_variable_by_name(rcif_name_mark)
-                if mark != "":
-                    d_mark_dict_name[mark] = dict_name
-            dict_out["punishment_function"] = (expression, d_mark_dict_name)
-        except Exception:
-            pass
+        punishment_function = self.form_punishment_function(variable_names, dict_names)
+        if punishment_function is not None:
+            dict_out["punishment_function"] = punishment_function
         return dict_out
+
+    def form_punishment_function(self, variable_names, dict_names):
+        """(expression, {mark: way in the dictionary}) of _punishment_function,
+        None without it or when it uses marks of parameters not refined."""
+        if not self.is_attribute("punishment"):
+            return None
+        expression = getattr(self.punishment, "function", None)
+        if expression is None:
+            return None
+        try:
+            marks = parse_formula(str(expression))[1]
+        except ValueError as error:
+            raise RcifFormatError(f"_punishment_function {expression!r}: {error}") from None
+        d_mark_dict_name = {}
+        for rcif_name, dict_name in zip(variable_names, dict_names):
+            rcif_name_mark = rcif_name[:-1]+ ((rcif_name[-1][0]+"_mark", rcif_name[-1][1]),)
+            mark = self.get_variable_by_name(rcif_name_mark)
+            if mark != "":
+                d_mark_dict_name[mark] = dict_name
+        l_unknown = sorted(marks - set(d_mark_dict_name))
+        if len(l_unknown) > 0:
+            warn(f"_punishment_function {expression!r} is not used: the marks "
+                 f"{', '.join(l_unknown)} are not of refined parameters.", CrysPyWarning)
+            return None
+        return (str(expression), d_mark_dict_name)
 
     def find_dict_entry(self, variable_name: tuple, dict_global: dict,
                         flag_only_refined: bool = True):

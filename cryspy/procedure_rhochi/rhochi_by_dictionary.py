@@ -12,7 +12,8 @@ from .rhochi_pd2d import calc_chi_sq_for_pd2d_by_dictionary
 from .rhochi_tof import calc_chi_sq_for_tof_by_dictionary
 
 from cryspy.A_functions_base.linear_constraints import \
-    calc_dependent_parameters, calc_soft_constraint_chi_sq, form_linear_system
+    calc_dependent_parameters, calc_formula_value, calc_soft_constraint_chi_sq, \
+    form_linear_system, parse_formula
 from cryspy.A_functions_base.matrix_operations import calc_m_v
 from cryspy.A_functions_base.structure_geometry import (
     calc_restraint_difference, calc_restraint_value)
@@ -71,7 +72,7 @@ def calc_punishement_function(dict_obj):
         for mark in d_marked.keys():
             way = d_marked[mark]
             d_value[mark] = dict_obj[way[0]][way[1]][way[2]]
-        chi_sq_punishement += eval(expression, {}, d_value)
+        chi_sq_punishement += calc_formula_value(parse_formula(expression)[0], d_value)
     # soft constraints of the constraint loop: ((lhs - rhs)/sigma)**2
     for expression, sigma, d_mark_way in dict_obj.get("soft_constraints", []):
         # values of the object: the dictionary may keep them in other
