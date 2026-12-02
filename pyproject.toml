@@ -93,7 +93,7 @@ filterwarnings = [
 extend-exclude = ['*.ipynb']
 
 [tool.ruff.lint]
-select = ['F', 'E722', 'BLE', 'B', 'UP', 'I', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
+select = ['F', 'E722', 'BLE', 'B', 'UP', 'I', 'S', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
 # zip(..., strict=True) would raise where lengths differ: to be decided
 # call by call, not by a fix of all 299 at once
 # warnings of the input are attributed to cryspy (stacklevel 1): pytest
@@ -115,8 +115,9 @@ max-statements = 50
 [tool.ruff.lint.per-file-ignores]
 # the package namespace re-exports the public API
 '**/__init__.py' = ['F401']
-# tests read an attribute to check the exception it raises
-'tests/**' = ['B018']
+# tests read an attribute to check the exception it raises; they check with
+# assert, copy objects by pickle and run the console of cryspy
+'tests/**' = ['B018', 'S101', 'S301', 'S603']
 # the extinction is a closure called within the same iteration of the loop
 'cryspy/A_functions_base/mempy.py' = ['B023']
 'cryspy/procedure_mempy/mempy_by_dictionary.py' = ['B023']

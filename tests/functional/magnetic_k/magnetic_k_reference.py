@@ -28,7 +28,8 @@ def parse_operation(algebraic):
         expression = re.sub(r"(\d)(x)", r"\1*\2", part).replace("/", "*1./")
 
         def value(point, expression=expression):
-            return eval(expression, {}, dict(zip(names, point)))
+            # an own parser on purpose: the reference does not use the code it checks
+            return eval(expression, {}, dict(zip(names, point)))  # noqa: S307
 
         translation[i_row] = value(numpy.zeros(n_dim))
         for i_col in range(n_dim):

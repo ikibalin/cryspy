@@ -79,7 +79,7 @@ class DocumentChunk:
         self.line = line
         self.text = text
         # the vectors are kept by the hash of the text
-        self.hash = hashlib.sha1(text.encode("utf-8")).hexdigest()
+        self.hash = hashlib.sha1(text.encode("utf-8"), usedforsecurity=False).hexdigest()
 
     @property
     def location(self) -> str:
@@ -179,7 +179,7 @@ def take_default_cache_folder(folder: str) -> str:
     base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else None
     if not base:
         base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-    s_hash = hashlib.sha1(os.path.abspath(folder).encode("utf-8")).hexdigest()[:12]
+    s_hash = hashlib.sha1(os.path.abspath(folder).encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
     return os.path.join(base, "cryspy", "documents", s_hash)
 
 
@@ -251,7 +251,7 @@ class DocumentIndex:
         return os.path.join(self.cache_folder, INDEX_FILE)
 
     def take_embedding_path(self, name: str) -> str:
-        s_hash = hashlib.sha1(name.encode("utf-8")).hexdigest()[:12]
+        s_hash = hashlib.sha1(name.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
         return os.path.join(self.cache_folder, f"{EMBEDDING_FILE_PREFIX:}{s_hash:}.npz")
 
     def load(self):
