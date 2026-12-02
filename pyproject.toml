@@ -87,6 +87,15 @@ filterwarnings = [
   'default::UserWarning:cryspy\.',
 ]
 
+# Types (roadmap, section 0): checked by mypy in CI (.github/workflows/lint.yml)
+# without failing the job yet; the subpackages are added one by one and the
+# job becomes blocking when they are clean.
+[tool.mypy]
+files = ['cryspy/A_functions_base', 'cryspy/procedure_assistant']
+python_version = '3.10'
+ignore_missing_imports = true
+follow_imports = 'silent'
+
 # Linting (roadmap Phase 5a): pyflakes rules and bare `except:` first,
 # more rule sets later. Run `ruff check .` or `pre-commit run --all-files`.
 [tool.ruff]
