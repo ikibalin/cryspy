@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 import numpy
+import pytest
 
 from cryspy.A_functions_base import function_3_mcif
 from cryspy.A_functions_base.database import DATABASE
@@ -37,3 +38,18 @@ def test_import_reads_no_table():
             "assert not D_MAGNETIC_DATA_STATE['read'], 'magnetic data read at import'\n")
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+def test_magnetic_space_group_by_bns_number():
+    # BNS numbers and symbols of the magnetic space groups (Bilbao Crystallographic Server, MAGNEXT)
+    for (part_1, part_2), label, n_operation in (((1, 1), "P1", 1), ((1, 2), "P11'", 2),
+                                                  ((2, 4), "P-1", 2), ((2, 7), "P_S-1", 4)):
+        index = function_3_mcif.find_i_for_nlabel_bns(part_1, part_2)
+        assert function_3_mcif.spacegroup_label_bns[index] == label
+        sym_elems = function_3_mcif.get_sym_elems_magn_centering_for_bns(part_1, part_2)[0]
+        assert sym_elems.shape[1] == n_operation
+
+
+def test_unknown_bns_number_is_refused():
+    with pytest.raises(ValueError, match="231.1"):
+        function_3_mcif.find_i_for_nlabel_bns(231, 1)

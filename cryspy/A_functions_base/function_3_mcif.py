@@ -388,11 +388,13 @@ def get_sym_elem_by_ops(ops, flag_non_hexagonal: bool = True):
 
 
 def find_i_for_nlabel_bns(part_1: int, part_2: int):
+    """Index of the magnetic space group with the BNS number
+    part_1.part_2 in the tables of magnetic_data.txt."""
     take_magnetic_data()
-    flag_1 = nlabelparts_bns[0, :] == part_1
-    flag_2 = nlabelparts_bns[1, :] == part_2
-    flag_3 = flag_1*flag_2
-    return int(numpy.argwhere(flag_3))
+    l_index = numpy.flatnonzero((nlabelparts_bns[0, :] == part_1) & (nlabelparts_bns[1, :] == part_2))
+    if l_index.size == 0:
+        raise ValueError(f"There is no magnetic space group with the BNS number {part_1:}.{part_2:}.")
+    return int(l_index[0])
 
 
 
