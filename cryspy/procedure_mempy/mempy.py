@@ -3,7 +3,12 @@ import warnings
 
 import numpy
 
-import cryspy
+from cryspy.B_parent_classes.cl_4_global import GlobalN
+from cryspy.C_item_loop_classes.cl_1_channel_ani import ChannelAniL
+from cryspy.C_item_loop_classes.cl_1_channel_col import ChannelColL
+from cryspy.C_item_loop_classes.cl_1_mem_parameters import MEMParameters
+from cryspy.C_item_loop_classes.cl_1_refine_ls import RefineLs
+from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.exceptions import CrysPyWarning, RefinementError
 from cryspy.procedure_mempy.mempy_by_dictionary import (
     form_mem_crystal_dictionary,
@@ -14,7 +19,7 @@ from cryspy.procedure_mempy.mempy_by_dictionary import (
 logger = logging.getLogger(__name__)
 
 
-def mempy_spin_density_reconstruction(obj: cryspy.GlobalN):
+def mempy_spin_density_reconstruction(obj: GlobalN):
     """Reconstruct the spin density by the maximum entropy method.
 
     Collinear channel; MEM parameters 48x48x48 are added when the object has none.
@@ -32,7 +37,7 @@ def mempy_spin_density_reconstruction(obj: cryspy.GlobalN):
         added to the object (loop channel_col) and written to the .den file.
     """
     if not (obj.is_attribute("mem_parameters")):
-        mem_parameters = cryspy.MEMParameters(
+        mem_parameters = MEMParameters(
             points_a=48,
             points_b=48,
             points_c=48,
@@ -52,7 +57,7 @@ def mempy_spin_density_reconstruction(obj: cryspy.GlobalN):
     return res
 
 
-def mempy_magnetization_density_reconstruction(obj: cryspy.GlobalN):
+def mempy_magnetization_density_reconstruction(obj: GlobalN):
     """Reconstruct the magnetization density by the maximum entropy method.
 
     Anisotropic (susceptibility) channel; MEM parameters 48x48x48 are
@@ -71,7 +76,7 @@ def mempy_magnetization_density_reconstruction(obj: cryspy.GlobalN):
         density is written to the .den file.
     """
     if not (obj.is_attribute("mem_parameters")):
-        mem_parameters = cryspy.MEMParameters(
+        mem_parameters = MEMParameters(
             points_a=48, points_b=48, points_c=48, channel_ani=True
         )
         obj.add_items(
@@ -86,7 +91,7 @@ def mempy_magnetization_density_reconstruction(obj: cryspy.GlobalN):
     return res
 
 
-def mempy_nuclear_density_reconstruction(obj: cryspy.GlobalN):
+def mempy_nuclear_density_reconstruction(obj: GlobalN):
     """Reconstruct the nuclear density by the maximum entropy method.
 
     Nuclear channel; MEM parameters 48x48x48 are added when the object has
@@ -105,7 +110,7 @@ def mempy_nuclear_density_reconstruction(obj: cryspy.GlobalN):
         is written to the .den file.
     """
     if not (obj.is_attribute("mem_parameters")):
-        mem_parameters = cryspy.MEMParameters(
+        mem_parameters = MEMParameters(
             points_a=48, points_b=48, points_c=48, channel_nucl=True
         )
         obj.add_items(
@@ -122,7 +127,7 @@ def mempy_nuclear_density_reconstruction(obj: cryspy.GlobalN):
 
 
 def mempy_reconstruction_with_parameters(  # noqa: PLR0915
-    obj: cryspy.GlobalN,
+    obj: GlobalN,
     parameter_lambda: float = 1.0e-5,
     iteration_max: int = 1000,
     parameter_lambda_min: float = 1.0e-9,
@@ -155,7 +160,7 @@ def mempy_reconstruction_with_parameters(  # noqa: PLR0915
         plus/minus is added to the object (loop channel_col); the
         densities of all channels are written to the .den files.
     """
-    l_diffrn = [item for item in obj.items if isinstance(item, cryspy.Diffrn)]
+    l_diffrn = [item for item in obj.items if isinstance(item, Diffrn)]
 
     dict_obj = obj.get_dictionary()
     l_dict_crystal = [
@@ -220,7 +225,7 @@ def mempy_reconstruction_with_parameters(  # noqa: PLR0915
         diffrn_refln.numpy_to_items()
         refine_ls = getattr(diffrn, "refine_ls", None)
         if refine_ls is None:
-            diffrn.refine_ls = cryspy.RefineLs()
+            diffrn.refine_ls = RefineLs()
             refine_ls = diffrn.refine_ls
 
         refine_ls.goodness_of_fit_all = res["chi_sq"]
@@ -248,7 +253,7 @@ def mempy_reconstruction_with_parameters(  # noqa: PLR0915
             "point_multiplicity_channel_ani"
         ]
 
-        channel_ani = cryspy.ChannelAniL(loop_name=dict_crystal["name"])
+        channel_ani = ChannelAniL(loop_name=dict_crystal["name"])
 
         channel_ani.numpy_numerator_x = symm_elem_channel_ani[0]
         channel_ani.numpy_numerator_y = symm_elem_channel_ani[1]
@@ -295,7 +300,7 @@ def mempy_reconstruction_with_parameters(  # noqa: PLR0915
         density_channel_col = dict_in_out["density_channel_col"]
         point_multiplicity_channel_col = dict_in_out["point_multiplicity"]
 
-        channel_col = cryspy.ChannelColL(loop_name=dict_crystal["name"])
+        channel_col = ChannelColL(loop_name=dict_crystal["name"])
 
         channel_col.numpy_numerator_x = symm_elem_channel_col[0]
         channel_col.numpy_numerator_y = symm_elem_channel_col[1]
@@ -314,7 +319,7 @@ def mempy_reconstruction_with_parameters(  # noqa: PLR0915
 
 
 def mempy_cycle_with_parameters(  # noqa: PLR0915
-    obj: cryspy.GlobalN,
+    obj: GlobalN,
     parameter_lambda: float = 1.0e-5,
     iteration_max: int = 1000,
     parameter_lambda_min: float = 1.0e-9,
@@ -350,7 +355,7 @@ def mempy_cycle_with_parameters(  # noqa: PLR0915
         the object.
     """
 
-    l_diffrn = [item for item in obj.items if isinstance(item, cryspy.Diffrn)]
+    l_diffrn = [item for item in obj.items if isinstance(item, Diffrn)]
 
     dict_obj = obj.get_dictionary()
     l_dict_crystal = [
@@ -455,7 +460,7 @@ def mempy_cycle_with_parameters(  # noqa: PLR0915
             "point_multiplicity_channel_ani"
         ]
 
-        channel_ani = cryspy.ChannelAniL(loop_name=dict_crystal["name"])
+        channel_ani = ChannelAniL(loop_name=dict_crystal["name"])
 
         channel_ani.numpy_numerator_x = symm_elem_channel_ani[0]
         channel_ani.numpy_numerator_y = symm_elem_channel_ani[1]
@@ -502,7 +507,7 @@ def mempy_cycle_with_parameters(  # noqa: PLR0915
         density_channel_col = dict_in_out_den["density_channel_col"]
         point_multiplicity_channel_col = dict_in_out_den["point_multiplicity"]
 
-        channel_col = cryspy.ChannelColL(loop_name=dict_crystal["name"])
+        channel_col = ChannelColL(loop_name=dict_crystal["name"])
 
         channel_col.numpy_numerator_x = symm_elem_channel_col[0]
         channel_col.numpy_numerator_y = symm_elem_channel_col[1]

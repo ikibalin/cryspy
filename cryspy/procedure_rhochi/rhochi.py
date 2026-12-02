@@ -2,7 +2,6 @@ import logging
 
 import numpy
 
-import cryspy
 from cryspy.A_functions_base.function_1_inversed_hessian import (
     estimate_inversed_hessian_matrix,
 )
@@ -12,6 +11,11 @@ from cryspy.C_item_loop_classes.cl_1_inversed_hessian import (
     InversedHessian,
     inversed_hessian_to_correlation,
 )
+from cryspy.E_data_classes.cl_1_crystal import Crystal
+from cryspy.E_data_classes.cl_2_diffrn import Diffrn
+from cryspy.E_data_classes.cl_2_pd import Pd
+from cryspy.E_data_classes.cl_2_pd2d import Pd2d
+from cryspy.E_data_classes.cl_2_tof import TOF
 from cryspy.exceptions import RefinementError
 from cryspy.procedure_assistant.parameters import (
     is_number,
@@ -34,18 +38,18 @@ logger = logging.getLogger(__name__)
 
 na = numpy.newaxis
 
-def rhochi_check_items(cryspy_object: cryspy.GlobalN):
+def rhochi_check_items(cryspy_object: GlobalN):
     """Check items for RhoChi refinement procedure.
 
     Output is list of experiments and list of crystals taken from cryspy_object
     """
     f_crystal, f_experiment = False, False
 
-    if not(isinstance(cryspy_object, cryspy.GlobalN)):
+    if not(isinstance(cryspy_object, GlobalN)):
         raise RefinementError("Incorrect type of object: GlobalN is expected")
 
-    cl_crysts = (cryspy.Crystal, ) #cryspy.MagCrystal
-    cl_exps = (cryspy.Diffrn, cryspy.Pd, cryspy.Pd2d, cryspy.TOF)
+    cl_crysts = (Crystal, ) #cryspy.MagCrystal
+    cl_exps = (Diffrn, Pd, Pd2d, TOF)
     for item in cryspy_object.items:
 
         if isinstance(item, cl_crysts):
@@ -68,7 +72,7 @@ def rhochi_check_items(cryspy_object: cryspy.GlobalN):
 # `callback` is keyword-only and has no annotation on purpose: CrysPy Editor
 # builds its menus and argument widgets from the positional arguments and
 # their annotations, so the procedure stays a one-click (autorun) procedure.
-def rhochi_rietveld_refinement(cryspy_object: cryspy.GlobalN, *, callback=None) -> dict:
+def rhochi_rietveld_refinement(cryspy_object: GlobalN, *, callback=None) -> dict:
     """Run refinement by RhoChi procedure.
 
     callback (keyword-only, optional) is called after every iteration of the
@@ -94,7 +98,7 @@ def update_restraint_differences(cryspy_object) -> None:
 
 
 def rhochi_profile_matching(
-        cryspy_object: cryspy.GlobalN, fixed_intensities: bool = False, *,
+        cryspy_object: GlobalN, fixed_intensities: bool = False, *,
         callback=None) -> dict:
     """Run profile matching (Le Bail fit) of the powder patterns by RhoChi procedure.
 
@@ -120,7 +124,7 @@ def rhochi_profile_matching(
     """
     rhochi_check_items(cryspy_object)
     matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
-    l_pd = [item for item in cryspy_object.items if isinstance(item, cryspy.Pd)]
+    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd)]
     if len(l_pd) == 0:
         raise ValueError("Profile matching needs a 1D powder experiment (pd).")
 
@@ -138,7 +142,7 @@ def rhochi_profile_matching(
 
 
 def rhochi_rietveld_refinement_with_parameters(
-        cryspy_object: cryspy.GlobalN,
+        cryspy_object: GlobalN,
         optimization_method: str = "BFGS", *, callback=None) -> dict:
     """Run refinement by RhoChi procedure with non-default parameters.
 
@@ -158,7 +162,7 @@ def rhochi_rietveld_refinement_with_parameters(
 
 
 def refine_by_rhochi(
-        cryspy_object: cryspy.GlobalN, optimization_method: str = "BFGS", *,
+        cryspy_object: GlobalN, optimization_method: str = "BFGS", *,
         callback=None, prepare_dictionary=None) -> dict:
     """Refinement of the marked parameters of the object by RhoChi, common to
     the procedures (rhochi_rietveld_refinement, rhochi_profile_matching).
@@ -264,13 +268,13 @@ def log_refined_parameters(cryspy_object: GlobalN):
         logger.info(line)
 
 
-def rhochi_no_refinement(cryspy_object: cryspy.GlobalN) -> dict:
+def rhochi_no_refinement(cryspy_object: GlobalN) -> dict:
     """Run calculations by RhoChi procedure.
     """
     return calculate_by_rhochi(cryspy_object)
 
 
-def calculate_by_rhochi(cryspy_object: cryspy.GlobalN, *, prepare_dictionary=None) -> dict:
+def calculate_by_rhochi(cryspy_object: GlobalN, *, prepare_dictionary=None) -> dict:
     """Calculation of the object by RhoChi without refinement, common to the
     procedures (rhochi_no_refinement, rhochi_profile_matching);
     prepare_dictionary: see refine_by_rhochi."""

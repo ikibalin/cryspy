@@ -831,7 +831,9 @@ class Crystal(DataN):
                 item.algebraic for item in
                 self.space_group_symop_magn_ssg_centering.items] \
                 if self.is_attribute("space_group_symop_magn_ssg_centering") else []
-            from cryspy.E_data_classes.cl_1_crystal_dictionary import take_wave_vectors
+            from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+                take_wave_vectors,
+            )
             arrays = calc_superspace_operation_arrays(
                 [item.algebraic for item in
                  self.space_group_symop_magn_ssg_operation.items],
@@ -949,7 +951,6 @@ class Crystal(DataN):
         ``operations`` ('x,y,z,+1', ...) replace P1 for a magnetic crystal;
         the atoms are then its asymmetric unit.
         """
-        from cryspy.H_functions_global.function_1_cryspy_objects import str_to_globaln
         atom_site = self.atom_site
         index, labels = atoms["atom_index"], atoms["label"]
         m_m = calc_m_m_by_unit_cell_parameters(ucp)[0].reshape(3, 3)
@@ -1047,8 +1048,7 @@ class Crystal(DataN):
                 ls_out += ["loop_", "_atom_site_scat_label"] + [
                     f"_atom_site_scat_{scat.items[0].ATTR_CIF[scat.items[0].ATTR_NAMES.index(name)]}"
                     for name in names] + l_item + [""]
-        obj = str_to_globaln("\n".join(ls_out))
-        return obj.items[0]
+        return type(self).from_cif("\n".join(ls_out))
 
     def make_magnetic_supercell(self, data_name: str = None, use_symmetry: bool = False):
         """A new crystal: the commensurate structure with k written in its magnetic supercell.
@@ -1315,8 +1315,8 @@ class Crystal(DataN):
         from cryspy.D_functions_item_loop.function_1_magnetic_k import (
             take_k_group_by_operations,
             take_operations_of_superspace,
+            take_wave_vectors,
         )
-        from cryspy.E_data_classes.cl_1_crystal_dictionary import take_wave_vectors
         l_centring = [item.algebraic for item in
                       self.space_group_symop_magn_ssg_centering.items] \
             if self.is_attribute("space_group_symop_magn_ssg_centering") else []

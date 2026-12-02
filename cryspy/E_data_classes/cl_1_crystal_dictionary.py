@@ -93,6 +93,7 @@ from cryspy.C_item_loop_classes.cl_2_space_group import SpaceGroup
 from cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation import (
     SpaceGroupSymopMagnOperationL,
 )
+from cryspy.D_functions_item_loop.function_1_magnetic_k import take_wave_vectors
 from cryspy.exceptions import CrysPyError, RcifFormatError
 
 logger = logging.getLogger(__name__)
@@ -793,20 +794,6 @@ def take_parent_bravais_type(crystal):
             if space_group.is_attribute("it_coordinate_system_code") else None
         return space_group.bravais_type, code
     return "aP", None
-
-
-def take_wave_vectors(crystal):
-    """Propagation vectors (3, n_k) of ``cell_wave_vector`` in the order of
-    seq_id: k1 belongs to x4, k2 to x5 (3+d superspace)."""
-    items = sorted(crystal.cell_wave_vector.items, key=lambda item: int(item.seq_id))
-    if len(items) == 0:
-        raise CrysPyError("cell_wave_vector has no propagation vector.")
-    for item in items:
-        if item.x_refinement or item.y_refinement or item.z_refinement:
-            warnings.warn(
-                "The refinement of the propagation vector (cell_wave_vector) is "
-                "not implemented: k is kept fixed.", UserWarning, stacklevel=2)
-    return numpy.array([[item.x, item.y, item.z] for item in items], dtype=float).transpose()
 
 
 def form_magnetic_k_symmetry_dictionary(crystal, ddict):

@@ -30,7 +30,9 @@ Run a single test with `python -m pytest tests/path/test_x.py::test_name -v`.
 
 ## Architecture
 
-The package is layered; lower letters must not import from higher ones.
+The package is layered; lower letters must not import from higher ones,
+also inside functions (`tests/basic_operations/test_layers.py` checks it;
+procedures come above `H`, `procedure_assistant` above the other procedures).
 
 | Layer | Contents |
 |---|---|
