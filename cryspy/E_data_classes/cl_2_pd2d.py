@@ -91,7 +91,7 @@ class Pd2d(DataN):
     D_DEFAULT = {}
 
     def __init__(self, data_name=None, **kwargs) -> NoReturn:
-        super(Pd2d, self).__init__()
+        super().__init__()
 
         self.__dict__["items"] = []
         self.__dict__["data_name"] = data_name
@@ -172,7 +172,7 @@ class Pd2d(DataN):
     def get_dictionary(self):  # noqa: PLR0915
         """Form dictionary. See documentation moduel CrysPy using Jupyter notebook.
         """
-        ddict = super(Pd2d, self).get_dictionary()
+        ddict = super().get_dictionary()
         pd2d_meas, range_, exclude = None, None, None
 
         l_obj = take_items_by_class(self, (Pd2dMeas, ))

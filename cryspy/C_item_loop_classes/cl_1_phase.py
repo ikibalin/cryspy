@@ -58,7 +58,7 @@ class Phase(ItemN):
     PREFIX = "phase"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Phase, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"igsize": 0., "x": 0., "y": 0.}
@@ -144,7 +144,7 @@ class PhaseL(LoopN):
     ATTR_INDEX = "label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(PhaseL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

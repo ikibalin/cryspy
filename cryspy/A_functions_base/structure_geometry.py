@@ -22,7 +22,6 @@ to atom 3, the bond 1-2 has to be turned clockwise to eclipse the bond 3-4
 Experientia 16, 521 (1960)).
 """
 from fractions import Fraction
-from typing import List
 
 import numpy
 
@@ -230,7 +229,7 @@ def identity_index(full_symm_elems) -> int:
 
 
 def find_chain_positions(unit_cell_parameters, full_symm_elems, atom_fract_xyz,
-                         l_atom_index: List[int]) -> List[tuple]:
+                         l_atom_index: list[int]) -> list[tuple]:
     """Positions (atom index, symmetry index, translation) of a chain of
     2–4 atoms: for a distance or a torsion angle the first atom stays where
     atom_site gives it and every next atom is the equivalent position

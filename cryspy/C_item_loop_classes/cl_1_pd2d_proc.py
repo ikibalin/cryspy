@@ -94,7 +94,7 @@ class Pd2dProc(ItemN):
     PREFIX = "pd2d_proc"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Pd2dProc, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -201,101 +201,101 @@ class Pd2dProc(ItemN):
     def form_gamma_nu_intensity_plus_net(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_plus_net is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_plus_net
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus_net"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_minus_net(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_minus_net is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_minus_net
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus_net"] = "\n".join(ls_out)
 
     def form_gamma_nu_excluded_points(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.excluded_points is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.excluded_points
             ll_intensity = [["True" if ll_intensity[_2][_1] else "False" for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_excluded_points"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_bkg_calc(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_bkg_calc is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_bkg_calc
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_bkg_calc"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_plus(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_plus is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_plus
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_plus_sigma(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_plus_sigma is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_plus_sigma
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus_sigma"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_minus(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_minus is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_minus
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_minus_sigma(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_minus_sigma is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_minus_sigma
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus_sigma"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.intensity is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity"] = "\n".join(ls_out)
 
     def form_gamma_nu_intensity_sigma(self) -> bool:
         if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_sigma is not None)):
             ls_out = []
-            ls_out.append("{:12} ".format(len(self.nu)) + " ".join(["{:6.2f}      ".format(_) for _ in self.gamma]))
+            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_sigma
             ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
             for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append("{:12.2f} ".format(nu) + " ".join(["{:12}".format(_) for _ in l_intensity]))
+                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_sigma"] = "\n".join(ls_out)
 
 

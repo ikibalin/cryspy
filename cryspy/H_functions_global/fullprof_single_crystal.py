@@ -28,7 +28,6 @@ descriptions (Isy != -2, Jbt != 0, 1), form factors other than <j0>
 import logging
 import os
 import re
-from typing import List, Tuple
 
 import numpy
 
@@ -81,14 +80,14 @@ class FullProfSingleCrystal:
 
 def take_cry(file_pcr: str) -> int:
     """Cry of the job line of a .pcr file (0 for a powder)."""
-    with open(file_pcr, "r", errors="replace") as fid:
+    with open(file_pcr, errors="replace") as fid:
         lines = PcrLines(fid.read())
     lines.next_text()
     l_job = lines.next_integers(1)
     return l_job[14] if len(l_job) > 14 else 0
 
 
-def parse_fortran_format(text: str) -> List[Tuple[str, int]]:
+def parse_fortran_format(text: str) -> list[tuple[str, int]]:
     """Fields (type 'i' or 'f', width) of a Fortran format '(3i4,2f14.4,i5)'."""
     l_field = []
     for part in text.strip().strip("()").split(","):
@@ -101,7 +100,7 @@ def parse_fortran_format(text: str) -> List[Tuple[str, int]]:
     return l_field
 
 
-def read_fixed_line(line: str, l_field: List[Tuple[str, int]]) -> List[float]:
+def read_fixed_line(line: str, l_field: list[tuple[str, int]]) -> list[float]:
     """Numbers of a line written with the fields of a Fortran format."""
     l_value, position = [], 0
     for _, width in l_field:
@@ -117,7 +116,7 @@ def read_fullprof_int(file_int: str, experiment: FullProfSingleCrystal):
     """Read a reflection file of FullProf for Irf = 4: title, format, the line
     'lambda itypdata ipow ...', propagation vectors (for magnetic phases) and
     the rows h k l [k number] F² sigma ..."""
-    with open(file_int, "r", errors="replace") as fid:
+    with open(file_int, errors="replace") as fid:
         l_line = [line.rstrip() for line in fid.read().splitlines()]
     l_field = parse_fortran_format(l_line[1])
     l_value = [float(word) for word in l_line[2].split("!")[0].split()]
@@ -152,14 +151,14 @@ def read_fullprof_int(file_int: str, experiment: FullProfSingleCrystal):
     experiment.sigma = table[:, n_index + 1]
 
 
-def read_symmetry_operator(text: str) -> Tuple[numpy.ndarray, numpy.ndarray]:
+def read_symmetry_operator(text: str) -> tuple[numpy.ndarray, numpy.ndarray]:
     """Rotation (3, 3) and translation (3,) of 'SYMM -x+1/2,y,z'."""
     from cryspy.A_functions_base.structure_factor_magnetic_k import parse_operation_xyz
     rotation, translation = parse_operation_xyz(text.split(None, 1)[1].replace(" ", ""))
     return rotation.reshape(3, 3), translation
 
 
-def read_magnetic_atoms(lines: PcrLines, nat: int, n_bas: int) -> List[dict]:
+def read_magnetic_atoms(lines: PcrLines, nat: int, n_bas: int) -> list[dict]:
     """Atoms of a magnetic phase with Isy = -2: values and codes of
     x y z Biso Occ C1 ... C9 and MagPh (four lines per atom)."""
     l_atom = []
@@ -262,7 +261,7 @@ def read_single_crystal_phase(lines: PcrLines) -> FullProfSingleCrystalPhase:  #
 
 def read_fullprof_single_crystal(file_pcr: str, file_data: str = "") -> FullProfSingleCrystal:
     """Read a .pcr file with Cry = 1 and its reflection file (.int)."""
-    with open(file_pcr, "r", errors="replace") as fid:
+    with open(file_pcr, errors="replace") as fid:
         text = fid.read()
     experiment = FullProfSingleCrystal()
     match = re.search(r"DAT-file:\s*([^,\s]+)", text)
@@ -322,7 +321,7 @@ def take_magnetic_ion(fullprof_type: str) -> str:
 
 
 def calc_moment_fourier(phase: FullProfSingleCrystalPhase, atom: dict,
-                        k_vector: numpy.ndarray) -> List[Tuple[numpy.ndarray, numpy.ndarray]]:
+                        k_vector: numpy.ndarray) -> list[tuple[numpy.ndarray, numpy.ndarray]]:
     """Generated positions (unreduced) and complex amplitudes Mcos + i Msin
     (μB along the unit vectors of a, b, c) of a magnetic atom.
 
@@ -411,7 +410,7 @@ def form_magnetic_crystal_rcif(phase: FullProfSingleCrystalPhase) -> str:
     return "\n".join(ls_out)
 
 
-def calc_metric_reciprocal(cell: List[float]) -> numpy.ndarray:
+def calc_metric_reciprocal(cell: list[float]) -> numpy.ndarray:
     """Reciprocal metric tensor g* (3, 3) in 1/Å² (cell in Å and degrees)."""
     length = numpy.array(cell[:3], dtype=float)
     cos_angle = numpy.cos(numpy.radians(numpy.array(cell[3:6], dtype=float)))
@@ -421,7 +420,7 @@ def calc_metric_reciprocal(cell: List[float]) -> numpy.ndarray:
     return numpy.linalg.inv(metric)
 
 
-def form_extinction_rcif(phase: FullProfSingleCrystalPhase) -> Tuple[List[str], List[str]]:
+def form_extinction_rcif(phase: FullProfSingleCrystalPhase) -> tuple[list[str], list[str]]:
     """Extinction of FullProf as the model qani of CrysPy: the lines of the
     item extinction and the constraint expressions (for the global block).
 
@@ -462,7 +461,7 @@ def form_extinction_rcif(phase: FullProfSingleCrystalPhase) -> Tuple[List[str], 
 
 
 def form_anisotropic_extinction_rcif(phase: FullProfSingleCrystalPhase
-                                     ) -> Tuple[List[str], List[str]]:
+                                     ) -> tuple[list[str], list[str]]:
     """Ext-Model 4 of FullProf (anisotropic, Shelx-like): Ext1..Ext6 are the
     coefficients of h², k², l², hk, hl, kl, the same as q_hh, q_kk, q_ll,
     q_hk, q_hl, q_kl of the model qani of CrysPy. Ext7 is not used.
@@ -493,7 +492,7 @@ def form_anisotropic_extinction_rcif(phase: FullProfSingleCrystalPhase
     return ls_out, ls_constraint
 
 
-def calc_ub_of_cell(cell: List[float]) -> numpy.ndarray:
+def calc_ub_of_cell(cell: list[float]) -> numpy.ndarray:
     """UB = B (CCSL) for U = 1: the reflection file of FullProf gives no
     orientation; for unpolarized intensities it only orients the field axis."""
     from cryspy.C_item_loop_classes.cl_1_cell import Cell
@@ -528,7 +527,7 @@ def calc_satellite_index(experiment: FullProfSingleCrystal) -> numpy.ndarray:
     return index_hkl
 
 
-def form_diffrn_rcif(experiment: FullProfSingleCrystal, name: str) -> Tuple[str, List[str]]:
+def form_diffrn_rcif(experiment: FullProfSingleCrystal, name: str) -> tuple[str, list[str]]:
     """rcif text of the single crystal experiment (diffrn) and the
     constraint expressions of its parameters."""
     phase = experiment.phase
@@ -582,8 +581,8 @@ def load_fullprof_single_crystal(file_pcr: str, file_data: str = "") -> GlobalN:
 
 
 
-def calc_fullprof_extinction(diffrn, cell: List[float], counter: CodeCounter
-                             ) -> Tuple[List[float], List[float], int]:
+def calc_fullprof_extinction(diffrn, cell: list[float], counter: CodeCounter
+                             ) -> tuple[list[float], list[float], int]:
     """Ext1..Ext7, their codes and Ext-Model of FullProf from the extinction
     of CrysPy (model qani): Ext-Model 1 when q_ij is proportional to the
     reciprocal metric tensor (see form_extinction_rcif), otherwise
@@ -613,7 +612,7 @@ def calc_fullprof_extinction(diffrn, cell: List[float], counter: CodeCounter
     return list(l_q) + [0.], l_code + [0.], 4
 
 
-def calc_fullprof_magnetic_atoms(crystal) -> List[dict]:
+def calc_fullprof_magnetic_atoms(crystal) -> list[dict]:
     """Generated magnetic atoms of a crystal with a propagation vector:
     reduced position, occupancy, Biso, type and the Fourier component S of
     FullProf (μB along the unit vectors of a, b, c; m = S exp(-2 pi i k.R_L)
@@ -681,8 +680,8 @@ def form_fullprof_magnetic_type(ion: str) -> str:
     return f"M{match.group(1).upper():}{match.group(2):}"
 
 
-def form_magnetic_phase_lines(crystal, l_atom: List[dict], k_vector: numpy.ndarray,
-                              flag_real: bool) -> List[str]:
+def form_magnetic_phase_lines(crystal, l_atom: list[dict], k_vector: numpy.ndarray,
+                              flag_real: bool) -> list[str]:
     """Phase block of a magnetic phase (Jbt = 1, Isy = -2) of FullProf with the
     operator x,y,z and the basis functions along a, b, c: C1..C3 the real
     parts of S, C4..C6 the imaginary parts (indicator 1)."""
@@ -723,7 +722,7 @@ def form_magnetic_phase_lines(crystal, l_atom: List[dict], k_vector: numpy.ndarr
 
 
 def form_fullprof_single_crystal_files(diffrn, crystal, title: str  # noqa: PLR0912, PLR0915
-                                       ) -> Tuple[str, str]:
+                                       ) -> tuple[str, str]:
     """Texts of the .pcr and the .int files of FullProf for an unpolarized
     single crystal experiment (diffrn) and its crystal."""
     from cryspy.E_data_classes.cl_1_crystal import Crystal

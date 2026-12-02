@@ -52,7 +52,7 @@ the chain (to the middle atom for an angle).
     PREFIX = "restr_distance"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(RestrDistance, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {"target_weight_param": 0.}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -76,7 +76,7 @@ class RestrDistanceL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(RestrDistanceL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -122,7 +122,7 @@ the chain (to the middle atom for an angle).
     PREFIX = "restr_angle"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(RestrAngle, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {"target_weight_param": 0.}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -146,7 +146,7 @@ class RestrAngleL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(RestrAngleL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -192,7 +192,7 @@ the chain (to the middle atom for an angle).
     PREFIX = "restr_torsion"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(RestrTorsion, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {"target_weight_param": 0.}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -216,7 +216,7 @@ class RestrTorsionL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(RestrTorsionL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -261,7 +261,7 @@ SHELX.
     PREFIX = "restr_weight"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(RestrWeight, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {"factor": 0.}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():

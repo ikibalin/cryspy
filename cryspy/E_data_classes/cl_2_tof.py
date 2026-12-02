@@ -75,7 +75,7 @@ class TOF(DataN):
     D_DEFAULT = {}
 
     def __init__(self, data_name=None, **kwargs) -> NoReturn:
-        super(TOF, self).__init__()
+        super().__init__()
 
         self.__dict__["items"] = []
         self.__dict__["data_name"] = data_name
@@ -128,7 +128,7 @@ class TOF(DataN):
             return self.tof_meas.plots()
 
     def get_dictionary(self):
-        dict_tof = super(TOF, self).get_dictionary()
+        dict_tof = super().get_dictionary()
 
         tof_meas, range_, exclude = None, None, None
 

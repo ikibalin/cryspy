@@ -69,7 +69,7 @@ class TOFPeak(ItemN):
     PREFIX = "tof_peak"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(TOFPeak, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -110,7 +110,7 @@ class TOFPeakL(LoopN):
     ITEM_CLASS = TOFPeak
     ATTR_INDEX = None
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(TOFPeakL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
     def calc_d_sthovl(self, cell:ItemN):

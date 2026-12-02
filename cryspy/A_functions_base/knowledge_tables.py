@@ -20,8 +20,7 @@ the CrysPy database (a test checks it).
 import os
 import re
 from fractions import Fraction
-from functools import lru_cache
-from typing import Dict, List, Optional
+from functools import cache
 
 DIR_KNOWLEDGE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                              "knowledge")
@@ -30,14 +29,14 @@ ION_CHARGE_FILE = "ion_charges.md"
 RE_ION = re.compile(r"^([A-Z][a-z]?)(\d*)([+-])$")
 
 
-def split_table_row(line: str) -> List[str]:
+def split_table_row(line: str) -> list[str]:
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
 
-def read_markdown_tables(path: str) -> List[List[Dict[str, str]]]:
+def read_markdown_tables(path: str) -> list[list[dict[str, str]]]:
     """Tables of a Markdown file: a list of tables, each a list of rows
     {column title: cell text}."""
-    with open(path, "r", encoding="utf-8") as fid:
+    with open(path, encoding="utf-8") as fid:
         l_line = fid.read().splitlines()
     l_table, ind = [], 0
     while ind < len(l_line) - 1:
@@ -55,7 +54,7 @@ def read_markdown_tables(path: str) -> List[List[Dict[str, str]]]:
     return l_table
 
 
-def read_number(text: str) -> Optional[float]:
+def read_number(text: str) -> float | None:
     """'6/7', '9.0', '2' -> float; '–', '' -> None."""
     text = text.strip()
     try:
@@ -75,8 +74,8 @@ def split_ion(ion: str):
     return element, charge if sign == "+" else -charge
 
 
-@lru_cache(maxsize=None)
-def take_magnetic_ions() -> Dict[str, dict]:
+@cache
+def take_magnetic_ions() -> dict[str, dict]:
     """{ion: {"ion", "element", "charge", "usual" (bool), "configuration",
     "lande" (None when the ion has no moment), "moment" (free-ion moment in
     μB: g_J·J of a 4f ion, g·S of a 3d ion), "notes", "file"}} of the
@@ -100,13 +99,13 @@ def take_magnetic_ions() -> Dict[str, dict]:
     return d_ion
 
 
-def take_ions_of_element(element: str) -> List[dict]:
+def take_ions_of_element(element: str) -> list[dict]:
     """Ions of the element in the tables, the usual one first."""
     l_ion = [d_ion for d_ion in take_magnetic_ions().values() if d_ion["element"] == element]
     return sorted(l_ion, key=lambda d_ion: not d_ion["usual"])
 
 
-def take_magnetic_elements() -> List[str]:
+def take_magnetic_elements() -> list[str]:
     """Elements that have an ion with a moment in the tables."""
     l_element = []
     for d_ion in take_magnetic_ions().values():
@@ -115,7 +114,7 @@ def take_magnetic_elements() -> List[str]:
     return l_element
 
 
-def take_usual_ion(element: str) -> Optional[dict]:
+def take_usual_ion(element: str) -> dict | None:
     """The usual magnetic ion of the element (Tb -> Tb3+), None if unknown."""
     for d_ion in take_ions_of_element(element):
         if d_ion["usual"]:
@@ -132,8 +131,8 @@ def take_lande_factor(ion: str) -> float:
     return d_ion["lande"]
 
 
-@lru_cache(maxsize=None)
-def take_ion_charges() -> Dict[str, int]:
+@cache
+def take_ion_charges() -> dict[str, int]:
     """{element: usual charge} of the non-magnetic ions (ion_charges.md)."""
     d_charge = {}
     for l_row in read_markdown_tables(os.path.join(DIR_KNOWLEDGE, ION_CHARGE_FILE)):
@@ -146,8 +145,8 @@ def take_ion_charges() -> Dict[str, int]:
 SPECIAL_K_POINT_FILE = "special_k_points.md"
 
 
-@lru_cache(maxsize=None)
-def take_special_k_points() -> Dict[str, List[tuple]]:
+@cache
+def take_special_k_points() -> dict[str, list[tuple]]:
     """{lattice ('orthorhombic C'): [(label, k (3,) tuple of floats)]} of
     special_k_points.md (conventional reciprocal basis)."""
     d_point = {}

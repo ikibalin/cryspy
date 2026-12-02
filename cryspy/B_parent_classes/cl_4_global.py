@@ -4,7 +4,7 @@ import os
 import numpy
 import os.path
 from warnings import warn
-from typing import Union, NoReturn
+from typing import NoReturn
 from pycifstar import Global, to_global
 
 from cryspy.A_functions_base.function_1_markdown import md_to_html
@@ -207,7 +207,7 @@ def form_variable_path(variable_name: tuple) -> str:
     return ".".join(l_part)
 
 
-class GlobalN(object):
+class GlobalN:
     """Data container of data bloks, loops and items."""
 
     global_name = None  # name after 'global_' in the file, if any
@@ -433,7 +433,7 @@ class GlobalN(object):
         obj.__dict__["data_name"] = ""
         return obj
 
-    def __getitem__(self, name: Union[int, str]):
+    def __getitem__(self, name: int | str):
         """
         Get item by index or predefined index.
 
@@ -495,7 +495,7 @@ class GlobalN(object):
                 break
         return flag
 
-    def get_variable_by_name(self, name: tuple) -> Union[float, int, str]:
+    def get_variable_by_name(self, name: tuple) -> float | int | str:
         """
         Get variable given by name.
 

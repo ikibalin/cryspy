@@ -89,7 +89,7 @@ For a more precise definition of local axes, dummy atoms (defined in the atom_si
                     "reason": f"the axis normal to {ax1}"}}
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomLocalAxes, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -153,12 +153,12 @@ For a more precise definition of local axes, dummy atoms (defined in the atom_si
     ITEM_CLASS = AtomLocalAxes
     ATTR_INDEX = "atom_label"
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomLocalAxesL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
     def get_dictionary(self):
-        d_out = super(AtomLocalAxesL, self).get_dictionary()
+        d_out = super().get_dictionary()
         d_out["atom_local_axes_label"] = numpy.array( self.atom_label, dtype=str)
         return d_out
 

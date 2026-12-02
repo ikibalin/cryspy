@@ -206,7 +206,7 @@ class Crystal(DataN):
     D_DEFAULT = {}
 
     def __init__(self, data_name=None, **kwargs) -> NoReturn:
-        super(Crystal, self).__init__()
+        super().__init__()
 
         self.__dict__["items"] = []
         self.__dict__["data_name"] = data_name
@@ -2117,7 +2117,7 @@ class Crystal(DataN):
     def get_dictionary(self):
         """Form dictionary. See documentation moduel CrysPy using Jupyter notebook."""
         self.form_object()
-        ddict = super(Crystal, self).get_dictionary()
+        ddict = super().get_dictionary()
         return form_crystal_dictionary(self, ddict)
 
     def take_parameters_from_dictionary(

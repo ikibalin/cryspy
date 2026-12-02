@@ -77,7 +77,7 @@ Ensure the ion label matches the label in the atom_site loop.
     PREFIX = "atom_site_moment"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomSiteMoment, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -133,7 +133,7 @@ Ensure the ion label matches the label in the atom_site loop.
         return np_res
 
     def to_cif(self, separator: str = ".") -> str:
-        return super(AtomSiteMoment, self).to_cif(separator=separator)
+        return super().to_cif(separator=separator)
 
 class AtomSiteMomentL(LoopN):
     """AtomSiteMoment describes an atom’s ordered magnetic moment.
@@ -151,12 +151,12 @@ Ensure the ion label matches the label in the atom_site loop.
     ATTR_INDEX = "label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomSiteMomentL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
     def to_cif(self, separator: str = ".") -> str:
-        return super(AtomSiteMomentL, self).to_cif(separator=separator)
+        return super().to_cif(separator=separator)
     
     def calc_moment(self, cell):
         """Get moment in mu_B by unit cell parameters.

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Expression for local susceptibility in different coordinate systems
 and magnetization ellipsoid are presented.

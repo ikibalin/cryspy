@@ -52,7 +52,7 @@ the others 0); ``x``, ``y``, ``z`` give the vector itself.
     PREFIX = "atom_site_fourier_wave_vector"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomSiteFourierWaveVector, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -69,6 +69,6 @@ class AtomSiteFourierWaveVectorL(LoopN):
     ATTR_INDEX = "seq_id"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomSiteFourierWaveVectorL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

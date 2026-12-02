@@ -7,7 +7,7 @@ import copyreg
 import os
 import re
 import os.path
-from typing import NoReturn, Union
+from typing import NoReturn
 from pycifstar import Data, to_data
 
 from cryspy.A_functions_base.function_1_markdown import md_to_html
@@ -60,7 +60,7 @@ def take_value_type(l_value) -> type:
     return str if value_type is None else value_type
 
 
-def take_float_format(l_value) -> Union[str, None]:
+def take_float_format(l_value) -> str | None:
     """Format of the numbers of an attribute of a category unknown to
     CrysPy that writes them back as in the file: as many decimals as the
     longest of them ('0.00006' stays '0.00006', not '6e-05'); None when a
@@ -93,7 +93,7 @@ def value_error_mark_from_cif(string: str, cif_name: str):
     return value, error, mark
 
 
-class ItemN(object):
+class ItemN:
     """Items data.
 
     It is internal class of cryspy library.
@@ -397,7 +397,7 @@ class ItemN(object):
                 break
         return flag
 
-    def get_variable_by_name(self, name: tuple) -> Union[float, int, str]:
+    def get_variable_by_name(self, name: tuple) -> float | int | str:
         """
         Get variable given by name.
 

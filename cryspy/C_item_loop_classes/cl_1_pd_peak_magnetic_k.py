@@ -69,7 +69,7 @@ class PdPeakMagneticK(ItemN):
     PREFIX = "pd_peak_magnetic_k"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(PdPeakMagneticK, self).__init__()
+        super().__init__()
 
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
@@ -85,6 +85,6 @@ class PdPeakMagneticKL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(PdPeakMagneticKL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

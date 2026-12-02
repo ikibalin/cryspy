@@ -57,7 +57,7 @@ class Chi2(ItemN):
     PREFIX = "chi2"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Chi2, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -91,7 +91,7 @@ class Chi2L(LoopN):
     ITEM_CLASS = Chi2
     ATTR_INDEX = None
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(Chi2L, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

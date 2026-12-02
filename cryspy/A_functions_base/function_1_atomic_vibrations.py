@@ -9,7 +9,6 @@ Functions
 
 They are stored in the list FUNCTIONS
 """
-from typing import Tuple
 import numpy
 
 
@@ -304,10 +303,10 @@ def vibration_constraints(numb, param_i, sigma_i, ref_i):  # noqa: C901, PLR0912
 
 
 def apply_constraint_on_cell_by_type_cell(  # noqa: PLR0915
-        cell_param: Tuple[float], cell_sigma: Tuple[float],
-        cell_ref: Tuple[bool], type_cell: str,
-        it_coordinate_system_code: str) -> (Tuple[float], Tuple[float],
-                                            Tuple[bool], Tuple[bool]):
+        cell_param: tuple[float], cell_sigma: tuple[float],
+        cell_ref: tuple[bool], type_cell: str,
+        it_coordinate_system_code: str) -> (tuple[float], tuple[float],
+                                            tuple[bool], tuple[bool]):
     """
        Apply constraints.
 
@@ -345,12 +344,12 @@ def apply_constraint_on_cell_by_type_cell(  # noqa: PLR0915
         alpha, alpha_sig, alpha_ref, alpha_constr = 90., 0., False, True
         beta, beta_sig, beta_ref, beta_constr = 90., 0., False, True
         gamma, gamma_sig, gamma_ref, gamma_constr = 90., 0., False, True
-    elif ((type_cell.startswith("t"))):
+    elif (type_cell.startswith("t")):
         b, b_sig, b_ref, b_constr = a, a_sig, False, True
         alpha, alpha_sig, alpha_ref, alpha_constr = 90., 0., False, True
         beta, beta_sig, beta_ref, beta_constr = 90., 0., False, True
         gamma, gamma_sig, gamma_ref, gamma_constr = 90., 0., False, True
-    elif ((type_cell.startswith("hP"))):
+    elif (type_cell.startswith("hP")):
         if it_coordinate_system_code.lower() == "h":
             b, b_sig, b_ref, b_constr = a, a_sig, False, True
             alpha, alpha_sig, alpha_ref, alpha_constr = 90., 0., False, True

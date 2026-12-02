@@ -267,3 +267,15 @@ def test_report_for_a_question_operation_for_an_order():
     assert names[0] == "report_magnetic_broadening"
     names = [item["name"] for item in find_matching_procedures("Set magnetic domain size")]
     assert names[0] == "add_magnetic_broadening"
+
+
+def test_annotation_types_of_both_union_notations():
+    """Optional[float] and float | None, List[str] and list[str] give the
+    same classes: the procedures may use the notation of Python 3.10."""
+    from typing import Optional, Union
+    from cryspy.procedure_assistant.procedures import take_annotation_types
+    assert take_annotation_types(Optional[float]) == (float, type(None))  # noqa: UP045 (the old notation is tested)
+    assert take_annotation_types(float | None) == (float, type(None))
+    assert take_annotation_types(Union[int, str]) == take_annotation_types(int | str) == (int, str)  # noqa: UP007 (the old notation is tested)
+    assert take_annotation_types(list[str]) == take_annotation_types(list[str]) == (str, )
+    assert take_annotation_types(float) == (float, )

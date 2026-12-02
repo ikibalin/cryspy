@@ -16,7 +16,6 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import List
 
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
@@ -67,7 +66,7 @@ def read_url(url: str, data: bytes = None) -> str:
         return response.read().decode("utf-8", errors="replace")
 
 
-def search_cod_ids(formula: str) -> List[str]:
+def search_cod_ids(formula: str) -> list[str]:
     """COD numbers of the structures with this chemical formula.
 
     Raises ValueError if COD cannot be reached.

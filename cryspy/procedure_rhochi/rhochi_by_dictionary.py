@@ -1,6 +1,6 @@
 import logging
 import warnings
-from typing import Callable
+from collections.abc import Callable
 import re
 import numpy
 import scipy

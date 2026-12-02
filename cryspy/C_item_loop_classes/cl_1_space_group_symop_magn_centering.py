@@ -54,7 +54,7 @@ Use together with space_group_symop_magn_operation to define magnetic space grou
     PREFIX = "space_group_symop_magn_centering"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(SpaceGroupSymopMagnCentering, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -134,7 +134,7 @@ Nevertheless, this centering loop is defined to  include the anti-centerings due
     ATTR_INDEX = "id"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(SpaceGroupSymopMagnCenteringL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

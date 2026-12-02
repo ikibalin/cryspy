@@ -223,7 +223,7 @@ def test_knowledge_keywords_english_only():
     l_file = glob.glob(os.path.join(DIR_KNOWLEDGE, "*.md"))
     assert len(l_file) > 0
     for file_name in l_file:
-        with open(file_name, "r", encoding="utf-8") as fid:
+        with open(file_name, encoding="utf-8") as fid:
             for line in fid.read().split("\n---", 1)[0].splitlines():
                 if line.startswith("keywords:"):
                     assert line.isascii(), (os.path.basename(file_name), line)

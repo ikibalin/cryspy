@@ -15,7 +15,6 @@
 import os
 import numpy
 
-from typing import Tuple
 
 from cryspy.A_functions_base.function_1_matrices import \
     calc_determinant_matrix_ij
@@ -147,7 +146,7 @@ D_CENTRING_TYPE_SHIFT = {
 
 def read_magnetic_data():  # noqa: C901, PLR0912, PLR0915
     """Read magnetic data."""
-    with open(F_MAG_DATA, "r") as fid:
+    with open(F_MAG_DATA) as fid:
         l_cont = fid.readlines()
     # read nonhexangonal point operators
     i_line = 0
@@ -621,7 +620,7 @@ def calc_multiplicity(sym_elems, fract_xyz):
     return multiplicity
 
 
-def calc_hkl_in_range(sym_elems, unit_cell_parameters: Tuple[float],
+def calc_hkl_in_range(sym_elems, unit_cell_parameters: tuple[float],
                       sthovl_min: float, sthovl_max: float):
     """Give index_hkl and their multiplicity in the range sthovl.
 

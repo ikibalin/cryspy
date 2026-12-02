@@ -115,7 +115,7 @@ na = numpy.newaxis
 TABLE_STHOVL = numpy.linspace(0, 2, 501)
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def take_scattering_amplitude_table(type_symbol: str):
     """X-ray scattering amplitude of an ion on ``TABLE_STHOVL`` or None.
 

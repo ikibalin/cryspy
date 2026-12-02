@@ -5,7 +5,6 @@ import warnings
 import os
 import os.path
 import sys
-from typing import List
 
 from pycifstar import Global, to_global, Items, Loop, Data
 
@@ -264,7 +263,7 @@ def read_package_lines() -> list:
     """Lines of the file of the user's packages (empty if there is none)."""
     for f_name in (F_PACKAGES, F_OLD_PACKAGES):
         if os.path.isfile(f_name):
-            with open(f_name, "r") as fid:
+            with open(f_name) as fid:
                 return fid.readlines()
     return []
 
@@ -357,7 +356,7 @@ def file_to_globaln(file_name: str, item_classes=(), loop_classes=(),
     if not(os.path.isfile(file_name)):
         raise RcifFileNotFoundError(f"File '{file_name:}' is not found")
     try:
-        with open(file_name, "r") as fid:
+        with open(file_name) as fid:
             s_cont = fid.read()
         if "_add_url" in s_cont:  # the included files are next to file_name
             s_cont = str(to_global(file_name))
@@ -651,7 +650,7 @@ def loop_to_loopn(loop_cif: Loop, l_loop_class: list) -> LoopN:  # noqa: C901, P
     return l_loopn
 
 
-def items_to_itemsn(items_cif: Items, l_item_class: list) -> List[ItemN]:
+def items_to_itemsn(items_cif: Items, l_item_class: list) -> list[ItemN]:
     """Transform Items object to items of ItemN classes."""
 
     l_item = []

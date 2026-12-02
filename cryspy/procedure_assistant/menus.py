@@ -24,7 +24,7 @@ summary and description of the docstring (procedures.parse_docstring).
 import inspect
 import re
 from types import FunctionType
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from collections.abc import Callable
 
 # a submenu of the methods appears when at least so many methods share the
 # first word (a menu set by "Menu:" in the docstring is always a submenu)
@@ -47,7 +47,7 @@ D_MENU_WORD = {
 MENU_LINE = re.compile(r"^\s*Menu\s*:\s*(.*?)\s*$", re.IGNORECASE)
 
 
-def split_menu_line(doc: Optional[str]) -> Tuple[str, Optional[str]]:
+def split_menu_line(doc: str | None) -> tuple[str, str | None]:
     """(docstring without the line "Menu: ...", the text of that line or
     None when there is none)."""
     if not doc:
@@ -66,7 +66,7 @@ def split_menu_line(doc: Optional[str]) -> Tuple[str, Optional[str]]:
     return "\n".join(l_keep), menu
 
 
-def take_menu(function: Callable) -> Optional[str]:
+def take_menu(function: Callable) -> str | None:
     """The menu set in the docstring ("Menu: Calculate" -> "Calculate"),
     "" when the function is hidden from the menus ("Menu: -"), None when
     the docstring sets no menu."""
@@ -98,8 +98,8 @@ def take_first_word_menu(name: str) -> str:
 
 
 def group_functions(
-        d_function: Dict[str, Callable], min_functions: int,
-) -> Tuple[Dict[str, List[str]], List[str]]:
+        d_function: dict[str, Callable], min_functions: int,
+) -> tuple[dict[str, list[str]], list[str]]:
     """({menu: names}, names out of the menus) in the order of d_function,
     without the hidden functions. A menu set in the docstring is always
     there; a menu by the first word of the names needs min_functions."""
@@ -124,7 +124,7 @@ def group_functions(
     return d_menu, l_alone
 
 
-def take_own_methods(cls: type) -> Dict[str, Callable]:
+def take_own_methods(cls: type) -> dict[str, Callable]:
     """{name: function} of the public methods defined in the class itself
     (the methods of the context menu of an object in CrysPy Editor)."""
     return {name: function for name, function in vars(cls).items()
@@ -132,9 +132,9 @@ def take_own_methods(cls: type) -> Dict[str, Callable]:
 
 
 def group_methods_for_menu(
-        methods: Union[type, object, Dict[str, Callable]],
+        methods: type | object | dict[str, Callable],
         min_methods: int = MIN_METHODS_IN_SUBMENU,
-) -> List[Tuple[Optional[str], List[str]]]:
+) -> list[tuple[str | None, list[str]]]:
     """Methods of a class (or an object, or {name: function}) for a menu.
 
     Returns [(submenu, names), ...] in alphabetical order of the submenus,
@@ -153,9 +153,9 @@ def group_methods_for_menu(
 
 
 def group_procedures_for_menu(
-        functions: Optional[List[Callable]] = None,
+        functions: list[Callable] | None = None,
         min_procedures: int = MIN_PROCEDURES_IN_MENU,
-) -> Dict[str, List[Callable]]:
+) -> dict[str, list[Callable]]:
     """{menu: procedures} of the menus of CrysPy Editor: the procedures
     (procedures.take_procedures, or the given functions, e.g. with the
     functions of the user) by the first word of their names or by

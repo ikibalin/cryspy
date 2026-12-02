@@ -69,7 +69,7 @@ class RefineLs(ItemN):
     PREFIX = "refine_ls"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(RefineLs, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"number_reflns": 0, "goodness_of_fit_all": 0.,
@@ -110,7 +110,7 @@ class RefineLsL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(RefineLsL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

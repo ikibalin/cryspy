@@ -16,7 +16,6 @@ The question then carries "proposal" and "s_proposal" (see
 call_assistant_tool): the user answers "yes" or gives another value, and is
 asked an open question only after "no".
 """
-from typing import List, Optional
 
 import numpy
 
@@ -133,7 +132,7 @@ def take_atoms_without_ion(crystal, magnetic_atoms: str) -> list:
             and not any(sign in str(d_site[label].type_symbol) for sign in "+-")]
 
 
-def propose_magnetic_ion(crystal, l_label: list) -> Optional[dict]:
+def propose_magnetic_ion(crystal, l_label: list) -> dict | None:
     """Question of the magnetic ion of the atoms l_label (one element), with
     the proposal of guess_magnetic_ion; None for atoms of several elements
     (the error of the method names them)."""
@@ -159,7 +158,7 @@ def propose_magnetic_ion(crystal, l_label: list) -> Optional[dict]:
 
 
 def propose_arguments(cryspy_object, block, l_param: list, kwargs: dict,
-                      l_missing: List[dict]) -> List[dict]:
+                      l_missing: list[dict]) -> list[dict]:
     """The questions l_missing of a call with the values proposed from the
     object; also the question of the magnetic ion when it has a default but
     the call would fail without it.

@@ -147,7 +147,7 @@ def test_multi_pattern_round_trip(tmp_path):
     """Two powder experiments of one crystal -> one multi-pattern .pcr file
     (NPATT 2) with two data files -> two experiments again: the same
     chi_sq and the same refined parameters (the cell and the atoms once)."""
-    with open(os.path.join(DIR_PBSO4, "main.rcif"), "r") as fid:
+    with open(os.path.join(DIR_PBSO4, "main.rcif")) as fid:
         text = fid.read()
     text_pd = text[text.index("data_pd"):]
     rcif_object = cryspy.str_to_globaln(text + "\n" + text_pd.replace("data_pd", "data_pd2", 1))

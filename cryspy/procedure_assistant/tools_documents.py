@@ -1,6 +1,6 @@
 """Tools of the AI assistant for the documents of the user (documents.py):
 search_documents, list_documents, index_documents."""
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from cryspy.procedure_assistant import documents
 from cryspy.procedure_assistant.tool_base import ArgumentsNeeded
@@ -94,7 +94,7 @@ def tool_list_documents(cryspy_object, folder: str = "") -> str:
 
 
 def tool_index_documents(cryspy_object, folder: str = "", *,
-                         progress: Optional[Callable] = None) -> str:
+                         progress: Callable | None = None) -> str:
     path = take_folder(folder)
     d_summary = documents.update_document_index(progress=progress)
     ls_out = [f"Documents of {path:}: {d_summary['n_files']:} files, {d_summary['n_chunks']:} fragments "

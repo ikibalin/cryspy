@@ -75,7 +75,7 @@ class AtomRhoOrbitalRadialSlater(ItemN):
     PREFIX = "atom_rho_orbital_radial_slater"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomRhoOrbitalRadialSlater, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"n0": 0, "zeta0": 0.}
@@ -137,7 +137,7 @@ class AtomRhoOrbitalRadialSlaterL(LoopN):
     ATTR_INDEX = None # "atom_label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomRhoOrbitalRadialSlaterL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

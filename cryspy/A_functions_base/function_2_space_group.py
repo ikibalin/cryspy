@@ -41,7 +41,6 @@ from fractions import Fraction
 from cryspy.A_functions_base.function_1_strings import \
     transform_string_to_r_b, transform_r_b_to_string
 
-from typing import Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +62,7 @@ def read_el_cards():
     2 P-1              Triclinic
     ...
     """
-    fid = open(F_ITABLES, "r")
+    fid = open(F_ITABLES)
     lcontent = fid.readlines()
     fid.close()
 
@@ -90,7 +89,7 @@ EL_CARDS = read_el_cards()
 
 
 def read_wyckoff():  # noqa: PLR0912
-    with open(F_WYCKOFF, "r") as fid:
+    with open(F_WYCKOFF) as fid:
         l_cont = fid.readlines()
     l_numb_b, l_numb_e = [], []
     for _i_line, _line in enumerate(l_cont):
@@ -963,7 +962,7 @@ REFERENCE_TABLE_IT_NUMBER_IT_COORDINATE_SYSTEM_CODE_NAME_HALL = (
 )
 
 
-def get_it_number_it_coordinate_system_code_by_name_hall(name: str) -> Tuple:
+def get_it_number_it_coordinate_system_code_by_name_hall(name: str) -> tuple:
     """Space group number and setting by the Hall symbol of any setting.
 
     Parameters
@@ -1050,7 +1049,7 @@ def _form_d_name_hm_key_settings() -> dict:
 D_NAME_HM_KEY_SETTINGS = None
 
 
-def get_it_number_it_coordinate_system_code_by_name_hm(name: str) -> Tuple:
+def get_it_number_it_coordinate_system_code_by_name_hm(name: str) -> tuple:
     """Space group number and setting by a Hermann-Mauguin symbol.
 
     Recognized: the extended symbols of all 530 settings of ITA
@@ -1385,7 +1384,7 @@ REFERENCE_TABLE_POINT_GROUP_HM_SYMBOL_GENERATORS = (
 )
 
 
-def get_generators_by_point_group_hm(name: str) -> Tuple[str]:
+def get_generators_by_point_group_hm(name: str) -> tuple[str]:
     generators = ()
     for _1, _2 in REFERENCE_TABLE_POINT_GROUP_HM_SYMBOL_GENERATORS:
         if _1 == name:
@@ -1480,7 +1479,7 @@ def get_symop_pcentr_multiplicity_letter_site_symmetry_coords_xyz_2(
     return copy.deepcopy(calc_setting_tables(it_number, it_coordinate_system_code))
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def calc_setting_tables(it_number: int, it_coordinate_system_code: str):
     """get_symop_pcentr_multiplicity_letter_site_symmetry_coords_xyz_2
     without the copy (cached)."""
@@ -1624,7 +1623,7 @@ REFERENCE_TABLE_MONOCLINIC_UNIQUE_AXIS_TRANSFORM_PP_ABC = (
 
 
 def get_transform_pp_abc_choice_by_it_number_it_coordinate_system_code(
-        it_number: int, it_coordinate_system_code: str) -> Tuple:
+        it_number: int, it_coordinate_system_code: str) -> tuple:
     """Change of basis from the tabulated setting and the tabulated choice.
 
     Parameters

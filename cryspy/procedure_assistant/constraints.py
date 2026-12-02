@@ -13,7 +13,6 @@ CrysPy Editor, AI assistants and scripts create constraints through
 add_constraint, so the marks and the loop are always consistent.
 """
 import re
-from typing import Dict, List, Optional
 
 from cryspy.A_functions_base.linear_constraints import (
     parse_linear_constraint, parse_soft_constraint)
@@ -37,14 +36,14 @@ def set_mark(record: ParameterRecord, mark: str):
     setattr(record.item, f"{record.attribute:}_mark", mark)
 
 
-def take_constraint_loop(cryspy_object: GlobalN) -> Optional[ConstraintL]:
+def take_constraint_loop(cryspy_object: GlobalN) -> ConstraintL | None:
     for item in cryspy_object.items:
         if isinstance(item, ConstraintL):
             return item
     return None
 
 
-def take_constraints(cryspy_object) -> List[str]:
+def take_constraints(cryspy_object) -> list[str]:
     """Expressions of the constraints of the object; a soft one ends with
     its sigma: 'x+y=1 (sigma 0.01)'."""
     if not isinstance(cryspy_object, GlobalN):
@@ -56,7 +55,7 @@ def take_constraints(cryspy_object) -> List[str]:
             for item in loop.items]
 
 
-def take_marked_parameters(cryspy_object) -> List[dict]:
+def take_marked_parameters(cryspy_object) -> list[dict]:
     """Refinable parameters with their marks, for a dialog or a model.
 
     Returns
@@ -101,7 +100,7 @@ def check_mark(mark: str) -> str:
     return mark_sh
 
 
-def set_parameter_marks(cryspy_object, d_mark_path: Dict[str, str]) -> List[ParameterRecord]:
+def set_parameter_marks(cryspy_object, d_mark_path: dict[str, str]) -> list[ParameterRecord]:
     """Give marks to parameters and switch on their refinement.
 
     Parameters
@@ -137,8 +136,8 @@ def set_parameter_marks(cryspy_object, d_mark_path: Dict[str, str]) -> List[Para
 
 
 def add_constraint(cryspy_object: GlobalN, expression: str,
-                   d_mark_path: Optional[Dict[str, str]] = None,
-                   sigma: Optional[float] = None) -> Constraint:
+                   d_mark_path: dict[str, str] | None = None,
+                   sigma: float | None = None) -> Constraint:
     """Add a constraint 'x+y=1' to the loop of constraints.
 
     Without sigma the constraint is hard: a linear equation that holds

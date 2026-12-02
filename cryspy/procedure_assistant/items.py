@@ -11,7 +11,6 @@ so new categories need no change here:
     ...          "atom_type_symbol": "Fe3+", "orbital": "3d"})
     >>> remove_item(obj, "crystal_fe.atom_rho_multipole[Fe]")
 """
-from typing import List, Optional, Tuple
 
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
@@ -29,13 +28,13 @@ class ValuesNeeded(Exception):
     """Mandatory attributes have no value; args: their names."""
 
 
-def take_data_blocks(cryspy_object) -> List[DataN]:
+def take_data_blocks(cryspy_object) -> list[DataN]:
     if isinstance(cryspy_object, GlobalN):
         return [item for item in cryspy_object.items if isinstance(item, DataN)]
     return [cryspy_object] if isinstance(cryspy_object, DataN) else []
 
 
-def take_loop_class(data: DataN, item_class: type) -> Optional[type]:
+def take_loop_class(data: DataN, item_class: type) -> type | None:
     """Class of the loop of the data block whose rows are item_class."""
     for block_class in data.CLASSES:
         if issubclass(block_class, LoopN) and getattr(block_class, "ITEM_CLASS", None) is item_class:
@@ -61,7 +60,7 @@ def take_category_class(category: str) -> type:
     return l_class[0]
 
 
-def take_attribute_name(item_class: type, key: str) -> Optional[str]:
+def take_attribute_name(item_class: type, key: str) -> str | None:
     """Attribute of the class given by its name, its CIF name or its CIF
     tag ('coeff_P1m1', 'coeff_P1-1', '_atom_rho_multipole_coeff_P1-1')."""
     key_sh = key.strip().lstrip("_")
@@ -77,7 +76,7 @@ def take_attribute_name(item_class: type, key: str) -> Optional[str]:
     return None
 
 
-def form_item(item_class: type, path: str, values: dict) -> Tuple[ItemN, List[str]]:
+def form_item(item_class: type, path: str, values: dict) -> tuple[ItemN, list[str]]:
     """Item with the values (converted to the types of the attributes) and
     the names of the mandatory attributes without a value."""
     item = item_class()
@@ -152,7 +151,7 @@ def choose_data_block(cryspy_object, item_class: type, block: str = "") -> DataN
     return data
 
 
-def add_item(cryspy_object, category: str, values: dict, block: str = "") -> Tuple[str, object]:
+def add_item(cryspy_object, category: str, values: dict, block: str = "") -> tuple[str, object]:
     """Add an item of the category to a data block; for a loop category the
     item is a new row (the loop is created when there is none).
 
@@ -206,7 +205,7 @@ def add_item(cryspy_object, category: str, values: dict, block: str = "") -> Tup
     return path, container
 
 
-def take_parent(cryspy_object, block) -> Tuple[Optional[DataN], Optional[LoopN]]:
+def take_parent(cryspy_object, block) -> tuple[DataN | None, LoopN | None]:
     """Data block and loop (None for a single item) which hold the block."""
     for data in take_data_blocks(cryspy_object):
         for obj in data.items:

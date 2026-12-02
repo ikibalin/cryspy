@@ -98,7 +98,7 @@ class Refln(ItemN):
     PREFIX = "refln"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Refln, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {"sintlambda": 0., "d_spacing": 0.}
@@ -125,7 +125,7 @@ class ReflnL(LoopN):
     ATTR_INDEX = "id"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(ReflnL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
     def calc_d_sthovl(self, cell:ItemN):

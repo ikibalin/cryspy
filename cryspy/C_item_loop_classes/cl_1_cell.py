@@ -75,7 +75,7 @@ class Cell(ItemN):
     PREFIX = "cell"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(Cell, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {'legnth_a': 0, 'legnth_b': 0, 'legnth_c': 0,
@@ -589,7 +589,7 @@ class Cell(ItemN):
 
     def get_dictionary(self):
         self.form_object()
-        d_out = super(Cell, self).get_dictionary()
+        d_out = super().get_dictionary()
         d_out["unit_cell_parameters"] = self.get_unit_cell_parameters()
         d_out["flags_unit_cell_parameters"] = self.get_flags_unit_cell_parameters()
         return d_out        
@@ -603,7 +603,7 @@ class CellL(LoopN):
     ITEM_CLASS = Cell
     ATTR_INDEX = None
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(CellL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

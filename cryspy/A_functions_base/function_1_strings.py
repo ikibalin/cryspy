@@ -3,7 +3,6 @@ Functions to work with strings.
 """
 
 import re
-from typing import Tuple, Union
 import numpy
 from fractions import Fraction
 
@@ -76,7 +75,7 @@ def common_string(*argv) -> str:
 
 
 
-def string_to_value_error_mark(string: str) -> Tuple[float, Union[float, None], str]:
+def string_to_value_error_mark(string: str) -> tuple[float, float | None, str]:
     """
     Convert string to float and error.
 
@@ -143,7 +142,7 @@ def value_error_mark_to_string(value: float, error: float, mark: str) -> str:
                                   numpy.isfinite(error) and error >= 0.):
         # failed refinement (singular matrix) gives nan or inf: the sigma is
         # unknown, the parameter stays refined, the text stays readable
-        return "{:}(){:}".format(value, mark.strip())
+        return f"{value}(){mark.strip()}"
     if not((error == 0.) | (error is None)):
         val_hh = numpy.log10(error)
         n_power = int(val_hh)
@@ -162,15 +161,15 @@ def value_error_mark_to_string(value: float, error: float, mark: str) -> str:
         else:
             val_1 = numpy.round(value)
             val_2 = numpy.round(error)
-            string = "{:}({:}){:}".format(int(val_1), int(val_2),mark.strip())
+            string = f"{int(val_1)}({int(val_2)}){mark.strip()}"
     elif (error == 0.):
-        string = "{:}(){:}".format(value, mark.strip())
+        string = f"{value}(){mark.strip()}"
     else:
-        string = "{:}".format(value)
+        string = f"{value}"
     return string
 
 
-def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> Tuple:
+def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> tuple:
     """
     transform string to rotation part and offset: 
     x,y,-z   ->   0.0 1 0 0  0.0 0 1 0  0.0 0 0 -1
@@ -187,7 +186,7 @@ def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> Tuple:
 
 
 
-def transform_string_to_digits(name: str, labels: Tuple[str]):
+def transform_string_to_digits(name: str, labels: tuple[str]):
     """
     Multiplication has to be implicit, division must be explicit.
     White space within the string is optional 
@@ -239,7 +238,7 @@ def transform_fraction_with_label_to_string(number: Fraction, label: str) -> str
     return res
 
 
-def transform_digits_to_string(labels: Tuple[str], coefficients, offset: Fraction) -> str:
+def transform_digits_to_string(labels: tuple[str], coefficients, offset: Fraction) -> str:
     """
 Form a string from digits.
 

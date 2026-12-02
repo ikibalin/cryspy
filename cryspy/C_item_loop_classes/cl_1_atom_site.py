@@ -77,7 +77,7 @@ All other parameters can be calculated.
     PREFIX = "atom_site"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomSite, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -290,7 +290,7 @@ All other parameters can be calculated.
     ATTR_INDEX = "label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomSiteL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

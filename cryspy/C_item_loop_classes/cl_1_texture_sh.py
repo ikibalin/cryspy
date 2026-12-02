@@ -79,7 +79,7 @@ class TextureSh(ItemN):
     D_REFERENCES = {"phase_label": "phase.label"}
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(TextureSh, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {"order_max": 2}
         self.__dict__["D_MAX"] = {"order_max": 34}
         for key, attr in self.D_DEFAULT.items():
@@ -99,7 +99,7 @@ class TextureShL(LoopN):
     ATTR_INDEX = "phase_label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(TextureShL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -185,7 +185,7 @@ class TextureShCoefficient(ItemN):
     REQUIRED_CATEGORIES = ("texture_sh", )
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(TextureShCoefficient, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {"l": 2}
         self.__dict__["D_MAX"] = {"l": 34}
         for key, attr in self.D_DEFAULT.items():
@@ -200,7 +200,7 @@ class TextureShCoefficientL(LoopN):
     ATTR_INDEX = None
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(TextureShCoefficientL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -284,7 +284,7 @@ class SampleGoniometer(ItemN):
     PREFIX = "sample_goniometer"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(SampleGoniometer, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():

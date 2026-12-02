@@ -95,7 +95,7 @@ class StackingFault(ItemN):
     PREFIX = "stacking_fault"
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(StackingFault, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {"probability": 0., "probability_repeat": 0.}
         self.__dict__["D_MAX"] = {"probability": 1., "probability_repeat": 1.}
         for key, attr in self.D_DEFAULT.items():
@@ -126,7 +126,7 @@ class StackingFaultL(LoopN):
     ATTR_INDEX = "phase_label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(StackingFaultL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 

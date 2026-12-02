@@ -105,7 +105,7 @@ The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
     REQUIRED_CATEGORIES = ("atom_site_scat", )
 
     def __init__(self, **kwargs) -> NoReturn:
-        super(AtomSiteSusceptibility, self).__init__()
+        super().__init__()
 
         # defined for any integer and float parameters
         D_MIN = {}
@@ -286,7 +286,7 @@ The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
     ATTR_INDEX = "label"
 
     def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super(AtomSiteSusceptibilityL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -336,7 +336,7 @@ The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
         return flags_susceptibility
 
     def get_dictionary(self):
-        d_out = super(AtomSiteSusceptibilityL, self).get_dictionary()
+        d_out = super().get_dictionary()
         atom_para_label = numpy.array(self.label, dtype=str)
         atom_para_susceptibility = numpy.array([
             self.chi_11, self.chi_22,

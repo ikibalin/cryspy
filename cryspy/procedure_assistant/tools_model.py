@@ -3,7 +3,6 @@
 They are registered in tools.py (L_ASSISTANT_TOOLS).
 """
 import re
-from typing import Optional
 
 import numpy
 
@@ -164,7 +163,7 @@ def tool_add_atom(cryspy_object, crystal: str, label: str, type_symbol: str,
 
 
 def tool_add_item(cryspy_object, category: str, block: str = "",
-                  values: Optional[dict] = None, **extra_values) -> str:
+                  values: dict | None = None, **extra_values) -> str:
     # the values may come as a dict or as separate arguments
     d_value = dict(values or {}, **extra_values)
     try:

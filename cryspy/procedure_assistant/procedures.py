@@ -25,7 +25,8 @@ type, default, description and the question to ask it from the user.
 """
 import inspect
 import re
-from typing import Callable, Dict, List, Optional
+import typing
+from collections.abc import Callable
 
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
@@ -44,14 +45,15 @@ REQUIREMENT_HEADERS = ("needs", "adds")
 
 
 def take_annotation_types(annotation) -> tuple:
-    """Classes of an annotation: (A, ) for A, (A, B) for Union[A, B]."""
-    l_type = getattr(annotation, "__args__", None)
-    if l_type is None or getattr(annotation, "__origin__", None) is None:
+    """Classes of an annotation: (A, ) for A, (A, B) for Union[A, B] and
+    A | B, (A, ) for List[A] and list[A]."""
+    l_type = typing.get_args(annotation)
+    if typing.get_origin(annotation) is None or len(l_type) == 0:
         return (annotation, )
     return tuple(l_type)
 
 
-def take_procedure_parameters(function: Callable) -> Optional[List[tuple]]:
+def take_procedure_parameters(function: Callable) -> list[tuple] | None:
     """(name, kind, types, default) of the parameters of a CrysPy function,
     None if it cannot be run as a procedure. kind: "global" (the object),
     "basic" (number, integer, boolean, string), "cif" (an item, loop or
@@ -81,7 +83,7 @@ def take_procedure_parameters(function: Callable) -> Optional[List[tuple]]:
     return l_out
 
 
-def take_procedures() -> Dict[str, Callable]:
+def take_procedures() -> dict[str, Callable]:
     """CrysPy procedures (of the menus of CrysPy Editor): their parameters
     are the object, numbers, strings, booleans, or items, loops and data
     blocks of the object (as Cell)."""
@@ -161,7 +163,7 @@ def parse_docstring(doc: str) -> dict:
     return d_out
 
 
-def parse_requirement_lines(l_line: list) -> List[dict]:
+def parse_requirement_lines(l_line: list) -> list[dict]:
     """CIF categories of a section "Needs" or "Adds" of a docstring.
 
     A line without indent names a category (the name used in the data
@@ -209,7 +211,7 @@ def form_question(description: str, default_text: str) -> str:
     return sentence
 
 
-def describe_procedure(function: Callable) -> Optional[dict]:
+def describe_procedure(function: Callable) -> dict | None:
     """Description of a procedure from its signature and its docstring;
     None if it cannot be run as a procedure.
 
@@ -251,13 +253,13 @@ def describe_procedure(function: Callable) -> Optional[dict]:
             "returns": d_doc["returns"], "parameters": l_out}
 
 
-def describe_procedures() -> List[dict]:
+def describe_procedures() -> list[dict]:
     """Descriptions of all procedures (describe_procedure), e.g. to build
     the menus of a program."""
     return [describe_procedure(function) for function in take_procedures().values()]
 
 
-def find_cif_objects(cryspy_object, types: tuple) -> Dict[str, object]:
+def find_cif_objects(cryspy_object, types: tuple) -> dict[str, object]:
     """{label: object} of the items, loops and data blocks of the object
     of the given classes; labels as 'crystal_name.cell'."""
     d_found = {}

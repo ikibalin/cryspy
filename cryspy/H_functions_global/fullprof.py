@@ -30,7 +30,6 @@ import math
 import os
 import re
 import warnings
-from typing import List, Optional, Tuple
 
 import numpy
 
@@ -85,7 +84,7 @@ class PcrLines:
         self.position += 1
         return line
 
-    def next_numbers(self, n_min: int = 1) -> List[float]:
+    def next_numbers(self, n_min: int = 1) -> list[float]:
         """The numbers of the next line (a text after '#' or after the
         numbers, like 'Number of refined parameters', is dropped)."""
         line = self.next_text().split("#")[0]
@@ -101,7 +100,7 @@ class PcrLines:
                 f"file, found: '{line.strip():}'.")
         return l_value
 
-    def next_integers(self, n_min: int = 1) -> List[int]:
+    def next_integers(self, n_min: int = 1) -> list[int]:
         return [int(round(value)) for value in self.next_numbers(n_min)]
 
 
@@ -144,7 +143,7 @@ def form_fullprof_type(type_symbol: str, radiation: str) -> str:
 
 
 def calc_fullprof_polynomial_background(
-        ttheta: numpy.ndarray, coefficients: List[float], bkpos: float) -> numpy.ndarray:
+        ttheta: numpy.ndarray, coefficients: list[float], bkpos: float) -> numpy.ndarray:
     """Background of FullProf for Nba = 0, sum_m B_m (2theta/Bkpos - 1)^m,
     m = 0..5 (FullProf manual, background polynomial); 2theta and Bkpos in
     degrees."""
@@ -154,7 +153,7 @@ def calc_fullprof_polynomial_background(
 
 
 def calc_fullprof_chebyshev_background(
-        ttheta: numpy.ndarray, coefficients: List[float], ttheta_min: float,
+        ttheta: numpy.ndarray, coefficients: list[float], ttheta_min: float,
         ttheta_max: float) -> numpy.ndarray:
     """Background of FullProf for Nba = -5, sum_m B_m T_m(x) with the
     Chebyshev polynomials T_m and x = 2 (2theta - Thmin)/(Thmax - Thmin) - 1
@@ -164,11 +163,11 @@ def calc_fullprof_chebyshev_background(
     return numpy.polynomial.chebyshev.chebval(x, coefficients)
 
 
-def read_prf_columns(file_prf: str) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+def read_prf_columns(file_prf: str) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
     """2theta, Ycal and the background of a .prf file of FullProf written
     with Prf = 3 or -3 (columns 2Theta, Yobs, Ycal, Yobs-Ycal, Backg)."""
     l_row = []
-    with open(file_prf, "r") as fid:
+    with open(file_prf) as fid:
         flag_data = False
         for line in fid:
             if line.strip().startswith("2Theta"):
@@ -191,7 +190,7 @@ def read_prf_columns(file_prf: str) -> Tuple[numpy.ndarray, numpy.ndarray, numpy
     return array[:, 0], array[:, 2], array[:, 4]
 
 
-def read_xydata(file_data: str, l_line: List[str]) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+def read_xydata(file_data: str, l_line: list[str]) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
     """Ins = 10: X Y [sigma] after the first line (XYDATA)."""
     l_row = []
     for line in l_line[1:]:
@@ -244,7 +243,7 @@ def calc_counting_sigma(intensity: numpy.ndarray) -> numpy.ndarray:
     return numpy.sqrt(numpy.maximum(numpy.abs(intensity), 1.))
 
 
-def read_start_step_end(l_line: List[str]) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+def read_start_step_end(l_line: list[str]) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
     """Ins = 0: '2theta_start step 2theta_end' then the intensities; the
     lines before them that are not numbers (title, '!' and '#' comments)
     are skipped."""
@@ -260,7 +259,7 @@ def read_start_step_end(l_line: List[str]) -> Tuple[numpy.ndarray, numpy.ndarray
     return ttheta[flag_range], intensity, calc_counting_sigma(intensity)
 
 
-def read_d1a(l_line: List[str]) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+def read_d1a(l_line: list[str]) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
     """Ins = 6: D1A/D2B of ILL, fixed format: pairs (I2, I6) of the number of
     averaged cells and the counts, the data end with a negative number."""
     step = float(l_line[1].split()[2])
@@ -283,14 +282,14 @@ def read_d1a(l_line: List[str]) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.nda
     return ttheta, intensity, sigma
 
 
-def read_fullprof_data(file_data: str, ins: int) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+def read_fullprof_data(file_data: str, ins: int) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
     """2theta (degrees), intensity and its sigma of a data file of FullProf.
 
     Ins = 10: X Y [sigma] (XYDATA), Ins = 0: '2theta_start step
     2theta_end' then the intensities, Ins = 6: D1A/D2B of ILL (pairs of the
     number of averaged cells and the counts). Without a sigma it is sqrt(Y).
     """
-    with open(file_data, "r") as fid:
+    with open(file_data) as fid:
         l_line = fid.read().splitlines()
     if ins == 10:
         return read_xydata(file_data, l_line)
@@ -303,7 +302,7 @@ def read_fullprof_data(file_data: str, ins: int) -> Tuple[numpy.ndarray, numpy.n
         "to Ins = 10 (2theta, intensity, sigma) or Ins = 0.")
 
 
-def take_label(text: str, l_used: List[str]) -> str:
+def take_label(text: str, l_used: list[str]) -> str:
     """A data name of rcif from the name of a FullProf phase."""
     words = text.split()
     label = re.sub(r"\W", "_", words[0] if len(words) > 0 else "phase").lower()
@@ -367,7 +366,7 @@ def read_distance_lines(lines: PcrLines, jdi: int):
                 lines.next_text()  # names of the anions
 
 
-def read_atom_lines(lines: PcrLines, nat: int) -> List[dict]:
+def read_atom_lines(lines: PcrLines, nat: int) -> list[dict]:
     """Atoms of a nuclear phase: label, type, x y z, Biso, Occ, N_t and the
     codes; betas for N_t = 2."""
     l_atom = []
@@ -410,7 +409,7 @@ def check_phase_options(label: str, jbt: int, npr: int, d_option: dict):
             "Thompson-Cox-Hastings pseudo-Voigt (Npr = 7) is converted.")
 
 
-def read_fullprof_phase(lines: PcrLines, nor: int, l_used: List[str]) -> FullProfPhase:
+def read_fullprof_phase(lines: PcrLines, nor: int, l_used: list[str]) -> FullProfPhase:
     phase = FullProfPhase()
     phase.label = take_label(lines.next_text(), l_used)
     l_value = lines.next_numbers(11)
@@ -590,7 +589,7 @@ def read_fullprof_pcr(file_pcr: str) -> FullProfPattern:
     Raise FullProfFormatError for the options the conversion does not
     take, warn about the values it cannot keep.
     """
-    with open(file_pcr, "r", errors="replace") as fid:
+    with open(file_pcr, errors="replace") as fid:
         text = fid.read()
     pattern = FullProfPattern()
     match = re.search(r"DAT-file:\s*([^,\s]+)", text)
@@ -624,7 +623,7 @@ def read_fullprof_pcr(file_pcr: str) -> FullProfPattern:
     return pattern
 
 
-def form_crystal_rcif(phase: FullProfPhase, l_occupancy: Optional[List[float]] = None) -> str:
+def form_crystal_rcif(phase: FullProfPhase, l_occupancy: list[float] | None = None) -> str:
     """rcif text of the crystal of a phase (occupancies of CIF, 1 by default)."""
     if l_occupancy is None:
         l_occupancy = [1.] * len(phase.atoms)
@@ -665,7 +664,7 @@ def form_crystal_rcif(phase: FullProfPhase, l_occupancy: Optional[List[float]] =
     return "\n".join(ls_out)
 
 
-def calc_reciprocal_lengths(cell: List[float]) -> numpy.ndarray:
+def calc_reciprocal_lengths(cell: list[float]) -> numpy.ndarray:
     """a*, b*, c* (1/Å) of a cell (a, b, c in Å, angles in degrees)."""
     length = numpy.array(cell[:3], dtype=float)
     cos_angle = numpy.cos(numpy.radians(numpy.array(cell[3:6], dtype=float)))
@@ -677,7 +676,7 @@ def calc_reciprocal_lengths(cell: List[float]) -> numpy.ndarray:
         length[0] * length[1] * sin_angle[2]]) / volume
 
 
-def calc_occupancies(phase: FullProfPhase) -> List[float]:
+def calc_occupancies(phase: FullProfPhase) -> list[float]:
     """Occupancies of CIF: FullProf gives Occ = occupancy * m_site /
     m_general (FullProf manual)."""
     crystal = str_to_globaln(form_crystal_rcif(phase)).items[0]
@@ -689,7 +688,7 @@ def calc_occupancies(phase: FullProfPhase) -> List[float]:
 
 def form_pd_rcif(pattern: FullProfPattern, name: str,  # noqa: C901, PLR0912, PLR0915
                  ttheta: numpy.ndarray, intensity: numpy.ndarray, sigma: numpy.ndarray,
-                 background: Optional[Tuple[numpy.ndarray, numpy.ndarray]]) -> str:
+                 background: tuple[numpy.ndarray, numpy.ndarray] | None) -> str:
     radiation = D_JOB_RADIATION[pattern.job]
     phase_1 = pattern.phases[0]
     ls_out = [f"data_{name:}", ""]
@@ -764,7 +763,7 @@ def form_pd_rcif(pattern: FullProfPattern, name: str,  # noqa: C901, PLR0912, PL
 
 
 def take_background(pattern: FullProfPattern, file_pcr: str
-                    ) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+                    ) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
     """Points of the background: the points of FullProf, the polynomial
     sampled at N_BACKGROUND_POINTS points, or (Nba = -1) the background of
     the .prf file next to the .pcr file."""
@@ -954,7 +953,7 @@ class CodeCounter:
         self.number = 0
         self.d_shared = {}
 
-    def take(self, flag_refined: bool, shared_key: Optional[str] = None) -> float:
+    def take(self, flag_refined: bool, shared_key: str | None = None) -> float:
         if not flag_refined:
             return 0.
         if shared_key is not None and shared_key in self.d_shared:
@@ -984,7 +983,7 @@ def form_numbers(values, width: int = 10, digits: int = 5) -> str:
     return "".join(f"{value:{width:}.{digits:}f}" for value in values)
 
 
-def form_atom_lines(crystal, radiation: str, counter: CodeCounter) -> Tuple[List[str], bool]:  # noqa: PLR0915
+def form_atom_lines(crystal, radiation: str, counter: CodeCounter) -> tuple[list[str], bool]:  # noqa: PLR0915
     """Lines of the atoms of a crystal in a .pcr file and whether some
     refined atom is on a special position."""
     dict_crystal = crystal.get_dictionary()
@@ -1089,7 +1088,7 @@ class PatternPcr:
         self.ttheta_min = take_value(l_range, "ttheta_min", float(ttheta.min()))
         self.ttheta_max = take_value(l_range, "ttheta_max", float(ttheta.max()))
 
-    def form_wavelength_lines(self, index: int) -> List[str]:
+    def form_wavelength_lines(self, index: int) -> list[str]:
         setup = self.pd.setup
         return [
             "! Lambda1  Lambda2    Ratio    Bkpos    Wdt    Cthm     muR   AsyLim   Rpolarz"
@@ -1101,7 +1100,7 @@ class PatternPcr:
     def form_range_numbers(self) -> str:
         return f"{self.ttheta_min:10.4f} {self.step:10.6f} {self.ttheta_max:10.4f}   0.000   0.000"
 
-    def form_background_lines(self, index: int) -> List[str]:
+    def form_background_lines(self, index: int) -> list[str]:
         ls_out = [f"!2Theta/TOF/E(Kev)   Background  for Pattern#  {index:}"]
         for value_ttheta, value, code in self.l_bkg:
             ls_out.append(f"{value_ttheta:15.4f}{value:15.4f}{code:10.2f}")
@@ -1111,14 +1110,14 @@ class PatternPcr:
                 ls_out.append(f"{low:12.2f}{high:12.2f}")
         return ls_out
 
-    def form_zero_lines(self, index: int) -> List[str]:
+    def form_zero_lines(self, index: int) -> list[str]:
         setup = self.pd.setup
         return [
             f"!  Zero    Code    SyCos    Code   SySin    Code  Lambda     Code MORE ->Patt# {index:}",
             f" {take_value(setup, 'offset_ttheta'):8.5f} {self.code_zero:6.2f}  0.00000   0.00"
             f" {take_value(setup, 'offset_sysin'):8.5f} {self.code_sysin:6.2f} 0.000000    0.00   0"]
 
-    def form_profile_lines(self, phase, crystal, counter: "CodeCounter", title: str) -> List[str]:
+    def form_profile_lines(self, phase, crystal, counter: "CodeCounter", title: str) -> list[str]:
         """Scale, U V W X Y, size, cell and asymmetry of a phase in this pattern."""
         pd = self.pd
         resolution = pd.pd_instr_resolution
@@ -1182,8 +1181,8 @@ def take_phase_crystals(pd, l_crystal: list) -> list:
     return l_phase
 
 
-def form_phase_head(crystal, index: int, ls_atom: List[str], ls_after_nat: List[str],
-                    nat_header: str, nat_numbers: str) -> List[str]:
+def form_phase_head(crystal, index: int, ls_atom: list[str], ls_after_nat: list[str],
+                    nat_header: str, nat_numbers: str) -> list[str]:
     """Title, the line of Nat, the lines after it, the space group and the atoms."""
     return [
         "!-------------------------------------------------------------------------------",
@@ -1239,7 +1238,7 @@ def form_fullprof_pcr(pd, l_crystal: list, file_data_name: str, ttheta: numpy.nd
     return text.replace("NREFINED", f"{counter.number:8}    !Number of refined parameters")
 
 
-def take_pd_data(pd) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+def take_pd_data(pd) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
     """2theta, intensity and sigma of a powder experiment; up + down for
     polarized data."""
     ttheta = numpy.array(pd.pd_meas.ttheta, dtype=float)

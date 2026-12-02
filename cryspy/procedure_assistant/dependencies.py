@@ -23,7 +23,6 @@ category (requirements.py) are given with it: they compute rows that a
 user would have to type (dummy atoms of the local axes, the allowed
 texture coefficients).
 """
-from typing import Dict, List, Optional, Tuple
 
 from cryspy.A_functions_base.function_1_strings import parse_values_by_label, split_list_text
 from cryspy.B_parent_classes.attributes import take_allowed_values
@@ -41,7 +40,7 @@ def take_key_attribute(item_class: type) -> str:
     return next(iter(getattr(item_class, "D_REFERENCES", {}) or {}), "")
 
 
-def split_reference(reference: str) -> Tuple[str, str]:
+def split_reference(reference: str) -> tuple[str, str]:
     category, _, column = reference.partition(".")
     return category, column
 
@@ -53,7 +52,7 @@ def take_rows(data: DataN, category: str) -> list:
     return list(obj.items) if isinstance(obj, LoopN) else [obj]
 
 
-def take_column(data: DataN, reference: str) -> List[str]:
+def take_column(data: DataN, reference: str) -> list[str]:
     category, column = split_reference(reference)
     l_value = []
     for row in take_rows(data, category):
@@ -82,7 +81,7 @@ def find_row(data: DataN, item_class: type, key_name: str, key: str):
     return None
 
 
-def take_given_values(d_value: dict, prefix: str, item_class: type, l_key: List[str]) -> Dict[str, dict]:
+def take_given_values(d_value: dict, prefix: str, item_class: type, l_key: list[str]) -> dict[str, dict]:
     """{attribute: {key: value}} of the values given for a category: by the
     name of the attribute (main category) or 'category.attribute'
     (required category); 'Mn: 3d, F: 2p' gives each key its value, a plain
@@ -105,7 +104,7 @@ def take_given_values(d_value: dict, prefix: str, item_class: type, l_key: List[
     return d_out
 
 
-def find_methods_adding(cryspy_object, category: str) -> List[str]:
+def find_methods_adding(cryspy_object, category: str) -> list[str]:
     """'add_multipole_form_factor of crystal_mnf2' for the methods and the
     procedures whose docstring section Adds names the category."""
     from cryspy.procedure_assistant.methods import iterate_method_blocks, take_methods
@@ -125,7 +124,7 @@ def find_methods_adding(cryspy_object, category: str) -> List[str]:
 
 
 def take_proposed_from_rows(data: DataN, item_class: type, key: str, d_row: dict,
-                            d_planned: Optional[dict] = None) -> dict:
+                            d_planned: dict | None = None) -> dict:
     """Values of D_PROPOSALS for the attributes without a value: from the
     rows of other categories with the same key, or fixed values; returns
     the ones taken from rows (data the user may doubt)."""
@@ -148,7 +147,7 @@ def take_proposed_from_rows(data: DataN, item_class: type, key: str, d_row: dict
     return d_data_value
 
 
-def take_options(data: DataN, item_class: type, name: str) -> List[str]:
+def take_options(data: DataN, item_class: type, name: str) -> list[str]:
     """Possible values of an attribute: the referenced column or the
     allowed values of the class."""
     if name in item_class.D_REFERENCES:
@@ -159,8 +158,8 @@ def take_options(data: DataN, item_class: type, name: str) -> List[str]:
     return []
 
 
-def plan_row(data: DataN, item_class: type, key: str, d_given: Dict[str, dict],
-             d_planned: Optional[dict] = None) -> Tuple[dict, dict]:
+def plan_row(data: DataN, item_class: type, key: str, d_given: dict[str, dict],
+             d_planned: dict | None = None) -> tuple[dict, dict]:
     """Values of a new row and the values to ask {attribute: {"proposal",
     "options", "reason"}}.
 
@@ -198,7 +197,7 @@ def plan_row(data: DataN, item_class: type, key: str, d_given: Dict[str, dict],
     return d_row, d_open
 
 
-def plan_rows(cryspy_object, data: DataN, item_class: type, l_key: List[str],
+def plan_rows(cryspy_object, data: DataN, item_class: type, l_key: list[str],
               d_value: dict) -> dict:
     """Rows to add (required categories first), rows kept and questions.
 
@@ -212,7 +211,7 @@ def plan_rows(cryspy_object, data: DataN, item_class: type, l_key: List[str],
     reference = item_class.D_REFERENCES[key_name]
     d_plan = {"rows": [], "kept": {}, "open": {}}
 
-    def plan(klass: type, prefix: str, l_key_class: List[str]):
+    def plan(klass: type, prefix: str, l_key_class: list[str]):
         d_given = take_given_values(d_value, prefix, klass, l_key_class)
         d_planned = {(category, key): d_row for category, key, d_row in d_plan["rows"]}
         for key in l_key_class:
@@ -242,7 +241,7 @@ def plan_rows(cryspy_object, data: DataN, item_class: type, l_key: List[str],
     return d_plan
 
 
-def form_questions(cryspy_object, item_class: type, d_open: dict) -> List[dict]:
+def form_questions(cryspy_object, item_class: type, d_open: dict) -> list[dict]:
     """One question per attribute for all its keys; the answer is 'key:
     value' for each of them (a plain value is for all)."""
     l_question = []
@@ -277,7 +276,7 @@ def form_questions(cryspy_object, item_class: type, d_open: dict) -> List[dict]:
     return l_question
 
 
-def take_possible_keys(data: DataN, item_class: type) -> Tuple[List[str], List[str], Dict[str, str]]:
+def take_possible_keys(data: DataN, item_class: type) -> tuple[list[str], list[str], dict[str, str]]:
     """(preferred, other, reason of the other) keys of new rows: values of
     the referenced column without a row; preferred: those with a row of
     the first required category (the magnetic atoms for multipoles), all
@@ -330,7 +329,7 @@ def describe_category_rows(cryspy_object, data: DataN, item_class: type) -> str:
     return "\n".join(ls_out)
 
 
-def add_rows(cryspy_object, category: str, d_value: dict, block: str = "") -> Optional[str]:
+def add_rows(cryspy_object, category: str, d_value: dict, block: str = "") -> str | None:
     """Add rows of the category for one or several keys ('Mn, F') with the
     missing rows of the required categories; None for a category whose
     rows refer to no other one (items.add_item adds it)."""
