@@ -75,7 +75,8 @@ def test_nuclear_round_trip(tmp_path):
 
 def test_flipping_ratios_are_refused(tmp_path):
     """Flipping ratios (itypdata = 2) are not converted yet."""
-    text = open(FILE_HOTE3).read()
+    with open(FILE_HOTE3) as fid:
+        text = fid.read()
     with open(FILE_HOTE3.replace(".pcr", ".int")) as fid:
         l_line = fid.read().split("\n")
     l_line[2] = l_line[2].replace(" 0 ", " 2 ", 1)
@@ -116,7 +117,9 @@ def test_extinction_model_4_as_model_1(tmp_path):
         l_file = save_fullprof_files(rcif_object, str(tmp_path / "out" / "model.pcr"))
     # the cell of the .pcr file has more digits than this test
     assert calc_chi_sq(rcif_object)[0] == pytest.approx(chi_sq_1, rel=1e-4)
-    assert open(l_file[0]).read().split("Ext-Model")[1].split("\n")[1].split()[-1] == "1"
+    with open(l_file[0]) as fid:
+        text_pcr = fid.read()
+    assert text_pcr.split("Ext-Model")[1].split("\n")[1].split()[-1] == "1"
 
 
 def test_extinction_model_4(tmp_path):
