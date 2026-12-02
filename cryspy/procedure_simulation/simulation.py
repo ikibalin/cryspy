@@ -2,7 +2,6 @@ import os
 
 import numpy
 
-import cryspy
 from cryspy.A_functions_base.magnetic_k_symmetry import snap_k_vector
 from cryspy.A_functions_base.structure_factor import (
     calc_index_hkl_multiplicity_in_range,
@@ -11,11 +10,16 @@ from cryspy.A_functions_base.structure_factor_magnetic_k import (
     calc_unique_satellite_index_hkl_by_dictionary,
 )
 from cryspy.A_functions_base.unit_cell import calc_m_b_by_unit_cell_parameters
+from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnRefln, DiffrnReflnL
 from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackground, PdBackgroundL
 from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
 from cryspy.C_item_loop_classes.cl_1_phase import Phase, PhaseL
+from cryspy.E_data_classes.cl_1_crystal import Crystal
+from cryspy.E_data_classes.cl_2_diffrn import Diffrn
+from cryspy.E_data_classes.cl_2_pd import Pd
 from cryspy.exceptions import CrysPyError
+from cryspy.H_functions_global.function_1_cryspy_objects import file_to_globaln
 
 # from cryspy.E_data_classes.cl_1_mag_crystal import MagCrystal
 from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
@@ -30,19 +34,19 @@ DIR = os.path.dirname(__file__)
 N_POINT_MAX = 100000
 
 
-def simulation_paramagnetic_crystal(cryspy_object: cryspy.GlobalN):
+def simulation_paramagnetic_crystal(cryspy_object: GlobalN):
     """Add example of paramagnetic crystal to the cryspy object
     """
     f_crystal_para = os.path.join(DIR, "crystal_Ho2Ti2O7.rcif")
-    rcif_crystal = cryspy.load_file(f_crystal_para).crystal_ho2Ti2o7
+    rcif_crystal = file_to_globaln(f_crystal_para).crystal_ho2Ti2o7
     cryspy_object.add_items([rcif_crystal, ])
 
 
-def simulation_magnetic_crystal(cryspy_object: cryspy.GlobalN):
+def simulation_magnetic_crystal(cryspy_object: GlobalN):
     """Add example of magnetic crystal to the cryspy object
     """
     f_crystal_mag = os.path.join(DIR, "crystal_URu0.96Rh0.04Si2.rcif")
-    rcif_crystal = cryspy.load_file(f_crystal_mag).crystal_ururhsi
+    rcif_crystal = file_to_globaln(f_crystal_mag).crystal_ururhsi
     cryspy_object.add_items([rcif_crystal, ])
 
 
@@ -57,16 +61,16 @@ def check_simulation_range(wavelength: float, ttheta_min: float, ttheta_max: flo
             f"its maximum, not {ttheta_min:}..{ttheta_max:}.")
 
 
-def take_crystal_names(cryspy_object: cryspy.GlobalN) -> list:
+def take_crystal_names(cryspy_object: GlobalN) -> list:
     """Names of the crystals (Crystal and MagCrystal) of the object."""
-    l_name = [item.data_name for item in cryspy_object.items if isinstance(item, cryspy.Crystal)]
+    l_name = [item.data_name for item in cryspy_object.items if isinstance(item, Crystal)]
     if len(l_name) == 0:
         raise CrysPyError("The object has no crystal to simulate the experiment for.")
     return l_name
 
 
 def simulate_powder(
-        cryspy_object: cryspy.GlobalN, file_name: str, wavelength: float, ttheta_min: float,
+        cryspy_object: GlobalN, file_name: str, wavelength: float, ttheta_min: float,
         ttheta_max: float, ttheta_step: float, flag_polarized: bool):
     """Add a powder experiment of the template file with the measured
     profile replaced by the calculated one at the given 2theta points
@@ -80,7 +84,7 @@ def simulate_powder(
             f"{n_point:} points of the profile: too many, increase the 2theta step.")
     l_name = take_crystal_names(cryspy_object)
 
-    rcif_pd = cryspy.load_file(os.path.join(DIR, file_name)).items[0]
+    rcif_pd = file_to_globaln(os.path.join(DIR, file_name)).items[0]
     rcif_pd.setup.wavelength = float(wavelength)
     rcif_pd.range.ttheta_min = float(ttheta_min)
     rcif_pd.range.ttheta_max = float(ttheta_max)
@@ -128,7 +132,7 @@ def simulate_powder(
 
 
 def simulation_polarized_neutron_powder_diffraction(
-        cryspy_object: cryspy.GlobalN, wavelength: float = 1.1, ttheta_min: float = 4.,
+        cryspy_object: GlobalN, wavelength: float = 1.1, ttheta_min: float = 4.,
         ttheta_max: float = 80., ttheta_step: float = 0.2):
     """Simulate a polarized neutron powder diffraction experiment.
 
@@ -155,7 +159,7 @@ def simulation_polarized_neutron_powder_diffraction(
 
 
 def simulation_unpolarized_neutron_powder_diffraction(
-        cryspy_object: cryspy.GlobalN, wavelength: float = 1.56, ttheta_min: float = 2.,
+        cryspy_object: GlobalN, wavelength: float = 1.56, ttheta_min: float = 2.,
         ttheta_max: float = 100., ttheta_step: float = 0.05):
     """Simulate an unpolarized neutron powder diffraction experiment.
 
@@ -208,7 +212,7 @@ def calc_satellites_of_k(crystal, k_vector, sthovl_min: float, sthovl_max: float
 
 
 def simulation_single_crystal(  # noqa: PLR0912, PLR0915
-        cryspy_object: cryspy.GlobalN, wavelength: float = 1.4, ttheta_min: float = 1.,
+        cryspy_object: GlobalN, wavelength: float = 1.4, ttheta_min: float = 1.,
         ttheta_max: float = 116., satellites_only: bool = False, k_1: float = 0.,
         k_2: float = 0., k_3: float = 0.):
     """Simulate an unpolarized single crystal experiment.
@@ -258,11 +262,11 @@ def simulation_single_crystal(  # noqa: PLR0912, PLR0915
     l_diffrn, ls_out = [], []
     i_crystal = 0
     for item in cryspy_object.items:
-        if isinstance(item, cryspy.Crystal):
+        if isinstance(item, Crystal):
             i_crystal += 1
             d_crystal = item.get_dictionary()
 
-            rcif_diffrn = cryspy.load_file(f_diffrn_sc).diffrn_sc
+            rcif_diffrn = file_to_globaln(f_diffrn_sc).diffrn_sc
             if i_crystal == 1:
                 rcif_diffrn.data_name = "sc"
             else:
@@ -347,7 +351,7 @@ def simulation_single_crystal(  # noqa: PLR0912, PLR0915
     return "\n".join(ls_out)
 
 
-def simulation_fliping_ratio(cryspy_object: cryspy.GlobalN):
+def simulation_fliping_ratio(cryspy_object: GlobalN):
     """Simulate FR experiment with default parameters
     """
     f_diffrn_fr = os.path.join(DIR, "diffrn_fr.rcif")
@@ -355,11 +359,11 @@ def simulation_fliping_ratio(cryspy_object: cryspy.GlobalN):
     l_diffrn = []
     i_crystal = 0
     for item in cryspy_object.items:
-        if isinstance(item, cryspy.Crystal):
+        if isinstance(item, Crystal):
             i_crystal += 1
             d_crystal = item.get_dictionary()
 
-            rcif_diffrn = cryspy.load_file(f_diffrn_fr).diffrn_fr
+            rcif_diffrn = file_to_globaln(f_diffrn_fr).diffrn_fr
             if i_crystal == 1:
                 rcif_diffrn.data_name = "fr"
             else:
@@ -419,7 +423,7 @@ def simulation_fliping_ratio(cryspy_object: cryspy.GlobalN):
 EXTINCT_INTENSITY = 1e-10
 
 
-def remove_extinct_reflections(cryspy_object: cryspy.GlobalN, l_diffrn: list):
+def remove_extinct_reflections(cryspy_object: GlobalN, l_diffrn: list):
     """Remove the reflections without nuclear and magnetic scattering from the
     simulated flipping ratio experiments.
 
@@ -443,16 +447,16 @@ def remove_extinct_reflections(cryspy_object: cryspy.GlobalN, l_diffrn: list):
         rcif_diffrn.diffrn_refln = loop_diffrn_refln
 
 
-def simulation_current_experiments(cryspy_object: cryspy.GlobalN):
+def simulation_current_experiments(cryspy_object: GlobalN):
     """Simulate existing experiments
     """
     rhochi_no_refinement(cryspy_object)
     l_diffrn = []
     l_pd = []
     for item in cryspy_object.items:
-        if isinstance(item, cryspy.Diffrn):
+        if isinstance(item, Diffrn):
             l_diffrn.append(item)
-        elif isinstance(item, cryspy.Pd):
+        elif isinstance(item, Pd):
             l_pd.append(item)
 
     for rcif_diffrn in l_diffrn:

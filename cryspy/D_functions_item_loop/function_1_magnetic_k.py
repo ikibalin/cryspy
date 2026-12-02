@@ -7,6 +7,7 @@ The numerical part is in ``A_functions_base.magnetic_k_symmetry``.
 """
 import copy
 import re
+import warnings
 from fractions import Fraction
 from math import gcd
 
@@ -1205,6 +1206,20 @@ def take_operations_of_superspace(l_operation, l_centring, k_vectors, tolerance:
     return rotation[:, l_index], translation[:, l_index], centring
 
 
+def take_wave_vectors(crystal):
+    """Propagation vectors (3, n_k) of ``cell_wave_vector`` in the order of
+    seq_id: k1 belongs to x4, k2 to x5 (3+d superspace)."""
+    items = sorted(crystal.cell_wave_vector.items, key=lambda item: int(item.seq_id))
+    if len(items) == 0:
+        raise CrysPyError("cell_wave_vector has no propagation vector.")
+    for item in items:
+        if item.x_refinement or item.y_refinement or item.z_refinement:
+            warnings.warn(
+                "The refinement of the propagation vector (cell_wave_vector) is "
+                "not implemented: k is kept fixed.", UserWarning, stacklevel=2)
+    return numpy.array([[item.x, item.y, item.z] for item in items], dtype=float).transpose()
+
+
 def add_wave_to_superspace(crystal, k_new, l_magnetic, irrep, moment: float,  # noqa: C901, PLR0912, PLR0915
                            use_minus_k_operations: bool, mode: int) -> tuple:
     """Add a propagation vector to a crystal with a superspace group (3+d).
@@ -1226,7 +1241,6 @@ def add_wave_to_superspace(crystal, k_new, l_magnetic, irrep, moment: float,  # 
     from cryspy.A_functions_base.structure_factor_magnetic_k import (
         calc_moment_modulation_by_dictionary,
     )
-    from cryspy.E_data_classes.cl_1_crystal_dictionary import take_wave_vectors
     k_old = take_wave_vectors(crystal)
     for vector in k_old.transpose():
         for sign in (1., -1.):
