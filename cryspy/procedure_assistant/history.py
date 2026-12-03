@@ -19,6 +19,7 @@ import weakref
 from collections.abc import Callable
 
 from cryspy.B_parent_classes.cl_3_data import DataN
+from cryspy.procedure_assistant.experiments import find_scales_of_satellites_only
 from cryspy.procedure_assistant.parameters import take_parameter_records
 
 MAX_SNAPSHOTS = 10
@@ -205,6 +206,13 @@ def form_value_warning(title: str, l_record: list, is_unphysical: Callable[[floa
     return text
 
 
+SATELLITE_SCALE = (
+    "The scale of {names} is refined on magnetic satellites only: the scale and the moments are "
+    "fully correlated. Give it the scale of an experiment with nuclear reflections of the same "
+    "crystal (the same mark, as 40.5()s) or fix it; without nuclear reflections the scale is not "
+    "refined, it is changed by hand only when the moments are unphysical.")
+
+
 def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
                   d_value_before: dict | None = None) -> list[str]:
     """Signs that the result is wrong or unphysical, as text for the
@@ -223,6 +231,9 @@ def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
         change = calc_change(d_metrics["r_f2"][name], previous)
         if change is not None and change > CHI_SQ_TOLERANCE:
             l_warning.append(f"R_F2 of {name:} got worse by {100 * change:.2g} % since the previous calculation.")
+    l_satellite = find_scales_of_satellites_only(cryspy_object)
+    if l_satellite:
+        l_warning.append(SATELLITE_SCALE.format(names=", ".join(l_satellite)))
     # only the refined parameters: a fixed value is not a result of this refinement
     l_refined = [record for record in take_parameter_records(cryspy_object) if record.flag_refinement]
     l_check = [

@@ -30,7 +30,7 @@ For: single_crystal, satellites
 7. domains: Magnetic domains of the single-crystal experiments (loop magnetic_domain with equal fractions, combined with the structural twins of jana_twin), as in the rank step. Call it for every single-crystal experiment with the name of the experiment.
    When: a single-crystal experiment has no loop magnetic_domain (the convert step gives the domains of the ranking)
    Actions: call_method {"method": "define_magnetic_domains"}
-8. refine: Refine the Fourier components (cos and sin) of the magnetic atoms. The scale, the extinction and the nuclear structure stay as the paramagnetic refinement gave them: the satellites have the scale of the nuclear reflections only when the experiments share it (equal marks, as 40.5()s in every experiment of the same crystal).
+8. refine: Refine the Fourier components (cos and sin) of the magnetic atoms. The scale, the extinction and the nuclear structure stay as the paramagnetic refinement gave them: the satellites have the scale of the nuclear reflections only when the experiments share it (equal marks, as 40.5()s in every experiment of the same crystal). Never refine the scale of an experiment with satellites only on its own: it is fully correlated with the moments; without nuclear reflections the scale is changed by hand only when the moments are unphysical (help: magnetic_structure).
    Actions: refine_parameters {"pattern": "atom_site_moment_fourier"}; refine
    Success: chi_sq/n is lower than in the rank step or equal.
 9. next_k: When the find step listed another propagation vector, go back to the step irreps with it and the magnetic atoms of the crystal now (the split atoms too).

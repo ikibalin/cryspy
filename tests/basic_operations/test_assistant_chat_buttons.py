@@ -100,3 +100,18 @@ def test_summary_gives_the_values_of_the_categories(single_crystal):
     assert "temperature 1.8" in text and "diffrn_refln: " in text
     assert "kinds of the experiment: single_crystal, unpolarized, nuclear" in text
     assert all(len(line) <= 302 for line in text.splitlines())
+
+
+def test_scale_refined_on_satellites_only_is_warned(single_crystal):
+    """The scale of an experiment with magnetic satellites only is fully
+    correlated with the moments: refined alone it is warned, refined with
+    nuclear reflections it is not."""
+    from cryspy.procedure_assistant import history
+    diffrn = single_crystal.diffrn_sc
+    diffrn.phase.scale_refinement = True
+    assert history.find_scales_of_satellites_only(single_crystal) == []
+    for item in diffrn.diffrn_refln.items:
+        item.index_l = float(item.index_l) + 0.5
+    assert history.find_scales_of_satellites_only(single_crystal) == ["sc"]
+    l_warning = history.find_warnings({}, single_crystal, flag_compare=False)
+    assert any(text.startswith("The scale of sc is refined on magnetic satellites only") for text in l_warning)

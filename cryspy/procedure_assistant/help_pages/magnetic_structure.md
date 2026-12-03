@@ -150,3 +150,19 @@ A commensurate structure (k with denominators up to 24) is exported to its
 magnetic supercell with the method `make_magnetic_supercell` of the
 crystal: a new data block with the supercell in P1 and the moment of
 every atom (the assistant adds it to the object).
+
+## Scale of the magnetic reflections
+
+The intensities of magnetic satellites (and of purely magnetic
+reflections) are on the scale of the nuclear reflections measured on the
+same crystal in the same conditions: the size of the moments comes from
+this ratio. An experiment with satellites only (all its reflections have
+fractional indices) therefore has the scale of an experiment with
+nuclear reflections: the same value with the same mark in both (as
+`_phase_scale 40.5()s`), refined with the nuclear reflections. Its own
+scale refined on the satellites alone is fully correlated with the
+moments (I ~ scale·M²) and makes their size arbitrary; the assistant
+warns after such a refinement. Without nuclear reflections in the file
+the scale of the satellites is not refined at all: it is changed by hand
+only when the refined moments are unphysical (above g·J of the free ion),
+and the moments are then known only up to this choice.
