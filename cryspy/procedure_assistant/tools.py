@@ -44,6 +44,7 @@ import numpy
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
+from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.exceptions import CrysPyError
 from cryspy.procedure_assistant import experiments, recipes
 from cryspy.procedure_assistant.attributes import explain_allowed_value
@@ -288,17 +289,43 @@ def tool_get_help(cryspy_object, query: str) -> str:
 N_MAX_SUMMARY_LINE = 300  # characters of the values of a category in the summary
 N_MAX_SUMMARY_TEXT = 40  # longer texts (descriptions) are left out of the summary
 N_MAX_SUMMARY_LABELS = 12  # labels of the rows of a loop shown in the summary
+N_MAX_SUMMARY_ROWS = 4  # a loop with so few rows is shown with the values of its rows
+
+
+def form_values_text(item) -> str:
+    """'attribute value, ...' of the attributes an item has (texts longer
+    than N_MAX_SUMMARY_TEXT, as descriptions, left out)."""
+    ls_value = []
+    for attribute in item.ATTR_NAMES:
+        if not item.is_attribute(attribute):
+            continue
+        value = getattr(item, attribute)
+        s_value = f"{value:g}" if isinstance(value, float) else str(value)
+        if len(s_value) <= N_MAX_SUMMARY_TEXT:
+            ls_value.append(f"{attribute:} {s_value:}")
+    return ", ".join(ls_value)
+
+
+def shorten_summary_line(text: str) -> str:
+    if len(text) > N_MAX_SUMMARY_LINE:
+        text = text[:max(text.rfind(", ", 0, N_MAX_SUMMARY_LINE), text.rfind("; ", 0, N_MAX_SUMMARY_LINE))] + ", ..."
+    return text
 
 
 def describe_category_values(category) -> str:
     """One line of a category of a data block in the summary: the values of
     an item (setup: wavelength 2.369, temperature 1.8, ...: the conditions
-    of an experiment, the cell, the space group) or the number of rows of a
-    loop with their keys (ATTR_INDEX of the loop). It is the same for every
-    category: no name of a category is known here."""
+    of an experiment, the cell, the space group), the values of the rows
+    of a short loop (propagation vectors, symmetry operations) or the
+    number of rows of a longer loop with their keys (ATTR_INDEX of the
+    loop). It is the same for every category: no name of a category is
+    known here."""
     name = category.get_name()
     if isinstance(category, LoopN):
         n_row = len(category.items)
+        if 0 < n_row <= N_MAX_SUMMARY_ROWS:
+            return shorten_summary_line(f"{name:}: {n_row:} rows: " + "; ".join(
+                form_values_text(row) for row in category.items))
         # the key of the rows (ATTR_INDEX: label, id, ...) of any loop
         attr_index = getattr(category, "ATTR_INDEX", None)
         l_label = [] if attr_index is None else [
@@ -308,18 +335,25 @@ def describe_category_values(category) -> str:
             s_more = ", ..." if len(l_label) > N_MAX_SUMMARY_LABELS else ""
             s_label = f" ({', '.join(l_label[:N_MAX_SUMMARY_LABELS]):}{s_more:})"
         return f"{name:}: {n_row:} rows{s_label:}"
-    ls_value = []
-    for attribute in category.ATTR_NAMES:
-        if not category.is_attribute(attribute):
-            continue
-        value = getattr(category, attribute)
-        s_value = f"{value:g}" if isinstance(value, float) else str(value)
-        if len(s_value) <= N_MAX_SUMMARY_TEXT:
-            ls_value.append(f"{attribute:} {s_value:}")
-    text = f"{name:}: {', '.join(ls_value):}" if ls_value else name
-    if len(text) > N_MAX_SUMMARY_LINE:
-        text = text[:text.rfind(", ", 0, N_MAX_SUMMARY_LINE)] + ", ..."
-    return text
+    text = form_values_text(category)
+    return shorten_summary_line(f"{name:}: {text:}" if text else name)
+
+
+def describe_crystal_symmetry(crystal) -> str:
+    """Which symmetry the crystal has now: a magnetic superspace group (with
+    propagation vectors), a magnetic space group (mcif) or a space group;
+    parent_space_group is the paramagnetic group it comes from."""
+    s_parent = " (parent_space_group is the paramagnetic group it comes from, not the symmetry now)" \
+        if crystal.is_attribute("parent_space_group") else ""
+    if crystal.is_attribute("space_group_symop_magn_ssg_operation"):
+        n_k = len(crystal.cell_wave_vector.items) if crystal.is_attribute("cell_wave_vector") else 0
+        return (f"symmetry of the crystal: a magnetic superspace group with {n_k:} propagation "
+                f"vectors (space_group_symop_magn_ssg_operation, cell_wave_vector){s_parent:}")
+    if crystal.is_attribute("space_group_symop_magn_operation"):
+        return f"symmetry of the crystal: a magnetic space group (space_group_symop_magn_operation){s_parent:}"
+    if crystal.is_attribute("space_group"):
+        return "symmetry of the crystal: the space group (no magnetic structure)"
+    return ""
 
 
 def tool_summarize_object(cryspy_object) -> str:
@@ -333,6 +367,8 @@ def tool_summarize_object(cryspy_object) -> str:
         if isinstance(item, DataN):
             ls_out.append(f"data block '{item.data_name:}' ({type(item).__name__:}):")
             ls_out.extend(f"  {line:}" for line in map(describe_category_values, item.items))
+            if isinstance(item, Crystal) and describe_crystal_symmetry(item):
+                ls_out.append(f"  {describe_crystal_symmetry(item):}")
             l_kind = d_kind.get(str(item.data_name), [])
             if l_kind:
                 ls_out[-1] += f"\n  kinds of the experiment: {', '.join(l_kind):}"

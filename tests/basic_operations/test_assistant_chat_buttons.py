@@ -91,12 +91,12 @@ def test_other_keys_of_tool_results_pass(monkeypatch):
 def test_summary_gives_the_values_of_the_categories(single_crystal):
     """The conditions of an experiment, the cell and the space group are in
     the summary (an assistant asked for the temperature found no action);
-    a loop is given with its number of rows and its labels."""
+    a long loop is given with its number of rows, a short one with its rows."""
     single_crystal.diffrn_sc.setup.temperature = 1.8
     text = cryspy.call_assistant_tool(single_crystal, "summarize_object")["text"]
     assert "  cell: length_a 5, length_b 5, length_c 5, angle_alpha 90" in text
     assert "name_hm_alt P m -3 m" in text and "crystal_system cubic" in text
-    assert "  atom_site: 2 rows (Fe, O)" in text
+    assert "  atom_site: 2 rows: label Fe" in text  # a short loop gives its rows
     assert "temperature 1.8" in text and "diffrn_refln: " in text
     assert "kinds of the experiment: single_crystal, unpolarized, nuclear" in text
     assert all(len(line) <= 302 for line in text.splitlines())
@@ -115,3 +115,14 @@ def test_scale_refined_on_satellites_only_is_warned(single_crystal):
     assert history.find_scales_of_satellites_only(single_crystal) == ["sc"]
     l_warning = history.find_warnings({}, single_crystal, flag_compare=False)
     assert any(text.startswith("The scale of sc is refined on magnetic satellites only") for text in l_warning)
+
+
+def test_summary_names_the_symmetry_of_the_crystal(single_crystal):
+    """An assistant read parent_space_group (C m c m) of a magnetic crystal
+    as its space group: the summary says which symmetry the crystal has,
+    and a short loop gives the values of its rows."""
+    text = cryspy.call_assistant_tool(single_crystal, "summarize_object")["text"]
+    assert "symmetry of the crystal: the space group (no magnetic structure)" in text
+    assert "  atom_site: 2 rows: label Fe, type_symbol Fe3+, fract_x 0" in text
+    from cryspy.procedure_assistant.tools_model import form_crystal_not_found
+    assert form_crystal_not_found(single_crystal, "Pm-3m").endswith("the crystals of the object are: fe.")
