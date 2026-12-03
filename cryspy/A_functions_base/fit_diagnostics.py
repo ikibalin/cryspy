@@ -387,9 +387,10 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
         ratio_strong = float(numpy.exp(numpy.median(log_ratio[strong])))
         ratio_rest = float(numpy.exp(numpy.median(log_ratio[rest])))
         if ratio_strong < 0.9 * ratio_rest:
-            l_out.append(("EXTINCTION", f"the strongest 10 % of reflections have I_obs/I_calc = "
-                          f"{ratio_strong:.2f} against {ratio_rest:.2f} for the others: extinction "
-                          "(give a start radius or mosaicity before refining it)."))
+            l_out.append(("EXTINCTION", f"the strongest 10 % of reflections are weaker than the others "
+                          f"compared with the model (median I_obs/I_calc {ratio_strong:.2f} for them, "
+                          f"{ratio_rest:.2f} for the others; both are measured, none is expected): "
+                          "extinction (give a start radius or mosaicity before refining it)."))
         elif ratio_strong > 1.1 * ratio_rest:
             l_out.append(("EXTINCTION", f"the strongest reflections are stronger than calculated "
                           f"(I_obs/I_calc = {ratio_strong:.2f} against {ratio_rest:.2f}): the "
