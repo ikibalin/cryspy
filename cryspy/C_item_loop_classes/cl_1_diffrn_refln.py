@@ -226,6 +226,8 @@ class DiffrnReflnL(LoopN):
             if _mhkl in l_hkl:
                 ind_mhkl = l_hkl.index(_mhkl)
                 _val_2, _sval_2 = l_val[ind_mhkl], l_sval[ind_mhkl]
+                if _sval_1 <= 0. or _sval_2 <= 0.:  # no weight (an excluded row with sigma 0)
+                    continue
                 _sval = 1.0 / (_sval_1 ** (-2) + _sval_2 ** (-2)) ** 0.5
                 _val_average = (
                     _val_1 * _sval_1 ** (-2) + _val_2 * _sval_2 ** (-2)
@@ -332,7 +334,15 @@ class DiffrnReflnL(LoopN):
             )
         else:
             return "\n".join(ls_out)
+        # the rows of chi_sq: not excluded, with a positive sigma (its weight)
+        l_flag = [not bool(excluded) and float(sigma) > 0.
+                  for excluded, sigma in zip(self.excluded, l_sval)]
+        l_hkl, l_val, l_sval, l_val_calc = (
+            [value for value, flag in zip(l_column, l_flag) if flag]
+            for l_column in (l_hkl, l_val, l_sval, l_val_calc))
         n = len(l_val)
+        if n == 0:
+            return "No reflection is included with a positive sigma."
         n_1s, n_2s, n_3s = 0, 0, 0
         l_worsest, l_af_f, l_af_r = [], [], []
         for _hkl, _val, _sval, _val_calc in zip(
@@ -400,9 +410,10 @@ class DiffrnReflnL(LoopN):
                     f"{_fr_sigma:.5f} | {_fr_calc:.5f} | {_diff:.1f} |"
                 )
         if cell is not None:
-            np_h = numpy.array(self.index_h, dtype=float)
-            np_k = numpy.array(self.index_k, dtype=float)
-            np_l = numpy.array(self.index_l, dtype=float)
+            np_flag_row = numpy.array(l_flag, dtype=bool)
+            np_h = numpy.array(self.index_h, dtype=float)[np_flag_row]
+            np_k = numpy.array(self.index_k, dtype=float)[np_flag_row]
+            np_l = numpy.array(self.index_l, dtype=float)[np_flag_row]
             np_sthovl = cell.calc_sthovl(
                 index_h=np_h, index_k=np_k, index_l=np_l
             )
