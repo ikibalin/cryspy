@@ -137,3 +137,14 @@ def test_points_of_the_brillouin_zone():
     result = cryspy.call_assistant_tool(form_object(), "call_method",
                                         {"method": "add_propagation_vector"})
     assert "(1/2, 1/2, 0) (point S)" in result["missing"][0]["s_proposal"]
+
+
+def test_k_zero_is_proposed_without_satellites():
+    """An R-3m crystal with magnetic reflections at integer indices only: k
+    was asked with no proposal and R@R did not know what to answer. Without
+    satellites k = (0, 0, 0) is proposed."""
+    obj = cryspy.str_to_globaln(CRYSTAL + form_diffrn("nuc", NUCLEAR))
+    result = cryspy.call_assistant_tool(obj, "call_method", {"method": "add_propagation_vector"})
+    d_k = result["missing"][0]
+    assert d_k["name"] == "k" and d_k["proposal"] == [0., 0., 0.]
+    assert d_k["s_proposal"].startswith("(0, 0, 0): no satellites were measured")
