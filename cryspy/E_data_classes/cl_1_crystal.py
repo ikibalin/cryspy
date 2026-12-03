@@ -1166,7 +1166,7 @@ class Crystal(DataN):
         k_3 : float
             Third component of the propagation vector (reciprocal lattice units).
         magnetic_atoms : str
-            Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+            Labels of the magnetic atoms: separated by commas, as Fe1, Fe2.
         use_minus_k_operations : bool
             Add the operations mapping k to -k when the representation allows it.
 
@@ -1209,7 +1209,7 @@ class Crystal(DataN):
         k_3 : float
             Third component of the propagation vector (reciprocal lattice units).
         magnetic_atoms : str
-            Labels of the magnetic atoms separated by commas, as Fe1, Fe2;
+            Labels of the magnetic atoms: separated by commas, as Fe1, Fe2;
             empty: the atoms of atom_site_scat, else those of the magnetic
             elements.
         use_minus_k_operations : bool
@@ -1252,7 +1252,7 @@ class Crystal(DataN):
         k_3 : float
             Third component of the propagation vector (reciprocal lattice units).
         magnetic_atoms : str
-            Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+            Labels of the magnetic atoms: separated by commas, as Fe1, Fe2.
         model : int
             Number of the model in report_magnetic_models.
         moment : float
@@ -1353,7 +1353,7 @@ class Crystal(DataN):
         k_3 : float
             Third component of the propagation vector (reciprocal lattice units).
         magnetic_atoms : str
-            Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+            Labels of the magnetic atoms: separated by commas, as Fe1, Fe2.
         irrep : str
             Number of the irreducible representation (1 for Γ1; the
             one-dimensional ones come first), or several numbers of

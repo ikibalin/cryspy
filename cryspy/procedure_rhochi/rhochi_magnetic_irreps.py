@@ -232,7 +232,7 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     k_3 : float
         Third component of the propagation vector (reciprocal lattice units).
     magnetic_atoms : str
-        Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+        Labels of the magnetic atoms: separated by commas, as Fe1, Fe2.
     moment : float
         Start moment of the magnetic atoms, μB (not zero: the intensities
         of the satellites do not change at zero moment to first order).
