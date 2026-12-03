@@ -1,8 +1,33 @@
 ---
 title: Ordered magnetic structure (magnetic space group, mcif)
-keywords: magnetic structure, second propagation vector, multi-k, two k vectors, superspace group, mcif, MAGNDATA, msCIF, propagation vector, k vector, satellites, magnetic domains, irreducible representation, incommensurate, ordered moment, moment, mcif, magnetic space group, shubnikov, representation analysis, choose representation by data, chi_sq of representations, antiferromagnet, ferromagnet, symmform
+keywords: magnetic structure, find the magnetic structure from the data, determine the magnetic structure, magnetic atoms, add magnetic atoms, magnetic moments, satellites without intensity, NO_INTENSITY, second propagation vector, multi-k, two k vectors, superspace group, mcif, MAGNDATA, msCIF, propagation vector, k vector, satellites, magnetic domains, irreducible representation, incommensurate, ordered moment, moment, mcif, magnetic space group, shubnikov, representation analysis, choose representation by data, chi_sq of representations, antiferromagnet, ferromagnet, symmform
 categories: atom_site_moment, space_group_symop_magn_operation, space_group_symop_magn_centering, cell_wave_vector, atom_site_moment_fourier, atom_site_fourier_wave_vector, space_group_symop_magn_ssg_operation, space_group_symop_magn_ssg_centering, parent_space_group
 ---
+## From the measured data
+
+Magnetic reflections the model gives no intensity (NO_INTENSITY of
+diagnose_fit, R_F2 = 100 %) mean that the crystal has no magnetic
+structure yet. Magnetic atoms are not new atoms: the moments are given to
+atoms of `atom_site` (with their magnetic form factor in `atom_site_scat`)
+by the symmetry of the magnetic structure, which is found from the data:
+
+1. satellites (fractional indices): procedure `find_propagation_vectors`
+   gives the propagation vectors k and their satellites;
+2. procedure `rhochi_rank_magnetic_representations` (k, magnetic atoms,
+   start moment) refines every representation of k against the data and
+   ranks them by chi_sq/n and R_F2 of the satellites of k;
+3. procedure `rhochi_keep_ranked_magnetic_model` with the rank of the
+   chosen row gives the crystal that refined model with its magnetic
+   domains;
+4. the Fourier components are refined further, and the next k is added in
+   the same way (multi-k);
+5. magnetic reflections on the nuclear positions (k = 0): the magnetic
+   space group and `atom_site_moment` below.
+
+Recipe `magnetic_structure_k` does steps 1 to 4 one by one.
+
+## Writing a magnetic structure by hand
+
 An ordered (commensurate) magnetic structure is described in the crystal data
 block in the mcif way:
 
