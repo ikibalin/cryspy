@@ -71,8 +71,9 @@ The easiest way from a paramagnetic crystal with `space_group`:
    space group), procedure `rhochi_rank_magnetic_representations` (k,
    magnetic atoms, start moment in μB) adds k with every representation
    and every mode in a copy of the object, refines the allowed Fourier
-   components against all experiments and lists chi_sq/n, R_F2 of the
-   satellites of this k (not changed by the satellites of other vectors),
+   components against all experiments and lists chi_sq/n and R_F2 of the
+   satellites of this k measured on single crystals (only they change with
+   the moments of k; chi_sq/n of all the points for a powder),
    the number of refined Fourier parameters, the magnetic domains and the
    moments, the best first. The sums of two one-dimensional representations
    (Γ1⊕Γ2) are tried too (`try_superpositions`), and single-crystal
@@ -83,7 +84,7 @@ The easiest way from a paramagnetic crystal with `space_group`:
    is not changed by the ranking: procedure
    `rhochi_keep_ranked_magnetic_model` with the rank of the chosen row gives
    it the refined model of that row with its domains, so that it has the
-   chi_sq/n of the table (add_propagation_vector would build the model anew
+   chi_sq/n and R_F2 of the table (add_propagation_vector would build the model anew
    from a start moment). A row 'Γ5 mode 2' is
    mode 2 of the multidimensional Γ5: one isotropy subgroup, i.e. one
    direction of the order parameter in the space of Γ5 (mode 1 keeps the

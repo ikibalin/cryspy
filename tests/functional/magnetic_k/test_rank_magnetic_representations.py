@@ -250,3 +250,14 @@ def test_chosen_row_of_the_table_is_the_model_of_the_object(measured):
     assert d_out["chi_sq"] / d_out["n_point"] == pytest.approx(table[1][1], rel=1e-3)
     with pytest.raises(CrysPyError, match="No ranking"):  # the ranking is used once
         cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)
+
+
+
+def test_powder_ranks_by_chi_sq_of_all_points(measured):
+    """The representations are compared by chi_sq/n of the satellites of k
+    on single crystals; a powder has no separate satellites, the table says
+    that its chi_sq/n is of all the points."""
+    obj = form_object(*measured)
+    report = cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
+    assert "| Rank | Model | Representation | chi_sq/n all points | R_F2 satellites of k |" in report
+    assert "no single-crystal satellites of k" in report

@@ -15,6 +15,7 @@ from fractions import Fraction
 
 import numpy
 
+from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
 from cryspy.A_functions_base.magnetic_k_symmetry import snap_k_vector
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.D_functions_item_loop.function_1_magnetic_k import (
@@ -108,11 +109,12 @@ def is_satellite_of_k(index_hkl, k_vector, tolerance: float = 1e-4):
 
 
 def calc_satellite_agreement(rcif_object: GlobalN, k_vector):
-    """R_F2 = sum |I_obs - I_calc| / sum I_obs and the number of the
-    satellites of k measured in the single-crystal intensity experiments
-    (excluded reflections are left out); (None, 0) without them."""
+    """R_F2 = sum |I_obs - I_calc| / sum I_obs, chi_sq/n and the number of
+    the satellites of k measured in the single-crystal intensity
+    experiments (excluded reflections are left out); (None, None, 0)
+    without them."""
     from cryspy.E_data_classes.cl_2_diffrn import Diffrn
-    sum_diff, sum_obs, n_satellite = 0., 0., 0
+    l_obs, l_sigma, l_calc = [], [], []
     for item in rcif_object.items:
         if not (isinstance(item, Diffrn) and item.is_attribute("diffrn_refln")):
             continue
@@ -123,14 +125,16 @@ def calc_satellite_agreement(rcif_object: GlobalN, k_vector):
         flag = is_satellite_of_k(index_hkl, k_vector)
         if refln.is_attribute("excluded"):
             flag &= numpy.logical_not(numpy.array(refln.excluded, dtype=bool))
-        intensity = numpy.array(refln.intensity, dtype=float)[flag]
-        intensity_calc = numpy.array(refln.intensity_calc, dtype=float)[flag]
-        sum_diff += float(numpy.abs(intensity - intensity_calc).sum())
-        sum_obs += float(numpy.abs(intensity).sum())
-        n_satellite += int(flag.sum())
-    if n_satellite == 0 or sum_obs == 0.:
-        return None, 0
-    return sum_diff / sum_obs, n_satellite
+        l_obs.append(numpy.array(refln.intensity, dtype=float)[flag])
+        l_sigma.append(numpy.array(refln.intensity_sigma, dtype=float)[flag])
+        l_calc.append(numpy.array(refln.intensity_calc, dtype=float)[flag])
+    if not l_obs or sum(array.size for array in l_obs) == 0:
+        return None, None, 0
+    d_factor = calc_agreement_factors(numpy.concatenate(l_obs), numpy.concatenate(l_sigma),
+                                      numpy.concatenate(l_calc))
+    if d_factor["n_point"] == 0 or not numpy.isfinite(d_factor["r_p"]):
+        return None, None, 0
+    return float(d_factor["r_p"]), float(d_factor["chi_sq_per_n"]), int(d_factor["n_point"])
 
 
 def refine_representation(rcif_object: GlobalN, crystal_name: str, k_vector,  # noqa: PLR0913
@@ -166,12 +170,13 @@ def refine_representation(rcif_object: GlobalN, crystal_name: str, k_vector,  # 
                                             l_sigma=None)
         d_out = rhochi_no_refinement(obj)
     n_fourier = sum(1 for name in parameter_name if "atom_fourier" in str(name))
-    r_satellite, n_satellite = calc_satellite_agreement(obj, k_vector)
+    r_satellite, chi_sq_satellite, n_satellite = calc_satellite_agreement(obj, k_vector)
     return {"object": obj, "chi_sq": float(d_out["chi_sq"]),
             "n_point": int(d_out["n_point"]), "n_fourier": n_fourier,
             "n_parameter": len(parameter_name),
             "moments": take_moment_ranges(crystal),
-            "r_satellite": r_satellite, "n_satellite": n_satellite, "n_domain": n_domain}
+            "r_satellite": r_satellite, "chi_sq_per_n_satellite": chi_sq_satellite,
+            "n_satellite": n_satellite, "n_domain": n_domain}
 
 
 # models fit equally well when chi_sq/n differs by less than 5 % of the best
@@ -181,14 +186,23 @@ CHI_SQ_SIMILAR = 0.05
 
 def take_recommended_row(l_row: list) -> dict:
     """The row with the fewest Fourier parameters among those whose chi_sq/n
-    is within CHI_SQ_SIMILAR (relative, or absolute near a perfect fit) of
-    the best one (rows sorted by chi_sq): more parameters always fit a
-    little better by themselves."""
-    def chi_sq_n(row):
-        return row["chi_sq"] / max(row["n_point"], 1)
-    limit = chi_sq_n(l_row[0]) * (1. + CHI_SQ_SIMILAR) + CHI_SQ_SIMILAR
-    l_similar = [row for row in l_row if chi_sq_n(row) <= limit]
-    return min(l_similar, key=lambda row: (row["n_fourier"], row["chi_sq"]))
+    (take_compared_chi_sq) is within CHI_SQ_SIMILAR (relative, or absolute
+    near a perfect fit) of the best one (rows sorted by it): more
+    parameters always fit a little better by themselves."""
+    limit = take_compared_chi_sq(l_row[0]) * (1. + CHI_SQ_SIMILAR) + CHI_SQ_SIMILAR
+    l_similar = [row for row in l_row if take_compared_chi_sq(row) <= limit]
+    return min(l_similar, key=lambda row: (row["n_fourier"], take_compared_chi_sq(row)))
+
+
+def take_compared_chi_sq(row: dict) -> float:
+    """chi_sq/n the representations are compared by: of the satellites of k
+    measured on single crystals (only they change with the moments of k:
+    the nuclear reflections and the satellites of another k add the same
+    to every row), else of all the points (a powder has no separate
+    satellites)."""
+    if row["chi_sq_per_n_satellite"] is not None:
+        return row["chi_sq_per_n_satellite"]
+    return row["chi_sq"] / max(row["n_point"], 1)
 
 
 def take_rank_candidates(k_group: dict, k_vector, try_superpositions: bool) -> list:
@@ -293,7 +307,8 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
         l_row.append(d_res)
     if not l_row:
         raise CrysPyError("No representation could be refined:\n" + "\n".join(l_fail))
-    l_row.sort(key=lambda row: row["chi_sq"])
+    l_row.sort(key=take_compared_chi_sq)
+    flag_satellite = all(row["chi_sq_per_n_satellite"] is not None for row in l_row)
 
     k_text = ", ".join(f"{float(value):g}" for value in k_vector)
     ls_out = [f"# Representations of k = ({k_text}) refined against the data", ""]
@@ -302,7 +317,8 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     if l_scat_added:
         ls_out += ["Magnetic form factor of every model (atom_site_scat): "
                    + "; ".join(l_scat_added) + ".", ""]
-    ls_out += ["| Rank | Model | Representation | chi_sq/n | R_F2 satellites of k "
+    s_chi_sq = "chi_sq/n satellites of k" if flag_satellite else "chi_sq/n all points"
+    ls_out += [f"| Rank | Model | Representation | {s_chi_sq} | R_F2 satellites of k "
                "| Fourier parameters | Domains | Moments (μB) |",
                "|---|---|---|---|---|---|---|---|"]
     for i_row, row in enumerate(l_row):
@@ -311,9 +327,16 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
             for label, (low, high, kind) in row["moments"].items())
         text_r = "–" if row["r_satellite"] is None else f"{100. * row['r_satellite']:.1f} %"
         ls_out.append(
-            f"| {i_row + 1} | {row['model']} | {row['name']} | {row['chi_sq'] / max(row['n_point'], 1):.3f} "
+            f"| {i_row + 1} | {row['model']} | {row['name']} | {take_compared_chi_sq(row):.3f} "
             f"| {text_r} | {row['n_fourier']} | {row['n_domain']} | {text_moment} |")
     n_satellite = l_row[0]["n_satellite"]
+    if flag_satellite:
+        ls_out += ["", "chi_sq/n and R_F2 are those of the satellites of k measured on single "
+                   "crystals: only they change with the moments of k (the nuclear reflections "
+                   "and the satellites of another k add the same to every row)."]
+    else:
+        ls_out += ["", "chi_sq/n is that of all the points: the data have no single-crystal "
+                   "satellites of k to compare the representations by."]
     ls_out += ["", f"n = {l_row[0]['n_point']} points, {n_satellite} satellites of k in the "
                "single-crystal experiments. A representation with more Fourier "
                "parameters fits better by itself: prefer it only when chi_sq/n is clearly "
@@ -369,7 +392,7 @@ def keep_ranked_row(rcif_object: GlobalN, crystal_name: str, kept: dict, rank: i
         text_domain = f" The single-crystal experiments have its {kept['n_domain']} " \
             "magnetic domains (equal fractions)."
     return (f"The crystal now has k with {kept['name']} (rank {rank}), refined: the object gives "
-            f"the chi_sq/n of the table.{text_domain} Another row is kept by "
+            f"the chi_sq/n and R_F2 of the table.{text_domain} Another row is kept by "
             "rhochi_keep_ranked_magnetic_model, or by add_propagation_vector on the paramagnetic crystal.")
 
 

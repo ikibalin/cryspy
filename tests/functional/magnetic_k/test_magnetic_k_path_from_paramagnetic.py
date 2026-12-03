@@ -133,6 +133,10 @@ def test_rank_with_domains_and_superpositions(paramagnetic):
             if line.startswith("| ") and line[2].isdigit()]
     names = [row[3].strip() for row in rows]
     assert "Γ1⊕Γ2" in names
+    # single-crystal satellites: the rows are compared by their chi_sq/n, not by that of
+    # all experiments (the nuclear reflections add the same to every row)
+    assert "| chi_sq/n satellites of k | R_F2 satellites of k |" in report
+    assert [float(row[4]) for row in rows] == sorted(float(row[4]) for row in rows)
     # Γ1 and the sums that contain it reproduce the data with the two
     # domains; the one with the fewest parameters is recommended
     assert "Recommended: Γ1 (rank" in report
