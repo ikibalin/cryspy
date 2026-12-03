@@ -221,3 +221,17 @@ def test_zero_start_moment_is_explained():
     crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
     report = crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 0., magnetic_ion="Tb3+")
     assert "satellites of this k have no intensity" in report and "give moment" in report
+
+
+def test_components_of_a_second_wave_stay_refinable():
+    """The second k has the same symbols (mxc1, ...) as the first; they were
+    taken for the symbols of the first wave and constrained, so a ranking
+    of the second k of TbTe3 refined nothing (moments 0.577, R_F2 98 %)."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    crystal.add_propagation_vector(0, 0, 0.5, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    for seq_id in (1, 2):
+        l_item = [item for item in crystal.atom_site_moment_fourier.items if int(item.wave_vector_seq_id) == seq_id]
+        assert any(not item.cos_constraint for item in l_item), seq_id
+        for item in l_item:
+            assert item.cos_constraint is (str(item.cos_symmform) == "0")

@@ -316,15 +316,19 @@ class Crystal(DataN):
     def apply_fourier_constraints(self):
         """Mark the Fourier components of the moments fixed by the symmetry
         of the superspace group (symmform 0 or a symbol defined by another
-        component of the atom) as constrained, so that they are not marked
+        component of the same atom and wave) as constrained, so that they are not marked
         for refinement (as fract_x of a special position)."""
         if not self.is_attribute("atom_site_moment_fourier"):
             return
         l_item = self.atom_site_moment_fourier.items
         l_symmform = [getattr(item, f"{part}_symmform") if item.is_attribute(f"{part}_symmform") else None
                       for part in ("cos", "sin") for item in l_item]
-        l_label = [str(item.atom_site_label) for item in l_item]
-        scope = numpy.array([l_label.index(label) for label in l_label] * 2, dtype=int)
+        # the symbols are local to an atom and its wave, as in the calculation
+        # (cl_1_crystal_dictionary): mxc1 of the second k is not that of the first
+        l_entry = [(str(item.atom_site_label),
+                    int(item.wave_vector_seq_id) if item.is_attribute("wave_vector_seq_id") else 1)
+                   for item in l_item]
+        scope = numpy.array([l_entry.index(entry) for entry in l_entry] * 2, dtype=int)
         flag_free = form_symmform_constraint(l_symmform, scope)[1]
         for i_part, part in enumerate(("cos", "sin")):
             for i_item, item in enumerate(l_item):
