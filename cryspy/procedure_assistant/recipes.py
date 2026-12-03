@@ -583,6 +583,37 @@ def take_recipe(name: str) -> Recipe | None:
     return None
 
 
+def is_action_done(action: tuple[str, dict], l_done: list[tuple[str, dict]]) -> bool:
+    """An action of a recipe step is among the done ones: the same tool with
+    the same text arguments (the method, the procedure, the pattern); the
+    numbers (start values) may differ."""
+    name, d_argument = action
+    d_text = {key: value for key, value in d_argument.items() if isinstance(value, str)}
+    return any(done_name == name and all(str(d_done.get(key, "")) == value for key, value in d_text.items())
+               for done_name, d_done in l_done)
+
+
+def find_steps_not_done(recipe: Recipe, l_done: list[tuple[str, dict]],
+                        cryspy_object=None) -> tuple[list[str], list[str]]:
+    """Steps of the recipe none of whose actions was done: (names of the
+    steps that apply, names of the steps with a condition 'When' in words),
+    so that an end of the work before the last step is told, not claimed
+    as done. A condition written with the kinds of experiments is checked
+    on the object (check_condition_kinds); steps without actions (a choice,
+    a jump) are not judged."""
+    l_always, l_condition = [], []
+    for step in recipe.steps:
+        if not step.actions or any(is_action_done(action, l_done) for action in step.actions):
+            continue
+        flag_holds = check_condition_kinds(cryspy_object, step.condition) \
+            if step.condition and cryspy_object is not None else None
+        if not step.condition or flag_holds:
+            l_always.append(step.name)
+        elif flag_holds is None:
+            l_condition.append(step.name)
+    return l_always, l_condition
+
+
 def recipes_as_text() -> str:
     """One line for each recipe, for the prompt of a model."""
     ls_out = []
