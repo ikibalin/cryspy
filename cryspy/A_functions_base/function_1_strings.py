@@ -316,3 +316,69 @@ def parse_values_by_label(text, l_label: list) -> dict:
             raise ValueError(f"'{part}': no {label} among {', '.join(l_label)}.")
         d_value[label] = value
     return d_value
+
+
+# Text prefix protocol of CIF 2.0 (also allowed in CIF 1.1 text fields): the
+# first line of a ';' text field is a prefix followed by one backslash, and
+# every other line of the field starts with that prefix, which is not a part
+# of the value. A line of the text then never starts a CIF token (';' that
+# ends the field, 'data_', 'loop_', '_tag', '#'), and blank lines and
+# indentation survive readers that strip the lines (pycifstar).
+TEXT_PREFIX = "> "
+_RE_TEXT_PREFIX_HEADER = re.compile(r"^([^\\]+)\\[ \t]*$")
+
+
+def form_prefixed_text_lines(text: str, prefix: str = TEXT_PREFIX) -> list:
+    """Lines of a CIF text field with the text prefix protocol (CIF 2.0).
+
+    Parameters
+    ----------
+    text : str
+        Any text, e.g. Markdown with blank lines, indentation, '#' or ';'
+        at the start of a line.
+    prefix : str
+        The prefix of every line; it has no backslash and does not start
+        with ';'.
+
+    Returns
+    -------
+    list
+        The lines between the tag and the end of the field:
+        ``[";> \\", "> line 1", ..., ";"]``. ``take_prefixed_text`` of
+        the value read back gives the text again, without the spaces at
+        the ends of the lines (CIF readers strip them).
+
+    References
+    ----------
+    CIF 2.0, J. Appl. Cryst. 49, 277-284 (2016), text prefix protocol.
+    """
+    l_line = [f"{prefix:}{line.rstrip():}".rstrip() for line in str(text).split("\n")]
+    return [f";{prefix:}\\"] + l_line + [";"]
+
+
+def take_prefixed_text(value: str) -> str:
+    """Text of the value of a CIF text field written with the text prefix
+    protocol (``form_prefixed_text_lines``); a value without the protocol
+    is returned as it is, so text fields written by hand are read too.
+
+    The value is the text after the opening ';' as a reader gives it: the
+    first line is the prefix and a backslash. A line that is the prefix
+    without its trailing spaces (a reader strips them) is a blank line.
+    """
+    l_line = str(value).split("\n")
+    if len(l_line) > 1 and l_line[0].strip() == "":
+        l_line = l_line[1:]  # the field was opened by a ';' on its own line
+    match = _RE_TEXT_PREFIX_HEADER.match(l_line[0].strip()) if l_line else None
+    if match is None:
+        return str(value)
+    prefix = match.group(1)
+    prefix_stripped = prefix.rstrip()
+    l_text = []
+    for line in l_line[1:]:
+        if line.startswith(prefix):
+            l_text.append(line[len(prefix):])
+        elif line.strip() == prefix_stripped:
+            l_text.append("")
+        else:  # a line written without the prefix by hand
+            l_text.append(line)
+    return "\n".join(l_text)

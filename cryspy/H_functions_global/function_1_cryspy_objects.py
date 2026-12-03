@@ -128,6 +128,7 @@ from cryspy.C_item_loop_classes.cl_1_refln_susceptibility import (
     ReflnSusceptibility,
     ReflnSusceptibilityL,
 )
+from cryspy.C_item_loop_classes.cl_1_report_md import ReportMd
 from cryspy.C_item_loop_classes.cl_1_restr import (
     RestrAngle,
     RestrAngleL,
@@ -219,7 +220,7 @@ L_ITEM_CLASS.extend([
     PdInstrAxialDivergence, PdInstrReflexAsymmetry, PdInstrResolution, PdMeas, PdProc, PdPeak,
     Pd2dBackground, Pd2dInstrReflexAsymmetry,
     Pd2dInstrResolution, Pd2dMeas, Pd2dProc, Pd2dPeak,
-    Range, RefineLs, Refln, ReflnSusceptibility,
+    Range, RefineLs, Refln, ReflnSusceptibility, ReportMd,
     Section, Setup, SpaceGroupSymopMagnCentering, SpaceGroupSymopMagnOperation,
     SpaceGroup, SpaceGroupSymop, SpaceGroupWyckoff, Texture, TextureSh, TextureShCoefficient,
     SampleGoniometer, TOFBackground,

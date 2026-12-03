@@ -158,7 +158,8 @@ class AssistantTool:
                  parameters: dict[str, dict] | None = None,
                  required: tuple = (), flag_object_changed: bool = False,
                  flag_object_needed: bool = True,
-                 flag_extra_arguments: bool = False):
+                 flag_extra_arguments: bool = False,
+                 flag_outside_object: bool = False):
         self.name = name
         self.description = description
         self.function = function
@@ -168,6 +169,10 @@ class AssistantTool:
         self.flag_object_needed = flag_object_needed
         # arguments not in parameters are given to the function as they are
         self.flag_extra_arguments = flag_extra_arguments
+        # the tool acts outside the object: it writes files, reads files
+        # into the object or uses the internet (an analysis that must
+        # change nothing but a copy of the object leaves such tools out)
+        self.flag_outside_object = flag_outside_object
 
     def to_dict(self) -> dict:
         """Description in the 'tools' format of chat completion APIs."""
@@ -1540,7 +1545,7 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         tool_index_documents,
         {"folder": {"type": "string",
                     "description": "Folder of the documents, only to change it."}},
-        flag_object_needed=False),
+        flag_object_needed=False, flag_outside_object=True),
     AssistantTool(
         "summarize_object",
         "Short overview of the loaded object: data blocks, their categories "
@@ -1765,7 +1770,8 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         "a recipe of the user); only after the user agrees with the text.",
         tool_save_recipe,
         {"text": {"type": "string", "description": "The whole text of the recipe."}},
-        required=("text", ), flag_object_needed=False, flag_extra_arguments=True),
+        required=("text", ), flag_object_needed=False, flag_extra_arguments=True,
+        flag_outside_object=True),
     AssistantTool(
         "check_flip_ratio_model",
         "Calculate the model of the flip ratio experiments and check that it gives "
@@ -1968,7 +1974,7 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
          "name": {"type": "string",
                   "description": "Name of the new data block; by default "
                                  "the formula."}},
-        flag_object_changed=True),
+        flag_object_changed=True, flag_outside_object=True),
     AssistantTool(
         "add_fullprof_files",
         "Convert FullProf files (.pcr and the data file) to CrysPy: add the "
@@ -1979,14 +1985,15 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         {"file_pcr": {"type": "string", "description": "The .pcr file of FullProf."},
          "file_data": {"type": "string",
                        "description": "The data file; by default the one named in the .pcr file."}},
-        flag_object_changed=True),
+        flag_object_changed=True, flag_outside_object=True),
     AssistantTool(
         "save_fullprof_files",
         "Convert the object to FullProf: export the crystals and the powder "
         "experiments as FullProf files (.pcr and .dat), to cross-check the "
         "calculation of CrysPy in FullProf.",
         tool_save_fullprof_files,
-        {"file_pcr": {"type": "string", "description": "The .pcr file to write."}}),
+        {"file_pcr": {"type": "string", "description": "The .pcr file to write."}},
+        flag_outside_object=True),
     AssistantTool(
         "list_methods",
         "List the methods of the data blocks, loops and items of the object (e.g. "
