@@ -1409,11 +1409,6 @@ class Crystal(DataN):
             raise CrysPyError("The crystal needs space_group (the paramagnetic group).")
         k_vector, l_note = snap_k_vector([k_1, k_2, k_3])
         l_magnetic = split_labels(magnetic_atoms)
-        l_label = list(self.atom_site.label)
-        l_unknown = [label for label in l_magnetic if label not in l_label]
-        if not l_magnetic or l_unknown:
-            raise CrysPyError(
-                f"Unknown magnetic atoms {l_unknown}; the atoms are {l_label}.")
         l_scat_added = add_magnetic_scattering(self, l_magnetic, magnetic_ion, lande)
         space_group = self.space_group
         k_group = take_k_group(space_group, k_vector)
@@ -1493,11 +1488,6 @@ class Crystal(DataN):
         )
         k_vector, l_note = snap_k_vector(k_vector)
         l_magnetic = split_labels(magnetic_atoms)
-        l_label = list(self.atom_site.label)
-        l_unknown = [label for label in l_magnetic if label not in l_label]
-        if not l_magnetic or l_unknown:
-            raise CrysPyError(
-                f"Unknown magnetic atoms {l_unknown}; the atoms are {l_label}.")
         l_scat_added = add_magnetic_scattering(self, l_magnetic, magnetic_ion, lande)
         n_old = len(self.cell_wave_vector.items)
         n_operation_old = len(self.space_group_symop_magn_ssg_operation.items)

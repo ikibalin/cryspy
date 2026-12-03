@@ -481,14 +481,18 @@ def add_magnetic_scattering(crystal, labels: list, magnetic_ion: str = "",
 
     The ion is ``magnetic_ion`` or, when it is empty, the type_symbol of
     the atom when it has a charge (Tb3+). ``lande`` 0 takes
-    :func:`calc_lande_factor`. Raises CrysPyError when the ion is unknown
-    or has no magnetic form factor.
+    :func:`calc_lande_factor`. Raises CrysPyError when a label is not in
+    atom_site (with the labels there) or the ion has no magnetic form factor.
     """
     from cryspy.A_functions_base.magnetic_form_factor import get_j0_j2_parameters
     from cryspy.C_item_loop_classes.cl_2_atom_site_scat import (
         AtomSiteScat,
         AtomSiteScatL,
     )
+    l_label = [str(label) for label in crystal.atom_site.label]
+    l_unknown = [label for label in labels if label not in l_label]
+    if not labels or l_unknown:
+        raise CrysPyError(f"Unknown magnetic atoms {l_unknown}; the atoms are {l_label}.")
     l_scat = (list(crystal.atom_site_scat.label)
               if crystal.is_attribute("atom_site_scat") else [])
     l_missing = [label for label in labels if label not in l_scat]

@@ -132,6 +132,14 @@ def test_generating_representation_is_best(measured):
     assert not obj.crystal_phase.is_attribute("atom_site_moment_fourier")
 
 
+def test_unknown_magnetic_atoms_are_named(measured):
+    """An answer that is not a label (as 'no; Mn2') gives the labels of the
+    crystal, not an AttributeError."""
+    obj = form_object(*measured)
+    with pytest.raises(CrysPyError, match=r"Unknown magnetic atoms \['no', 'Mn2'\]; the atoms are \['Mn1'"):
+        cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "no; Mn2", 1.0)
+
+
 def test_keep_rank_1_keeps_the_best(measured):
     obj = form_object(*measured)
     report = cryspy.rhochi_rank_magnetic_representations(
