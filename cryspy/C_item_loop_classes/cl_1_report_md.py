@@ -21,7 +21,15 @@ class ReportMd(ItemN):
 
     The text is written as a text field with the text prefix protocol of
     CIF 2.0 (every line after ``> ``), so that blank lines, indentation
-    and lines starting with ``#``, ``;`` or ``data_`` are kept.
+    and lines starting with ``#``, ``;`` or ``data_`` are kept. Spaces at
+    the end of a line are not kept (CIF readers strip them): the Markdown
+    hard line break of two trailing spaces is lost. The View tab does
+    not need it: every line of a paragraph stays a line there
+    (``md_to_html``).
+
+    Every image in base64 adds 20-60 kB to the file (a PNG of a figure at
+    72 dpi); CrysPy Editor keeps the images of the last session of R@R
+    only, so the report takes at most a few hundred kB of the file.
 
     Attributes
     ----------

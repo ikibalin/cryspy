@@ -82,8 +82,13 @@ The report of the analysis, `_report_md` (an item of the whole object), is
 Markdown in a text field with the text prefix protocol of CIF 2.0: the
 opening line is `;> \` and every line of the text starts with `> `, so that
 headings (`#`), blank lines, indentation and lines starting with `;` or
-`data_` stay a part of the text. CrysPy Editor shows it as html in the View
-tab; images are kept in the file as `data:image/png;base64,...`.
+`data_` stay a part of the text. Spaces at the end of a line are not kept, so
+the Markdown hard line break of two spaces is lost; the View tab does not need
+it, every line of a paragraph stays a line there. CrysPy Editor
+shows the report as html in the View tab; images are kept in the file as
+`data:image/png;base64,...`, 20-60 kB each. CrysPy Editor keeps the images of
+the last session of R@R only (at most 4), so the report adds at most a few
+hundred kB to the file.
 
 ```text
 _report_md

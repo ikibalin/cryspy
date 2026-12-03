@@ -345,7 +345,8 @@ def form_prefixed_text_lines(text: str, prefix: str = TEXT_PREFIX) -> list:
     list
         The lines between the tag and the end of the field:
         ``[";> \\", "> line 1", ..., ";"]``. ``take_prefixed_text`` of
-        the value read back gives the text again.
+        the value read back gives the text again, without the spaces at
+        the ends of the lines (CIF readers strip them).
 
     References
     ----------
