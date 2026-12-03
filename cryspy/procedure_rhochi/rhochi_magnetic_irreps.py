@@ -397,12 +397,14 @@ def keep_ranked_row(rcif_object: GlobalN, crystal_name: str, kept: dict, rank: i
 
 
 def rhochi_keep_ranked_magnetic_model(rcif_object: GlobalN, rank: int) -> str:
-    """Keep the refined magnetic model of a row of the last ranking of representations.
+    """Apply the chosen magnetic structure of the ranking table to the crystal.
 
-    The crystal of the object is replaced by the crystal refined for this row
-    by rhochi_rank_magnetic_representations, with its Fourier components, and
-    the single-crystal experiments get its magnetic domains, so that the
-    object gives the chi_sq/n and R_F2 of the table. Nothing is refined
+    Applies (keeps) the recommended or chosen representation of the last
+    ranking of the magnetic representations of k: the crystal of the object
+    is replaced by the crystal refined for this row by
+    rhochi_rank_magnetic_representations, with its Fourier components
+    (magnetic moments), and the single-crystal experiments get its magnetic
+    domains, so that the object gives the chi_sq/n and R_F2 of the table. Nothing is refined
     again; the ranking is the last one of this object in this session (the
     crystal and the experiments are those of the ranking).
 
