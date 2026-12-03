@@ -16,7 +16,11 @@ from fractions import Fraction
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
-from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden, snap_k_vector
+from cryspy.A_functions_base.magnetic_k_symmetry import (
+    flag_centring_forbidden,
+    snap_k_vector,
+    take_centring_k,
+)
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     add_magnetic_scattering,
@@ -97,16 +101,26 @@ def add_domains_to_experiments(rcif_object: GlobalN, crystal: Crystal) -> int:
     return n_domain
 
 
-def is_satellite_of_k(index_hkl, k_vector, tolerance: float = 1e-4):
-    """Reflections (3, n) that are satellites H = h ± k of k (h integer)."""
+def is_satellite_of_k(index_hkl, k_vector, tolerance: float = 1e-4, centring_shift=None):
+    """Reflections (3, n) that are satellites H = h ± k of k (h integer, H
+    not). An integer k that breaks the centring of the lattice
+    (centring_shift given) has its satellites at the integer indices the
+    centring forbids: h is then a vector of the reciprocal lattice of the
+    centred cell. A fractional k keeps h integer, so that the satellites of
+    the other arms of its star (magnetic domains) count too."""
     index_hkl = numpy.asarray(index_hkl, dtype=float)
     k_vector = numpy.asarray(k_vector, dtype=float)[:, numpy.newaxis]
-    flag_fractional = numpy.any(numpy.abs(index_hkl - numpy.round(index_hkl)) > tolerance, axis=0)
+    flag_integer_k = bool(numpy.all(numpy.abs(k_vector - numpy.round(k_vector)) < tolerance))
+    shift = centring_shift if (centring_shift is not None and flag_integer_k) else [(0., 0., 0.)]
+
+    def is_lattice(vectors):
+        flag_integer = numpy.all(numpy.abs(vectors - numpy.round(vectors)) < tolerance, axis=0)
+        return flag_integer & ~flag_centring_forbidden(vectors, shift, tolerance)
+
     flag = numpy.zeros(index_hkl.shape[1], dtype=bool)
     for sign in (1., -1.):
-        shifted = index_hkl - sign * k_vector
-        flag |= numpy.all(numpy.abs(shifted - numpy.round(shifted)) < tolerance, axis=0)
-    return flag & flag_fractional
+        flag |= is_lattice(index_hkl - sign * k_vector)
+    return flag & ~is_lattice(index_hkl)
 
 
 def calc_satellite_agreement(rcif_object: GlobalN, k_vector):
@@ -115,6 +129,8 @@ def calc_satellite_agreement(rcif_object: GlobalN, k_vector):
     experiments (excluded reflections are left out); (None, None, 0)
     without them."""
     from cryspy.E_data_classes.cl_2_diffrn import Diffrn
+    l_crystal = [item for item in rcif_object.items if isinstance(item, Crystal)]
+    centring_shift = take_centring_shift(l_crystal[0]) if len(l_crystal) == 1 else None
     l_obs, l_sigma, l_calc = [], [], []
     for item in rcif_object.items:
         if not (isinstance(item, Diffrn) and item.is_attribute("diffrn_refln")):
@@ -123,7 +139,7 @@ def calc_satellite_agreement(rcif_object: GlobalN, k_vector):
         if not (refln.is_attribute("intensity") and refln.is_attribute("intensity_calc")):
             continue
         index_hkl = numpy.array([refln.index_h, refln.index_k, refln.index_l], dtype=float)
-        flag = is_satellite_of_k(index_hkl, k_vector)
+        flag = is_satellite_of_k(index_hkl, k_vector, centring_shift=centring_shift)
         if refln.is_attribute("excluded"):
             flag &= numpy.logical_not(numpy.array(refln.excluded, dtype=bool))
         l_obs.append(numpy.array(refln.intensity, dtype=float)[flag])
@@ -434,10 +450,14 @@ def rhochi_keep_ranked_magnetic_model(rcif_object: GlobalN, rank: int) -> str:
                            d_ranking["with_domains"])
 
 
-def take_canonical_k(fraction, tolerance: float = 1e-4):
+def take_canonical_k(fraction, tolerance: float = 1e-4, centring_shift=None):
     """The propagation vector of a satellite as k or -k reduced to [0, 1):
     the one of the two that is lexicographically smaller, so that h + k
-    and h - k give the same k."""
+    and h - k give the same k. An integer k that breaks the centring of the
+    lattice (centring_shift given) is its class of take_centring_k."""
+    vector = numpy.asarray(fraction, dtype=float)
+    if centring_shift is not None and numpy.all(numpy.abs(vector - numpy.round(vector)) < tolerance):
+        return tuple(float(value) for value in take_centring_k(vector[:, numpy.newaxis], centring_shift)[:, 0])
     l_k = []
     for sign in (1., -1.):
         k_vector = numpy.mod(sign * numpy.asarray(fraction, dtype=float), 1.)
@@ -458,10 +478,12 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
         "n_satellite", "experiments" ({name: (count, summed intensity)}),
         "point" (label of the special point of the Brillouin zone of the
         only crystal, see name_special_k_point; '' if none)}],
-        the vector with more satellites first; "n_integer" (reflections
-        with integer indices); "n_centring_forbidden" (those of them the
-        centring of the lattice forbids); "experiments" (names of the
-        single-crystal experiments with reflections).
+        the vector with more satellites first (reflections with integer
+        indices forbidden by the centring of the lattice are satellites of
+        a k that breaks the centring, take_centring_k); "n_integer"
+        (reflections with integer indices the centring allows);
+        "n_centring_forbidden" (those it forbids); "experiments" (names of
+        the single-crystal experiments with reflections).
     """
     from cryspy.E_data_classes.cl_2_diffrn import Diffrn
     d_k, l_experiment, n_integer, n_forbidden = {}, [], 0, 0
@@ -478,11 +500,17 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
         else:
             intensity = numpy.full(index_hkl.shape[1], numpy.nan)
         flag_fractional = numpy.any(numpy.abs(index_hkl - numpy.round(index_hkl)) > 1e-4, axis=0)
-        n_integer += int((~flag_fractional).sum())
-        n_forbidden += int(flag_centring_forbidden(index_hkl, centring_shift).sum())
+        # integer indices forbidden by the centring: satellites of a k that breaks it
+        flag_forbidden = flag_centring_forbidden(index_hkl, centring_shift)
+        k_centring = take_centring_k(index_hkl, centring_shift)
+        n_integer += int((~flag_fractional & ~flag_forbidden).sum())
+        n_forbidden += int(flag_forbidden.sum())
         l_experiment.append(item.data_name)
-        for hkl, value in zip(index_hkl[:, flag_fractional].transpose(), intensity[flag_fractional]):
-            key = take_canonical_k(hkl - numpy.round(hkl))
+        flag_satellite = flag_fractional | flag_forbidden
+        for hkl, k_hkl, value in zip(index_hkl[:, flag_satellite].transpose(),
+                                     k_centring[:, flag_satellite].transpose(), intensity[flag_satellite]):
+            key = take_canonical_k(hkl - numpy.round(hkl)) if numpy.any(
+                numpy.abs(hkl - numpy.round(hkl)) > 1e-4) else tuple(float(value) for value in k_hkl)
             d_exp = d_k.setdefault(key, {})
             count, total = d_exp.get(item.data_name, (0, 0.))
             d_exp[item.data_name] = (count + 1, total + (0. if numpy.isnan(value) else value))
@@ -581,20 +609,11 @@ def find_propagation_vectors(rcif_object: GlobalN) -> str:
     n_integer = d_found["n_integer"]
     ls_out = ["# Propagation vectors of the measured satellites", ""]
     if not d_found["vectors"]:
-        n_forbidden = d_found["n_centring_forbidden"]
-        if n_forbidden > 0:
-            ls_out.append(f"No satellites: all {n_integer} reflections have integer indices, but "
-                          f"{n_forbidden} of them are forbidden by the centring of the lattice: a "
-                          "magnetic order that breaks the centring (k not 0, e.g. (0, 0, 1) of an "
-                          "R lattice in hexagonal axes), not k = 0, which keeps the centring. "
-                          "CrysPy calculates magnetic satellites at fractional indices only: such "
-                          "a k needs the cell without the centring (k = 0 there) or a supercell.")
-        else:
-            ls_out.append(f"No satellites: all {n_integer} reflections have integer indices "
-                          "(k = 0 or a paramagnetic state). Measured reflections the nuclear "
-                          "model gives no or too little intensity (NO_INTENSITY of diagnose_fit "
-                          "at integer indices) are magnetic with k = (0, 0, 0): rank the "
-                          "representations of k = (0, 0, 0) as for any k.")
+        ls_out.append(f"No satellites: all {n_integer} reflections have integer indices allowed by "
+                      "the centring of the lattice (k = 0 or a paramagnetic state). Measured "
+                      "reflections the nuclear model gives no or too little intensity "
+                      "(NO_INTENSITY of diagnose_fit at integer indices) are magnetic with k = "
+                      "(0, 0, 0): rank the representations of k = (0, 0, 0) as for any k.")
         return "\n".join(ls_out)
     ls_out += ["| k | Point | Satellites | Experiments (satellites, summed intensity) |",
                "|---|---|---|---|"]
@@ -604,9 +623,14 @@ def find_propagation_vectors(rcif_object: GlobalN) -> str:
                              for name, (count, total) in d_vector["experiments"].items())
         ls_out.append(f"| ({k_text}) | {d_vector['point'] or '–'} | {d_vector['n_satellite']} "
                       f"| {text_exp} |")
-    ls_out += ["", f"{n_integer} reflections with integer indices (nuclear and k = 0). Point: "
-               "the special point of the Brillouin zone of the paramagnetic group "
-               "(search_knowledge 'special points')."]
+    ls_out += ["", f"{n_integer} reflections with integer indices allowed by the centring (nuclear "
+               "and k = 0). Point: the special point of the Brillouin zone of the paramagnetic "
+               "group (search_knowledge 'special points')."]
+    if d_found["n_centring_forbidden"] > 0:
+        ls_out.append(f"{d_found['n_centring_forbidden']} reflections have integer indices forbidden by "
+                      "the centring of the lattice: they are satellites of an integer k that breaks "
+                      "the centring (k is not 0 modulo the reciprocal lattice of the centred cell) "
+                      "and are ranked and refined as the satellites of any k.")
     if len(d_found["vectors"]) > 1:
         ls_out.append(
             f"{len(d_found['vectors'])} propagation vectors: add them one by one (the first k with "

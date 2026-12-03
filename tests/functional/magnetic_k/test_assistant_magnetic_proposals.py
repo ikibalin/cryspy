@@ -173,14 +173,33 @@ Fe1 Fe3+ 0 0 0.1 1 Biso 0.3
 """
 
 
-def test_reflections_forbidden_by_the_centring_are_not_k_zero():
-    """An R-3m crystal with magnetic reflections (0 0 l), l not 3n: integer
-    indices, but forbidden by the R centring, so not k = 0 (which keeps
-    the centring): no k = 0 is proposed and the search says why."""
-    index_hkl = numpy.array([[0, 0, l] for l in range(1, 13)], dtype=float).transpose()
-    obj = cryspy.str_to_globaln(R_CRYSTAL + form_diffrn("sc", index_hkl).replace("tbte3", "fe"))
-    result = cryspy.call_assistant_tool(obj, "call_method", {"method": "add_propagation_vector"})
-    d_k = result["missing"][0]
-    assert "proposal" not in d_k and "forbidden by the centring of the lattice" in d_k["hint"]
-    text = cryspy.find_propagation_vectors(obj)
-    assert "8 of them are forbidden by the centring of the lattice" in text and "not k = 0" in text
+def form_r_object(intensity=None):
+    """R-3m crystal (hexagonal axes) with reflections (h k l), h 0..2, k -2..2, l 0..12."""
+    index_hkl = numpy.array([[h, k, l] for h in range(0, 3) for k in range(-2, 3) for l in range(0, 13)
+                             if (h, k, l) != (0, 0, 0)], dtype=float).transpose()
+    return cryspy.str_to_globaln(R_CRYSTAL + form_diffrn("sc", index_hkl, intensity).replace("tbte3", "fe"))
+
+
+def test_reflections_forbidden_by_the_centring_are_satellites_of_an_integer_k():
+    """An R-3m crystal with magnetic reflections (0 0 l), l not 3n, as in a
+    hexaferrite: integer indices forbidden by the R centring, so not k = 0
+    (which keeps the centring) but the satellites of k = (0, 0, 1). The
+    order of Γ3 is found back: the vector, its proposal, the ranking and the
+    kept row with the numbers of the table."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        truth = form_r_object()
+        truth.crystal_fe.add_propagation_vector(0, 0, 1, "Fe1", "3", 3.0, magnetic_ion="Fe3+")
+        cryspy.rhochi_no_refinement(truth)
+        obj = form_r_object(numpy.array(truth.diffrn_sc.diffrn_refln.intensity_calc))
+        text = cryspy.find_propagation_vectors(obj)
+        assert "| (0, 0, 1) |" in text and "forbidden by the centring of the lattice" in text
+        result = cryspy.call_assistant_tool(obj, "call_method", {"method": "add_propagation_vector"})
+        assert result["missing"][0]["proposal"] == [0., 0., 1.]
+        report = cryspy.rhochi_rank_magnetic_representations(
+            obj, 0, 0, 1, "Fe1", 1.0, magnetic_ion="Fe3+", try_superpositions=False)
+        row = [line.split("|") for line in report.splitlines() if line.startswith("| 1 |")][0]
+        assert row[3].strip().startswith("Γ3") and float(row[5].strip(" %")) < 1.
+        cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)
+        d_out = cryspy.rhochi_no_refinement(obj)
+    assert d_out["chi_sq"] / d_out["n_point"] < 0.1

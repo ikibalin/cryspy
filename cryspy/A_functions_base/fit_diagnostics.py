@@ -460,7 +460,8 @@ def _diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc, centring_shift=Non
         flag_zero & flag_observed & flag_centring_forbidden(index_hkl, centring_shift)))
     if n_forbidden > 0:
         s_out += (f"; {n_forbidden:} of them have integer indices forbidden by the centring of the "
-                  "lattice: a magnetic order that breaks the centring (k not 0), which a k = 0 "
+                  "lattice: satellites of an integer k that breaks the centring (as (0, 0, 1) of an "
+                  "R lattice in hexagonal axes; find_propagation_vectors gives it), which a k = 0 "
                   "structure cannot give, or a wrong lattice of the model")
     n_integer = n_zero - n_satellite - n_forbidden
     if n_integer > 0:

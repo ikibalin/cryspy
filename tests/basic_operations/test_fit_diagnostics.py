@@ -189,3 +189,16 @@ def test_no_intensity_forbidden_by_the_centring_is_not_k_zero():
                                           centring_shift=shift_r))
     assert "10 of them have integer indices forbidden by the centring" in d_sign["NO_INTENSITY"]
     assert "k = (0, 0, 0)" not in d_sign["NO_INTENSITY"]
+
+
+def test_integer_k_of_the_reflections_forbidden_by_the_centring():
+    """R (hexagonal axes): every forbidden reflection belongs to k = (0, 0, 1)
+    or -k; C: to (0, 1, 0); fractional and allowed ones give 0."""
+    from cryspy.A_functions_base.magnetic_k_symmetry import take_centring_k
+    shift_r = [(0., 0., 0.), (2 / 3, 1 / 3, 1 / 3), (1 / 3, 2 / 3, 2 / 3)]
+    index_hkl = numpy.array([[0, 0, 1], [0, 0, 2], [1, 0, 0], [0, 0, 3], [0, 0, 0.5]]).transpose()
+    assert take_centring_k(index_hkl, shift_r).transpose().tolist() == [
+        [0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0, 0], [0, 0, 0]]
+    shift_c = [(0., 0., 0.), (0.5, 0.5, 0.)]
+    assert take_centring_k(numpy.array([[1, 0, 0], [1, 1, 0]]).transpose(), shift_c).transpose().tolist() == [
+        [0, 1, 0], [0, 0, 0]]

@@ -88,6 +88,57 @@ def flag_centring_forbidden(index_hkl, centring_shift, tolerance: float = 1e-4):
     return flag_integer & flag_out
 
 
+def take_centring_k(index_hkl, centring_shift, tolerance: float = 1e-4):
+    """Propagation vectors of reflections with integer indices forbidden by
+    the centring of the lattice: H belongs to the class of k modulo the
+    reciprocal lattice of the centred cell (G + k or G - k, G allowed).
+
+    A magnetic order that breaks the centring (k = (0, 0, 1) of an R lattice
+    in hexagonal axes, (1, 0, 0) of a C lattice) has its satellites at
+    integer indices that the centring forbids for the nuclear structure.
+    k is given as the shortest vector of {0, 1}^3 of the class (the first
+    in the order of the sum of its components, then lexicographic), k and
+    -k as the smaller of the two.
+
+    Parameters
+    ----------
+    index_hkl : array-like
+        (3, n_hkl) indices in the conventional (centred) cell.
+    centring_shift : array-like
+        (n_shift, 3) centring translations (SpaceGroup.shift).
+    tolerance : float
+        Distance of an index from an integer counted as integer.
+
+    Returns
+    -------
+    numpy.ndarray
+        (3, n_hkl) float k of every reflection; (0, 0, 0) for a reflection
+        that is fractional or allowed by the centring.
+    """
+    index_hkl = numpy.asarray(index_hkl, dtype=float)
+    shift = numpy.atleast_2d(numpy.asarray(centring_shift, dtype=float))
+    l_candidate = sorted(product((0, 1), repeat=3), key=lambda vector: (sum(vector), vector))
+    candidate = numpy.array(l_candidate, dtype=float).transpose()  # (3, 8)
+
+    def signature(vectors):
+        phase = numpy.mod(shift @ vectors, 1.)
+        phase[numpy.abs(phase - 1.) < tolerance] = 0.
+        return numpy.round(phase, 4)  # (n_shift, n)
+
+    sig_candidate = signature(candidate)
+    k_out = numpy.zeros(index_hkl.shape, dtype=float)
+    for i_hkl in numpy.flatnonzero(flag_centring_forbidden(index_hkl, shift, tolerance)):
+        l_k = []
+        for sign in (1., -1.):
+            sig = signature(sign * index_hkl[:, i_hkl:i_hkl + 1])
+            i_match = numpy.flatnonzero(numpy.all(numpy.abs(sig_candidate - sig) < tolerance, axis=0))
+            if i_match.size:
+                l_k.append(tuple(candidate[:, i_match[0]]))
+        if l_k:
+            k_out[:, i_hkl] = min(l_k, key=lambda vector: (sum(vector), vector))
+    return k_out
+
+
 def calc_axial_moment_matrix(op_rotation):
     """``det(R) R`` for every rotation: the action on an axial vector.
 

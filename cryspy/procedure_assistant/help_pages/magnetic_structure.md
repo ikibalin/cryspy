@@ -11,8 +11,11 @@ structure yet. Magnetic atoms are not new atoms: the moments are given to
 atoms of `atom_site` (with their magnetic form factor in `atom_site_scat`)
 by the symmetry of the magnetic structure, which is found from the data:
 
-1. satellites (fractional indices): procedure `find_propagation_vectors`
-   gives the propagation vectors k and their satellites;
+1. satellites (fractional indices, or integer indices forbidden by the
+   centring of the lattice: an integer k that breaks the centring, as
+   (0, 0, 1) of an R lattice in hexagonal axes): procedure
+   `find_propagation_vectors` gives the propagation vectors k and their
+   satellites;
 2. procedure `rhochi_rank_magnetic_representations` (k, magnetic atoms,
    start moment) refines every representation of k against the data and
    ranks them by chi_sq/n and R_F2 of the satellites of k;
