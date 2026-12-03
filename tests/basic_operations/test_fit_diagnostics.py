@@ -115,6 +115,10 @@ def test_single_crystal_satellites_without_intensity():
     d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl))
     assert d_sign["NO_INTENSITY"].startswith("20 of 300 observed reflections have no calculated intensity")
     assert "20 of them have fractional indices" in d_sign["NO_INTENSITY"]
+    assert "EXTINCTION" not in d_sign and "SCALE" not in d_sign
+    i_calc[:20] = 1e-25  # rounding noise of a vanishing structure factor is no intensity either
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl))
+    assert "NO_INTENSITY" in d_sign and "EXTINCTION" not in d_sign and "SCALE" not in d_sign
     hkl = " ".join(f"{value:g}" for value in index_hkl[:, 0])
     assert f"({hkl})" in d_sign["NO_INTENSITY"] and ".5)" in d_sign["WORST"]
 

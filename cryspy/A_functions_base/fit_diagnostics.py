@@ -360,7 +360,8 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
     index_hkl = numpy.asarray(index_hkl, dtype=float)
     i_obs, i_sigma = numpy.asarray(i_obs, dtype=float), numpy.asarray(i_sigma, dtype=float)
     i_calc, sthovl = numpy.asarray(i_calc, dtype=float), numpy.asarray(sthovl, dtype=float)
-    flag = (i_sigma > 0.) & (i_calc > 0.) & (i_obs > 2. * i_sigma)
+    # the ratios I_obs/I_calc: without the reflections the model gives no intensity
+    flag = (i_sigma > 0.) & (i_calc > 0.) & ~_flag_no_intensity(i_calc) & (i_obs > 2. * i_sigma)
     l_out = []
     l_out.extend(_diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc))
     z_value = (i_obs - i_calc) / numpy.where(i_sigma > 0., i_sigma, numpy.inf)
@@ -409,14 +410,18 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
     return l_out
 
 
+def _flag_no_intensity(i_calc):
+    """Calculated intensities that are zero: below 1e-8 of the strongest one
+    (rounding noise of a structure factor that vanishes by symmetry)."""
+    i_max = float(numpy.max(numpy.abs(i_calc), initial=0.))
+    return numpy.abs(i_calc) <= 1e-8 * max(i_max, 1e-30)
+
+
 def _diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc) -> list:
     """Observed reflections (I_obs > 3 sigma) that the model gives no
     intensity at all: no parameter of the model can fit them, the model
     lacks a part (R_F2 = 1 when it is so for all of them)."""
-    # relative to the strongest calculated intensity: rounding noise of a
-    # structure factor that vanishes by symmetry is not intensity
-    i_max = float(numpy.max(numpy.abs(i_calc), initial=0.))
-    flag_zero = numpy.abs(i_calc) <= 1e-8 * max(i_max, 1e-30)
+    flag_zero = _flag_no_intensity(i_calc)
     flag_observed = (i_sigma > 0.) & (i_obs > 3. * i_sigma)
     n_zero = int(numpy.count_nonzero(flag_zero & flag_observed))
     if n_zero == 0:
