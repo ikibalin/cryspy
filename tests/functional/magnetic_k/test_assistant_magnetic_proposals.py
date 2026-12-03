@@ -213,3 +213,21 @@ def test_magnetic_domains_are_computed_not_asked():
     obj = form_object()
     text = cryspy.call_assistant_tool(obj, "add_item", {"category": "magnetic_domain", "block": "diffrn_nuc"})["text"]
     assert text.startswith("magnetic_domain is computed by define_magnetic_domains of diffrn_nuc")
+
+
+def test_procedure_named_in_call_method_is_run():
+    """The assistant called the procedure rhochi_rank_magnetic_representations
+    with call_method and got 'no method': the ranking never ran. A procedure
+    named so is run as a procedure (its questions are asked as usual)."""
+    obj = form_object()
+    result = cryspy.call_assistant_tool(obj, "call_method", {"method": "find_propagation_vectors"})
+    assert "# Propagation vectors of the measured satellites" in result["text"], result["text"]
+
+
+def test_a_start_value_is_refined_first():
+    """R@R set extinction.radius to 30 and refined the scale: the fit got
+    worse. The result of set_parameter says to refine a start value first."""
+    obj = form_object()
+    text = cryspy.call_assistant_tool(obj, "set_parameter", {"path": "diffrn_nuc.phase.scale",
+                                                            "value": 30})["text"]
+    assert "refine these parameters first" in text

@@ -473,6 +473,11 @@ def tool_fix_parameters(cryspy_object, pattern: str = "") -> str:
     return "Fixed:\n" + "\n".join(record.path for record in l_record)
 
 
+# a start value is a guess: the fit is judged only after it is refined
+START_VALUE_FIRST = ("A start value is a guess: refine these parameters first, before other ones are "
+                     "added, and judge the fit after it.")
+
+
 def set_zero_parameters(cryspy_object, path: str, value: float) -> str:
     """Start values: every free parameter matching the pattern that is zero
     gets the value; the others keep theirs."""
@@ -488,7 +493,7 @@ def set_zero_parameters(cryspy_object, path: str, value: float) -> str:
     if len(l_set) == 0:
         return f"No parameter matching '{path:}' is zero: all {len(l_record):} values are kept."
     return (f"Start value {format_value(value):} set for {len(l_set):} parameters "
-            f"({', '.join(record.path for record in l_set[:10])}){s_kept:}.")
+            f"({', '.join(record.path for record in l_set[:10])}){s_kept:}. {START_VALUE_FIRST:}")
 
 
 def tool_set_parameter(cryspy_object, path: str, value: float, if_zero: bool = False) -> str:
@@ -510,7 +515,8 @@ def tool_set_parameter(cryspy_object, path: str, value: float, if_zero: bool = F
     old_value = record.value
     record.set_value(value)
     return (f"{record.path:}: {format_value(old_value):} -> "
-            f"{format_value(record.value):}")
+            f"{format_value(record.value):}. If it is a start value, {START_VALUE_FIRST[0].lower():}"
+            f"{START_VALUE_FIRST[1:]:}")
 
 
 def parse_mark_paths(parameters: str) -> dict[str, str]:
@@ -1506,6 +1512,18 @@ def add_new_data_block(cryspy_object, block) -> str:
     return f"The new data block {name:} is added to the object."
 
 
+def answer_method_not_found(cryspy_object, method: str, path: str, arguments: dict):
+    """A procedure named as a method (a model mixes up call_method and
+    run_procedure) is run as the procedure it is; otherwise the error says
+    where the method is."""
+    l_all = find_method_blocks(cryspy_object, "", method)
+    if not l_all and method in take_procedures():
+        return tool_run_procedure(cryspy_object, method, **arguments)
+    s_where = (f"; it is a method of {', '.join(block_path for block_path, _ in l_all[:5]):}"
+               if l_all else "; list_methods gives the methods")
+    return f"Error: {path or 'the object':} has no method '{method:}'{s_where:}."
+
+
 def tool_call_method(cryspy_object, method: str, path: str = "", **arguments) -> str:  # noqa: PLR0912
     """Call a method of the blocks given by the path (every block that has
     it when the path is a class, a category or empty); items of the object
@@ -1515,10 +1533,7 @@ def tool_call_method(cryspy_object, method: str, path: str = "", **arguments) ->
         arguments.update(arguments.pop("arguments"))
     l_block = find_method_blocks(cryspy_object, path, method)
     if len(l_block) == 0:
-        l_all = find_method_blocks(cryspy_object, "", method)
-        s_where = (f"; it is a method of {', '.join(block_path for block_path, _ in l_all[:5]):}"
-                   if l_all else "; list_methods gives the methods")
-        return f"Error: {path or 'the object':} has no method '{method:}'{s_where:}."
+        return answer_method_not_found(cryspy_object, method, path, arguments)
     l_text = []
     for block_path, block in l_block[:MAX_METHOD_BLOCKS]:
         function = take_methods(type(block))[method]
