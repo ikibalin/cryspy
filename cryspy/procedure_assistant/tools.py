@@ -1671,7 +1671,8 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         flag_object_needed=False),
     AssistantTool(
         "calculate",
-        "Calculate the model without refinement: chi-square and calculated data.",
+        "Calculate the model without refinement: the agreement factors (chi_sq/n of every "
+        "experiment, R_F2 of single crystals) and the calculated data.",
         tool_calculate, flag_object_changed=True),
     AssistantTool(
         "refine",
