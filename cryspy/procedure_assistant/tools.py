@@ -2147,6 +2147,19 @@ def assistant_tools_as_text() -> str:
     return "\n".join(tool.to_short_text() for tool in L_ASSISTANT_TOOLS)
 
 
+TEXT_KEYS = ("text", "label", "name", "value")  # the text of an object given for a string
+
+
+def take_text(value) -> str:
+    """A value as text; a model may write a text as an object, e.g. an option
+    of a question as {"text": ..., "action": ...}: then its text."""
+    if isinstance(value, dict):
+        for key in TEXT_KEYS:
+            if key in value:
+                return str(value[key])
+    return str(value)
+
+
 def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
     """Value of the argument of the type given by its JSON schema; raises
     ValueError or TypeError when it does not fit.
@@ -2208,7 +2221,7 @@ def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
             return value.strip().lower() in ("true", "yes", "1")
         return bool(value)
     else:
-        out = str(value)
+        out = take_text(value)
     if "enum" in d_param:
         d_enum = {str(item).lower(): item for item in d_param["enum"]}
         if str(out).lower() not in d_enum:

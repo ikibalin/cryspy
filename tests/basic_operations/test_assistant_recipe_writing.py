@@ -82,6 +82,16 @@ def test_ask_user_asks_as_missing_and_returns_answers():
     assert "-> atomic positions" in result["text"]
 
 
+def test_ask_user_options_given_as_objects_show_their_text():
+    """A model may write an option as {"text": ..., "action": ...}: the user
+    reads and answers its text, not the object."""
+    result = call("ask_user", {"question": "Refine lambda/2?",
+                               "options": [{"text": "yes", "action": "refine_parameters"},
+                                           {"label": "no"}, "later"]})
+    [d_missing] = result["missing"]
+    assert d_missing["options"] == ["yes", "no", "later"]
+
+
 def test_ask_user_several_questions():
     result = call("ask_user", {"questions": ["Which experiment?", "Undo when R_F2 is worse?"]})
     assert [d["name"] for d in result["missing"]] == ["answer_1", "answer_2"]
