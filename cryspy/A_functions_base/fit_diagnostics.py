@@ -30,7 +30,7 @@ J. Appl. Cryst. 57 (2024) 175, and L. B. McCusker et al., J. Appl. Cryst.
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
-from cryspy.A_functions_base.magnetic_k_symmetry import flag_fractional_indices
+from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden, flag_fractional_indices
 from cryspy.A_functions_base.plot_peak_labels import form_fractional_hkl_labels
 
 na = numpy.newaxis
@@ -342,7 +342,7 @@ def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: 
 
 
 def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
-                            n_parameter: int = 0, max_worst: int = 5):
+                            n_parameter: int = 0, max_worst: int = 5, centring_shift=None):
     """Signatures of the misfit of single-crystal intensities.
 
     Parameters
@@ -357,6 +357,10 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
         Number of refined parameters (0: not reported).
     max_worst : int
         Number of the worst reflections listed.
+    centring_shift : array-like, optional
+        (n_shift, 3) centring translations of the lattice of the crystal
+        (SpaceGroup.shift): reflections without intensity forbidden by them
+        are told apart.
 
     Returns
     -------
@@ -369,7 +373,7 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
     # the ratios I_obs/I_calc: without the reflections the model gives no intensity
     flag = (i_sigma > 0.) & (i_calc > 0.) & ~_flag_no_intensity(i_calc) & (i_obs > 2. * i_sigma)
     l_out = []
-    l_out.extend(_diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc))
+    l_out.extend(_diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc, centring_shift))
     z_value = (i_obs - i_calc) / numpy.where(i_sigma > 0., i_sigma, numpy.inf)
     if numpy.count_nonzero(flag) >= 10:
         log_ratio = numpy.log(i_obs[flag] / i_calc[flag])
@@ -430,7 +434,7 @@ def _flag_no_intensity(i_calc):
     return numpy.abs(i_calc) <= 1e-8 * max(i_max, 1e-30)
 
 
-def _diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc) -> list:
+def _diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc, centring_shift=None) -> list:
     """Observed reflections (I_obs > 3 sigma) that the model gives no
     intensity at all: no parameter of the model can fit them, the model
     lacks a part (R_F2 = 1 when it is so for all of them)."""
@@ -451,7 +455,13 @@ def _diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc) -> list:
                   f"{s_hkl:}: satellites of a propagation vector; the model has no magnetic "
                   "(modulated) structure with this vector or not the magnetic domains "
                   "(other arms of the star of k) that give them")
-    n_integer = n_zero - n_satellite
+    n_forbidden = 0 if centring_shift is None else int(numpy.count_nonzero(
+        flag_zero & flag_observed & flag_centring_forbidden(index_hkl, centring_shift)))
+    if n_forbidden > 0:
+        s_out += (f"; {n_forbidden:} of them have integer indices forbidden by the centring of the "
+                  "lattice: a magnetic order that breaks the centring (k not 0), which a k = 0 "
+                  "structure cannot give, or a wrong lattice of the model")
+    n_integer = n_zero - n_satellite - n_forbidden
     if n_integer > 0:
         s_out += (f"; {n_integer:} of them have integer indices: the nuclear structure gives them "
                   "no intensity (forbidden by its symmetry or zero by the positions), so they are "

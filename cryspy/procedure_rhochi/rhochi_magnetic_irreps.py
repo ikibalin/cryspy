@@ -16,7 +16,7 @@ from fractions import Fraction
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
-from cryspy.A_functions_base.magnetic_k_symmetry import snap_k_vector
+from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden, snap_k_vector
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     add_magnetic_scattering,
@@ -25,6 +25,7 @@ from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     split_labels,
     take_k_group,
     take_model_candidates,
+    take_parent_space_group,
 )
 from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.exceptions import CrysPyError
@@ -458,11 +459,15 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
         "point" (label of the special point of the Brillouin zone of the
         only crystal, see name_special_k_point; '' if none)}],
         the vector with more satellites first; "n_integer" (reflections
-        with integer indices); "experiments" (names of the single-crystal
-        experiments with reflections).
+        with integer indices); "n_centring_forbidden" (those of them the
+        centring of the lattice forbids); "experiments" (names of the
+        single-crystal experiments with reflections).
     """
     from cryspy.E_data_classes.cl_2_diffrn import Diffrn
-    d_k, l_experiment, n_integer = {}, [], 0
+    d_k, l_experiment, n_integer, n_forbidden = {}, [], 0, 0
+    l_crystal = [item for item in rcif_object.items if isinstance(item, Crystal)]
+    crystal = l_crystal[0] if len(l_crystal) == 1 else None
+    centring_shift = take_centring_shift(crystal)
     for item in rcif_object.items:
         if not (isinstance(item, Diffrn) and item.is_attribute("diffrn_refln")):
             continue
@@ -474,6 +479,7 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
             intensity = numpy.full(index_hkl.shape[1], numpy.nan)
         flag_fractional = numpy.any(numpy.abs(index_hkl - numpy.round(index_hkl)) > 1e-4, axis=0)
         n_integer += int((~flag_fractional).sum())
+        n_forbidden += int(flag_centring_forbidden(index_hkl, centring_shift).sum())
         l_experiment.append(item.data_name)
         for hkl, value in zip(index_hkl[:, flag_fractional].transpose(), intensity[flag_fractional]):
             key = take_canonical_k(hkl - numpy.round(hkl))
@@ -482,8 +488,6 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
             d_exp[item.data_name] = (count + 1, total + (0. if numpy.isnan(value) else value))
     if not l_experiment:
         raise CrysPyError("The object has no single-crystal experiments with reflections.")
-    l_crystal = [item for item in rcif_object.items if isinstance(item, Crystal)]
-    crystal = l_crystal[0] if len(l_crystal) == 1 else None
     l_key = sorted(d_k, key=lambda key: -sum(count for count, _ in d_k[key].values()))
     l_vector = []
     for key in l_key:
@@ -492,7 +496,19 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
                          "n_satellite": sum(count for count, _ in d_k[key].values()),
                          "experiments": d_k[key],
                          "point": "" if crystal is None else name_special_k_point(crystal, k_vector)})
-    return {"vectors": l_vector, "n_integer": n_integer, "experiments": l_experiment}
+    return {"vectors": l_vector, "n_integer": n_integer, "n_centring_forbidden": n_forbidden,
+            "experiments": l_experiment}
+
+
+def take_centring_shift(crystal):
+    """Centring translations of the paramagnetic group of the crystal;
+    (0, 0, 0) only when it is not known."""
+    if crystal is None:
+        return [(0., 0., 0.)]
+    try:
+        return [tuple(float(value) for value in shift) for shift in take_parent_space_group(crystal).shift]
+    except (CrysPyError, AttributeError, TypeError):
+        return [(0., 0., 0.)]
 
 
 def form_k_fraction_text(k_vector) -> str:
@@ -565,11 +581,20 @@ def find_propagation_vectors(rcif_object: GlobalN) -> str:
     n_integer = d_found["n_integer"]
     ls_out = ["# Propagation vectors of the measured satellites", ""]
     if not d_found["vectors"]:
-        ls_out.append(f"No satellites: all {n_integer} reflections have integer indices "
-                      "(k = 0 or a paramagnetic state). Measured reflections the nuclear "
-                      "model gives no or too little intensity (NO_INTENSITY of diagnose_fit "
-                      "at integer indices) are magnetic with k = (0, 0, 0): rank the "
-                      "representations of k = (0, 0, 0) as for any k.")
+        n_forbidden = d_found["n_centring_forbidden"]
+        if n_forbidden > 0:
+            ls_out.append(f"No satellites: all {n_integer} reflections have integer indices, but "
+                          f"{n_forbidden} of them are forbidden by the centring of the lattice: a "
+                          "magnetic order that breaks the centring (k not 0, e.g. (0, 0, 1) of an "
+                          "R lattice in hexagonal axes), not k = 0, which keeps the centring. "
+                          "CrysPy calculates magnetic satellites at fractional indices only: such "
+                          "a k needs the cell without the centring (k = 0 there) or a supercell.")
+        else:
+            ls_out.append(f"No satellites: all {n_integer} reflections have integer indices "
+                          "(k = 0 or a paramagnetic state). Measured reflections the nuclear "
+                          "model gives no or too little intensity (NO_INTENSITY of diagnose_fit "
+                          "at integer indices) are magnetic with k = (0, 0, 0): rank the "
+                          "representations of k = (0, 0, 0) as for any k.")
         return "\n".join(ls_out)
     ls_out += ["| k | Point | Satellites | Experiments (satellites, summed intensity) |",
                "|---|---|---|---|"]

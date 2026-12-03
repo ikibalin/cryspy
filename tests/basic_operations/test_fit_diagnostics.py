@@ -161,3 +161,31 @@ def test_single_crystal_integer_reflections_without_intensity_point_to_k_zero():
     d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, 0.02 * i_obs + 1., i_calc, sthovl))
     assert "30 of them have integer indices" in d_sign["NO_INTENSITY"]
     assert "k = (0, 0, 0)" in d_sign["NO_INTENSITY"] and "fractional" not in d_sign["NO_INTENSITY"]
+
+
+def test_centring_forbidden_reflections():
+    """C: h + k odd is forbidden; R (hexagonal axes): -h + k + l not 3n."""
+    from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden
+    shift_c = [(0., 0., 0.), (0.5, 0.5, 0.)]
+    index_hkl = numpy.array([[1, 0, 0], [1, 1, 0], [0, 0, 1], [0.5, 0, 0]]).transpose()
+    assert list(flag_centring_forbidden(index_hkl, shift_c)) == [True, False, False, False]
+    shift_r = [(0., 0., 0.), (2 / 3, 1 / 3, 1 / 3), (1 / 3, 2 / 3, 2 / 3)]
+    index_hkl = numpy.array([[0, 0, l] for l in (2, 3, 8, 9, 10)]).transpose()
+    assert list(flag_centring_forbidden(index_hkl, shift_r)) == [True, False, True, False, True]
+
+
+def test_no_intensity_forbidden_by_the_centring_is_not_k_zero():
+    """An R-3m crystal: the reflections without intensity were (0 0 2),
+    (0 0 8), (0 0 10), forbidden by the R centring; they were taken for
+    k = 0, which keeps the centring and cannot give them."""
+    index_hkl, sthovl, i_calc = reflections()
+    index_hkl = index_hkl.astype(float)
+    index_hkl[:, :10] = numpy.array([[0, 0, 2]] * 10).transpose()
+    i_calc[:10] = 0.
+    i_obs = i_calc.copy()
+    i_obs[:10] = 300.
+    shift_r = [(0., 0., 0.), (2 / 3, 1 / 3, 1 / 3), (1 / 3, 2 / 3, 2 / 3)]
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, 0.02 * i_obs + 1., i_calc, sthovl,
+                                          centring_shift=shift_r))
+    assert "10 of them have integer indices forbidden by the centring" in d_sign["NO_INTENSITY"]
+    assert "k = (0, 0, 0)" not in d_sign["NO_INTENSITY"]

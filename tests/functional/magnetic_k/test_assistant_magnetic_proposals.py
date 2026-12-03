@@ -148,3 +148,39 @@ def test_k_zero_is_proposed_without_satellites():
     d_k = result["missing"][0]
     assert d_k["name"] == "k" and d_k["proposal"] == [0., 0., 0.]
     assert d_k["s_proposal"].startswith("(0, 0, 0): no satellites were measured")
+
+
+R_CRYSTAL = """global_
+data_fe
+_cell_length_a 5.84
+_cell_length_b 5.84
+_cell_length_c 43.26
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 120
+_space_group_name_H-M_alt "R -3 m"
+_space_group_IT_coordinate_system_code h
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_adp_type
+_atom_site_B_iso_or_equiv
+Fe1 Fe3+ 0 0 0.1 1 Biso 0.3
+"""
+
+
+def test_reflections_forbidden_by_the_centring_are_not_k_zero():
+    """An R-3m crystal with magnetic reflections (0 0 l), l not 3n: integer
+    indices, but forbidden by the R centring, so not k = 0 (which keeps
+    the centring): no k = 0 is proposed and the search says why."""
+    index_hkl = numpy.array([[0, 0, l] for l in range(1, 13)], dtype=float).transpose()
+    obj = cryspy.str_to_globaln(R_CRYSTAL + form_diffrn("sc", index_hkl).replace("tbte3", "fe"))
+    result = cryspy.call_assistant_tool(obj, "call_method", {"method": "add_propagation_vector"})
+    d_k = result["missing"][0]
+    assert "proposal" not in d_k and "forbidden by the centring of the lattice" in d_k["hint"]
+    text = cryspy.find_propagation_vectors(obj)
+    assert "8 of them are forbidden by the centring of the lattice" in text and "not k = 0" in text
