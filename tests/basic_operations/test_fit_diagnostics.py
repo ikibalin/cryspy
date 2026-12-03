@@ -134,3 +134,17 @@ def test_flip_ratios_without_magnetic_signal():
     d_sign = dict(diagnose_flip_ratios(index_hkl, numpy.array([1.2, 0.9, 1.1]),
                                        numpy.full(3, 0.02), numpy.ones(3), numpy.full(3, 0.2)))
     assert "NO_MAGNETIC_SIGNAL" in d_sign
+
+
+def test_single_crystal_high_chi_sq_with_low_r_f2_is_sigma():
+    """chi_sq/n = 94 with R_F2 = 4 % (TbTe3) is a good fit with sigmas that
+    are too small after the data reduction, not a wrong model."""
+    index_hkl, sthovl, i_calc = reflections()
+    rng = numpy.random.default_rng(7)
+    i_obs = i_calc * (1. + 0.04 * rng.standard_normal(i_calc.size))
+    i_sigma = 0.004 * i_calc  # sigmas 10 times smaller than the errors
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl))
+    assert "SIGMA" in d_sign and "not to a wrong model" in d_sign["SIGMA"]
+    assert d_sign["FIT"].startswith("chi_sq/n = ") and "R_F2 = 3." in d_sign["FIT"]
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, 0.04 * i_calc, i_calc, sthovl))
+    assert "SIGMA" not in d_sign

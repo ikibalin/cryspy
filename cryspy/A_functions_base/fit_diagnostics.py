@@ -29,6 +29,7 @@ J. Appl. Cryst. 57 (2024) 175, and L. B. McCusker et al., J. Appl. Cryst.
 """
 import numpy
 
+from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
 from cryspy.A_functions_base.magnetic_k_symmetry import flag_fractional_indices
 from cryspy.A_functions_base.plot_peak_labels import form_fractional_hkl_labels
 
@@ -38,6 +39,11 @@ MIN_WINDOW_POINTS = 5
 PEAK_LEVEL = 0.1  # a window is where the net intensity exceeds this part of its peak
 MIN_PEAK_SIGMA = 3.  # weaker calculated peaks (in sigma of the data) are not analysed
 UNEXPLAINED_SIGMA = 5.  # a residual peak above this (in sigma) is reported
+# single crystals: R_F2 = sum|I_obs - I_calc|/sum I_obs up to 10 % is a good fit of the
+# intensities; with it a chi_sq/n of 10 or more (errors 3 times the sigmas) comes from
+# sigmas that are too small (counting statistics only, data reduction), not from the model
+R_F2_GOOD = 0.1
+CHI_SQ_PER_N_SIGMA = 10.
 SCATTER_LIMIT = 0.15  # weighted rms of log(I_obs/I_calc) of the peak groups
 BACKGROUND_SIGMA = 2.  # mean residual (in sigma) of a background region
 MIN_SHIFT = 0.05  # smaller shifts (in peak widths) are not reported
@@ -355,7 +361,7 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
     Returns
     -------
     list of (str, str)
-        NO_INTENSITY, EXTINCTION, INTENSITY_TREND, SCALE, WORST, DATA, FIT.
+        NO_INTENSITY, EXTINCTION, INTENSITY_TREND, SCALE, WORST, DATA, SIGMA, FIT.
     """
     index_hkl = numpy.asarray(index_hkl, dtype=float)
     i_obs, i_sigma = numpy.asarray(i_obs, dtype=float), numpy.asarray(i_sigma, dtype=float)
@@ -405,8 +411,15 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
         s_low = " (low: refine fewer parameters)" if ratio < 10 else ""
         l_out.append(("DATA", f"{i_obs.size:} reflections for {n_parameter:} refined parameters "
                       f"({ratio:.0f} per parameter){s_low:}."))
-    finite = numpy.isfinite(z_value)
-    l_out.append(("FIT", f"chi_sq/n = {float(numpy.mean(numpy.square(z_value[finite]))):.4g}."))
+    d_factor = calc_agreement_factors(i_obs, i_sigma, i_calc)
+    chi_sq_per_n, r_f2 = float(d_factor["chi_sq_per_n"]), float(d_factor["r_p"])
+    if r_f2 <= R_F2_GOOD and chi_sq_per_n >= CHI_SQ_PER_N_SIGMA:
+        l_out.append(("SIGMA", f"chi_sq/n = {chi_sq_per_n:.4g} with R_F2 = {100 * r_f2:.1f} %: the model "
+                      "describes the intensities well; so high a chi_sq/n points to sigmas of the "
+                      "reflections that are too small (data reduction), not to a wrong model. Judge the "
+                      "model by R_F2; check the integration of the WORST reflections (background, "
+                      "integration window, overlapping peaks) in the data reduction."))
+    l_out.append(("FIT", f"chi_sq/n = {chi_sq_per_n:.4g}, R_F2 = {100 * r_f2:.1f} %."))
     return l_out
 
 

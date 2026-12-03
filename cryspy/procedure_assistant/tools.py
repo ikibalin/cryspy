@@ -1632,7 +1632,9 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         "diagnose_fit",
         "What is wrong in the fit, read from the residuals of every experiment, one line per "
         "finding with a keyword: NO_INTENSITY (observed reflections the model gives no "
-        "intensity, e.g. magnetic satellites), SHIFT (peak positions: zero shift or cell), WIDTH (profile), "
+        "intensity, e.g. magnetic satellites), SIGMA (a high chi_sq/n with a low "
+        "R_F2: sigmas of the data too small, not a wrong model), SHIFT (peak positions: "
+        "zero shift or cell), WIDTH (profile), "
         "SCALE, INTENSITY_TREND (displacement parameters), INTENSITY_SCATTER (structure), "
         "EXTINCTION, BACKGROUND, UNEXPLAINED_PEAK (impurity, magnetic peaks), WORST "
         "reflections, DATA (reflections per parameter). Use it to choose the next step.",
