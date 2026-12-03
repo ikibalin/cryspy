@@ -435,8 +435,9 @@ def _diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc) -> list:
         i_first = int(numpy.flatnonzero(flag_zero & flag_observed & flag_fraction)[0])
         s_hkl = form_fractional_hkl_labels(*index_hkl[:, i_first:i_first + 1])[0]
         s_out += (f"; {n_satellite:} of them have fractional indices, e.g. "
-                  f"{s_hkl:}: satellites of a propagation vector, "
-                  "a magnetic (modulated) structure with this vector is missing")
+                  f"{s_hkl:}: satellites of a propagation vector; the model has no magnetic "
+                  "(modulated) structure with this vector or not the magnetic domains "
+                  "(other arms of the star of k) that give them")
     return [("NO_INTENSITY", s_out + ".")]
 
 
