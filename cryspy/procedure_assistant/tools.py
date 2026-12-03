@@ -41,6 +41,7 @@ from fractions import Fraction
 
 import numpy
 
+from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.exceptions import CrysPyError
@@ -284,6 +285,43 @@ def tool_get_help(cryspy_object, query: str) -> str:
     return get_help(query)
 
 
+N_MAX_SUMMARY_LINE = 300  # characters of the values of a category in the summary
+N_MAX_SUMMARY_TEXT = 40  # longer texts (descriptions) are left out of the summary
+N_MAX_SUMMARY_LABELS = 12  # labels of the rows of a loop shown in the summary
+
+
+def describe_category_values(category) -> str:
+    """One line of a category of a data block in the summary: the values of
+    an item (setup: wavelength 2.369, temperature 1.8, ...: the conditions
+    of an experiment, the cell, the space group) or the number of rows of a
+    loop with their keys (ATTR_INDEX of the loop). It is the same for every
+    category: no name of a category is known here."""
+    name = category.get_name()
+    if isinstance(category, LoopN):
+        n_row = len(category.items)
+        # the key of the rows (ATTR_INDEX: label, id, ...) of any loop
+        attr_index = getattr(category, "ATTR_INDEX", None)
+        l_label = [] if attr_index is None else [
+            str(getattr(row, attr_index)) for row in category.items if row.is_attribute(attr_index)]
+        s_label = ""
+        if l_label:
+            s_more = ", ..." if len(l_label) > N_MAX_SUMMARY_LABELS else ""
+            s_label = f" ({', '.join(l_label[:N_MAX_SUMMARY_LABELS]):}{s_more:})"
+        return f"{name:}: {n_row:} rows{s_label:}"
+    ls_value = []
+    for attribute in category.ATTR_NAMES:
+        if not category.is_attribute(attribute):
+            continue
+        value = getattr(category, attribute)
+        s_value = f"{value:g}" if isinstance(value, float) else str(value)
+        if len(s_value) <= N_MAX_SUMMARY_TEXT:
+            ls_value.append(f"{attribute:} {s_value:}")
+    text = f"{name:}: {', '.join(ls_value):}" if ls_value else name
+    if len(text) > N_MAX_SUMMARY_LINE:
+        text = text[:text.rfind(", ", 0, N_MAX_SUMMARY_LINE)] + ", ..."
+    return text
+
+
 def tool_summarize_object(cryspy_object) -> str:
     ls_out = []
     if isinstance(cryspy_object, GlobalN):
@@ -293,9 +331,8 @@ def tool_summarize_object(cryspy_object) -> str:
     d_kind = experiments.take_object_kinds(cryspy_object) if isinstance(cryspy_object, GlobalN) else {}
     for item in l_item:
         if isinstance(item, DataN):
-            l_block = [block.get_name() for block in item.items]
-            ls_out.append(f"data block '{item.data_name:}' "
-                          f"({type(item).__name__:}): {', '.join(l_block):}")
+            ls_out.append(f"data block '{item.data_name:}' ({type(item).__name__:}):")
+            ls_out.extend(f"  {line:}" for line in map(describe_category_values, item.items))
             l_kind = d_kind.get(str(item.data_name), [])
             if l_kind:
                 ls_out[-1] += f"\n  kinds of the experiment: {', '.join(l_kind):}"
