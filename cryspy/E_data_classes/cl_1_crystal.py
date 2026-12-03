@@ -12,6 +12,7 @@ import numpy
 from cryspy.A_functions_base.magnetic_k_symmetry import (
     calc_supercell_magnetic_space_group,
     form_operation_xyz,
+    form_symmform_constraint,
     snap_k_vector,
 )
 from cryspy.A_functions_base.matrix_operations import (
@@ -273,6 +274,7 @@ class Crystal(DataN):
             DESCRIPTION.
 
         """
+        self.apply_fourier_constraints()
         if self.is_attribute("space_group"):
             space_group = self.space_group
             space_group_wyckoff = space_group.space_group_wyckoff
@@ -305,6 +307,26 @@ class Crystal(DataN):
                 atom_site_exchange.apply_space_group_constraint(
                     atom_site, space_group, cell
                 )
+
+    def apply_fourier_constraints(self):
+        """Mark the Fourier components of the moments fixed by the symmetry
+        of the superspace group (symmform 0 or a symbol defined by another
+        component of the atom) as constrained, so that they are not marked
+        for refinement (as fract_x of a special position)."""
+        if not self.is_attribute("atom_site_moment_fourier"):
+            return
+        l_item = self.atom_site_moment_fourier.items
+        l_symmform = [getattr(item, f"{part}_symmform") if item.is_attribute(f"{part}_symmform") else None
+                      for part in ("cos", "sin") for item in l_item]
+        l_label = [str(item.atom_site_label) for item in l_item]
+        scope = numpy.array([l_label.index(label) for label in l_label] * 2, dtype=int)
+        flag_free = form_symmform_constraint(l_symmform, scope)[1]
+        for i_part, part in enumerate(("cos", "sin")):
+            for i_item, item in enumerate(l_item):
+                flag_fixed = not bool(flag_free[i_part * len(l_item) + i_item])
+                setattr(item, f"{part}_constraint", flag_fixed)
+                if flag_fixed:
+                    setattr(item, f"{part}_refinement", False)
 
     def calc_b_iso_beta(self):
         """
@@ -1454,6 +1476,7 @@ class Crystal(DataN):
             if loop_name in d_split:
                 l_new.append(d_split[loop_name])
         self.add_items(l_new)
+        self.apply_fourier_constraints()
 
         l_split = [f"{label} → {', '.join(labels)}"
                    for label, labels in d_split["labels"].items() if len(labels) > 1]
@@ -1497,6 +1520,7 @@ class Crystal(DataN):
             if self.is_attribute(loop_name):
                 self.items.remove(getattr(self, loop_name))
         self.add_items(l_new)
+        self.apply_fourier_constraints()
         l_split = [f"{label} → {', '.join(labels)}"
                    for label, labels in d_labels.items() if len(labels) > 1]
         if l_note:

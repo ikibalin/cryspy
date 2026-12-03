@@ -198,3 +198,17 @@ def test_3d_view_keeps_moments_after_conversion_to_superspace():
     l_after = take_atoms(crystal.get_structure_scene(settings))
     assert l_after == l_before
     assert max(abs(value) for row in l_after for value in row[3:]) > 0.5
+
+
+def test_components_fixed_by_symmetry_are_not_refinable():
+    """The Fourier components with symmform 0 (forbidden by the superspace
+    group) were marked for refinement and an assistant set them to 1; they
+    are constrained as a coordinate of a special position, the allowed
+    ones stay refinable."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    for item in crystal.atom_site_moment_fourier.items:
+        for part in ("cos", "sin"):
+            flag_zero = str(getattr(item, f"{part}_symmform")) == "0"
+            assert getattr(item, f"{part}_constraint") is flag_zero
+    assert any(not item.cos_constraint for item in crystal.atom_site_moment_fourier.items)
