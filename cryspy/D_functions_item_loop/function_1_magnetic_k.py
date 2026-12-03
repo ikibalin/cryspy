@@ -1182,6 +1182,41 @@ def report_total_moments(modulation: dict, max_atoms: int = 60) -> list:
     return ls_out
 
 
+def report_free_ion_comparison(modulation: dict, d_label_ion: dict) -> list:
+    """Markdown lines: the largest moment of every magnetic atom (over the
+    cells and its positions, all waves added) against the free-ion moment
+    of its ion in the knowledge base (g_J·J of a 4f ion, g·S of a 3d ion):
+    a larger one is unphysical. d_label_ion: {label: ion} of atom_site_scat."""
+    position = numpy.round(numpy.mod(numpy.asarray(modulation["fract_xyz"], dtype=float), 1.), 5)
+    k_entry = numpy.asarray(modulation["k_vector"], dtype=float)
+    if k_entry.ndim == 1:
+        k_entry = numpy.repeat(k_entry[:, na], position.shape[1], axis=1)
+    d_position = {}
+    for i_atom in range(position.shape[1]):
+        key = (modulation["label"][i_atom],) + tuple(position[:, i_atom] % 1. + 0.)
+        d_position.setdefault(key, []).append(i_atom)
+    d_label_max = {}
+    for key, l_index in d_position.items():
+        amplitude = numpy.asarray(modulation["amplitude"], dtype=complex)[:, l_index]
+        moment_max = calc_total_moment_range(amplitude, k_entry[:, l_index])[1]
+        d_label_max[key[0]] = max(d_label_max.get(key[0], 0.), moment_max)
+    d_ion = take_magnetic_ions()
+    ls_out = ["", "Physical size of the moments: the largest |M| of every magnetic atom (over the "
+              "cells, all waves added) against the free-ion moment of its ion (knowledge base):"]
+    for label, moment_max in d_label_max.items():
+        ion = str(d_label_ion.get(label, "")).strip()
+        free = d_ion.get(ion, {}).get("moment") if ion else None
+        if free is None:
+            ls_out.append(f"- {label} ({ion or 'no ion'}): {moment_max:.3f} μB; the free-ion moment "
+                          "is not in the knowledge base.")
+        elif moment_max <= float(free) * 1.05:
+            ls_out.append(f"- {label} ({ion}): {moment_max:.3f} μB, free ion {float(free):g} μB: physical.")
+        else:
+            ls_out.append(f"- {label} ({ion}): {moment_max:.3f} μB, free ion {float(free):g} μB: larger, "
+                          "unphysical (the scale of the satellites, the model or the start values).")
+    return ls_out
+
+
 def take_operations_of_superspace(l_operation, l_centring, k_vectors, tolerance: float = 1e-5):
     """Space group (x1, x2, x3 part) of a superspace group: operations
     (9, n), (3, n) modulo the centring translations (3, n_c), which include
@@ -1254,8 +1289,10 @@ def add_wave_to_superspace(crystal, k_new, l_magnetic, irrep, moment: float,  # 
             difference = k_new - sign * vector
             if numpy.allclose(difference, numpy.round(difference), atol=1e-4):
                 raise CrysPyError(
-                    f"k = {form_vector_text(k_new)} is already a propagation vector of the "
-                    "crystal (or its negative, modulo the reciprocal lattice).")
+                    f"the crystal has k = {form_vector_text(k_new)} already (or its negative, "
+                    "modulo the reciprocal lattice), so it is not added a second time; its "
+                    "magnetic structure is there: report_magnetic_moments gives its moments and "
+                    "whether they are physical.")
     l_operation = [item.algebraic for item in crystal.space_group_symop_magn_ssg_operation.items]
     l_centring = [item.algebraic for item in crystal.space_group_symop_magn_ssg_centering.items] \
         if crystal.is_attribute("space_group_symop_magn_ssg_centering") else []

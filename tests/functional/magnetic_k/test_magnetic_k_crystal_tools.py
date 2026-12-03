@@ -235,3 +235,15 @@ def test_components_of_a_second_wave_stay_refinable():
         assert any(not item.cos_constraint for item in l_item), seq_id
         for item in l_item:
             assert item.cos_constraint is (str(item.cos_symmform) == "0")
+
+
+def test_moments_are_compared_with_the_free_ion():
+    """Asked whether the moments are physical, the assistant did not find
+    the answer: report_magnetic_moments compares the largest moment of
+    every magnetic atom with the free-ion moment of its ion."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 12.0, magnetic_ion="Tb3+")
+    assert "free ion 9 μB: larger, unphysical" in crystal.report_magnetic_moments()
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    assert "free ion 9 μB: physical" in crystal.report_magnetic_moments()
