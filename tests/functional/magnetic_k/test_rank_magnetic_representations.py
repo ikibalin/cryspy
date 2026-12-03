@@ -234,3 +234,20 @@ def test_lande_factors_of_rare_earths():
                 "Yb3+": 8 / 7, "Fe3+": 2.}
     for ion, value in expected.items():
         assert calc_lande_factor(ion) == pytest.approx(value, abs=1e-6), ion
+
+
+def test_chosen_row_of_the_table_is_the_model_of_the_object(measured):
+    """A row chosen after the ranking (keep_rank 0, then the choice) gives
+    the object the model refined for it: the chi_sq/n of the table, not a
+    new model from a start moment."""
+    obj = form_object(*measured)
+    report = cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
+    assert not obj.crystal_phase.is_attribute("atom_site_moment_fourier")
+    assert "rhochi_keep_ranked_magnetic_model with the rank of a row" in report
+    table = take_table(report)
+    text = cryspy.rhochi_keep_ranked_magnetic_model(obj, 2)
+    assert f"with {table[1][0]} (rank 2), refined" in text
+    d_out = cryspy.rhochi_no_refinement(obj)
+    assert d_out["chi_sq"] / d_out["n_point"] == pytest.approx(table[1][1], rel=1e-3)
+    with pytest.raises(CrysPyError, match="No ranking"):  # the ranking is used once
+        cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)

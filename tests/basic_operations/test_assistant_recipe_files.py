@@ -174,9 +174,11 @@ def test_steps_not_done_of_a_recipe_stopped_early():
               ("run_procedure", {"name": "rhochi_rank_magnetic_representations", "keep_rank": 0}),
               ("call_method", {"method": "add_magnetic_model", "model": 6})]
     l_always, l_condition = recipes.find_steps_not_done(recipe, l_done)
-    assert l_always == ["refine", "moments"]
+    # add_magnetic_model builds a new model: the chosen row is not kept (convert)
+    assert l_always == ["convert", "refine", "moments"]
     assert "domains" in l_condition and "simulate" in l_condition
     assert recipes.find_steps_not_done(recipe, l_done + [
+        ("run_procedure", {"name": "rhochi_keep_ranked_magnetic_model", "rank": 2}),
         ("refine_parameters", {"pattern": "atom_site_moment_fourier"}),
         ("call_method", {"method": "report_magnetic_moments"})])[0] == []
 

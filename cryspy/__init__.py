@@ -304,6 +304,7 @@ from cryspy.procedure_rhochi.rhochi_magnetic_broadening import (
 )
 from cryspy.procedure_rhochi.rhochi_magnetic_irreps import (
     find_propagation_vectors,
+    rhochi_keep_ranked_magnetic_model,
     rhochi_rank_magnetic_representations,
 )
 from cryspy.procedure_rhochi.rhochi_stacking_fault import (
@@ -482,6 +483,7 @@ L_FUNCTION = [
     calc_absorption_coefficient,
     find_propagation_vectors,
     rhochi_rank_magnetic_representations,
+    rhochi_keep_ranked_magnetic_model,
     add_texture_spherical_harmonics,
     report_texture_spherical_harmonics,
     add_magnetic_broadening,

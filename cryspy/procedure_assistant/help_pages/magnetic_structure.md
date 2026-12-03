@@ -81,7 +81,11 @@ The easiest way from a paramagnetic crystal with `space_group`:
    is the row number of the table whose refined model (with its domains)
    replaces the crystal of the object: 1 is the best chi_sq/n, 2 the
    second, ...; 0 (default) or a number not in the table leaves the object
-   unchanged. A row 'Γ5 mode 2' is
+   unchanged. A row chosen after the ranking is kept by procedure
+   `rhochi_keep_ranked_magnetic_model` (its rank): the object gets the
+   refined model of that row with its domains and has the chi_sq/n of the
+   table; `add_magnetic_model` builds a model anew from a start moment
+   (zero by default: no intensity of the satellites). A row 'Γ5 mode 2' is
    mode 2 of the multidimensional Γ5: one isotropy subgroup, i.e. one
    direction of the order parameter in the space of Γ5 (mode 1 keeps the
    most symmetry); the equivalent directions are its magnetic domains. The other parameters keep their refinement flags: fix

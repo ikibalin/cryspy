@@ -10,6 +10,7 @@ refinement of every model (FullProf, Jana2020).
 import copy
 import logging
 import warnings
+import weakref
 from fractions import Fraction
 
 import numpy
@@ -33,6 +34,8 @@ from cryspy.procedure_rhochi.rhochi_by_dictionary import (
 )
 
 logger = logging.getLogger(__name__)
+# {id of an object: its last ranking of representations (rhochi_keep_ranked_magnetic_model)}
+D_LAST_RANKING = {}
 
 
 def take_crystal(rcif_object: GlobalN, crystal_name: str = "") -> Crystal:
@@ -339,36 +342,78 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
                    f"is preferred (keep_rank {rank_best} keeps it)."]
     else:
         ls_out += ["", f"Recommended: {best['name']} (rank 1), the best chi_sq/n."]
+    # the refined models of the rows: rhochi_keep_ranked_magnetic_model keeps one later
+    D_LAST_RANKING[id(rcif_object)] = {"object": weakref.ref(rcif_object), "rows": l_row,
+                                       "crystal_name": crystal_name, "with_domains": with_domains}
     if 1 <= keep_rank <= len(l_row):
-        kept = l_row[keep_rank - 1]
-        i_item = rcif_object.items.index(crystal)
-        rcif_object.items[i_item] = take_crystal(kept["object"], crystal_name)
-        text_domain = ""
-        if kept["n_domain"] > 1 and with_domains:
-            # the experiments keep the magnetic domains the model was refined with
-            from cryspy.E_data_classes.cl_2_diffrn import Diffrn
-            d_kept = {item.data_name: item for item in kept["object"].items
-                      if isinstance(item, Diffrn)}
-            for i_item, item in enumerate(rcif_object.items):
-                if isinstance(item, Diffrn) and item.data_name in d_kept:
-                    rcif_object.items[i_item] = d_kept[item.data_name]
-            text_domain = f" The single-crystal experiments have its {kept['n_domain']} " \
-                "magnetic domains (equal fractions)."
-        ls_out += ["", f"The crystal now has k with {kept['name']} (rank {keep_rank}), "
-                   f"refined.{text_domain} Another row is kept by a new ranking with its "
-                   "keep_rank, or by add_propagation_vector on the paramagnetic crystal."]
+        del D_LAST_RANKING[id(rcif_object)]
+        ls_out += ["", keep_ranked_row(rcif_object, crystal_name, l_row[keep_rank - 1], keep_rank, with_domains)]
     else:
-        text_domain = ""
-        if best["n_domain"] > 1 and with_domains:
-            text_domain = " Then define_magnetic_domains gives the single-crystal experiments " \
-                f"its {best['n_domain']} magnetic domains, as in the ranking."
-        mode_text = f", mode {best['mode']}" if best["mode"] is not None else ""
         text_rank = "" if keep_rank == 0 else \
             f"keep_rank {keep_rank} is not a row of the table (1 to {len(l_row)}). "
-        ls_out += ["", f"{text_rank}The object is not changed: add_propagation_vector with "
-                   f"irrep {best['number']}{mode_text} gives the recommended model (or a "
-                   f"ranking with keep_rank {rank_best}).{text_domain}"]
+        ls_out += ["", f"{text_rank}The object is not changed: rhochi_keep_ranked_magnetic_model "
+                   f"with the rank of a row (rank {rank_best} is recommended) gives the object "
+                   "that refined model with its magnetic domains, as in the table."]
     return "\n".join(ls_out)
+
+
+def keep_ranked_row(rcif_object: GlobalN, crystal_name: str, kept: dict, rank: int,
+                    with_domains: bool) -> str:
+    """Replace the crystal of the object by the refined crystal of a row of
+    the ranking and the single-crystal experiments by those with its
+    magnetic domains; the text that says so."""
+    crystal = take_crystal(rcif_object, crystal_name)
+    i_item = rcif_object.items.index(crystal)
+    rcif_object.items[i_item] = take_crystal(kept["object"], crystal_name)
+    text_domain = ""
+    if kept["n_domain"] > 1 and with_domains:
+        # the experiments keep the magnetic domains the model was refined with
+        from cryspy.E_data_classes.cl_2_diffrn import Diffrn
+        d_kept = {item.data_name: item for item in kept["object"].items
+                  if isinstance(item, Diffrn)}
+        for i_item, item in enumerate(rcif_object.items):
+            if isinstance(item, Diffrn) and item.data_name in d_kept:
+                rcif_object.items[i_item] = d_kept[item.data_name]
+        text_domain = f" The single-crystal experiments have its {kept['n_domain']} " \
+            "magnetic domains (equal fractions)."
+    return (f"The crystal now has k with {kept['name']} (rank {rank}), refined: the object gives "
+            f"the chi_sq/n of the table.{text_domain} Another row is kept by "
+            "rhochi_keep_ranked_magnetic_model, or by add_propagation_vector on the paramagnetic crystal.")
+
+
+def rhochi_keep_ranked_magnetic_model(rcif_object: GlobalN, rank: int) -> str:
+    """Keep the refined magnetic model of a row of the last ranking of representations.
+
+    The crystal of the object is replaced by the crystal refined for this row
+    by rhochi_rank_magnetic_representations, with its Fourier components, and
+    the single-crystal experiments get its magnetic domains, so that the
+    object gives the chi_sq/n and R_F2 of the table. Nothing is refined
+    again; the ranking is the last one of this object in this session (the
+    crystal and the experiments are those of the ranking).
+
+    Parameters
+    ----------
+    rcif_object : GlobalN
+        The object with the crystal and the experiments.
+    rank : int
+        Rank of the chosen row of the table (1 is the best chi_sq/n).
+
+    Returns
+    -------
+    str
+        What is kept.
+    """
+    d_ranking = D_LAST_RANKING.get(id(rcif_object))
+    if d_ranking is None or d_ranking["object"]() is not rcif_object:
+        raise CrysPyError("No ranking of the representations of this object: run "
+                          "rhochi_rank_magnetic_representations first (or give keep_rank there).")
+    l_row = d_ranking["rows"]
+    rank = int(rank)
+    if not 1 <= rank <= len(l_row):
+        raise CrysPyError(f"rank must be from 1 to {len(l_row)} (the rows of the last ranking).")
+    del D_LAST_RANKING[id(rcif_object)]  # its crystal and experiments are those of the object now
+    return keep_ranked_row(rcif_object, d_ranking["crystal_name"], l_row[rank - 1], rank,
+                           d_ranking["with_domains"])
 
 
 def take_canonical_k(fraction, tolerance: float = 1e-4):
