@@ -44,3 +44,13 @@ def test_text_with_arguments_and_description():
     assert text.startswith("Actions that may do this:")
     assert "- add_crystal_from_cod(" in text and "Crystallography Open Database" in text
     assert form_matching_tools_text("refine the cell") == ""
+
+
+def test_tools_acting_outside_the_object_are_marked():
+    """An analysis on a copy of the object (R@R of CrysPy Editor) leaves out
+    the tools that write files, read files into the object or use the
+    internet; they are found by flag_outside_object, not by their names."""
+    l_outside = {tool.name for tool in L_ASSISTANT_TOOLS if tool.flag_outside_object}
+    assert l_outside == {"index_documents", "save_recipe", "add_crystal_from_cod",
+                         "add_fullprof_files", "save_fullprof_files"}
+    assert not l_outside & {"calculate", "refine", "diagnose_fit", "search_documents"}
