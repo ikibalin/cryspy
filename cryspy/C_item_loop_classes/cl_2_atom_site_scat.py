@@ -3,26 +3,26 @@ from typing import NoReturn
 
 import numpy
 
-from cryspy.A_functions_base.optional_import import optional_module
-
-plt = optional_module("matplotlib.pyplot")
-
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.C_item_loop_classes.cl_1_atom_type_scat import AtomTypeScat, AtomTypeScatL
+
+plt = optional_module("matplotlib.pyplot")
 
 
 class AtomSiteScat(ItemN):
     """AtomSiteScat describes magnetic form-factor by Lande factor and kappa.
 
-f = <j0> + (2/L-1) <j2> 
+f = <j0> + (2/L-1) <j2>
 
 type_symbol defines <j0> and <j2>.
 
 Magnetic form-factor is calculated in dipolar approximation and it is spherical.
 
-The label of ion should be the same as label in atom_site_susceptibility loop (for paramagnetic compounds) or atom_site_moment loop (for ordered magnetic moments).
+The label of ion should be the same as label in atom_site_susceptibility loop (for paramagnetic compounds) or
+atom_site_moment loop (for ordered magnetic moments).
     """
 
     ATTR_MANDATORY_NAMES = ("label", )
@@ -118,7 +118,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
         ax.set_xlabel('sin theta / lambda')
         ax.set_xlim(x_min, x_max)
         ax.set_ylabel('Magnetic form factor')
-        ax.plot(sthovl, res, label=label) 
+        ax.plot(sthovl, res, label=label)
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
@@ -134,13 +134,14 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
 class AtomSiteScatL(LoopN):
     """AtomSiteScat describes magnetic form-factor by Lande factor and kappa.
 
-f = <j0> + (2/L-1) <j2> 
+f = <j0> + (2/L-1) <j2>
 
 type_symbol defines <j0> and <j2>.
 
 Magnetic form-factor is calculated in dipolar approximation and it is spherical.
 
-The label of ion should be the same as label in atom_site_susceptibility loop (for paramagnetic compounds) or atom_site_moment loop (for ordered magnetic moments).
+The label of ion should be the same as label in atom_site_susceptibility loop (for paramagnetic compounds) or
+atom_site_moment loop (for ordered magnetic moments).
     """
 
     ITEM_CLASS = AtomSiteScat
@@ -162,7 +163,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
         """Load details about atom type scattering."""
         all([item.load_atom_type_scat_by_symbol(
             atom_site[item.label].type_symbol) for item in self.items])
-   
+
     def plots(self):
         return [self.plot_form_factor()]
 
@@ -182,7 +183,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
         ax.set_xlim(x_min, x_max)
         ax.set_ylabel('Magnetic form factor')
         for ind in range(res.shape[1]):
-            ax.plot(sthovl, res[:, ind], label=labels[ind], alpha=0.7) 
+            ax.plot(sthovl, res[:, ind], label=labels[ind], alpha=0.7)
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
@@ -201,7 +202,7 @@ The label of ion should be the same as label in atom_site_susceptibility loop (f
             obj.items=l_ats
             s_out = str(obj)
         return s_out
-    
+
     def get_flags_lande(self):
         flags_lande = numpy.stack([item.get_flags_lande() for item in self.items], axis=0)
         return flags_lande

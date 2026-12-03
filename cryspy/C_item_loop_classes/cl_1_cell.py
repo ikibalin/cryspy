@@ -401,17 +401,28 @@ class Cell(ItemN):
                 for l in range(lmin, lmax+1, 1):
                     flag=(abs(sum(numpy.exp(2.*numpy.pi*1j*(np_orig_x*h+np_orig_y*k+np_orig_z*l))))>0.00001)
                     if (flag):
-                        lhkls = [(_1, _2, _3) for _1, _2, _3 in zip(h*r_11+k*r_21+l*r_31, h*r_12+k*r_22+l*r_32, h*r_13+k*r_23+l*r_33)]
+                        lhkls = [
+                            (_1, _2, _3)
+                            for _1, _2, _3 in zip(
+                                h * r_11 + k * r_21 + l * r_31,
+                                h * r_12 + k * r_22 + l * r_32,
+                                h * r_13 + k * r_23 + l * r_33,
+                            )
+                        ]
                         lhkls.extend([(-hkl[0],-hkl[1],-hkl[2]) for hkl in lhkls])
                         lhkls.sort(key=lambda x:10000*x[0]+100*x[1]+x[2])
-                        if (not(lhkls[-1] in lhkl)):
+                        if (lhkls[-1] not in lhkl):
                             lhkl.append(lhkls[-1])
                             lmult.append(len(set(lhkls)))
 
         l_hklsthovl=[(hkl, self.calc_sthovl(hkl[0], hkl[1], hkl[2]), mult) for hkl, mult in zip(lhkl, lmult)]
         l_hklsthovl.sort(key=lambda x: x[1])
-        l_hklres = [hklsthovl[0] for hklsthovl in l_hklsthovl if ((hklsthovl[1]>sthovl_min) & (hklsthovl[1]<sthovl_max))]
-        l_multres = [hklsthovl[2] for hklsthovl in l_hklsthovl if ((hklsthovl[1]>sthovl_min) & (hklsthovl[1]<sthovl_max))]
+        l_hklres = [
+            hklsthovl[0] for hklsthovl in l_hklsthovl if ((hklsthovl[1] > sthovl_min) & (hklsthovl[1] < sthovl_max))
+        ]
+        l_multres = [
+            hklsthovl[2] for hklsthovl in l_hklsthovl if ((hklsthovl[1] > sthovl_min) & (hklsthovl[1] < sthovl_max))
+        ]
 
         h = numpy.array([hh[0] for hh in l_hklres], dtype=int)
         k = numpy.array([hh[1] for hh in l_hklres], dtype=int)
@@ -445,7 +456,7 @@ class Cell(ItemN):
         mult = numpy.ones(h.size, dtype=int)
         sthovl = sthovl_3d[flag_12]
         arg_sort = numpy.argsort(sthovl)
-        return h[arg_sort], k[arg_sort], l[arg_sort], mult[arg_sort] 
+        return h[arg_sort], k[arg_sort], l[arg_sort], mult[arg_sort]
 
     def calc_position_by_coordinate(self, x ,y, z):
         """
@@ -475,12 +486,12 @@ class Cell(ItemN):
         According to IT_C Section 1.1.2 Lattice vectors, point rows and net planes
 
         .. math::
-        t^{2} = x^{2} a^{2} + y^{2} b^{2} + z^{2} c^{2} 
-            + 2 x y a b \\cos \\gamma  + 2 x z a c \\cos \\beta  + 2 y z b c \\cos \\alpha 
+        t^{2} = x^{2} a^{2} + y^{2} b^{2} + z^{2} c^{2}
+            + 2 x y a b \\cos \\gamma  + 2 x z a c \\cos \\beta  + 2 y z b c \\cos \\alpha
         """
         a, b, c = self.length_a, self.length_b, self.length_c
         c_a, c_b, c_g = self.cos_a, self.cos_b, self.cos_g
-        t_sq = (x**2 * a**2 + y**2 * b**2 + z**2 * c**2 + 
+        t_sq = (x**2 * a**2 + y**2 * b**2 + z**2 * c**2 +
                 2.*x*y*a*b*c_g + 2.*x*z*a*c*c_b + 2.*y*z*b*c*c_a)
         return t_sq
 
@@ -512,13 +523,13 @@ class Cell(ItemN):
         According to IT_C Section 1.1.2 Lattice vectors, point rows and net planes
 
         .. math::
-            r^{*^{2}} = h^{2} a^{*^{2}} + k^{*^{2}} b^{*^{2}} + l^{2} c^{*^{2}} 
-            + 2 h k a^{*} b^{*} \\cos \\gamma  + 2 h l a^{*} c^{*} \\cos \\beta  + 2 k l b^{*} c^{*} \\cos \\alpha 
+            r^{*^{2}} = h^{2} a^{*^{2}} + k^{*^{2}} b^{*^{2}} + l^{2} c^{*^{2}}
+            + 2 h k a^{*} b^{*} \\cos \\gamma  + 2 h l a^{*} c^{*} \\cos \\beta  + 2 k l b^{*} c^{*} \\cos \\alpha
         """
         a, b, c = self.reciprocal_length_a, self.reciprocal_length_b, self.reciprocal_length_c
         c_a, c_b, c_g = self.cos_ia, self.cos_ib, self.cos_ig
         x, y, z = h, k, l
-        t_sq = (x**2 * a**2 + y**2 * b**2 + z**2 * c**2 + 
+        t_sq = (x**2 * a**2 + y**2 * b**2 + z**2 * c**2 +
                 2.*x*y*a*b*c_g + 2.*x*z*a*c*c_b + 2.*y*z*b*c*c_a)
         return t_sq
 
@@ -547,8 +558,14 @@ class Cell(ItemN):
         ls_out.append(f"|Volume:| {self.volume: 9.2f} Ang.**3|")
 
         ls_out.append("\n## Reciprocal unit cell (1/Ang.)\n")
-        ls_out.append(f"|{float(self.reciprocal_length_a):9.5f} |{float(self.reciprocal_length_b):9.5f} |{float(self.reciprocal_length_c):9.5f}|")
-        ls_out.append(f"|{float(self.reciprocal_angle_alpha):9.3f} |{float(self.reciprocal_angle_beta):9.3f} |{float(self.reciprocal_angle_gamma):9.3f}|")
+        ls_out.append(
+            f"|{float(self.reciprocal_length_a):9.5f} |{float(self.reciprocal_length_b):9.5f} "
+            f"|{float(self.reciprocal_length_c):9.5f}|"
+        )
+        ls_out.append(
+            f"|{float(self.reciprocal_angle_alpha):9.3f} |{float(self.reciprocal_angle_beta):9.3f} "
+            f"|{float(self.reciprocal_angle_gamma):9.3f}|"
+        )
 
         ls_out.append("\n## B matrix (x||a*, z||c)\n")
         ls_out.append(f"|{self.m_b[0, 0]: 10.5f}|{self.m_b[0, 1]: 10.5f}|{self.m_b[0, 2]: 10.5f}|")
@@ -566,22 +583,31 @@ class Cell(ItemN):
         ls_out.append(f"|{self.m_g[2, 0]: 10.5f}|{self.m_g[2, 1]: 10.5f}|{self.m_g[2, 2]: 10.5f}|")
 
         ls_out.append("\n## Metric tensor for reciprocal unit cell\n")
-        ls_out.append(f"|{self.m_g_reciprocal[0, 0]: 10.5f}|{self.m_g_reciprocal[0, 1]: 10.5f}|{self.m_g_reciprocal[0, 2]: 10.5f}|")
-        ls_out.append(f"|{self.m_g_reciprocal[1, 0]: 10.5f}|{self.m_g_reciprocal[1, 1]: 10.5f}|{self.m_g_reciprocal[1, 2]: 10.5f}|")
-        ls_out.append(f"|{self.m_g_reciprocal[2, 0]: 10.5f}|{self.m_g_reciprocal[2, 1]: 10.5f}|{self.m_g_reciprocal[2, 2]: 10.5f}|")
+        ls_out.append(
+            f"|{self.m_g_reciprocal[0, 0]: 10.5f}|{self.m_g_reciprocal[0, 1]: 10.5f}|"
+            f"{self.m_g_reciprocal[0, 2]: 10.5f}|"
+        )
+        ls_out.append(
+            f"|{self.m_g_reciprocal[1, 0]: 10.5f}|{self.m_g_reciprocal[1, 1]: 10.5f}|"
+            f"{self.m_g_reciprocal[1, 2]: 10.5f}|"
+        )
+        ls_out.append(
+            f"|{self.m_g_reciprocal[2, 0]: 10.5f}|{self.m_g_reciprocal[2, 1]: 10.5f}|"
+            f"{self.m_g_reciprocal[2, 2]: 10.5f}|"
+        )
 
         return "\n".join(ls_out)
 
     def get_unit_cell_parameters(self):
         unit_cell_parameters = numpy.array([
-            self.length_a, self.length_b, self.length_c, 
+            self.length_a, self.length_b, self.length_c,
             self.angle_alpha*numpy.pi/180., self.angle_beta*numpy.pi/180.,
             self.angle_gamma*numpy.pi/180.], dtype=float)
         return unit_cell_parameters
 
     def get_flags_unit_cell_parameters(self):
         flags_unit_cell_parameters = numpy.array([
-            self.length_a_refinement, self.length_b_refinement, 
+            self.length_a_refinement, self.length_b_refinement,
             self.length_c_refinement, self.angle_alpha_refinement,
             self.angle_beta_refinement, self.angle_gamma_refinement], dtype=bool)
         return flags_unit_cell_parameters
@@ -591,7 +617,7 @@ class Cell(ItemN):
         d_out = super().get_dictionary()
         d_out["unit_cell_parameters"] = self.get_unit_cell_parameters()
         d_out["flags_unit_cell_parameters"] = self.get_flags_unit_cell_parameters()
-        return d_out        
+        return d_out
 
 class CellL(LoopN):
     """Description of unit cell in loop.

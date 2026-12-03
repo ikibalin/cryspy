@@ -101,7 +101,7 @@ def calc_d_min_max_by_time_epithermal_neutrons(time, zero, dtt1, zerot, dtt1t, d
 
 def calc_hpv_eta(h_g, h_l):
     """pseudo-Voight function
-    
+
     calculate h_pV and eta based on Gauss and Lorentz Size
     """
     h_g_2, h_l_2 = h_g**2, h_l**2
@@ -109,7 +109,7 @@ def calc_hpv_eta(h_g, h_l):
     h_g_4, h_l_4 = h_g_3*h_g, h_l_3*h_l
     h_g_5, h_l_5 = h_g_4*h_g, h_l_4*h_l
     c_2, c_3, c_4, c_5 = 2.69269, 2.42843, 4.47163, 0.07842
-    h_pv = (h_g_5 + c_2*h_g_4*h_l + c_3*h_g_3*h_l_2 + 
+    h_pv = (h_g_5 + c_2*h_g_4*h_l + c_3*h_g_3*h_l_2 +
             c_4*h_g_2*h_l_3 + c_5*h_g*h_l_4 + h_l_5)**0.2
     hh = h_l*1./h_pv
     eta = 1.36603*hh - 0.47719*hh**2 + 0.11116*hh**3
@@ -117,6 +117,32 @@ def calc_hpv_eta(h_g, h_l):
 
 
 def tof_Jorgensen(alpha, beta, sigma, time, time_hkl, cutoff_fwhm=0.):
+    """Peak profile of time of flight: back-to-back exponentials convolved
+    with a Gaussian (Jorgensen).
+
+    Parameters
+    ----------
+    alpha, beta : numpy.ndarray (n_hkl, )
+        Rise and decay of the exponentials, 1/μs.
+    sigma : numpy.ndarray (n_hkl, )
+        Standard deviation of the Gaussian, μs.
+    time : numpy.ndarray (n_time, )
+        Time of flight of the points, μs.
+    time_hkl : numpy.ndarray (n_hkl, )
+        Time of flight of the reflections, μs.
+    cutoff_fwhm : float
+        The profile is calculated within cutoff_fwhm FWHM of every peak
+        only; 0 means everywhere.
+
+    Returns
+    -------
+    numpy.ndarray (n_time, n_hkl)
+        The profile, normalized to unit area.
+
+    References
+    ----------
+    J. D. Jorgensen et al., J. Appl. Cryst. 11, 321 (1978).
+    """
     cutoff_fwhm = numpy.inf if cutoff_fwhm <= 0. else cutoff_fwhm
     norm = 0.5*alpha*beta/(alpha+beta)
     time_2d, time_hkl_2d = numpy.meshgrid(time, time_hkl, indexing="ij")
@@ -137,6 +163,38 @@ def tof_Jorgensen(alpha, beta, sigma, time, time_hkl, cutoff_fwhm=0.):
 
 
 def tof_Jorgensen_VonDreele(alpha, beta, sigma, gamma, time, time_hkl, cutoff_fwhm=0.):
+    """Peak profile of time of flight: back-to-back exponentials convolved
+    with a pseudo-Voigt function (Jorgensen - Von Dreele).
+
+    The Gaussian and the Lorentzian share one Thompson-Cox-Hastings FWHM,
+    as in FullProf.
+
+    Parameters
+    ----------
+    alpha, beta : numpy.ndarray (n_hkl, )
+        Rise and decay of the exponentials, 1/μs.
+    sigma : numpy.ndarray (n_hkl, )
+        Standard deviation of the Gaussian, μs.
+    gamma : numpy.ndarray (n_hkl, )
+        FWHM of the Lorentzian, μs.
+    time : numpy.ndarray (n_time, )
+        Time of flight of the points, μs.
+    time_hkl : numpy.ndarray (n_hkl, )
+        Time of flight of the reflections, μs.
+    cutoff_fwhm : float
+        The profile is calculated within cutoff_fwhm FWHM of every peak
+        only; 0 means everywhere.
+
+    Returns
+    -------
+    numpy.ndarray (n_time, n_hkl)
+        The profile, normalized to unit area.
+
+    References
+    ----------
+    R. B. Von Dreele, J. D. Jorgensen, C. G. Windsor, J. Appl. Cryst. 15,
+    581 (1982).
+    """
     cutoff_fwhm = numpy.inf if cutoff_fwhm <= 0. else cutoff_fwhm
     two_over_pi = 2./numpy.pi
     norm = 0.5*alpha*beta/(alpha+beta)

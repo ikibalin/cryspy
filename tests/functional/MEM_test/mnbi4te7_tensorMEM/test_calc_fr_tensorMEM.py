@@ -11,7 +11,6 @@ def test_calc_FR_tensorMEM():
 
     diffrn = mem.diffrn_exp_mnbite
     refine_ls = diffrn.refine_ls
-    
+
     assert refine_ls.goodness_of_fit_all < 5.01
     assert refine_ls.number_reflns == 142
-    

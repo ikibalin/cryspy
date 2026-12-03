@@ -68,17 +68,17 @@ def calc_symm_flags(symm_elems, atom_symm_elems):
         cond_1_33 = rse_31*ra_13 + rse_32*ra_23 + rse_33*ra_33 == 0
 
     # cond_2: (R_s - E) b_a + b_s = int
-    
+
     bd_sa = bd_s*bd_a
 
     p1_1 = bd_s * (rse_11*bn_a_1 + rse_12*bn_a_2 + rse_13*bn_a_3) + bd_a * bn_s_1
     p1_2 = bd_s * (rse_21*bn_a_1 + rse_22*bn_a_2 + rse_23*bn_a_3) + bd_a * bn_s_2
     p1_3 = bd_s * (rse_31*bn_a_1 + rse_32*bn_a_2 + rse_33*bn_a_3) + bd_a * bn_s_3
-    
+
     cond_2_1 = numpy.mod(p1_1, bd_sa) == 0
     cond_2_2 = numpy.mod(p1_2, bd_sa) == 0
     cond_2_3 = numpy.mod(p1_3, bd_sa) == 0
-    
+
     la = numpy.logical_and
     symm_flag_point_to_point = \
         la(cond_1_11, la(cond_1_12, la(cond_1_13, la(
@@ -90,7 +90,7 @@ def calc_symm_flags(symm_elems, atom_symm_elems):
 
 def calc_multiplicity_by_atom_symm_elems(full_symm_elems, atom_symm_elems):
     """Calculate the multiplicity for atoms defined by symm_elems and atom_symm_atoms.
-    
+
     atom_symm_atoms can be composed as only from atom position and also from atom position and symmetry elements
     """
     symm_flag_point_to_point = calc_symm_flags(
@@ -167,7 +167,7 @@ def sum_elem_symm_b(elem_symm_b1, elem_symm_b2):
     denom = denom_1*denom_2
     gcd = (numpy.gcd(num, denom)).min(axis=0)
     denom_out = numpy.floor_divide(denom, gcd)
-    
+
     num_out = numpy.floor_divide(num, gcd)
     res = numpy.concatenate([num_out, denom_out], axis=0)
     return res
@@ -181,16 +181,16 @@ def calc_full_mag_elems(mag_elems_o, mag_elems_c):
     b_c = mag_elems_c[:4,:]
     theta_o = mag_elems_o[13:14,:]
     theta_c = mag_elems_c[13:14,:]
-    
-    
+
+
     theta_fs = theta_o[:, :, na] * theta_c[:, na, :]
     r_fs, dder_r_fs = calc_m1_m2(
         r_o[:, :, na], r_c[:, na, :],
         flag_m1=False, flag_m2=False)
-    
+
     rb, dder_rb = calc_m_v(r_c[:, na, :], b_n_o[:, :, na], flag_m=False, flag_v=False)
     b_d_o = numpy.broadcast_arrays(b_c[0, na, :], b_d_o[:, :, na])[1]
-    
+
     se_rb = numpy.concatenate([rb, b_d_o], axis=0)
 
     b_fs = sum_elem_symm_b(se_rb, b_c[:, na, :])
@@ -208,10 +208,10 @@ def apply_symm_elems_to_index_xyz(symm_elems, index_xyz, points_abc):
     r_21, r_22, r_23 = symm_elems[7], symm_elems[8], symm_elems[9]
     r_31, r_32, r_33 = symm_elems[10], symm_elems[11], symm_elems[12]
     i_1, i_2, i_3 = index_xyz[0], index_xyz[1], index_xyz[2]
-    
+
     n1, n2, n3 = points_abc[0], points_abc[1], points_abc[2]
     p_1, p_2, p_3 = n1//b_d, n2//b_d, n3//b_d
-    
+
     ni_1 = numpy.mod(r_11*i_1 + r_12*i_2 + r_13*i_3 + b_n_1*p_1, n1)
     ni_2 = numpy.mod(r_21*i_1 + r_22*i_2 + r_23*i_3 + b_n_2*p_2, n2)
     ni_3 = numpy.mod(r_31*i_1 + r_32*i_2 + r_33*i_3 + b_n_3*p_3, n3)
@@ -224,7 +224,7 @@ def sum_b_elems(b_1, b_2):
     b_2_x, b_2_y, b_2_z, b_2_d = b_2[0], b_2[1], b_2[2], b_2[3]
     denom_common = numpy.lcm.reduce([b_1_d, b_2_d])
     c_1 = denom_common // b_1_d
-    c_2 = denom_common // b_2_d 
+    c_2 = denom_common // b_2_d
     b_s_x = (b_1_x*c_1 + b_2_x*c_2)%denom_common
     b_s_y = (b_1_y*c_1 + b_2_y*c_2)%denom_common
     b_s_z = (b_1_z*c_1 + b_2_z*c_2)%denom_common
@@ -234,7 +234,7 @@ def sum_b_elems(b_1, b_2):
 
 
 def calc_full_symm_elems_by_reduced(reduced_symm_elems, centrosymmetry, centrosymmetry_position, translation_elems):
-    l_fse = []    
+    l_fse = []
     for te in translation_elems.transpose():
         fse_1 = numpy.copy(reduced_symm_elems)
         te_exp = numpy.ones_like(fse_1[:4,:])*numpy.expand_dims(te, axis=1)
@@ -257,11 +257,27 @@ def calc_full_symm_elems_by_reduced(reduced_symm_elems, centrosymmetry, centrosy
 
 
 def calc_equivalent_reflections(index_hkl, reduced_symm_elems, centrosymmetry: bool = False):
-    r_11, r_12, r_13 = numpy.expand_dims(reduced_symm_elems[4], axis=0), numpy.expand_dims(reduced_symm_elems[5], axis=0), numpy.expand_dims(reduced_symm_elems[6], axis=0)
-    r_21, r_22, r_23 = numpy.expand_dims(reduced_symm_elems[7], axis=0), numpy.expand_dims(reduced_symm_elems[8], axis=0), numpy.expand_dims(reduced_symm_elems[9], axis=0)
-    r_31, r_32, r_33 = numpy.expand_dims(reduced_symm_elems[10], axis=0), numpy.expand_dims(reduced_symm_elems[11], axis=0), numpy.expand_dims(reduced_symm_elems[12], axis=0)
+    r_11, r_12, r_13 = (
+        numpy.expand_dims(reduced_symm_elems[4], axis=0),
+        numpy.expand_dims(reduced_symm_elems[5], axis=0),
+        numpy.expand_dims(reduced_symm_elems[6], axis=0),
+    )
+    r_21, r_22, r_23 = (
+        numpy.expand_dims(reduced_symm_elems[7], axis=0),
+        numpy.expand_dims(reduced_symm_elems[8], axis=0),
+        numpy.expand_dims(reduced_symm_elems[9], axis=0),
+    )
+    r_31, r_32, r_33 = (
+        numpy.expand_dims(reduced_symm_elems[10], axis=0),
+        numpy.expand_dims(reduced_symm_elems[11], axis=0),
+        numpy.expand_dims(reduced_symm_elems[12], axis=0),
+    )
 
-    h, k, l = numpy.expand_dims(index_hkl[0], axis=1), numpy.expand_dims(index_hkl[1], axis=1), numpy.expand_dims(index_hkl[2], axis=1)
+    h, k, l = (
+        numpy.expand_dims(index_hkl[0], axis=1),
+        numpy.expand_dims(index_hkl[1], axis=1),
+        numpy.expand_dims(index_hkl[2], axis=1),
+    )
 
     index_hkl_equivalent = numpy.stack([
         r_11*h + r_21*k + r_31*l,
@@ -275,7 +291,7 @@ def calc_equivalent_reflections(index_hkl, reduced_symm_elems, centrosymmetry: b
 
 def define_centring_type_by_symm_elems(symm_elems):
     """Define centring_type by symmetry elements."""
-    
+
     symm_elem_I = numpy.array([1,1,1,2,1,0,0,0,1,0,0,0,1], dtype=int)
     symm_elem_A = numpy.array([0,1,1,2,1,0,0,0,1,0,0,0,1], dtype=int)
     symm_elem_B = numpy.array([1,0,1,2,1,0,0,0,1,0,0,0,1], dtype=int)
@@ -286,7 +302,7 @@ def define_centring_type_by_symm_elems(symm_elems):
     symm_elem_R_2 = numpy.array([1,2,2,3,1,0,0,0,1,0,0,0,1], dtype=int)
     symm_elem_Rrev_1 = numpy.array([1,2,1,3,1,0,0,0,1,0,0,0,1], dtype=int)
     symm_elem_Rrev_2 = numpy.array([2,1,2,3,1,0,0,0,1,0,0,0,1], dtype=int)
-    
+
     flag_I = numpy.any(numpy.all(symm_elems[:13, :] == numpy.expand_dims(symm_elem_I, axis=1), axis=0))
     flag_A = numpy.any(numpy.all(symm_elems[:13, :] == numpy.expand_dims(symm_elem_A, axis=1), axis=0))
     flag_B = numpy.any(numpy.all(symm_elems[:13, :] == numpy.expand_dims(symm_elem_B, axis=1), axis=0))
@@ -297,12 +313,12 @@ def define_centring_type_by_symm_elems(symm_elems):
     flag_R_2 = numpy.any(numpy.all(symm_elems[:13, :] == numpy.expand_dims(symm_elem_R_2, axis=1), axis=0))
     flag_Rrev_1 = numpy.any(numpy.all(symm_elems[:13, :] == numpy.expand_dims(symm_elem_Rrev_1, axis=1), axis=0))
     flag_Rrev_2 = numpy.any(numpy.all(symm_elems[:13, :] == numpy.expand_dims(symm_elem_Rrev_2, axis=1), axis=0))
-    
+
     flag_F = numpy.all([flag_A, flag_B, flag_C])
     flag_H = numpy.all([flag_H_1, flag_H_2])
     flag_R = numpy.all([flag_R_1, flag_R_2])
     flag_Rrev = numpy.all([flag_Rrev_1, flag_Rrev_2])
-    
+
     if flag_F:
         centring_type = "F"
     elif flag_H:
@@ -326,23 +342,23 @@ def define_centring_type_by_symm_elems(symm_elems):
 
 def define_bravais_type_by_symm_elems(symm_elems):  # noqa: PLR0912, PLR0915
     n_symm_elems = symm_elems.shape[1]
-    
+
     symm_elem_inversion = numpy.array([-1,0,0,0,-1,0,0,0,-1], dtype=int)
-    
+
     centrosymmetry = numpy.any(numpy.all(symm_elems[4:13, :] == numpy.expand_dims(symm_elem_inversion, axis=1), axis=0))
     n_centrosymmetry = 2 if centrosymmetry else 1
-    
+
     centring_type = define_centring_type_by_symm_elems(symm_elems)
-    
+
     d_centring_type = {"P":1, "A":2, "B":2, "C":2, "F":4, "H":3, "I":2, "R":3, "Rrev":3}
     n_centring_type = d_centring_type[centring_type]
-    
+
     n_elems = n_symm_elems // (n_centrosymmetry * n_centring_type)
-    
+
     if n_symm_elems % (n_centrosymmetry * n_centring_type) != 0:
         raise CrysPyError("Error in number of symmetry elements")
-        
-    
+
+
     flag_1y = numpy.any(symm_elems[5,:] != 0)
     flag_1z = numpy.any(symm_elems[6,:] != 0)
     flag_2x = numpy.any(symm_elems[7,:] != 0)
@@ -357,20 +373,20 @@ def define_bravais_type_by_symm_elems(symm_elems):  # noqa: PLR0912, PLR0915
     flag_3x_no = numpy.all(symm_elems[10,:] == 0)
     flag_3y_no = numpy.all(symm_elems[11,:] == 0)
 
-    
+
     flag_cubic = numpy.all([flag_1y, flag_1z, flag_2x, flag_2z, flag_3x, flag_3y])
     flag_no_mix = numpy.all([flag_1y_no, flag_1z_no, flag_2x_no, flag_2z_no, flag_3x_no, flag_3y_no])
     flag_rhombohedral = numpy.all([flag_cubic, centring_type.startswith("P"), n_elems == 6])
     if flag_rhombohedral:
         flag_cubic = False
-    
+
     flag_triclinic = n_elems == 1
     flag_monoclinic = n_elems == 2
     flag_orthorombic = n_elems >= 4 and flag_no_mix
     flag_tetragonal = n_elems == 8 and not(flag_no_mix)
-    
+
     flag_hexagonal_trigonal = numpy.all([not(flag_rhombohedral), n_elems%3==0])
-    
+
     it_coordinate_system_code = None
 
     if flag_cubic:
@@ -397,7 +413,7 @@ def define_bravais_type_by_symm_elems(symm_elems):  # noqa: PLR0912, PLR0915
         it_coordinate_system_code = "h"
     else:
         bravais_type = None
-    
+
     return bravais_type, it_coordinate_system_code
 
 def apply_symm_elem_to_v_xyz(symm_elem, v_xyz):

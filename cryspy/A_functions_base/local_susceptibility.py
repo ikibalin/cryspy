@@ -7,8 +7,6 @@ For details see documentation.
 import numpy
 import numpy.linalg
 
-na = numpy.newaxis
-
 from .matrix_operations import calc_m1_m2_inv_m1, calc_m_q_inv_m, calc_mt_q_m, calc_q_sq
 from .unit_cell import (
     calc_m_inv_b_norm_by_unit_cell_parameters,
@@ -16,22 +14,30 @@ from .unit_cell import (
     calc_m_reciprocal_g_norm_by_unit_cell_parameters,
 )
 
+na = numpy.newaxis
+
 
 def calc_magnetization_ellipsoid_as_u(
-        susceptibility, unit_cell_parameters, 
+        susceptibility, unit_cell_parameters,
         flag_susceptibility: bool = False, flag_unit_cell_parameters: bool = False):
     """
     Calculate magnetization ellipsoid through U_ij parameters.
     The magnetization ellipsoid shows the magnitude of induced magnetic
     moment at given orientation of applied field.
     """
-    m_inv_g_norm, dder_inv_g_norm = calc_m_reciprocal_g_norm_by_unit_cell_parameters(unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
-    inv_b_norm, dder_inv_b_norm = calc_m_inv_b_norm_by_unit_cell_parameters(unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
+    m_inv_g_norm, dder_inv_g_norm = calc_m_reciprocal_g_norm_by_unit_cell_parameters(
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+    )
+    inv_b_norm, dder_inv_b_norm = calc_m_inv_b_norm_by_unit_cell_parameters(
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+    )
 
     flag_hh_1 = flag_unit_cell_parameters or flag_susceptibility
-    hh_1, dder_hh_1 = calc_m_q_inv_m(inv_b_norm, susceptibility, flag_m=flag_unit_cell_parameters, flag_q=flag_susceptibility)
+    hh_1, dder_hh_1 = calc_m_q_inv_m(
+        inv_b_norm, susceptibility, flag_m=flag_unit_cell_parameters, flag_q=flag_susceptibility
+    )
     res, dder_res = calc_mt_q_m(hh_1, m_inv_g_norm, flag_m=flag_hh_1, flag_q=flag_susceptibility)
-    
+
     dder = {}
     if flag_susceptibility:
         dder["susceptibility"] = numpy.stack([
@@ -64,7 +70,7 @@ def calc_magnetization_ellipsoid_axes(susceptibility, unit_cell_parameters):
     The magnetization ellipsoid shows the magnitude of induced magnetic
     moment at given orientation of applied field.
 
-    eigenvalues is modulus of induced magnetic moment at field applied along main axes 
+    eigenvalues is modulus of induced magnetic moment at field applied along main axes
 
     eigen_fields = (eigenvectors_1i, eigenvectors_2i, eigenvectors_3i)
 
@@ -77,7 +83,7 @@ def calc_magnetization_ellipsoid_axes(susceptibility, unit_cell_parameters):
         [q_ij[0], q_ij[3], q_ij[4]],
         [q_ij[3], q_ij[1], q_ij[5]],
         [q_ij[4], q_ij[5], q_ij[2]]], dtype=float)
-    
+
     val, eig_fields = numpy.linalg.eigh(np_q_ccs) # np_q_ccs should have quadratic form for eigh
 
     moments_pos = numpy.sqrt(val)
@@ -94,7 +100,7 @@ def calc_magnetization_ellipsoid_axes(susceptibility, unit_cell_parameters):
 
 def calc_ellipsoid_factor(susceptibility, unit_cell_parameters):
     """
-    Calculate ellipsoid factor: a/b - b/c 
+    Calculate ellipsoid factor: a/b - b/c
     a <= b <= c
 
     see doi: 10.3389/fendo.2015.00015
@@ -108,7 +114,7 @@ def calc_ellipsoid_factor(susceptibility, unit_cell_parameters):
         res = 1. - (val_sort[1]/val_sort[2])
     else:
         res = (val_sort[0]/val_sort[1]) - (val_sort[1]/val_sort[2])
-    return res 
+    return res
 
 
 def calc_chi_direct_norm_with_symmetry(susceptibility, symm_elems_r, flag_susceptibility: bool = False):
@@ -132,7 +138,9 @@ def calc_chi_direct_norm_with_symmetry(susceptibility, symm_elems_r, flag_suscep
 def calc_m_r_inv_m(unit_cell_parameters, symm_elems, flag_unit_cell_parameters: bool=False):
     """Calculate M Rs M^-1
     """
-    m_r, dder_hh = calc_m_m_by_unit_cell_parameters(unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
+    m_r, dder_hh = calc_m_m_by_unit_cell_parameters(
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
+    )
     res, dder_res = calc_m1_m2_inv_m1(m_r, symm_elems[4:, :], flag_m1 = flag_unit_cell_parameters, flag_m2 = False)
     dder = {}
     return res, dder

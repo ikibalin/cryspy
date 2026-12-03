@@ -32,13 +32,46 @@ def calc_sc_beta(symm_elems):
     r_21, r_22, r_23 = symm_elems[7], symm_elems[8], symm_elems[9]
     r_31, r_32, r_33 = symm_elems[10], symm_elems[11], symm_elems[12]
 
-    r_r_t = numpy.stack([
-        numpy.stack([r_11**2, r_12**2, r_13**2, 2*r_11*r_12, 2*r_11*r_13, 2*r_12*r_13], axis=0), # 11
-        numpy.stack([r_21**2, r_22**2, r_23**2, 2*r_21*r_22, 2*r_21*r_23, 2*r_22*r_23], axis=0), # 22
-        numpy.stack([r_31**2, r_32**2, r_33**2, 2*r_31*r_32, 2*r_31*r_33, 2*r_32*r_33], axis=0), # 33
-        numpy.stack([r_11*r_21, r_12*r_22, r_13*r_23, r_11*r_22 + r_12*r_21, r_11*r_23 + r_13*r_21, r_12*r_23 + r_13*r_22], axis=0), # 12
-        numpy.stack([r_11*r_31, r_12*r_32, r_13*r_33, r_11*r_32 + r_12*r_31, r_11*r_33 + r_13*r_31, r_12*r_33 + r_13*r_32], axis=0), # 13
-        numpy.stack([r_21*r_31, r_22*r_32, r_23*r_33, r_21*r_32 + r_22*r_31, r_21*r_33 + r_23*r_31, r_22*r_33 + r_23*r_32], axis=0)], axis=0 # 23
+    r_r_t = numpy.stack(
+        [
+            numpy.stack([r_11**2, r_12**2, r_13**2, 2 * r_11 * r_12, 2 * r_11 * r_13, 2 * r_12 * r_13], axis=0),  # 11
+            numpy.stack([r_21**2, r_22**2, r_23**2, 2 * r_21 * r_22, 2 * r_21 * r_23, 2 * r_22 * r_23], axis=0),  # 22
+            numpy.stack([r_31**2, r_32**2, r_33**2, 2 * r_31 * r_32, 2 * r_31 * r_33, 2 * r_32 * r_33], axis=0),  # 33
+            numpy.stack(
+                [
+                    r_11 * r_21,
+                    r_12 * r_22,
+                    r_13 * r_23,
+                    r_11 * r_22 + r_12 * r_21,
+                    r_11 * r_23 + r_13 * r_21,
+                    r_12 * r_23 + r_13 * r_22,
+                ],
+                axis=0,
+            ),  # 12
+            numpy.stack(
+                [
+                    r_11 * r_31,
+                    r_12 * r_32,
+                    r_13 * r_33,
+                    r_11 * r_32 + r_12 * r_31,
+                    r_11 * r_33 + r_13 * r_31,
+                    r_12 * r_33 + r_13 * r_32,
+                ],
+                axis=0,
+            ),  # 13
+            numpy.stack(
+                [
+                    r_21 * r_31,
+                    r_22 * r_32,
+                    r_23 * r_33,
+                    r_21 * r_32 + r_22 * r_31,
+                    r_21 * r_33 + r_23 * r_31,
+                    r_22 * r_33 + r_23 * r_32,
+                ],
+                axis=0,
+            ),
+        ],
+        axis=0,  # 23
     )
     sc_beta = r_r_t.sum(axis=2)/r_11.shape[0]
     return sc_beta
@@ -101,7 +134,7 @@ def calc_sc_ordered(mag_symm_elems, unit_cell_parameters, flag_unit_cell_paramet
     theta_s = numpy.expand_dims(mag_symm_elems[13], axis=(0,))
     # r_ccs is [9, Ns]
     r_ccs, dder_r_ccs = calc_m1_m2_inv_m1(m_m, r_direct, flag_m1=False, flag_m2=False)
-    
+
     # theta_s is [1, Ns]
     det_r_ccs = numpy.expand_dims(calc_det_m(r_ccs)[0], axis=(0,))
 

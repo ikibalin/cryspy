@@ -49,7 +49,7 @@ class LoopN:
 
         method = self.methods_html()
         if method != "":
-            ls_out.append(f"\n# Methods:\n{method:}\n")                
+            ls_out.append(f"\n# Methods:\n{method:}\n")
         return "\n".join(ls_out)
 
     def _repr_html_(self):
@@ -58,7 +58,7 @@ class LoopN:
         ls_html.append(self.attributes_to_html())
 
         ls_html.append(get_table_html_for_variables(self))
-        
+
         report = self.report_html()
         if report != "":
             ls_html.append(f"<h3>Description </h3> {report:}")
@@ -74,7 +74,7 @@ class LoopN:
         ls_html = [f".{func_name}" for func_name in
                    get_functions_of_objet(self)]
         return ", ".join(ls_html)+"."
-    
+
     def __str__(self):
         """
         Magic method str() is redefined.
@@ -149,7 +149,7 @@ class LoopN:
                 name_sh = name[6:]
                 if name_sh in (item_class.ATTR_NAMES + item_class.ATTR_SIGMA +
                                item_class.ATTR_CONSTR_FLAG +
-                               item_class.ATTR_REF_FLAG + 
+                               item_class.ATTR_REF_FLAG +
                                item_class.ATTR_CONSTR_MARK):
                     numpy_val = self.__dict__[name]
                     if len(self.items) == 0:
@@ -167,7 +167,7 @@ class LoopN:
     @classmethod
     def define_by_items(cls, l_item: list, loop_name: str = ""):
         """Define LoopN by defined items.
-        
+
         (it's for the future)
         """
         if len(l_item) == 0:
@@ -184,10 +184,10 @@ class LoopN:
         if obj.ITEM_CLASS is item_class:
             obj.items = l_item
         else:
-            raise ValueError("Type of items does not correspond to loop class")            
+            raise ValueError("Type of items does not correspond to loop class")
         return obj
 
-            
+
     @classmethod
     def from_cif(cls, string: str):
         """
@@ -272,7 +272,7 @@ class LoopN:
 
                                 if _name_short_obj in item.ATTR_REF:
                                     value, error, mark = value_error_mark_from_cif(_val, _name)
-                                    
+
                                     setattr(item, _name_short_obj, value)
                                     if error is not None:
                                         setattr(item, f"{_name_short_obj:}_sigma", error)
@@ -362,7 +362,7 @@ class LoopN:
                 else:
                     n_max = max(map(len, [str(h) for h in list_value])) + 2
                     for list_out, s_val in zip(ls_out_2, list_value):
-                        if ((len(s_val.split(" ")) > 1) | 
+                        if ((len(s_val.split(" ")) > 1) |
                                 s_val.startswith("_")):
                             list_out.append(("\""+s_val+"\"").rjust(n_max))
                         else:
@@ -565,7 +565,7 @@ class LoopN:
 
         """
         prefix = self.ITEM_CLASS.PREFIX
-        
+
         prefix_t, attr_t = name
         loop_name = self.loop_name
         if isinstance(loop_name, str):
@@ -608,13 +608,13 @@ class LoopN:
 
     def copy_from(self, obj):
         """Copy attributes from obj to self."""
-        
+
         if type(obj) is not type(self):
             return
         self.items.clear()
         self.items = [type(item).from_cif(str(item))  for item in obj.items]
-        
-        
+
+
 
     def report(self):
         return ""
@@ -636,7 +636,7 @@ class LoopN:
 
     def set_variable(self, name: str, index=None):
         """Set refinement for variable given by name.
-        
+
         Index parameters is used only for objects given as a matrix.
         """
         name_sh = name.strip(".").lower()
@@ -649,11 +649,11 @@ class LoopN:
             else:
                 item = self[index]
                 item.set_variable(name_sh, index=None)
-    
+
     def get_dictionary(self):
         res = {}
         return res
-    
+
     def take_parameters_from_dictionary(self, ddict_diffrn, l_parameter_name: list=None, l_sigma: list=None):
         """
         """
@@ -661,6 +661,9 @@ class LoopN:
         return None
 
 def get_prefix_of_loop(item: LoopN):
+    """PREFIX of the items of the loop (the CIF category, e.g. "atom_site");
+    "" when item is not a loop.
+    """
     if not(isinstance(item, LoopN)):
         return ""
     return item.ITEM_CLASS.PREFIX

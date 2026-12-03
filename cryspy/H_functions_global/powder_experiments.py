@@ -78,7 +78,7 @@ def report_powder_experiments(rcif_object: GlobalN):  # noqa: PLR0915
                 unit_cell_weight = numpy.sum(
                     atom_multiplicity*atom_occupancy*atomic_weight)
                 coeff = COEFF_N_A_MU_B/unit_cell_weight
-                
+
                 crystal_dict = crystal.get_dictionary()
                 crystal_dict_keys = crystal_dict.keys()
                 if "atom_para_sc_chi" in crystal_dict_keys:
@@ -137,7 +137,10 @@ def report_powder_experiments(rcif_object: GlobalN):  # noqa: PLR0915
                     (m_chi_ion[0, 0]+m_chi_ion[1, 1]+m_chi_ion[2, 2])/3
 
                 ls_out.append(
-                    f"{phase_item.label:10} {density:7.3f}  {weight_fraction*100:5.1f}% {m_chi_aver:7.0f}  {volume_fraction*100:5.1f}% {m_volume_aver:7.0f} {m_chi_ion_aver:8.3f}")
+                    f"{phase_item.label:10} {density:7.3f}  {weight_fraction * 100:5.1f}% {m_chi_aver:7.0f}  "
+                    f"{volume_fraction * 100:5.1f}% "
+                    f"{m_volume_aver:7.0f} {m_chi_ion_aver:8.3f}"
+                )
                 m_chi_mixture += weight_fraction*m_chi_aver
                 m_volume_mixture += volume_fraction*m_volume_aver
             ls_out.append(
@@ -161,7 +164,10 @@ def report_powder_experiments(rcif_object: GlobalN):  # noqa: PLR0915
                 "----------------------------------------------------")
             for phase_item, m_chi in zip(l_phase_items, l_m_chi):
                 ls_out.append(
-                    f"{phase_item.label:10} {m_chi[0, 0]:6.2f} {m_chi[1, 1]:6.2f} {m_chi[2, 2]:6.2f} {m_chi[0, 1]:6.2f} {m_chi[0, 2]:6.2f} {m_chi[1, 2]:6.2f}")
+                    f"{phase_item.label:10} {m_chi[0, 0]:6.2f} {m_chi[1, 1]:6.2f} {m_chi[2, 2]:6.2f} "
+                    f"{m_chi[0, 1]:6.2f} "
+                    f"{m_chi[0, 2]:6.2f} {m_chi[1, 2]:6.2f}"
+                )
             ls_out.append(
                 "----------------------------------------------------")
             ls_out.append(

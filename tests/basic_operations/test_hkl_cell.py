@@ -23,11 +23,11 @@ s_cont_i = """
 """
 
 def test_hkl_cell():
-    obj_hkl_0 = cryspy.PdPeakL.from_cif(s_cont_l) 
+    obj_hkl_0 = cryspy.PdPeakL.from_cif(s_cont_l)
     obj_hkl = cryspy.PdPeak.from_cif(s_cont_i)
 
     cell = cryspy.Cell(
-        length_a=5, length_b=5, length_c=5, 
+        length_a=5, length_b=5, length_c=5,
         angle_alpha=90, angle_beta=90, angle_gamma=90
     )
     calc_d_sthovl_for_hkl(cell, obj_hkl_0)

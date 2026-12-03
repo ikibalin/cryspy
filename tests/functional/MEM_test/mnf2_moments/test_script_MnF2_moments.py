@@ -49,9 +49,6 @@ def test_mem_magnetization_density_for_momemts_multipole_prior():
     assert res["chi_sq"] < 2.83
 
 
-# exp overflows and a division by zero in mempy give NaN on some platforms
-# (chi_sq is NaN on macOS arm64): to be found (roadmap, section 5)
-@pytest.mark.filterwarnings("default::RuntimeWarning")
 def test_mem_nuclear_density_with_absorption():
     """The transmission of the crystal multiplies the intensities of MEM:
     a strong absorption without a refined scale spoils the fit."""

@@ -2,13 +2,12 @@ from typing import NoReturn
 
 import numpy
 
-from cryspy.A_functions_base.optional_import import optional_module
-
-plt = optional_module("matplotlib.pyplot")
-
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
+
+plt = optional_module("matplotlib.pyplot")
 
 
 class PdMeas(ItemN):
@@ -91,7 +90,7 @@ class PdMeasL(LoopN):
     """Measured data points.
 
     This section contains the measured diffractogram and information
-    about the conditions used for the measurement of the diffraction 
+    about the conditions used for the measurement of the diffraction
     data set, prior to processing and application of correction
     terms. While additional information may be added to the CIF
     as data are processed and transported between laboratories
@@ -143,9 +142,9 @@ class PdMeasL(LoopN):
         """Plot experimental intensity up and down vs. 2 theta (degrees)
         """
 
-        if (self.is_attribute("ttheta") & self.is_attribute("intensity_plus") & 
+        if (self.is_attribute("ttheta") & self.is_attribute("intensity_plus") &
             self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") & 
+            self.is_attribute("intensity_minus") &
             self.is_attribute("intensity_minus_sigma")):
             fig, ax = plt.subplots()
             ax.set_title(r"$I_{plus}$ and $I_{minus}$")
@@ -170,20 +169,20 @@ class PdMeasL(LoopN):
 
     def plot_sum_diff(self):
 
-        if (self.is_attribute("ttheta") & self.is_attribute("intensity_plus") & 
+        if (self.is_attribute("ttheta") & self.is_attribute("intensity_plus") &
             self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") & 
+            self.is_attribute("intensity_minus") &
             self.is_attribute("intensity_minus_sigma")):
             fig, axs = plt.subplots(2)
             ax_1, ax_2 = axs
             ax_1.set_title(r"Unpolarized signal: $I_{plus}$ + $I_{minus}$")
             ax_1.set_xlabel(r"$2\theta$ (degrees)")
-            ax_1.set_ylabel('Intensity (arb.u.)')            
+            ax_1.set_ylabel('Intensity (arb.u.)')
 
             ax_2.set_title(r"Polarized signal: $I_{plus}$ - $I_{minus}$")
             ax_2.set_xlabel(r"2\theta (degrees)")
-            ax_2.set_ylabel('Intensity (arb.u.)')            
-            
+            ax_2.set_ylabel('Intensity (arb.u.)')
+
             np_tth = numpy.array(self.ttheta, dtype=float)
             np_up = numpy.array(self.intensity_plus, dtype=float)
             np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)
@@ -191,20 +190,20 @@ class PdMeasL(LoopN):
             np_sdown = numpy.array(self.intensity_minus_sigma, dtype=float)
             np_sum = np_up + np_down
             np_ssum = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
-            ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")        
+            ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
             ax_1.legend(loc='upper right')
 
             np_diff = np_up - np_down
             np_sdiff = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
             ax_2.plot([np_tth.min(), np_tth.max()], [0., 0.], "k:")
-            ax_2.fill_between(np_tth, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")        
+            ax_2.fill_between(np_tth, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")
             ax_2.legend(loc='upper right')
             fig.tight_layout()
             return (fig, ax_1)
         else:
             return self.plot_sum()
 
-    
+
     def plot_sum(self):
         """Plot experimental unpolarized intensity vs. 2 theta (degrees)
         """
@@ -213,9 +212,9 @@ class PdMeasL(LoopN):
         ax.set_xlabel(r"$2\theta$ (degrees)")
         ax.set_ylabel('Intensity (arb.u.)')
 
-        if (self.is_attribute("ttheta") & self.is_attribute("intensity_plus") & 
+        if (self.is_attribute("ttheta") & self.is_attribute("intensity_plus") &
             self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") & 
+            self.is_attribute("intensity_minus") &
             self.is_attribute("intensity_minus_sigma")):
             np_tth = numpy.array(self.ttheta, dtype=float)
             np_up = numpy.array(self.intensity_plus, dtype=float)
@@ -225,7 +224,7 @@ class PdMeasL(LoopN):
             np_sum = np_up + np_down
             np_ssum = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
             ax.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-        elif (self.is_attribute("ttheta") & self.is_attribute("intensity") & 
+        elif (self.is_attribute("ttheta") & self.is_attribute("intensity") &
               self.is_attribute("intensity_sigma")):
             np_tth = numpy.array(self.ttheta, dtype=float)
             np_sum = numpy.array(self.intensity, dtype=float)
@@ -238,16 +237,16 @@ class PdMeasL(LoopN):
     def plot_diff(self):
         """Plot experimental polarized signal vs. 2 theta (degrees)
         """
-        if not(self.is_attribute("ttheta") & self.is_attribute("intensity_plus") & 
+        if not(self.is_attribute("ttheta") & self.is_attribute("intensity_plus") &
                self.is_attribute("intensity_plus_sigma") &
-               self.is_attribute("intensity_minus") & 
+               self.is_attribute("intensity_minus") &
                self.is_attribute("intensity_minus_sigma")):
             return
         fig, ax = plt.subplots()
         ax.set_title(r"Polarized signal: $I_{plus}$ - $I_{minus}$")
         ax.set_xlabel(r"$2\theta$ (degrees)")
         ax.set_ylabel('Intensity (arb.u.)')
-            
+
         np_tth = numpy.array(self.ttheta, dtype=float)
         np_up = numpy.array(self.intensity_plus, dtype=float)
         np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)

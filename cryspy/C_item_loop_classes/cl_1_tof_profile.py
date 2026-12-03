@@ -156,7 +156,8 @@ class TOFProfile(ItemN):
                 "alpha0", "alpha1", "beta0", "kappa"]}
         peak_shape = self.peak_shape
         l_attr_print = d_attributes_peak_shape[peak_shape]
-        # REDO: the lines below are fully copied from cl_1_item.py, but the original code should be re-used instead of copying!!!
+        # REDO: the lines below are fully copied from cl_1_item.py, but the original code should be re-used instead of
+        # copying!!!
         ls_out = []
         prefix = self.PREFIX
         for name, name_cif in zip(self.ATTR_NAMES, self.ATTR_CIF):

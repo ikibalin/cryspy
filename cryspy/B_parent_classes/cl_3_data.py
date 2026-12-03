@@ -35,10 +35,10 @@ class DataN:
                 ls_out.append(f"{4*' ':}.{item.get_name():}")
             else:
                 ls_out.append(f"{4*' ':}.{item.get_name():} (loop)")
-                
+
         method = self.methods_html()
         if method != "":
-            ls_out.append(f"\n# Methods:\n{method:}\n")                
+            ls_out.append(f"\n# Methods:\n{method:}\n")
         return "\n".join(ls_out)
 
     def _repr_html_(self):
@@ -79,7 +79,7 @@ class DataN:
         ls_html = [f".{func_name}" for func_name in
                    get_functions_of_objet(self)]
         return ", ".join(ls_html)+"."
-    
+
     def attributes_to_html(self) -> str:
         """Representation of defined parameters in HTML format.
         """
@@ -187,7 +187,7 @@ class DataN:
     def add_items(self, items: list):
         """Add items."""
         l_name = [item.get_name() for item in items]
-        
+
         s_name = set(l_name)
 
         if len(s_name) != len(l_name):
@@ -237,7 +237,7 @@ class DataN:
                 cls_item = cls_obj
             else: #LoopN
                 cls_item = cls_obj.ITEM_CLASS
-            l_res.extend([f"{cls_item.PREFIX:}{separator:}{name_cif:}" 
+            l_res.extend([f"{cls_item.PREFIX:}{separator:}{name_cif:}"
                               for name_cif in cls_item.ATTR_MANDATORY_CIF])
         return l_res
 
@@ -415,7 +415,7 @@ class DataN:
         if flag:
             cls_items = [type(item) for item in self.items]
             for cls_mand in self.CLASSES_MANDATORY:
-                if not(cls_mand in cls_items):
+                if cls_mand not in cls_items:
                     flag = False
                     warn(f"The object of {cls_mand.__name__:} is not defined.",
                          CrysPyWarning)
@@ -495,7 +495,7 @@ class DataN:
                     if obj_prefix is not None:
                         items.append(obj_prefix)
                         flag = True
-        
+
         for cif_loop in cif_loops:
             flag_loop = True
             for _i_cls, cls_ in enumerate(cls.CLASSES):
@@ -509,9 +509,9 @@ class DataN:
                             flag_loop = False
             if flag_loop:
                 loopn = LoopN.from_cif_data(Data(loops=[cif_loop]))
-                if not(loopn is None):
+                if loopn is not None:
                     items.append(loopn)
-                    
+
 
         if not(flag):
             return None
@@ -556,18 +556,18 @@ class DataN:
     def fix_variables(self):
         """Fix variables."""
         for item in self.items:
-            item.fix_variables()        
+            item.fix_variables()
 
     def set_variable(self, name: str, index=None):
         """Set refinement for variable given by name.
-        
+
         Index parameters is used only for objects given as a matrix.
         """
         name_sh = name.strip(".").lower()
         l_name = name_sh.split(".")
         name_1 = l_name[0]
         for item in self.items:
-            if name_1 == item.get_name(): 
+            if name_1 == item.get_name():
                 if len(l_name) == 1:
                     attr_refs = []
                     if isinstance(item, ItemN):
@@ -576,7 +576,7 @@ class DataN:
                         attr_refs = item.ITEM_CLASS.ATTR_REF
                     for attr_ref in attr_refs:
                         item.set_variable(attr_ref, index=index)
-                        
+
                 else:
                     item.set_variable(".".join(l_name[1:]), index=index)
 
@@ -590,7 +590,7 @@ class DataN:
                 dict = item.get_dictionary()
                 res.update(dict)
         return res
-    
+
     def take_parameters_from_dictionary(self, ddict_diffrn, l_parameter_name: list=None, l_sigma: list=None):
         """
         """

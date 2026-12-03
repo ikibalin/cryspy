@@ -76,7 +76,7 @@ def calc_index_atom_symmetry_closest_to_fract_xyz(
     dist_sq_3d = numpy.square(p_x) + numpy.square(p_y) + numpy.square(p_z)
     dist_sq_2d_over_sym = numpy.min(dist_sq_3d, axis=2)
     dist_sq_2d_over_at = numpy.min(dist_sq_3d, axis=1)
-    
+
     ind_at = numpy.argmin(dist_sq_2d_over_sym, axis=1)
     ind_sym = numpy.argmin(dist_sq_2d_over_at, axis=1)
     dist_sq = numpy.min(dist_sq_2d_over_sym, axis=1)

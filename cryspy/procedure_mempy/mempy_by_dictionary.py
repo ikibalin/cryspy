@@ -28,6 +28,7 @@ from cryspy.A_functions_base.mempy import (
     calc_mem_m,
     calc_mem_m_k,
     calc_mem_nucl,
+    calc_mem_step_factor,
     calc_model_value_by_precalculated_data,
     calc_point_amplitude_k,
     calc_point_ordered,
@@ -797,7 +798,9 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
     if channel_col:
         logger.info(f"Magnetization of unit cell: {magnetization_plus+magnetization_minus:.3f}  mu_B")
-        logger.info(f"(positive channel {magnetization_plus:.3f} mu_B, negative channel {magnetization_minus:.3f}  mu_B)")
+        logger.info(
+            f"(positive channel {magnetization_plus:.3f} mu_B, negative channel {magnetization_minus:.3f}  mu_B)"
+        )
         logger.info(f"\nNumber of density points for channel_col is {index_auc.shape[1]}.")
 
     # **MEM iteration**
@@ -1165,7 +1168,9 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 density_nucl_previous = numpy.copy(density_nucl)
                 der_c_den_nucl_previous = der_c_den_nucl
 
-            logger.info(f"Iteration {iteration:5}, lambda {parameter_lambda*1e6:.3f}*10^-6, chi_sq: {c:.2f}", extra=PROGRESS)
+            logger.info(
+                f"Iteration {iteration:5}, lambda {parameter_lambda * 1e6:.3f}*10^-6, chi_sq: {c:.2f}", extra=PROGRESS
+            )
 
         if channel_col and flag_next:
             coeff = (
@@ -1173,9 +1178,7 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 * number_unit_cell
                 / (c_desired * volume_unit_cell)
             ) / point_multiplicity
-            hh = (density_col + delta_density) * numpy.exp(
-                -coeff * der_c_den_col
-            ) - delta_density
+            hh = (density_col + delta_density) * calc_mem_step_factor(-coeff * der_c_den_col) - delta_density
             hh = numpy.where(hh > 0, hh, 0)
             density_col_next = renormailize_density_col(
                 hh, point_multiplicity, volume_unit_cell, number_unit_cell
@@ -1191,9 +1194,7 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 * numpy.expand_dims(mag_atom_multiplicity, axis=0)
                 / numpy.expand_dims(point_multiplicity, axis=1)
             )
-            hh = (density_ani + delta_density) * numpy.exp(
-                -coeff * der_c_den_ani
-            ) - delta_density
+            hh = (density_ani + delta_density) * calc_mem_step_factor(-coeff * der_c_den_ani) - delta_density
             if not flag_multipole:
                 hh = numpy.where(hh > 0, hh, 0)
 
@@ -1215,9 +1216,7 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 * numpy.expand_dims(atom_multiplicity, axis=0)
                 / numpy.expand_dims(point_multiplicity, axis=1)
             )
-            hh = (density_nucl + delta_density) * numpy.exp(
-                -coeff * der_c_den_nucl
-            ) - delta_density
+            hh = (density_nucl + delta_density) * calc_mem_step_factor(-coeff * der_c_den_nucl) - delta_density
             hh = numpy.where(hh > 0, hh, 0)
             density_nucl_next = renormailize_density_ani_2(
                 hh,
@@ -1229,7 +1228,10 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
         if parameter_lambda < parameter_lambda_min:
             flag_next = False
-            logger.info(f"Minimal value of parameter lambda {parameter_lambda*1e6:.3f}*10^-6 is reached at iteration {iteration:}.")
+            logger.info(
+                f"Minimal value of parameter lambda {parameter_lambda * 1e6:.3f}*10^-6 is reached at iteration "
+                f"{iteration:}."
+            )
         if c <= c_desired:
             flag_next = False
             logger.info(f"Desired value is reached at iteration {iteration:}.")
@@ -1378,7 +1380,12 @@ def mempy_parameters_refinement(  # noqa: PLR0915
     logger.info("Before susceptibility refinement")
     logger.info("Susceptibility tensor:")
     for ind_at, label in enumerate(atom_para_label):
-        logger.info(f"{label:5}  {atom_para_susceptibility[0, ind_at]:.5f} {atom_para_susceptibility[1, ind_at]:.5f} {atom_para_susceptibility[2, ind_at]:.5f} {atom_para_susceptibility[3, ind_at]:.5f} {atom_para_susceptibility[4, ind_at]:.5f} {atom_para_susceptibility[5, ind_at]:.5f}")
+        logger.info(
+            f"{label:5}  {atom_para_susceptibility[0, ind_at]:.5f} {atom_para_susceptibility[1, ind_at]:.5f} "
+            f"{atom_para_susceptibility[2, ind_at]:.5f} "
+            f"{atom_para_susceptibility[3, ind_at]:.5f} {atom_para_susceptibility[4, ind_at]:.5f} "
+            f"{atom_para_susceptibility[5, ind_at]:.5f}"
+        )
 
     logger.info(f"chi_sq_per_n is {chi_sq_per_n:.2f}.")
     logger.info("Minimization procedure ...")
@@ -1436,9 +1443,17 @@ def mempy_parameters_refinement(  # noqa: PLR0915
     logger.info("After susceptibility refinement")
     logger.info("Susceptibility tensor:")
     for ind_at, label in enumerate(atom_para_label):
-        logger.info(f"{label:5}  {atom_para_susceptibility[0, ind_at]:8.5f} {atom_para_susceptibility[1, ind_at]:8.5f} {atom_para_susceptibility[2, ind_at]:8.5f} {atom_para_susceptibility[3, ind_at]:8.5f} {atom_para_susceptibility[4, ind_at]:8.5f} {atom_para_susceptibility[5, ind_at]:8.5f}")
+        logger.info(
+            f"{label:5}  {atom_para_susceptibility[0, ind_at]:8.5f} {atom_para_susceptibility[1, ind_at]:8.5f} "
+            f"{atom_para_susceptibility[2, ind_at]:8.5f} "
+            f"{atom_para_susceptibility[3, ind_at]:8.5f} {atom_para_susceptibility[4, ind_at]:8.5f} "
+            f"{atom_para_susceptibility[5, ind_at]:8.5f}"
+        )
         if apss is not None:
-            logger.info(f"sigma  {apss[0, ind_at]:8.5f} {apss[1, ind_at]:8.5f} {apss[2, ind_at]:8.5f} {apss[3, ind_at]:8.5f} {apss[4, ind_at]:8.5f} {apss[5, ind_at]:8.5f}")
+            logger.info(
+                f"sigma  {apss[0, ind_at]:8.5f} {apss[1, ind_at]:8.5f} {apss[2, ind_at]:8.5f} {apss[3, ind_at]:8.5f} "
+                f"{apss[4, ind_at]:8.5f} {apss[5, ind_at]:8.5f}"
+            )
 
     logger.info(f"chi_sq_per_n is {chi_sq_per_n:.2f}.")
 

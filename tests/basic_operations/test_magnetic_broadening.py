@@ -152,8 +152,7 @@ def test_symmetry_of_the_tensor(generators, ucp_deg, expected_independent):
     rotations = form_rotations(generators)
     projection, independent = calc_independent_aniso_components(rotations, ucp)
     assert list(independent) == expected_independent
-    numpy.random.seed(5)
-    aniso = numpy.random.uniform(-0.01, 0.04, 6)
+    aniso = numpy.random.default_rng(5).uniform(-0.01, 0.04, 6)
     aniso_sym = symmetrize_aniso(aniso, rotations, ucp)
     assert numpy.allclose(projection @ aniso, aniso_sym)
     # symmetric tensors keep their values; the dependent components are

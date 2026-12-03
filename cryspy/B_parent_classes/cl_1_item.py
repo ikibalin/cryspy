@@ -149,7 +149,7 @@ class ItemN:
 
         method = self.methods_html()
         if method != "":
-            ls_out.append(f"\n# Methods:\n{method:}\n")                
+            ls_out.append(f"\n# Methods:\n{method:}\n")
         return "\n".join(ls_out)
 
     def _repr_html_(self):
@@ -253,7 +253,7 @@ class ItemN:
 
     def is_attribute(self, name: str):
         """Give True if attribute is defined.
-        
+
         Attention if parameter defined as None it's considered as defined.
         """
         flag = True
@@ -355,7 +355,7 @@ class ItemN:
                 if len(s_val.split("\n")) > 1:
                     ls_html.append(f"<tr><td>.{name:}</td><td> \
 <i>multiline expression</i> </td></tr>")
-                elif len(s_val)>40:                    
+                elif len(s_val)>40:
                     ls_html.append(f"<tr><td>.{name:}</td><td>{s_val[:40]:}...\
 </td></tr>")
                 else:
@@ -383,7 +383,7 @@ class ItemN:
         atr_ref = self.ATTR_REF
         atr_ref_flag = self.ATTR_REF_FLAG
         prefix = self.PREFIX
-        variable_names = [((prefix, None), (name, None)) 
+        variable_names = [((prefix, None), (name, None))
             for name, name_flag in
                 zip(atr_ref, atr_ref_flag) if getattr(self, name_flag)]
         return variable_names
@@ -414,7 +414,7 @@ class ItemN:
             Value.
 
         """
-        
+
         prefix_t = name[0]
         if prefix_t[0] != self.PREFIX:
             return None
@@ -558,7 +558,7 @@ class ItemN:
 
     def plots(self):
         return []
-    
+
     def fix_variables(self):
         """Fix variables."""
         for name in self.get_variable_names():
@@ -581,7 +581,7 @@ class ItemN:
 
     def set_variable(self, name: str, index=None):
         """Set refinement for variable given by name.
-        
+
         Index parameters is used only for objects given as a matrix.
         """
         name_sh = name.strip(".").lower()
@@ -590,11 +590,11 @@ class ItemN:
             flag_2 = not(getattr(self, f"{name_sh:}_constraint"))
             if flag_1 & flag_2:
                 setattr(self, f"{name_sh:}_refinement", True)
-    
+
     def get_dictionary(self):
         res = {}
         return res
-    
+
     def take_parameters_from_dictionary(self, ddict_diffrn, l_parameter_name: list=None, l_sigma: list=None):
         """
         """

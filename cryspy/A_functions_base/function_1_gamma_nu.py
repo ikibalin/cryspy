@@ -39,6 +39,12 @@ def tthphi_to_gammanu(tth, phi):
 
 def recal_int_to_tthphi_grid(l_gamma_grid, l_nu_grid, ll_int_grid,
                              l_ttheta_grid, l_phi_grid):
+    """Intensity on a (gamma, nu) grid interpolated onto a (2theta, phi) grid.
+
+    Angles are in radians; ll_int_grid[i_nu][i_gamma] is the intensity at
+    (l_gamma_grid[i_gamma], l_nu_grid[i_nu]). Returns the list
+    [i_phi][i_tth] of the bilinear interpolation, None outside the grid.
+    """
     l_point = []
     for phi in l_phi_grid:
         for tth in l_ttheta_grid:
@@ -56,6 +62,12 @@ def recal_int_to_tthphi_grid(l_gamma_grid, l_nu_grid, ll_int_grid,
 
 def recal_int_to_gammanu_grid(ltth_grid, l_phi_grid, ll_int_grid,
                               l_gamma_grid, l_nu_grid):
+    """Intensity on a (2theta, phi) grid interpolated onto a (gamma, nu) grid.
+
+    Angles are in radians; ll_int_grid[i_phi][i_tth] is the intensity at
+    (ltth_grid[i_tth], l_phi_grid[i_phi]). Returns the list
+    [i_nu][i_gamma] of the bilinear interpolation, None outside the grid.
+    """
     l_point = []
     for nu in l_nu_grid:
         for gamma in l_gamma_grid:

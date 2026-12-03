@@ -151,21 +151,21 @@ def calc_scattering_amplitude_tabulated(ion_name: str, sthovl, flag_sthovl: bool
     a3, b3 = params[4], params[5]
     a4, b4 = params[6], params[7]
     c = params[8]
-    
+
     sthovl_sq = numpy.square(sthovl)
     scattering_amplitude = (
-        a1*numpy.exp(-b1*sthovl_sq) + 
-        a2*numpy.exp(-b2*sthovl_sq) + 
-        a3*numpy.exp(-b3*sthovl_sq) + 
-        a4*numpy.exp(-b4*sthovl_sq) + 
+        a1*numpy.exp(-b1*sthovl_sq) +
+        a2*numpy.exp(-b2*sthovl_sq) +
+        a3*numpy.exp(-b3*sthovl_sq) +
+        a4*numpy.exp(-b4*sthovl_sq) +
         c
     )
     dder = {}
     if flag_sthovl:
         dder["sthovl"] = -2.*sthovl*(
-            a1*b1*numpy.exp(-b1*sthovl_sq) + 
-            a2*b2*numpy.exp(-b2*sthovl_sq) + 
-            a3*b3*numpy.exp(-b3*sthovl_sq) + 
+            a1*b1*numpy.exp(-b1*sthovl_sq) +
+            a2*b2*numpy.exp(-b2*sthovl_sq) +
+            a3*b3*numpy.exp(-b3*sthovl_sq) +
             a4*b4*numpy.exp(-b4*sthovl_sq)
         )
     return scattering_amplitude, dder

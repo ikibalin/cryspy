@@ -11,7 +11,9 @@ def test_fm_by_multipole_for_mnf2():
     dict_crystal = d_rcif["crystal_mnf2"]
     dict_diffrn = d_rcif["diffrn_exp1"]
     dict_in_out = {}
-    chi_sq, n_hkl, der_chi_sq, dder_chi_sq, l_parameter_name = calc_chi_sq_for_diffrn_by_dictionary(dict_diffrn, dict_crystal, dict_in_out)
+    chi_sq, n_hkl, der_chi_sq, dder_chi_sq, l_parameter_name = calc_chi_sq_for_diffrn_by_dictionary(
+        dict_diffrn, dict_crystal, dict_in_out
+    )
     # 838 with the 180° magnetic domain "x,y,z,-1" at fraction 0: the flip
     # ratios reject it (fraction 0.01 gives 1035, 0.124 gives 3e4)
     assert chi_sq < 845.

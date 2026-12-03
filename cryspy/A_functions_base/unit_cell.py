@@ -67,7 +67,7 @@ def calc_reciprocal_by_unit_cell_parameters(
     ia, ib, ic = b*c*s_a/vol, c*a*s_b/vol, a*b*s_g/vol
     reciprocal_unit_cell_parameters = numpy.stack([
         ia, ib, ic, ialpha, ibeta, igamma], axis=0)
-    
+
     dder = {}
     if flag_unit_cell_parameters:
         d_v = dder_vol["unit_cell_parameters"]
@@ -122,14 +122,14 @@ def calc_phi_by_unit_cell_parameters(
     phi = numpy.sqrt(phi_sq)
     dder = {}
     if flag_unit_cell_parameters:
-        dder["unit_cell_parameters"] = 0.5*dder_phi_sq["unit_cell_parameters"]/phi 
+        dder["unit_cell_parameters"] = 0.5*dder_phi_sq["unit_cell_parameters"]/phi
     return phi, dder
 
 
 def calc_volume_uc_by_unit_cell_parameters(
         unit_cell_parameters, flag_unit_cell_parameters: bool = False):
     """
-    Calculate the volume of unit cell defined as 
+    Calculate the volume of unit cell defined as
     a, b, c, alpha, beta, gamma.
     Angles should be given in radians.
     """
@@ -157,7 +157,7 @@ def calc_volume_uc_by_unit_cell_parameters(
 def calc_volume_ruc_by_unit_cell_parameters(
         unit_cell_parameters, flag_unit_cell_parameters: bool = False):
     """
-    Calculate the volume of reciprocal unit cell 
+    Calculate the volume of reciprocal unit cell
     """
     volume_uc , dder_volume_uc = \
         calc_volume_uc_by_unit_cell_parameters(
@@ -232,7 +232,7 @@ def calc_m_reciprocal_g_by_unit_cell_parameters(
     c_a, c_b, c_g = numpy.cos(alpha), numpy.cos(beta), numpy.cos(gamma)
     s_a, s_b, s_g = numpy.sin(alpha), numpy.sin(beta), numpy.sin(gamma)
     phi_sq, dder_phi_sq = calc_phi_sq_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     inv_g_11 = numpy.square(s_a) / (numpy.square(a)* phi_sq)
     inv_g_22 = numpy.square(s_b) / (numpy.square(b)* phi_sq)
@@ -267,7 +267,7 @@ def calc_m_reciprocal_g_norm_by_unit_cell_parameters(
     c_a, c_b, c_g = numpy.cos(alpha), numpy.cos(beta), numpy.cos(gamma)
     s_a, s_b, s_g = numpy.sin(alpha), numpy.sin(beta), numpy.sin(gamma)
     phi_sq, dder_phi_sq = calc_phi_sq_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     ones = numpy.ones_like(c_a)
 
@@ -293,9 +293,39 @@ def calc_m_reciprocal_g_norm_by_unit_cell_parameters(
         der_11 = numpy.stack([zero, zero, zero, zero, zero, zero], axis=0)
         der_22 = numpy.stack([zero, zero, zero, zero, zero, zero], axis=0)
         der_33 = numpy.stack([zero, zero, zero, zero, zero, zero], axis=0)
-        der_12 = numpy.stack([zero, zero, zero, -(c_a*c_b - c_g)*c_a/(s_a_sq*s_b) - c_b/s_b, -(c_a*c_b - c_g)*c_b/(s_a*s_b_sq) - c_a/s_a, s_g/(s_a*s_b)], axis=0)
-        der_13 = numpy.stack([zero, zero, zero, -(c_a*c_g - c_b)*c_a/(s_a_sq*s_g) - c_g/s_g, s_b/(s_a*s_g), -(c_a*c_g - c_b)*c_g/(s_a*s_g_sq) - c_a/s_a], axis=0)
-        der_23 = numpy.stack([zero, zero, zero, s_a/(s_b*s_g), -(-c_a + c_b*c_g)*c_b/(s_b_sq*s_g) - c_g/s_g, -(-c_a + c_b*c_g)*c_g/(s_b*s_g_sq) - c_b/s_b], axis=0)
+        der_12 = numpy.stack(
+            [
+                zero,
+                zero,
+                zero,
+                -(c_a * c_b - c_g) * c_a / (s_a_sq * s_b) - c_b / s_b,
+                -(c_a * c_b - c_g) * c_b / (s_a * s_b_sq) - c_a / s_a,
+                s_g / (s_a * s_b),
+            ],
+            axis=0,
+        )
+        der_13 = numpy.stack(
+            [
+                zero,
+                zero,
+                zero,
+                -(c_a * c_g - c_b) * c_a / (s_a_sq * s_g) - c_g / s_g,
+                s_b / (s_a * s_g),
+                -(c_a * c_g - c_b) * c_g / (s_a * s_g_sq) - c_a / s_a,
+            ],
+            axis=0,
+        )
+        der_23 = numpy.stack(
+            [
+                zero,
+                zero,
+                zero,
+                s_a / (s_b * s_g),
+                -(-c_a + c_b * c_g) * c_b / (s_b_sq * s_g) - c_g / s_g,
+                -(-c_a + c_b * c_g) * c_g / (s_b * s_g_sq) - c_b / s_b,
+            ],
+            axis=0,
+        )
 
         dder["unit_cell_parameters"] = numpy.stack([
             der_11, der_22, der_33, der_12, der_13, der_23], axis=0)
@@ -312,7 +342,7 @@ def calc_m_b_by_unit_cell_parameters(
     s_a = numpy.sin(alpha)
 
     phi, dder_phi = calc_phi_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     zeros = numpy.zeros_like(unit_cell_parameters[0])
 
@@ -339,7 +369,7 @@ def calc_m_inv_b_by_unit_cell_parameters(
     s_a = numpy.sin(alpha)
 
     phi, dder_phi = calc_phi_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     zeros = numpy.zeros_like(unit_cell_parameters[0])
 
@@ -364,7 +394,7 @@ def calc_m_b_norm_by_unit_cell_parameters(
     s_a, s_b, s_g = numpy.sin(alpha), numpy.sin(beta), numpy.sin(gamma)
 
     phi, dder_phi = calc_phi_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     zeros = numpy.zeros_like(unit_cell_parameters[0])
     ones = numpy.ones_like(unit_cell_parameters[0])
@@ -374,7 +404,7 @@ def calc_m_b_norm_by_unit_cell_parameters(
         [ones, (c_a*c_b-c_g)/(s_a*s_b), (c_a*c_g-c_b)/(s_a*s_g),
          zeros, phi/(s_a*s_b), -phi*c_a/(s_a*s_g),
          zeros, zeros, phi/s_g], axis=0)
- 
+
     dder = {}
     if flag_unit_cell_parameters:
         # nB = (nB^-1)^-1
@@ -393,7 +423,7 @@ def calc_m_inv_b_norm_by_unit_cell_parameters(
     s_a, s_b, s_g = numpy.sin(alpha), numpy.sin(beta), numpy.sin(gamma)
 
     phi, dder_phi = calc_phi_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     zeros = numpy.zeros_like(unit_cell_parameters[0])
     ones = numpy.ones_like(unit_cell_parameters[0])
@@ -403,7 +433,7 @@ def calc_m_inv_b_norm_by_unit_cell_parameters(
         [ones, (c_g-c_a*c_b)/phi, (s_a*c_b)/phi,
          zeros, (s_a*s_b)/phi, (c_a*s_b)/phi,
          zeros, zeros, s_g/phi], axis=0)
- 
+
     dder = {}
     if flag_unit_cell_parameters:
 
@@ -417,7 +447,9 @@ def calc_m_inv_b_norm_by_unit_cell_parameters(
         der_31_1 = numpy.stack([zeros, zeros, zeros, zeros, zeros, zeros], axis=0)
         der_32_1 = numpy.stack([zeros, zeros, zeros, zeros, zeros, zeros], axis=0)
 
-        dder_2 = -numpy.expand_dims(m_inv_b_norm/phi, axis=1)*numpy.expand_dims(dder_phi["unit_cell_parameters"], axis=0)
+        dder_2 = -numpy.expand_dims(m_inv_b_norm / phi, axis=1) * numpy.expand_dims(
+            dder_phi["unit_cell_parameters"], axis=0
+        )
         # the component 11 is one, it does not depend on phi
         dder_2[0] = 0.
 
@@ -437,7 +469,7 @@ def calc_m_m_by_unit_cell_parameters(
     s_a = numpy.sin(alpha)
 
     phi, dder_phi = calc_phi_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     zeros = numpy.zeros_like(unit_cell_parameters[0])
 
@@ -469,7 +501,7 @@ def calc_m_inv_m_by_unit_cell_parameters(
     s_a = numpy.sin(alpha)
 
     phi, dder_phi = calc_phi_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     zeros = numpy.zeros_like(unit_cell_parameters[0])
 
@@ -496,7 +528,7 @@ def calc_m_m_norm_by_unit_cell_parameters(
     s_a, s_b, s_g = numpy.sin(alpha), numpy.sin(beta), numpy.sin(gamma)
 
     phi, dder_phi = calc_phi_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     zeros = numpy.zeros_like(unit_cell_parameters[0])
     ones = numpy.ones_like(unit_cell_parameters[0])
@@ -538,7 +570,7 @@ def calc_m_inv_m_norm_by_unit_cell_parameters(
     s_a = numpy.sin(alpha)
 
     phi, dder_phi = calc_phi_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters) 
+        unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
     zeros = numpy.zeros_like(unit_cell_parameters[0])
     ones = numpy.ones_like(unit_cell_parameters[0])
@@ -585,13 +617,13 @@ def calc_q_ccs_by_unit_cell_parameters(
     dder = {}
     if flag_unit_cell_parameters:
         dder["unit_cell_parameters"] = numpy.stack([
-            numpy.expand_dims(index_hkl[0], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][0], axis=0) + 
+            numpy.expand_dims(index_hkl[0], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][0], axis=0) +
             numpy.expand_dims(index_hkl[1], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][1], axis=0) +
             numpy.expand_dims(index_hkl[2], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][2], axis=0),
-            numpy.expand_dims(index_hkl[0], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][3], axis=0) + 
+            numpy.expand_dims(index_hkl[0], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][3], axis=0) +
             numpy.expand_dims(index_hkl[1], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][4], axis=0) +
             numpy.expand_dims(index_hkl[2], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][5], axis=0),
-            numpy.expand_dims(index_hkl[0], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][6], axis=0) + 
+            numpy.expand_dims(index_hkl[0], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][6], axis=0) +
             numpy.expand_dims(index_hkl[1], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][7], axis=0) +
             numpy.expand_dims(index_hkl[2], axis=-1)*numpy.expand_dims(dder_m_b["unit_cell_parameters"][8], axis=0)
         ], axis=0)
@@ -726,7 +758,9 @@ def transform_quadratic_form_reciprocal_to_ccs(
         flag_m=flag_unit_cell_parameters, flag_q=flag_quadratic_form_reciprocal)
     dder = {}
     if flag_quadratic_form_reciprocal:
-        dder["quadratic_form_reciprocal"] = numpy.zeros((6, )+quadratic_form_reciprocal.shape, dtype=quadratic_form_reciprocal.dtype)
+        dder["quadratic_form_reciprocal"] = numpy.zeros(
+            (6,) + quadratic_form_reciprocal.shape, dtype=quadratic_form_reciprocal.dtype
+        )
     if flag_unit_cell_parameters:
         dder["unit_cell_parameters"] = numpy.zeros((6, )+unit_cell_parameters.shape, dtype=unit_cell_parameters.dtype)
     return quadratic_form_ccs, dder
@@ -770,7 +804,9 @@ def transform_quadratic_form_reciprocal_norm_to_ccs(
     quadratic_form_ccs = calc_m_q_mt(m_mt_ij, quadratic_form_reciprocal_norm, flag_m=False, flag_q=False)[0]
     dder = {}
     if flag_quadratic_form_reciprocal_norm:
-        dder["quadratic_form_reciprocal_norm"] = numpy.zeros((6, )+quadratic_form_reciprocal_norm.shape, dtype=quadratic_form_reciprocal_norm.dtype)
+        dder["quadratic_form_reciprocal_norm"] = numpy.zeros(
+            (6,) + quadratic_form_reciprocal_norm.shape, dtype=quadratic_form_reciprocal_norm.dtype
+        )
     if flag_unit_cell_parameters:
         dder["unit_cell_parameters"] = numpy.zeros((6, )+unit_cell_parameters.shape, dtype=unit_cell_parameters.dtype)
     return quadratic_form_ccs, dder
@@ -814,7 +850,9 @@ def transform_quadratic_form_direct_to_ccs(
     quadratic_form_ccs = calc_m_q_mt(m_mt_ij, quadratic_form_direct, flag_m=False, flag_q=False)[0]
     dder = {}
     if flag_quadratic_form_direct:
-        dder["quadratic_form_direct"] = numpy.zeros((6, )+quadratic_form_direct.shape, dtype=quadratic_form_direct.dtype)
+        dder["quadratic_form_direct"] = numpy.zeros(
+            (6,) + quadratic_form_direct.shape, dtype=quadratic_form_direct.dtype
+        )
     if flag_unit_cell_parameters:
         dder["unit_cell_parameters"] = numpy.zeros((6, )+unit_cell_parameters.shape, dtype=unit_cell_parameters.dtype)
     return quadratic_form_ccs, dder
@@ -858,7 +896,9 @@ def transform_quadratic_form_direct_norm_to_ccs(
     quadratic_form_ccs = calc_m_q_mt(m_mt_ij, quadratic_form_direct_norm, flag_m=False, flag_q=False)[0]
     dder = {}
     if flag_quadratic_form_direct_norm:
-        dder["quadratic_form_direct_norm"] = numpy.zeros((6, )+quadratic_form_direct_norm.shape, dtype=quadratic_form_direct_norm.dtype)
+        dder["quadratic_form_direct_norm"] = numpy.zeros(
+            (6,) + quadratic_form_direct_norm.shape, dtype=quadratic_form_direct_norm.dtype
+        )
     if flag_unit_cell_parameters:
         dder["unit_cell_parameters"] = numpy.zeros((6, )+unit_cell_parameters.shape, dtype=unit_cell_parameters.dtype)
     return quadratic_form_ccs, dder
@@ -962,7 +1002,8 @@ def calc_m_inv_b_norm_m_by_unit_cell_parameters(
 
 
 def calc_matrix_t(index_hkl, unit_cell_parameters, flag_unit_cell_parameters: bool = False):
-    """Calculate matrix T to have new z axis along scattering vector q = h a* + k b* + l c* from CCS in which (x||a*, z||c).
+    """Calculate matrix T to have new z axis along scattering vector q = h a* + k b* + l c* from CCS in which (x||a*,
+    z||c).
 
     m is vector in Cartesian coordinate system (x||a*, z||c)
     M is vector in Cartesian coordinate system (Z||q, axes X and Y are not important)
@@ -975,7 +1016,7 @@ def calc_matrix_t(index_hkl, unit_cell_parameters, flag_unit_cell_parameters: bo
     k_x = eq_ccs[0]
     k_y = eq_ccs[1]
     k_z = eq_ccs[2]
-    
+
     al = numpy.zeros_like(k_x, dtype=float)
     be = numpy.arccos(k_z)
     sb = numpy.sin(be)

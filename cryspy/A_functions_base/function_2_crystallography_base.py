@@ -34,10 +34,10 @@ def _form_unit_cell_parameters_by_abc_cosines(a, b, c, cos_alpha, cos_beta, cos_
 
 
 @deprecated
-def calc_volume_uc_by_abc_cosines(a:float, b:float, c:float, 
+def calc_volume_uc_by_abc_cosines(a:float, b:float, c:float,
         cos_alpha:float, cos_beta:float, cos_gamma:float):
     """
-    Calculate the volume of unit cell defined as 
+    Calculate the volume of unit cell defined as
     a, b, c, cos(alpha), cos(beta), cos(gamma).
 
     Use unit_cell.calc_volume_uc_by_unit_cell_parameters instead.
@@ -47,10 +47,10 @@ def calc_volume_uc_by_abc_cosines(a:float, b:float, c:float,
 
 
 @deprecated
-def calc_volume_uc_by_abc_angles(a:float, b:float, c:float, 
+def calc_volume_uc_by_abc_angles(a:float, b:float, c:float,
                           alpha:float, beta:float, gamma:float):
     """
-    Calculate the volume of unit cell defined as 
+    Calculate the volume of unit cell defined as
     a, b, c, alpha, beta, gamma.
     Angles should be given in radians.
 
@@ -60,8 +60,8 @@ def calc_volume_uc_by_abc_angles(a:float, b:float, c:float,
 
 
 @deprecated
-def calc_inverse_d_by_hkl_abc_cosines(h:float, k:float, l:float, 
-        a:float, b:float, c:float, 
+def calc_inverse_d_by_hkl_abc_cosines(h:float, k:float, l:float,
+        a:float, b:float, c:float,
         cos_alpha:float, cos_beta:float, cos_gamma:float):
     """
     Calculate 1/d for given reflections h, k, l
@@ -137,17 +137,17 @@ phase_3d: [hkl, points, symmetry]
     mr_2d_1, mr_2d_2, mr_2d_3 = calc_product_matrix_vector(
         (r_11[numpy.newaxis, :], r_12[numpy.newaxis, :], r_13[numpy.newaxis, :],
          r_21[numpy.newaxis, :], r_22[numpy.newaxis, :], r_23[numpy.newaxis, :],
-         r_31[numpy.newaxis, :], r_32[numpy.newaxis, :], r_33[numpy.newaxis, :]), 
+         r_31[numpy.newaxis, :], r_32[numpy.newaxis, :], r_33[numpy.newaxis, :]),
         (x[:, numpy.newaxis], y[:, numpy.newaxis], z[:, numpy.newaxis]))
 
     # [hkl, ind, symm]
-    hrr_3d = scalar_product((h[:, numpy.newaxis, numpy.newaxis], 
-                                     k[:, numpy.newaxis, numpy.newaxis], 
+    hrr_3d = scalar_product((h[:, numpy.newaxis, numpy.newaxis],
+                                     k[:, numpy.newaxis, numpy.newaxis],
                                      l[:, numpy.newaxis, numpy.newaxis]),
         (mr_2d_1[numpy.newaxis, :, :], mr_2d_2[numpy.newaxis, :, :], mr_2d_3[numpy.newaxis, :, :]))
 
     # [hkl, symm]
-    hb_2d = scalar_product((h[:, numpy.newaxis], k[:, numpy.newaxis], l[:, numpy.newaxis]), 
+    hb_2d = scalar_product((h[:, numpy.newaxis], k[:, numpy.newaxis], l[:, numpy.newaxis]),
                            (b_1[numpy.newaxis, :], b_2[numpy.newaxis, :], b_3[numpy.newaxis, :]))
     phase_3d = numpy.exp(2.*numpy.pi*1j*(hrr_3d+hb_2d[:, numpy.newaxis,:]))
     return phase_3d
@@ -241,9 +241,9 @@ def calc_moment_2d_by_susceptibility(r_ij, susc_i, m_norm_ij, h_loc):
 
     chi_i  is given in reciprocal unit cell.
 
-    After susceptibility is multiplied in magnetic field defined 
+    After susceptibility is multiplied in magnetic field defined
 
-    r_ij:= r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33 
+    r_ij:= r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33
     susc_i:= chi_11, chi_22, chi_33, chi_12, chi_13, chi_23
 
     Matrix m_norm  used to recalculate coordinates  from direct space
@@ -258,7 +258,7 @@ def calc_moment_2d_by_susceptibility(r_ij, susc_i, m_norm_ij, h_loc):
 
     Matrix m_norm should be given as
 
-        m_norm_ij = (_11, _12, _13, _21, _22, _23, _31, _32, _33) 
+        m_norm_ij = (_11, _12, _13, _21, _22, _23, _31, _32, _33)
 
     Output
     ------

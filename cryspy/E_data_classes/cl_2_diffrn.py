@@ -1,15 +1,9 @@
 """Description of Diffrn class."""
 
-__author__ = "ikibalin"
-__version__ = "2020_08_19"
 
 from typing import NoReturn
 
 import numpy
-
-from cryspy.A_functions_base.optional_import import optional_module
-
-plt = optional_module("matplotlib.pyplot")
 
 from cryspy.A_functions_base.extinction import (
     calc_extinction_sphere,
@@ -21,6 +15,7 @@ from cryspy.A_functions_base.function_1_roots import calc_roots
 from cryspy.A_functions_base.matrix_operations import (
     calc_vector_product_v1_v2_v1,
 )
+from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.A_functions_base.structure_factor import calc_f_m_perp_by_sft
 from cryspy.A_functions_base.unit_cell import (
     calc_eq_ccs_by_unit_cell_parameters,
@@ -53,6 +48,10 @@ from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     form_magnetic_domain_operations,
 )
 from cryspy.E_data_classes.cl_1_crystal import Crystal
+
+__author__ = "ikibalin"
+__version__ = "2020_08_19"
+plt = optional_module("matplotlib.pyplot")
 
 
 def derivative(f, x, dx=1e-6, n=1):
@@ -349,7 +348,8 @@ class Diffrn(DataN):
                 f_mm = numpy.matmul(inv_u, f_mag_m) / 0.2695
                 try:
                     ls_out.append(
-                        f"{ind_h:} {ind_k:} {ind_l:} {f_mag:.3f}  {f_sig:.3f} {f_mm[2].real:.3f} {f_mm[2].imag:.3f} {f_mm[2].real-f_mag:.3f}"
+                        f"{ind_h:} {ind_k:} {ind_l:} {f_mag:.3f}  {f_sig:.3f} {f_mm[2].real:.3f} {f_mm[2].imag:.3f} "
+                        f"{f_mm[2].real - f_mag:.3f}"
                     )
                 except (TypeError, ValueError):  # a reflection without an estimate (None)
                     ls_out.append(f"{ind_h:} {ind_k:} {ind_l:} . . . . .")
@@ -367,7 +367,10 @@ class Diffrn(DataN):
                     f_vm = f_mag * numpy.matmul(inv_u, eq_mag_m)
                     f_mm = numpy.matmul(inv_u, f_mag_m) / 0.2695
                     ls_out.append(
-                        f"{ind_h:} {ind_k:} {ind_l:} {f_vm[0].real:.3f} {f_vm[0].imag:.3f} {f_vm[1].real:.3f} {f_vm[1].imag:.3f} {f_vm[2].real:.3f} {f_vm[2].imag:.3f}  {f_sig:.3f} {f_mm[0].real:.3f} {f_mm[0].imag:.3f} {f_mm[1].real:.3f} {f_mm[1].imag:.3f} {f_mm[2].real:.3f} {f_mm[2].imag:.3f}"
+                        f"{ind_h:} {ind_k:} {ind_l:} {f_vm[0].real:.3f} {f_vm[0].imag:.3f} {f_vm[1].real:.3f} "
+                        f"{f_vm[1].imag:.3f} "
+                        f"{f_vm[2].real:.3f} {f_vm[2].imag:.3f}  {f_sig:.3f} {f_mm[0].real:.3f} {f_mm[0].imag:.3f} "
+                        f"{f_mm[1].real:.3f} {f_mm[1].imag:.3f} {f_mm[2].real:.3f} {f_mm[2].imag:.3f}"
                     )
                 except (TypeError, ValueError):  # a reflection without an estimate (None)
                     ls_out.append(
@@ -461,10 +464,10 @@ class Diffrn(DataN):
             if self.is_attribute("chi2"):
                 chi2 = self.chi2
                 if chi2.is_attribute("asymmetry"):
-                    # IK: Asymetry parameter only for FR and not for Intensity 
+                    # IK: Asymetry parameter only for FR and not for Intensity
                     # probably later it can be changed and instead of intensity use square root of intensity
                     # but there are potential problem with negative intensities
-                    flag_asymmetry = chi2.asymmetry and diffrn_refln.is_attribute("fr") 
+                    flag_asymmetry = chi2.asymmetry and diffrn_refln.is_attribute("fr")
 
             if flag_asymmetry:
                 fig_ax = diffrn_refln.plot_asymmetry_vs_asymmetry_calc()
@@ -473,15 +476,15 @@ class Diffrn(DataN):
             else:
                 fig_ax = diffrn_refln.plot_intensity_vs_intensity_calc()
 
-            if not (fig_ax is None):
+            if fig_ax is not None:
                 fig, ax = fig_ax
                 ax.set_title(self.data_name + " - " + ax.title.get_text())
                 l_res.append((fig, ax))
             fig_ax = self.plot_circles_fm()
-            if not(fig_ax is None):
+            if fig_ax is not None:
                 l_res.append(fig_ax)
         return l_res
-    
+
     def plot_circles_fm(self):  # noqa: PLR0915
         flag = self.is_attribute("diffrn_refln")
         if not flag:
@@ -497,7 +500,7 @@ class Diffrn(DataN):
         flag = self.is_attribute(refln_name)
         if not flag:
             return None
-        
+
         l_data = []
         for item_fr, item_n in zip(self.diffrn_refln.items, getattr(self, refln_name).items):
             if item_fr.index_h != item_n.index_h:
@@ -506,8 +509,29 @@ class Diffrn(DataN):
                 continue
             elif item_fr.index_l != item_n.index_l:
                 continue
-            l_data.append((item_fr.index_h, item_fr.index_k, item_fr.index_l, item_fr.fr, item_fr.fr_calc, item_n.a_calc, item_n.b_calc))
-        np_data = numpy.array(l_data, dtype=[('h',int),('k',int),('l',int),('fr',float),('fr_calc',float),('a_calc',float),('b_calc',float)])
+            l_data.append(
+                (
+                    item_fr.index_h,
+                    item_fr.index_k,
+                    item_fr.index_l,
+                    item_fr.fr,
+                    item_fr.fr_calc,
+                    item_n.a_calc,
+                    item_n.b_calc,
+                )
+            )
+        np_data = numpy.array(
+            l_data,
+            dtype=[
+                ("h", int),
+                ("k", int),
+                ("l", int),
+                ("fr", float),
+                ("fr_calc", float),
+                ("a_calc", float),
+                ("b_calc", float),
+            ],
+        )
         asym = (np_data['fr'] - 1)/(np_data['fr'] + 1)
         asym_calc = (np_data['fr_calc'] - 1)/(np_data['fr_calc'] + 1)
         y = asym * np_data['a_calc']
@@ -519,20 +543,20 @@ class Diffrn(DataN):
         sizes = max_size * (numpy.abs(y) / numpy.max(y))
         sizes_model = max_size * (numpy.abs(y_calc) / numpy.max(y))
         ax.set_aspect('equal')
-        
+
         flag_plus = y>0
         flag_model_plus = y_calc > 0
         diff_h = np_data['h'].max()-np_data['h'].min()
         diff_k = np_data['k'].max()-np_data['k'].min()
         diff_l = np_data['l'].max()-np_data['l'].min()
         x,y,z=np_data['h'],np_data['k'],np_data['l']
-        x_label, y_label, z_label = "Index H", "Index K", "Index L" 
-        
+        x_label, y_label, z_label = "Index H", "Index K", "Index L"
+
         if diff_l <= min([diff_h, diff_k]):
             ax.view_init(elev=-90, azim=0)
-        elif diff_h <= min([diff_k, diff_l]): 
+        elif diff_h <= min([diff_k, diff_l]):
             ax.view_init(elev=0, azim=0)
-        else: 
+        else:
             ax.view_init(elev=0, azim=-90)
 
         # Predefined ticks
@@ -546,28 +570,50 @@ class Diffrn(DataN):
 
         # # Draw 3D grid lines manually
         # for x0 in xticks:
-        #     ax.plot([x0, x0], [yticks[0], yticks[-1]], [zticks[0], zticks[0]], 
+        #     ax.plot([x0, x0], [yticks[0], yticks[-1]], [zticks[0], zticks[0]],
         #             color='gray', alpha=0.4)
-        #     ax.plot([x0, x0], [yticks[0], yticks[0]], [zticks[0], zticks[-1]], 
+        #     ax.plot([x0, x0], [yticks[0], yticks[0]], [zticks[0], zticks[-1]],
         #             color='gray', alpha=0.4)
 
         # for y0 in yticks:
-        #     ax.plot([xticks[0], xticks[-1]], [y0, y0], [zticks[0], zticks[0]], 
+        #     ax.plot([xticks[0], xticks[-1]], [y0, y0], [zticks[0], zticks[0]],
         #             color='gray', alpha=0.4)
-        #     ax.plot([xticks[0], xticks[0]], [y0, y0], [zticks[0], zticks[-1]], 
+        #     ax.plot([xticks[0], xticks[0]], [y0, y0], [zticks[0], zticks[-1]],
         #             color='gray', alpha=0.4)
 
         # for z0 in zticks:
-        #     ax.plot([xticks[0], xticks[-1]], [yticks[0], yticks[0]], [z0, z0], 
+        #     ax.plot([xticks[0], xticks[-1]], [yticks[0], yticks[0]], [z0, z0],
         #             color='gray', alpha=0.4)
-        #     ax.plot([xticks[0], xticks[0]], [yticks[0], yticks[-1]], [z0, z0], 
+        #     ax.plot([xticks[0], xticks[0]], [yticks[0], yticks[-1]], [z0, z0],
         #             color='gray', alpha=0.4)
 
         ax.scatter(x[flag_plus], y[flag_plus], z[flag_plus], s=sizes[flag_plus], c="salmon", alpha=1, edgecolor=None)
-        ax.scatter(x[~flag_plus], y[~flag_plus], z[~flag_plus], s=sizes[~flag_plus], c="lightskyblue", alpha=1, edgecolor=None)
+        ax.scatter(
+            x[~flag_plus], y[~flag_plus], z[~flag_plus], s=sizes[~flag_plus], c="lightskyblue", alpha=1, edgecolor=None
+        )
 
-        ax.scatter(x[flag_model_plus], y[flag_model_plus], z[flag_model_plus], s=sizes_model[flag_model_plus], facecolors="none", edgecolor='crimson', marker='o', alpha=1.0, linewidths=2)
-        ax.scatter(x[~flag_model_plus], y[~flag_model_plus], z[~flag_model_plus], s=sizes_model[~flag_model_plus], facecolors="none", edgecolor='blue', marker='o', alpha=0.5, linewidths=2)
+        ax.scatter(
+            x[flag_model_plus],
+            y[flag_model_plus],
+            z[flag_model_plus],
+            s=sizes_model[flag_model_plus],
+            facecolors="none",
+            edgecolor="crimson",
+            marker="o",
+            alpha=1.0,
+            linewidths=2,
+        )
+        ax.scatter(
+            x[~flag_model_plus],
+            y[~flag_model_plus],
+            z[~flag_model_plus],
+            s=sizes_model[~flag_model_plus],
+            facecolors="none",
+            edgecolor="blue",
+            marker="o",
+            alpha=0.5,
+            linewidths=2,
+        )
         ax.grid(True, which='both', linestyle='--', linewidth=0.7)
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)

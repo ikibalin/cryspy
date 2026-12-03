@@ -7,7 +7,9 @@ L_RIETVELD_REFINEMENT_FILE = [
     os.path.join("rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T", "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T.rcif"),
     os.path.join("rhochi_polarized_powder_2d_DyAl_5K_5T", "rhochi_polarized_powder_2d_DyAl_5K_5T.rcif"),
     os.path.join("rhochi_single_susceptibility_Ho2Ti2O7", "rhochi_single_susceptibility_Ho2Ti2O7.rcif"),
-    os.path.join("rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2", "rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2.rcif"),
+    os.path.join(
+        "rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2", "rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2.rcif"
+    ),
     os.path.join("rhochi_unpolarized_powder_1d_k_Ho2BaNiO5", "rhochi_unpolarized_powder_1d_k_Ho2BaNiO5.rcif"),
     os.path.join("rhochi_unpolarized_single_crystal_k_Cs3Cr2Br9", "rhochi_unpolarized_single_crystal_k_Cs3Cr2Br9.rcif"),
     os.path.join("rhochi_unpolarized_powder_1d_PbSO4", "rhochi_unpolarized_powder_1d_PbSO4.rcif"),
@@ -31,14 +33,14 @@ L_RIETVELD_REFINEMENT_CHI_SQ = [
     6493.18,
     10716.91,
     104444.83,
-     721829, 
+     721829,
      101.68,
      571.93,
      410.51,
 ]
 
 
-   
+
 def test_atom_multiplicity():
     f_dir_examples = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples")
     f_name = os.path.join(
@@ -51,7 +53,7 @@ def test_atom_multiplicity():
     l_res = [1, 3, 3, 2, 2]
     for mult, res in zip(l_mult, l_res):
         assert mult == res
-    
+
 
 
 def test_rietveld_refinement():
@@ -63,7 +65,7 @@ def test_rietveld_refinement():
         rcif_obj = cryspy.load_file(f_name)
 
         res = cryspy.rhochi_rietveld_refinement(rcif_obj)
-        
+
         assert res["chi_sq"] < chi_sq
 
 

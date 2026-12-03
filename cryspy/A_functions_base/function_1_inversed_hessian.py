@@ -20,7 +20,7 @@ def estimate_inversed_hessian_matrix(func, param_0):
     np_first_der = numpy.zeros(shape=(n_param,), dtype=float)
     func(param_0)
     perc = 0.01
-    
+
     for i_p_1, p_1 in enumerate(param_0):
         delta_p_1 = perc * numpy.abs(p_1)
         if delta_p_1 < 1e-5:
@@ -48,14 +48,14 @@ def estimate_inversed_hessian_matrix(func, param_0):
             param_pm[i_p_2] -= delta_p_2
             param_mp[i_p_2] += delta_p_2
             param_mm[i_p_2] -= delta_p_2
-            
+
             chi_sq_pp = func(param_pp)
             chi_sq_pm = func(param_pm)
             chi_sq_mp = func(param_mp)
             chi_sq_mm = func(param_mm)
 
             der_second = (chi_sq_pp + chi_sq_mm - chi_sq_pm - chi_sq_mp) / (
-                4. * delta_p_1 * delta_p_2) 
+                4. * delta_p_1 * delta_p_2)
             np_hessian[i_p_1, i_p_2] = der_second
             np_hessian[i_p_2, i_p_1] = der_second
 

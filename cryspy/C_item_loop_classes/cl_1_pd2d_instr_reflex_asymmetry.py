@@ -88,31 +88,31 @@ class Pd2dInstrReflexAsymmetry(ItemN):
     def _func_fa(self, tth):
         """
         for assymmetry correction
-        """ 
+        """
         return 2*tth*numpy.exp(-tth**2)
-        
+
     def _func_fb(self, tth):
         """
         for assymmetry correction
-        """ 
+        """
         return 2.*(2.*tth**2-3.)* self._func_fa(tth)
-        
+
     def calc_asymmetry(self, tth, tth_hkl, fwhm):
         """
-        Calculate asymmetry coefficients for  on the given list ttheta for 
+        Calculate asymmetry coefficients for  on the given list ttheta for
         bragg reflections flaced on the position ttheta_hkl
         tth and tth_hkl in degrees
-        
+
         IMPORTANT: THERE IS MISTAKE (look page 54 in FullProf Manual)
         """
         tth_2d, tth_hkl_2d = numpy.meshgrid(tth, tth_hkl, indexing="ij")
         np_zero = numpy.zeros(tth_2d.shape, dtype = float)
         np_one = numpy.ones(tth_2d.shape, dtype = float)
         val_1, val_2 = np_zero, np_zero
-        
+
         z_2d = (tth_2d - tth_hkl_2d)/fwhm[numpy.newaxis, :]
-        
-        
+
+
         p1, p2 = float(self.p1), float(self.p2)
         p3, p4 = float(self.p3), float(self.p4)
         flag_1, flag_2 = False, False
@@ -122,7 +122,7 @@ class Pd2dInstrReflexAsymmetry(ItemN):
         if ((p2!= 0.)|(p4!= 0.)):
             flag_2 = True
             fb = self._func_fb(z_2d)
-            
+
         flag_3, flag_4 = False, False
         if ((p1!= 0.)|(p2!= 0.)):
             if flag_1:
@@ -148,7 +148,7 @@ class Pd2dInstrReflexAsymmetry(ItemN):
 
         asymmetry_2d = np_one+val_1+val_2
         return asymmetry_2d
-        
+
     def get_dictionary(self):
         res = {}
         res["asymmetry_parameters"] = numpy.array([

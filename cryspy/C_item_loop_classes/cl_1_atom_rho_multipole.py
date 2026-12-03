@@ -20,10 +20,32 @@ plt = optional_module("matplotlib.pyplot")
 logger = logging.getLogger(__name__)
 
 PARAM_PLM = [
-            "coeff_P00", "coeff_P11", "coeff_P1m1", "coeff_P10", 
-            "coeff_P20", "coeff_P21", "coeff_P2m1", "coeff_P22", "coeff_P2m2",
-            "coeff_P30", "coeff_P31", "coeff_P3m1", "coeff_P32", "coeff_P3m2", "coeff_P33", "coeff_P3m3",
-            "coeff_P40", "coeff_P41", "coeff_P4m1", "coeff_P42", "coeff_P4m2", "coeff_P43", "coeff_P4m3", "coeff_P44", "coeff_P4m4"]
+    "coeff_P00",
+    "coeff_P11",
+    "coeff_P1m1",
+    "coeff_P10",
+    "coeff_P20",
+    "coeff_P21",
+    "coeff_P2m1",
+    "coeff_P22",
+    "coeff_P2m2",
+    "coeff_P30",
+    "coeff_P31",
+    "coeff_P3m1",
+    "coeff_P32",
+    "coeff_P3m2",
+    "coeff_P33",
+    "coeff_P3m3",
+    "coeff_P40",
+    "coeff_P41",
+    "coeff_P4m1",
+    "coeff_P42",
+    "coeff_P4m2",
+    "coeff_P43",
+    "coeff_P4m3",
+    "coeff_P44",
+    "coeff_P4m4",
+]
 
 INDEX_PLM = numpy.array([[0,0],[1,1],[1,-1],[1,0],
                      [2,0],[2,1],[2,-1],[2,2],[2,-2],
@@ -31,7 +53,8 @@ INDEX_PLM = numpy.array([[0,0],[1,1],[1,-1],[1,0],
                      [4,0],[4,1],[4,-1],[4,2],[4,-2],[4,3],[4,-3],[4,4],[4,-4]],dtype=int)
 
 class AtomRhoMultipole(ItemN):
-    """Multipole coefficients of the electron density of an atom, or of the magnetization density of a magnetic atom (its magnetic form factor through multipoles).
+    """Multipole coefficients of the electron density of an atom, or of the magnetization density of a magnetic atom
+    (its magnetic form factor through multipoles).
 
 For a magnetic atom the multipoles replace the dipole approximation of
 the magnetic form factor (atom_site_scat).
@@ -49,25 +72,68 @@ It should be noted that used parameters in this block are different from paramet
     ATTR_MANDATORY_CIF = ("atom_label", "atom_type_symbol", "orbital", )
 
     ATTR_OPTIONAL_NAMES = (
-        "kappa", "coeff_P00",
-        "coeff_P11", "coeff_P1m1", "coeff_P10",
-        "coeff_P20", "coeff_P21", "coeff_P2m1", "coeff_P22", "coeff_P2m2",
-        "coeff_P30", "coeff_P31", "coeff_P3m1", "coeff_P32", "coeff_P3m2", "coeff_P33", "coeff_P3m3",
-        "coeff_P40", "coeff_P41", "coeff_P4m1", "coeff_P42", "coeff_P4m2", "coeff_P43", "coeff_P4m3", "coeff_P44", "coeff_P4m4",
-        )
+        "kappa",
+        "coeff_P00",
+        "coeff_P11",
+        "coeff_P1m1",
+        "coeff_P10",
+        "coeff_P20",
+        "coeff_P21",
+        "coeff_P2m1",
+        "coeff_P22",
+        "coeff_P2m2",
+        "coeff_P30",
+        "coeff_P31",
+        "coeff_P3m1",
+        "coeff_P32",
+        "coeff_P3m2",
+        "coeff_P33",
+        "coeff_P3m3",
+        "coeff_P40",
+        "coeff_P41",
+        "coeff_P4m1",
+        "coeff_P42",
+        "coeff_P4m2",
+        "coeff_P43",
+        "coeff_P4m3",
+        "coeff_P44",
+        "coeff_P4m4",
+    )
     ATTR_OPTIONAL_TYPES = (
         float, float,
-        float, float, float, 
-        float, float, float, float, float, 
+        float, float, float,
+        float, float, float, float, float,
         float, float, float, float, float, float, float,
         float, float, float, float, float, float, float, float, float,
         )
     ATTR_OPTIONAL_CIF = (
-        "kappa", "coeff_P00",
-        "coeff_P11", "coeff_P1-1", "coeff_P10",
-        "coeff_P20", "coeff_P21", "coeff_P2-1", "coeff_P22", "coeff_P2-2",
-        "coeff_P30", "coeff_P31", "coeff_P3-1", "coeff_P32", "coeff_P3-2", "coeff_P33", "coeff_P3-3",
-        "coeff_P40", "coeff_P41", "coeff_P4-1", "coeff_P42", "coeff_P4-2", "coeff_P43", "coeff_P4-3", "coeff_P44", "coeff_P4-4")
+        "kappa",
+        "coeff_P00",
+        "coeff_P11",
+        "coeff_P1-1",
+        "coeff_P10",
+        "coeff_P20",
+        "coeff_P21",
+        "coeff_P2-1",
+        "coeff_P22",
+        "coeff_P2-2",
+        "coeff_P30",
+        "coeff_P31",
+        "coeff_P3-1",
+        "coeff_P32",
+        "coeff_P3-2",
+        "coeff_P33",
+        "coeff_P3-3",
+        "coeff_P40",
+        "coeff_P41",
+        "coeff_P4-1",
+        "coeff_P42",
+        "coeff_P4-2",
+        "coeff_P43",
+        "coeff_P4-3",
+        "coeff_P44",
+        "coeff_P4-4",
+    )
 
     ATTR_NAMES = ATTR_MANDATORY_NAMES + ATTR_OPTIONAL_NAMES
     ATTR_TYPES = ATTR_MANDATORY_TYPES + ATTR_OPTIONAL_TYPES
@@ -78,12 +144,33 @@ It should be noted that used parameters in this block are different from paramet
 
     # parameters considered are refined parameters
     ATTR_REF = (
-        "kappa", "coeff_P00",
-        "coeff_P11", "coeff_P1m1", "coeff_P10",
-        "coeff_P20", "coeff_P21", "coeff_P2m1", "coeff_P22", "coeff_P2m2",
-        "coeff_P30", "coeff_P31", "coeff_P3m1", "coeff_P32", "coeff_P3m2", "coeff_P33", "coeff_P3m3",
-        "coeff_P40", "coeff_P41", "coeff_P4m1", "coeff_P42", "coeff_P4m2", "coeff_P43", "coeff_P4m3", "coeff_P44", "coeff_P4m4",
-        )
+        "kappa",
+        "coeff_P00",
+        "coeff_P11",
+        "coeff_P1m1",
+        "coeff_P10",
+        "coeff_P20",
+        "coeff_P21",
+        "coeff_P2m1",
+        "coeff_P22",
+        "coeff_P2m2",
+        "coeff_P30",
+        "coeff_P31",
+        "coeff_P3m1",
+        "coeff_P32",
+        "coeff_P3m2",
+        "coeff_P33",
+        "coeff_P3m3",
+        "coeff_P40",
+        "coeff_P41",
+        "coeff_P4m1",
+        "coeff_P42",
+        "coeff_P4m2",
+        "coeff_P43",
+        "coeff_P4m3",
+        "coeff_P44",
+        "coeff_P4m4",
+    )
     ATTR_SIGMA = tuple([f"{_h:}_sigma" for _h in ATTR_REF])
     ATTR_CONSTR_FLAG = tuple([f"{_h:}_constraint" for _h in ATTR_REF])
     ATTR_REF_FLAG = tuple([f"{_h:}_refinement" for _h in ATTR_REF])
@@ -162,7 +249,7 @@ It should be noted that used parameters in this block are different from paramet
         for i_param, param in enumerate(PARAM_PLM):
             if self.is_attribute(param):
                 p_lm[i_param] = float(getattr(self, param))
-        return p_lm, INDEX_PLM 
+        return p_lm, INDEX_PLM
 
     def load_plm_from_dictionary(self, np_plm):
 
@@ -181,7 +268,7 @@ It should be noted that used parameters in this block are different from paramet
         flags_plm = numpy.zeros(shape=(25,), dtype=bool)
         for i_param, param in enumerate(PARAM_PLM):
             if self.is_attribute(param):
-                flags_plm[i_param] = getattr(self, param+"_refinement") 
+                flags_plm[i_param] = getattr(self, param+"_refinement")
         return flags_plm
 
     def get_n_zeta_coeff(self):
@@ -224,13 +311,14 @@ It should be noted that used parameters in this block are different from paramet
         ax.set_xlim(x_min, x_max)
         ax.set_ylabel('Magnetic form factor')
         for (l, m), res in l_res:
-            ax.plot(sthovl, res, label=label+f" {l},{m}") 
+            ax.plot(sthovl, res, label=label+f" {l},{m}")
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)
-    
+
 class AtomRhoMultipoleL(LoopN):
-    """Multipole coefficients of the electron density of an atom, or of the magnetization density of a magnetic atom (its magnetic form factor through multipoles).
+    """Multipole coefficients of the electron density of an atom, or of the magnetization density of a magnetic atom
+    (its magnetic form factor through multipoles).
 
 For a magnetic atom the multipoles replace the dipole approximation of
 the magnetic form factor (atom_site_scat).
@@ -278,7 +366,7 @@ It should be noted that used parameters in this block are different from paramet
             plm, lm = item_arm.get_plm_lm()
             l_p_lm.append(plm)
         np_plm = numpy.stack(l_p_lm, axis=1)
-        return np_plm, lm 
+        return np_plm, lm
 
     def get_flags_plm(self):
 
@@ -315,8 +403,8 @@ It should be noted that used parameters in this block are different from paramet
                 logger.warning(f"Error occurred while calculating form factor for {self.atom_label}: {e}")
                 continue
             for (l, m), res in l_res:
-                ax.plot(sthovl, res, label=label+f" j_{l},{m} / (4*pi)") 
-        
+                ax.plot(sthovl, res, label=label+f" j_{l},{m} / (4*pi)")
+
         ax.legend(loc='upper right')
         fig.tight_layout()
         return (fig, ax)

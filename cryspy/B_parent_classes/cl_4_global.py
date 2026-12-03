@@ -243,7 +243,7 @@ class GlobalN:
 
         method = self.methods_html()
         if method != "":
-            ls_out.append(f"\n# Methods:\n{method:}\n")                
+            ls_out.append(f"\n# Methods:\n{method:}\n")
         return "\n".join(ls_out)
 
     def _repr_html_(self):
@@ -616,7 +616,7 @@ class GlobalN:
         if flag:
             cls_items = [type(item) for item in self.items]
             for cls_mand in self.CLASSES_MANDATORY:
-                if not(cls_mand in cls_items):
+                if cls_mand not in cls_items:
                     flag = False
                     warn(f"The object of {cls_mand.__name__:} is not defined.",
                          CrysPyWarning)
@@ -756,14 +756,14 @@ class GlobalN:
 
     def set_variable(self, name: str, index=None):
         """Set refinement for variable given by name.
-        
+
         Index parameters is used only for objects given as a matrix.
         """
         name_sh = name.strip(".").lower()
         l_name = name_sh.split(".")
         name_1 = l_name[0]
         for item in self.items:
-            if name_1 == item.get_name(): 
+            if name_1 == item.get_name():
                 if len(l_name) == 0:
                     pass
                 else:
@@ -1039,7 +1039,9 @@ class GlobalN:
                         l_parameter_name_data.append(parameter_name[1:])
                         l_sigma_data.append(sigma)
                 dict_data = dict_global[item_name]
-                item.take_parameters_from_dictionary(dict_data, l_parameter_name=l_parameter_name_data, l_sigma=l_sigma_data)
+                item.take_parameters_from_dictionary(
+                    dict_data, l_parameter_name=l_parameter_name_data, l_sigma=l_sigma_data
+                )
 
 
 def transfer_cif_names_to_dict_names(variable_names):  # noqa: C901, PLR0912, PLR0915

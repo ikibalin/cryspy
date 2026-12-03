@@ -128,19 +128,31 @@ F_MAG_DATA = os.path.join(os.path.dirname(__file__), "magnetic_data.txt")
 
 D_CENTRING_TYPE_SHIFT = {
     "P": numpy.array([[0, 0, 0, 1], ], dtype=int).transpose(),
-    "A": numpy.array([[0, 0, 0, 1], [0, 1, 1, 2]], dtype=int).transpose(),    
-    "B": numpy.array([[0, 0, 0, 1], [1, 0, 1, 2]], dtype=int).transpose(),    
-    "C": numpy.array([[0, 0, 0, 1], [1, 1, 0, 2]], dtype=int).transpose(),    
+    "A": numpy.array([[0, 0, 0, 1], [0, 1, 1, 2]], dtype=int).transpose(),
+    "B": numpy.array([[0, 0, 0, 1], [1, 0, 1, 2]], dtype=int).transpose(),
+    "C": numpy.array([[0, 0, 0, 1], [1, 1, 0, 2]], dtype=int).transpose(),
     "F": numpy.array([[0, 0, 0, 1], [0, 1, 1, 2], [1, 0, 1, 2], [1, 1, 0, 2]],
-                     dtype=int).transpose(),    
-    "I": numpy.array([[0, 0, 0, 1], [1, 1, 1, 2]], dtype=int).transpose(),    
+                     dtype=int).transpose(),
+    "I": numpy.array([[0, 0, 0, 1], [1, 1, 1, 2]], dtype=int).transpose(),
     "R": numpy.array([[0, 0, 0, 1], [2, 1, 1, 3], [1, 2, 2, 3]],
-                     dtype=int).transpose(),    
+                     dtype=int).transpose(),
     "Rrev": numpy.array([[0, 0, 0, 1], [1, 2, 1, 3], [2, 1, 2, 3]],
-                        dtype=int).transpose(),    
+                        dtype=int).transpose(),
     "H": numpy.array([[0, 0, 0, 1], [2, 1, 0, 3], [1, 2, 0, 3]],
-                     dtype=int).transpose(),    
+                     dtype=int).transpose(),
         }
+
+# magnetic_data.txt (9 MB) is read at the first use of its tables, not at
+# the import of cryspy
+D_MAGNETIC_DATA_STATE = {"read": False}
+
+
+def take_magnetic_data():
+    """Fill the tables of the magnetic space groups once."""
+    if not D_MAGNETIC_DATA_STATE["read"]:
+        read_magnetic_data()
+        D_MAGNETIC_DATA_STATE["read"] = True
+
 
 def read_magnetic_data():  # noqa: C901, PLR0912, PLR0915
     """Read magnetic data."""
@@ -355,6 +367,7 @@ def get_sym_elem_by_ops(ops, flag_non_hexagonal: bool = True):
 
     flag_non_hexagonal is True for nonhexagonal point group number.
     """
+    take_magnetic_data()
     try:
         size_ops = len(ops[0])  # if ops is list of numpy arrays
     except TypeError:
@@ -375,15 +388,19 @@ def get_sym_elem_by_ops(ops, flag_non_hexagonal: bool = True):
 
 
 def find_i_for_nlabel_bns(part_1: int, part_2: int):
-    flag_1 = nlabelparts_bns[0, :] == part_1
-    flag_2 = nlabelparts_bns[1, :] == part_2
-    flag_3 = flag_1*flag_2
-    return int(numpy.argwhere(flag_3))
+    """Index of the magnetic space group with the BNS number
+    part_1.part_2 in the tables of magnetic_data.txt."""
+    take_magnetic_data()
+    l_index = numpy.flatnonzero((nlabelparts_bns[0, :] == part_1) & (nlabelparts_bns[1, :] == part_2))
+    if l_index.size == 0:
+        raise ValueError(f"There is no magnetic space group with the BNS number {part_1:}.{part_2:}.")
+    return int(l_index[0])
 
 
 
 def get_sym_elems_magn_centering_for_bns(part_1: int, part_2: int):
     """Get symmetry elements for bns space group."""
+    take_magnetic_data()
     i = find_i_for_nlabel_bns(part_1, part_2)
     j = ops_count[i]
     ops = [ops_bns_point_op[:j, i], ops_bns_trans[0, :j, i],
@@ -437,7 +454,7 @@ def get_str_for_sym_elem(sym_elem, labels=("x", "y", "z", "mx", "my", "mz")):  #
         flag_minus_one[12], "-"+labels[2], ""))
 
     if flag_moment:
-        str_empty[13] = numpy.where((flag_plus_one[4]*flag_plus_one[13] | 
+        str_empty[13] = numpy.where((flag_plus_one[4]*flag_plus_one[13] |
                                      flag_minus_one[4]*flag_minus_one[13]),
                                     "+1", "-1")
 
@@ -689,8 +706,3 @@ def calc_hkl_in_range(sym_elems, unit_cell_parameters: tuple[float],
     mult_sort = mult_un[flag][sort_arg]
 
     return ind_h_sort, ind_k_sort, ind_l_sort, mult_sort
-
-
-
-read_magnetic_data()
-

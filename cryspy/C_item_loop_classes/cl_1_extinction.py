@@ -10,7 +10,7 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 class Extinction(ItemN):
     """Extinction.
 
-If model is "gauss" or "lorentz", then the following parameters are considered: 
+If model is "gauss" or "lorentz", then the following parameters are considered:
     - mosaicity in minutes
     - radius in micrometers
 
@@ -121,8 +121,8 @@ If model is "qani", then the following parameters are considered:
 
 class ExtinctionL(LoopN):
     """Description of extinction in loop.
-    
-if model is "gauss" or "lorentz", then the following parameters are considered: 
+
+if model is "gauss" or "lorentz", then the following parameters are considered:
     - mosaicity in minutes
     - radius in micrometers
 

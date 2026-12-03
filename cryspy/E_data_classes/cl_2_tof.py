@@ -60,9 +60,25 @@ class TOF(DataN):
     """
 
     CLASSES_MANDATORY = (TOFParameters, TOFProfile, PhaseL, TOFMeasL)
-    CLASSES_OPTIONAL = (TOFBackground, TOFBackgroundPointL, DiffrnRadiation, Chi2, Range,
-                        TextureL, TextureShL, TextureShCoefficientL, SampleGoniometer, TOFIntensityIncident, ExcludeL, TOFProcL,
-                        TOFPeakL, RefineLs, ReflnL, ReflnSusceptibilityL, Setup)
+    CLASSES_OPTIONAL = (
+        TOFBackground,
+        TOFBackgroundPointL,
+        DiffrnRadiation,
+        Chi2,
+        Range,
+        TextureL,
+        TextureShL,
+        TextureShCoefficientL,
+        SampleGoniometer,
+        TOFIntensityIncident,
+        ExcludeL,
+        TOFProcL,
+        TOFPeakL,
+        RefineLs,
+        ReflnL,
+        ReflnSusceptibilityL,
+        Setup,
+    )
 
     CLASSES = CLASSES_MANDATORY + CLASSES_OPTIONAL
 

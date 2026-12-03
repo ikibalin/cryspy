@@ -4,16 +4,17 @@ from typing import NoReturn
 
 import numpy
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.A_functions_base.optional_import import optional_module
-
-plt = optional_module("matplotlib.pyplot")
-
-from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
+from cryspy.A_functions_base.function_1_agreement_factors import (
+    calc_agreement_factors,
+    calc_chi_sq_by_signal,
+)
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_hkl_cell import calc_d_sthovl_for_hkl
+
+plt = optional_module("matplotlib.pyplot")
 
 
 class DiffrnRefln(ItemN):
@@ -451,14 +452,16 @@ class DiffrnReflnL(LoopN):
             & self.is_attribute("index_l")
         ):
             return
-        
+
         np_excl = numpy.array(self.excluded, dtype=bool)
         np_fr = numpy.array(self.fr, dtype=float)
         np_fr_calc = numpy.array(self.fr_calc, dtype=float)
         np_fr_sigma = numpy.array(self.fr_sigma, dtype=float)
         l_label = [f"({h:g} {k:g} {l:g})" for h, k, l in zip(self.index_h, self.index_k, self.index_l)]
-    
-        fig = plot_scatters_with_labels(np_fr_calc, np_fr, sy=np_fr_sigma, exclude=np_excl, labels=l_label,size=8, n_visible=10)
+
+        fig = plot_scatters_with_labels(
+            np_fr_calc, np_fr, sy=np_fr_sigma, exclude=np_excl, labels=l_label, size=8, n_visible=10
+        )
         ax = fig.axes[0]
 
         flag_in = numpy.logical_not(np_excl)
@@ -494,7 +497,7 @@ class DiffrnReflnL(LoopN):
         fig.tight_layout()
 
         return (fig,ax)
-    
+
 
     def plot_asymmetry_vs_asymmetry_calc(self):
         """Plot experimental fr vs. fr_calc"""
@@ -522,7 +525,9 @@ class DiffrnReflnL(LoopN):
         )
         asymmetry_calc = (np_fr_calc - 1.0) / (np_fr_calc + 1.0)
 
-        fig = plot_scatters_with_labels(asymmetry_calc, asymmetry, sy=asymmetry_sigma, exclude=np_excl, labels=l_label,size=8, n_visible=10)
+        fig = plot_scatters_with_labels(
+            asymmetry_calc, asymmetry, sy=asymmetry_sigma, exclude=np_excl, labels=l_label, size=8, n_visible=10
+        )
         ax = fig.axes[0]
 
         flag_in = numpy.logical_not(np_excl)
@@ -535,10 +540,10 @@ class DiffrnReflnL(LoopN):
         ax.set_title(
             r"Asymmetry parameter: $\frac{I_{plus}-I_{minus}}{I_{plus}+I_{minus}}$, $\chi^2/n=$"
             + f"{chi_sq_per_n:.2f}."
-        )        
+        )
         ax.set_xlim(-1, 1)
         ax.set_ylim(-1, 1)
-        
+
         ax.plot([-1, 1], [-1, 1], "k:")
 
         ax.set_xlabel("Asymmetry (model)")
@@ -635,7 +640,15 @@ class DiffrnReflnL(LoopN):
         np_intensity_sigma = numpy.array(self.intensity_sigma, dtype=float)
         l_label = [f"({h:g} {k:g} {l:g})" for h, k, l in zip(self.index_h, self.index_k, self.index_l)]
 
-        fig = plot_scatters_with_labels(np_intensity_calc, np_intensity, sy=np_intensity_sigma, exclude=np_excl, labels=l_label, size=8, n_visible=10)
+        fig = plot_scatters_with_labels(
+            np_intensity_calc,
+            np_intensity,
+            sy=np_intensity_sigma,
+            exclude=np_excl,
+            labels=l_label,
+            size=8,
+            n_visible=10,
+        )
         ax = fig.axes[0]
 
         flag_in = numpy.logical_not(np_excl)
@@ -777,17 +790,17 @@ class DiffrnReflnL(LoopN):
 def plot_scatters_with_labels(x, y, sy=None, exclude=None, labels=None, color='black', size=4, n_visible=10):
     x = numpy.asarray(x)
     y = numpy.asarray(y)
-    if not (sy is None):
+    if sy is not None:
         sy = numpy.asarray(sy)
-    if not (labels is None):
+    if labels is not None:
         labels = numpy.asarray(labels)
 
     flag_in = numpy.ones(x.shape, dtype=bool)
-    if not (exclude is None):
+    if exclude is not None:
         flag_in = numpy.logical_not(exclude)
 
     fig, ax = plt.subplots(figsize=(6, 5))
-    
+
     if sy is None:
         ax.scatter(x[flag_in], y[flag_in], s=size, color=color, alpha=0.2)
     else:
@@ -802,7 +815,7 @@ def plot_scatters_with_labels(x, y, sy=None, exclude=None, labels=None, color='b
             )
 
     flag_excl = numpy.logical_not(flag_in)
-    if numpy.any(flag_excl) and not(sy is None):
+    if numpy.any(flag_excl) and sy is not None:
         ax.errorbar(
             x[flag_excl],
             y[flag_excl],

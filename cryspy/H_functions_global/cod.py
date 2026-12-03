@@ -60,9 +60,13 @@ def form_hill_formula(formula: str) -> str:
 
 
 def read_url(url: str, data: bytes = None) -> str:
-    request = urllib.request.Request(
-        url, data=data, headers={"User-Agent": "cryspy"})
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+    """Text of a page of COD (or its mirror); other addresses are refused,
+    so a COD number given by the user cannot lead elsewhere (file:, ...)."""
+    if not url.startswith((f"{URL_COD:}/", f"{URL_COD_MIRROR:}/")):
+        raise ValueError(f"'{url:}' is not an address of COD.")
+    # the scheme is https: the address is checked above
+    request = urllib.request.Request(url, data=data, headers={"User-Agent": "cryspy"})  # noqa: S310
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310
         return response.read().decode("utf-8", errors="replace")
 
 

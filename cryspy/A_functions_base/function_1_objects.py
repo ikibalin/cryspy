@@ -9,7 +9,7 @@ def get_functions_of_objet(obj):
     """
     ls_out = []
     l_method = [_1 for _1, _2 in type(obj).__dict__.items()
-                if ((type(_2) == FunctionType) &
+                if ((type(_2) is FunctionType) &
                     (not(_1.startswith("_"))))]
     for method in l_method:
         func = getattr(obj, method)
@@ -26,8 +26,8 @@ def get_functions_of_objet(obj):
 
 def variable_name_to_string(variable_name: tuple, flag_html: bool = True):
     """Give string presentation of variable name.
-    
-    Variable name: 
+
+    Variable name:
         ((name, val), (name, val), ...)
     """
     ls_out = []
@@ -46,7 +46,7 @@ def variable_name_to_string(variable_name: tuple, flag_html: bool = True):
 
 def change_variable_name(variable_name: tuple, ending: str = ""):
     """Change the ending of variable name.
-    
+
     Output:
         modified variable name
     """
@@ -55,7 +55,7 @@ def change_variable_name(variable_name: tuple, ending: str = ""):
     elif len(variable_name[-1]) == 1:
         res = variable_name[:-1] + ((f"{variable_name[-1][0]:}_{ending:}", ), )
     else:
-        res = variable_name[:-1] + ((f"{variable_name[-1][0]:}_{ending:}", 
+        res = variable_name[:-1] + ((f"{variable_name[-1][0]:}_{ending:}",
                                      variable_name[-1][1]), )
     return res
 
@@ -95,12 +95,12 @@ def form_items_by_dictionary(item_class, d_items):
                 i += 1
             else:
                 vals = hh
-        
+
         for val in zip(*vals):
             d_item = {}
             for k,v in zip(keys, val):
                 d_item[k]=v
             item = item_class(**d_item)
             items.append(item)
-        
+
     return items

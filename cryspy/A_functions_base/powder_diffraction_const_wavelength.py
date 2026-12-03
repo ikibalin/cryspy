@@ -20,7 +20,7 @@ def calc_lorentz_factor(ttheta, k:float=0.0, cthm:float = 0.91, flag_ttheta: boo
     if flag_ttheta:
         dder["ttheta"] = - numpy.square(res) * \
             (0.5*numpy.cos(0.5*ttheta)*numpy.sin(ttheta) +
-             numpy.sin(0.5*ttheta)*numpy.cos(ttheta)) 
+             numpy.sin(0.5*ttheta)*numpy.cos(ttheta))
     return res, dder
 
 
@@ -63,10 +63,10 @@ def calc_asymmetry_factor(z, ttheta, p_1, p_2, p_3, p_4,  # noqa: PLR0913
     if flag_z:
         dder_f_a["z"] = 2. * (1. - 2. * z_sq) * exp_z
         dder_f_b["z"] = 8. * z * f_a + 2. * (2. * z_sq - 3.) * dder_f_a["z"]
-    
+
     inv_tan_th = numpy.expand_dims(1./numpy.tan(0.5*ttheta), axis=-1)
     inv_tan_tth = numpy.expand_dims(1./numpy.tan(ttheta), axis=-1)
-    
+
     res = 1. + (p_1 * f_a + p_2 * f_b)*inv_tan_th \
          + (p_3 * f_a + p_4 * f_b)*inv_tan_tth
     dder = {}
@@ -88,13 +88,15 @@ def calc_asymmetry_factor(z, ttheta, p_1, p_2, p_3, p_4,  # noqa: PLR0913
 def func_gauss_by_h_pv(z, h_pv, flag_z: bool = False, flag_h_pv: bool = False):
     """Gauss function as function of h_pv
     """
-    inv_h_pv = 1./h_pv 
+    inv_h_pv = 1./h_pv
     inv_h_pv_sq = numpy.square(inv_h_pv)
     z_deg = z * 180./numpy.pi
     z_deg_sq = numpy.square(z_deg)
     a_g = 2.*inv_h_pv*numpy.sqrt(numpy.log(2)/numpy.pi)
     b_g = 4.*numpy.log(2)*inv_h_pv_sq
-    res = numpy.expand_dims(a_g, axis=-1) * numpy.exp(-numpy.expand_dims(b_g, axis=-1) * z_deg_sq) # numpy.where(val_1 < 5., numpy.exp(-val_1), 0.)
+    res = numpy.expand_dims(a_g, axis=-1) * numpy.exp(
+        -numpy.expand_dims(b_g, axis=-1) * z_deg_sq
+    )  # numpy.where(val_1 < 5., numpy.exp(-val_1), 0.)
     dder = {}
     if  flag_z:
         dder["z"] = -2.*z_deg*res * 180./numpy.pi
@@ -116,7 +118,15 @@ def func_lorentz_by_h_pv(z, h_pv, flag_z: bool = False, flag_h_pv: bool = False)
     res = numpy.expand_dims(a_l, axis=-1) /(1+ numpy.expand_dims(b_l, axis=-1) * z_deg_sq)
     dder = {}
     if  flag_z:
-        dder["z"] = -2.*z_deg*numpy.expand_dims(b_l,axis=-1)*res/(1.+numpy.expand_dims(b_l, axis=-1)*z_deg_sq) * 180./numpy.pi
+        dder["z"] = (
+            -2.0
+            * z_deg
+            * numpy.expand_dims(b_l, axis=-1)
+            * res
+            / (1.0 + numpy.expand_dims(b_l, axis=-1) * z_deg_sq)
+            * 180.0
+            / numpy.pi
+        )
     if flag_h_pv:
         dder["h_pv"] = (c_a * (numpy.expand_dims(h_pv, axis=-1) + 4*z_deg_sq) - \
             c_a * numpy.expand_dims(h_pv, axis=-1))/numpy.square(numpy.expand_dims(h_pv, axis=-1) + 4*z_deg_sq)
@@ -125,7 +135,7 @@ def func_lorentz_by_h_pv(z, h_pv, flag_z: bool = False, flag_h_pv: bool = False)
 
 def calc_h_g(u, v, w, i_g, ttheta,
         flag_u: bool = False, flag_v: bool = False, flag_w: bool = False, flag_i_g: bool = False):
-    """Calculate H_G. 
+    """Calculate H_G.
     For more documentation see documentation module "Powder diffraction at constant wavelenght".
     """
     tan_th  = numpy.tan(0.5*ttheta)
@@ -147,7 +157,7 @@ def calc_h_g(u, v, w, i_g, ttheta,
 
 
 def calc_h_l(x, y, ttheta, flag_x: bool = False, flag_y: bool = False):
-    """Calculate H_L. 
+    """Calculate H_L.
     For more documentation see documentation module "Powder diffraction at constant wavelenght".
     """
     tan_th  = numpy.tan(0.5*ttheta)
@@ -162,7 +172,7 @@ def calc_h_l(x, y, ttheta, flag_x: bool = False, flag_y: bool = False):
 
 
 def calc_h_pv(h_g, h_l, flag_h_g: bool = False, flag_h_l: bool = False):
-    """Calculate H_pV. 
+    """Calculate H_pV.
     For more documentation see documentation module "Powder diffraction at constant wavelenght".
     """
     h_g_2, h_l_2 = numpy.square(h_g), numpy.square(h_l)
@@ -185,7 +195,7 @@ def calc_h_pv(h_g, h_l, flag_h_g: bool = False, flag_h_l: bool = False):
 
 
 def calc_eta(h_l, h_pv, flag_h_l: bool = False, flag_h_pv: bool = False):
-    """Calculate H_pV. 
+    """Calculate H_pV.
     For more documentation see documentation module "Powder diffraction at constant wavelenght".
     """
     c_1 = 1.36603
@@ -200,15 +210,15 @@ def calc_eta(h_l, h_pv, flag_h_l: bool = False, flag_h_pv: bool = False):
     if flag_h_pv or flag_h_l:
         c_help = c_1 + 2*c_2*rel  + 3*c_3*rel_sq
     if flag_h_pv:
-        dder["h_pv"] = -1.*c_help * rel / h_pv 
+        dder["h_pv"] = -1.*c_help * rel / h_pv
     if flag_h_l:
         dder["h_l"] = c_help/h_pv
     return res, dder
 
 
 def calc_profile_pseudo_voight(ttheta, ttheta_hkl, u, v, w, i_g, x, y,  # noqa: PLR0913
-        p_1, p_2, p_3, p_4, 
-        flag_ttheta: bool=False, 
+        p_1, p_2, p_3, p_4,
+        flag_ttheta: bool=False,
         flag_ttheta_hkl: bool=False, flag_u: bool=False,
         flag_v: bool=False, flag_w: bool=False, flag_i_g: bool=False, flag_x: bool=False,
         flag_y: bool=False, flag_p_1: bool = False, flag_p_2: bool = False,
@@ -381,7 +391,7 @@ def calc_ttheta_phi_by_gamma_nu(gamma, nu, flag_gamma: bool = False, flag_nu: bo
 def calc_profile_pseudo_voight_2d(ttheta, phi,  # noqa: PLR0913
         ttheta_hkl, u, v, w, i_g, x, y,
         p_1, p_2, p_3, p_4, p_phi,
-        flag_ttheta: bool=False, 
+        flag_ttheta: bool=False,
         flag_ttheta_hkl: bool=False, flag_u: bool=False,
         flag_v: bool=False, flag_w: bool=False, flag_i_g: bool=False, flag_x: bool=False,
         flag_y: bool=False, flag_p_1: bool = False, flag_p_2: bool = False,

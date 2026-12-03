@@ -1,20 +1,21 @@
 from typing import NoReturn
 
 import numpy
-
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.A_functions_base.optional_import import optional_module
-
-plt = optional_module("matplotlib.pyplot")
 import scipy
 import scipy.optimize
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
+from cryspy.A_functions_base.function_1_agreement_factors import (
+    calc_agreement_factors,
+    calc_chi_sq_by_signal,
+)
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
+from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 
 from .cl_1_pd_background import PdBackgroundL
+
+plt = optional_module("matplotlib.pyplot")
 
 
 class PdProc(ItemN):
@@ -31,17 +32,17 @@ class PdProc(ItemN):
 
     ATTR_OPTIONAL_NAMES = (
         "ttheta_corrected", "d_spacing", "intensity_plus_net",
-        "intensity_minus_net", "intensity_plus_total", "intensity_minus_total", 
+        "intensity_minus_net", "intensity_plus_total", "intensity_minus_total",
         "intensity_bkg_calc", "intensity_net", "intensity_total",
         "intensity_diff_total", "intensity_plus", "intensity_plus_sigma",
         "intensity_minus", "intensity_minus_sigma", "intensity",
         "intensity_sigma", "excluded")
     ATTR_OPTIONAL_TYPES = (float, float, float, float, float, float, float,
-                           float, float, float, float, float, float, float, 
+                           float, float, float, float, float, float, float,
                            float, float, bool)
     ATTR_OPTIONAL_CIF = (
         "2theta_corrected", "d_spacing", "intensity_plus_net",
-        "intensity_minus_net", "intensity_plus_total", "intensity_minus_total", 
+        "intensity_minus_net", "intensity_plus_total", "intensity_minus_total",
         "intensity_bkg_calc", "intensity_net", "intensity_total",
         "intensity_diff_total", "intensity_plus", "intensity_plus_sigma",
         "intensity_minus", "intensity_minus_sigma", "intensity",
@@ -117,7 +118,7 @@ class PdProcL(LoopN):
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-    
+
     def calc_upper_curve(self):
         """Upper envelope of the unpolarized model and experiment.
 
@@ -159,14 +160,14 @@ class PdProcL(LoopN):
 
     def plots(self):
         return [self.plot_sum_diff()]
-    
+
     def plot_sum_diff(self):  # noqa: PLR0915
         """Plot unpolarized intensity vs. 2 theta
         """
 
-        if (self.is_attribute("ttheta") and self.is_attribute("intensity_plus") and 
+        if (self.is_attribute("ttheta") and self.is_attribute("intensity_plus") and
                 self.is_attribute("intensity_plus_sigma") and
-                self.is_attribute("intensity_minus") and 
+                self.is_attribute("intensity_minus") and
                 self.is_attribute("intensity_minus_sigma") and
                 self.is_attribute("intensity_plus_net") and
                 self.is_attribute("intensity_minus_net") and
@@ -194,9 +195,9 @@ class PdProcL(LoopN):
             np_sdown = numpy.array(self.intensity_minus_sigma, dtype=float)
             np_down_mod = numpy.array(self.intensity_minus_net, dtype=float)
             np_bkg = numpy.array(self.intensity_bkg_calc, dtype=float)
-            np_sum = np_up + np_down 
+            np_sum = np_up + np_down
             np_sum_mod = np_up_mod + np_down_mod + np_bkg
-            np_diff = np_up - np_down 
+            np_diff = np_up - np_down
             np_diff_mod = np_up_mod - np_down_mod
             np_ssum = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
             chi_sq_points = calc_agreement_factors(
@@ -204,10 +205,30 @@ class PdProcL(LoopN):
             chi_sq_diff_points = calc_agreement_factors(
                 np_diff, np_ssum, np_diff_mod)["chi_sq_per_n"]
 
-            ax_1.set_title(f"Unpolarized ($\\chi^2/n = ${chi_sq_points:.2f}) and polarized ($\\chi^2/n = ${chi_sq_diff_points:.2f}) signals")
-            ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_notexcl, color="k", alpha=0.4, label="experiment")
+            ax_1.set_title(
+                f"Unpolarized ($\\chi^2/n = ${chi_sq_points:.2f}) and polarized ($\\chi^2/n = "
+                f"${chi_sq_diff_points:.2f}) "
+                f"signals"
+            )
+            ax_1.fill_between(
+                np_tth,
+                (np_sum - np_ssum),
+                (np_sum + np_ssum),
+                where=np_notexcl,
+                color="k",
+                alpha=0.4,
+                label="experiment",
+            )
             if numpy.any(np_excl):
-                ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded")
+                ax_1.fill_between(
+                    np_tth,
+                    (np_sum - np_ssum),
+                    (np_sum + np_ssum),
+                    where=np_excl,
+                    color="r",
+                    alpha=0.5,
+                    label="excluded",
+                )
 
             y_min_d, y_max_d = ax_1.get_ylim()
             param = y_min_d-((np_sum - np_sum_mod)[np_notexcl]).max()
@@ -230,7 +251,7 @@ class PdProcL(LoopN):
             ax_2.plot(np_tth, np_diff_mod, "b-", label="model", linewidth=1)
             ax_2.legend(loc='upper right')
 
-        elif (self.is_attribute("ttheta") and 
+        elif (self.is_attribute("ttheta") and
                 self.is_attribute("intensity") and
                 self.is_attribute("intensity_plus_net") and
                 self.is_attribute("intensity_minus_net") and
@@ -261,9 +282,18 @@ class PdProcL(LoopN):
                 np_sum, np_ssum, np_sum_mod, flag_in=np_notexcl)["chi_sq_per_n"]
             ax_1.set_title(f"Unpolarized signal $\\chi^2/n = ${chi_sq_points:.2f}")
 
-            ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_notexcl, color="k", alpha=0.4, label="experiment")
-            ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded")
-
+            ax_1.fill_between(
+                np_tth,
+                (np_sum - np_ssum),
+                (np_sum + np_ssum),
+                where=np_notexcl,
+                color="k",
+                alpha=0.4,
+                label="experiment",
+            )
+            ax_1.fill_between(
+                np_tth, (np_sum - np_ssum), (np_sum + np_ssum), where=np_excl, color="r", alpha=0.5, label="excluded"
+            )
 
             y_min_d, y_max_d = ax_1.get_ylim()
             param = y_min_d-(np_sum - np_sum_mod).max()
@@ -279,7 +309,7 @@ class PdProcL(LoopN):
                 np_bkg = numpy.array(self.intensity_bkg_calc, dtype=float)
                 ax_1.plot(np_tth, np_bkg, "b:", label="background")
             ax_1.legend(loc='upper right')
-            
+
         fig.tight_layout()
         return (fig, ax_1)
 
@@ -288,18 +318,18 @@ class PdProcL(LoopN):
         """
 
         if not(self.is_attribute("ttheta") &
-               self.is_attribute("intensity_plus") & 
+               self.is_attribute("intensity_plus") &
                self.is_attribute("intensity_plus_sigma") &
-               self.is_attribute("intensity_minus") & 
+               self.is_attribute("intensity_minus") &
                self.is_attribute("intensity_minus_sigma") &
                self.is_attribute("intensity_plus_net") &
                self.is_attribute("intensity_minus_net")):
-            return 
+            return
         fig, ax = plt.subplots()
         ax.set_title("Polarized intensity: I_up - I_down")
         ax.set_xlabel("2 theta (degrees)")
         ax.set_ylabel('Intensity')
-            
+
         np_tth = numpy.array(self.ttheta, dtype=float)
         np_up = numpy.array(self.intensity_plus, dtype=float)
         np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)
@@ -316,11 +346,11 @@ class PdProcL(LoopN):
         ax.set_title(f"Polarized signal $\\chi^2/n = ${chi_sq_points:.2f}")
 
         ax.plot([np_tth.min(), np_tth.max()], [0., 0.], "b:")
-        ax.fill_between(np_tth, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")        
-        
+        ax.fill_between(np_tth, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")
+
         y_min_d, y_max_d = ax.get_ylim()
         param = y_min_d-(np_diff-np_diff_mod).max()
-        
+
         ax.plot([np_tth.min(), np_tth.max()], [param, param], "k:")
         ax.plot(np_tth, np_diff-np_diff_mod+param, "r-", alpha=0.5,
                     label="difference")
@@ -344,7 +374,7 @@ class PdProcL(LoopN):
             signal_exp_sum_sigma = numpy.array(self.intensity_sigma, dtype=float)
 
         signal_sum_net = numpy.array(self.intensity_plus_net, dtype=float) + \
-            numpy.array(self.intensity_minus_net, dtype=float) 
+            numpy.array(self.intensity_minus_net, dtype=float)
         included_points = numpy.logical_not(numpy.array(self.excluded, dtype=bool))
 
         variable_names = pd_background.get_variable_names()
@@ -357,9 +387,9 @@ class PdProcL(LoopN):
                 signal_exp_sum, signal_exp_sum_sigma, signal_sum_net + model_bkgr,
                 included_points=included_points, flag_skip_nan=True)[0]
             return chi_sq_sum
-        
+
         res = scipy.optimize.minimize(temp_func, param_0, method="Nelder-Mead")
-        
+
         self.numpy_intensity_bkg_calc = pd_background.interpolate_by_points(ttheta+offset_ttheta)
         self.numpy_to_items()
         return res

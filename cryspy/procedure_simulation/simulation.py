@@ -34,6 +34,13 @@ N_POINT_MAX = 100000
 
 def simulation_paramagnetic_crystal(cryspy_object: GlobalN):
     """Add example of paramagnetic crystal to the cryspy object
+
+    The crystal is Ho2Ti2O7 with the susceptibility of Ho.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object to add the crystal to.
     """
     f_crystal_para = os.path.join(DIR, "crystal_Ho2Ti2O7.rcif")
     rcif_crystal = file_to_globaln(f_crystal_para).crystal_ho2Ti2o7
@@ -42,6 +49,13 @@ def simulation_paramagnetic_crystal(cryspy_object: GlobalN):
 
 def simulation_magnetic_crystal(cryspy_object: GlobalN):
     """Add example of magnetic crystal to the cryspy object
+
+    The crystal is URu0.96Rh0.04Si2 with ordered moments of U.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object to add the crystal to.
     """
     f_crystal_mag = os.path.join(DIR, "crystal_URu0.96Rh0.04Si2.rcif")
     rcif_crystal = file_to_globaln(f_crystal_mag).crystal_ururhsi
@@ -273,7 +287,7 @@ def simulation_single_crystal(  # noqa: PLR0912, PLR0915
             rcif_diffrn.setup.wavelength = float(wavelength)
 
             unit_cell_parameters = d_crystal["unit_cell_parameters"]
-            
+
             m_b = calc_m_b_by_unit_cell_parameters(unit_cell_parameters)[0]
             reduced_symm_elems = d_crystal.get("reduced_symm_elems", numpy.array([0,0,0,1,1,0,0,0,1,0,0,0,1],dtype=int))
             translation_elems = d_crystal.get("translation_elems", numpy.array([0,0,0,1],dtype=int))
@@ -289,9 +303,9 @@ def simulation_single_crystal(  # noqa: PLR0912, PLR0915
             np_hkl = numpy.zeros((3, 0), dtype=float)
             if not satellites_only:
                 np_hkl = calc_index_hkl_multiplicity_in_range(
-                    sthovl_min=sthovl_min, 
-                    sthovl_max=sthovl_max, unit_cell_parameters=unit_cell_parameters, 
-                    reduced_symm_elems=reduced_symm_elems, translation_elems=translation_elems, 
+                    sthovl_min=sthovl_min,
+                    sthovl_max=sthovl_max, unit_cell_parameters=unit_cell_parameters,
+                    reduced_symm_elems=reduced_symm_elems, translation_elems=translation_elems,
                     centrosymmetry=centrosymmetry)[0].astype(float)
             if flag_k:
                 # magnetic satellites h ± k of a structure with a propagation vector
@@ -330,8 +344,8 @@ def simulation_single_crystal(  # noqa: PLR0912, PLR0915
             l_item_diffrn_refln = []
             for hkl in np_hkl.T:
                 item_diffrn_refln = DiffrnRefln(
-                    index_h=hkl[0], index_k=hkl[1], index_l=hkl[2], 
-                    intensity=1., intensity_sigma=0.01, 
+                    index_h=hkl[0], index_k=hkl[1], index_l=hkl[2],
+                    intensity=1., intensity_sigma=0.01,
                     )
                 l_item_diffrn_refln.append(item_diffrn_refln)
             loop_diffrn_refln = DiffrnReflnL()
@@ -351,6 +365,16 @@ def simulation_single_crystal(  # noqa: PLR0912, PLR0915
 
 def simulation_fliping_ratio(cryspy_object: GlobalN):
     """Simulate FR experiment with default parameters
+
+    A flipping ratio experiment (diffrn) is added for every crystal of
+    the object, with the reflections up to sin(theta)/lambda = 0.85/λ
+    that are not extinct; their calculated flipping ratios become the
+    measured ones.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object with the crystals.
     """
     f_diffrn_fr = os.path.join(DIR, "diffrn_fr.rcif")
 
@@ -370,7 +394,7 @@ def simulation_fliping_ratio(cryspy_object: GlobalN):
             wavelength = rcif_diffrn.setup.wavelength
 
             unit_cell_parameters = d_crystal["unit_cell_parameters"]
-            
+
             m_b = calc_m_b_by_unit_cell_parameters(unit_cell_parameters)[0]
 
             reduced_symm_elems = d_crystal.get("reduced_symm_elems", numpy.array([0,0,0,1,1,0,0,0,1,0,0,0,1],dtype=int))
@@ -379,11 +403,11 @@ def simulation_fliping_ratio(cryspy_object: GlobalN):
             sthovl_min = 0.01/wavelength
             sthovl_max = 0.85/wavelength
             np_hkl = calc_index_hkl_multiplicity_in_range(
-                sthovl_min=sthovl_min, 
-                sthovl_max=sthovl_max, unit_cell_parameters=unit_cell_parameters, 
-                reduced_symm_elems=reduced_symm_elems, translation_elems=translation_elems, 
+                sthovl_min=sthovl_min,
+                sthovl_max=sthovl_max, unit_cell_parameters=unit_cell_parameters,
+                reduced_symm_elems=reduced_symm_elems, translation_elems=translation_elems,
                 centrosymmetry=centrosymmetry)[0]
-            
+
             rcif_diffrn.diffrn_orient_matrix.ub_11 = float(numpy.round(m_b[0],6))
             rcif_diffrn.diffrn_orient_matrix.ub_12 = float(numpy.round(m_b[1],6))
             rcif_diffrn.diffrn_orient_matrix.ub_13 = float(numpy.round(m_b[2],6))
@@ -397,8 +421,8 @@ def simulation_fliping_ratio(cryspy_object: GlobalN):
             l_item_diffrn_refln = []
             for hkl in np_hkl.T:
                 item_diffrn_refln = DiffrnRefln(
-                    index_h=hkl[0], index_k=hkl[1], index_l=hkl[2], 
-                    fr=1., fr_sigma=0.01, 
+                    index_h=hkl[0], index_k=hkl[1], index_l=hkl[2],
+                    fr=1., fr_sigma=0.01,
                     )
                 l_item_diffrn_refln.append(item_diffrn_refln)
             loop_diffrn_refln = DiffrnReflnL()
@@ -447,6 +471,15 @@ def remove_extinct_reflections(cryspy_object: GlobalN, l_diffrn: list):
 
 def simulation_current_experiments(cryspy_object: GlobalN):
     """Simulate existing experiments
+
+    The experiments of the object are calculated and the calculated
+    values become the measured ones (flipping ratios, intensities and
+    powder patterns), so that a refinement can be tried on them.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object with the crystals and the experiments.
     """
     rhochi_no_refinement(cryspy_object)
     l_diffrn = []
@@ -472,15 +505,23 @@ def simulation_current_experiments(cryspy_object: GlobalN):
         np_bkg_calc = rcif_pd.pd_proc.numpy_intensity_bkg_calc
         np_sigma = numpy.ones_like(np_plus_net) * 0.1
 
-        flag_polarized = rcif_pd.pd_meas.items[0].is_attribute("intensity_plus") and rcif_pd.pd_meas.items[0].is_attribute("intensity_minus")
+        flag_polarized = rcif_pd.pd_meas.items[0].is_attribute("intensity_plus") and rcif_pd.pd_meas.items[
+            0
+        ].is_attribute("intensity_minus")
         flag_unpolarized = rcif_pd.pd_meas.items[0].is_attribute("intensity")
 
-        if flag_polarized:  
+        if flag_polarized:
             l_item_meas = []
             for tth, plus, minus, bkg_calc, sigma in zip(np_tth, np_plus_net, np_minus_net, np_bkg_calc, np_sigma):
-                item_meas = PdMeas(ttheta=tth, intensity_plus=plus + 0.5*bkg_calc, intensity_plus_sigma=sigma,intensity_minus=minus + 0.5*bkg_calc, intensity_minus_sigma=sigma,)
+                item_meas = PdMeas(
+                    ttheta=tth,
+                    intensity_plus=plus + 0.5 * bkg_calc,
+                    intensity_plus_sigma=sigma,
+                    intensity_minus=minus + 0.5 * bkg_calc,
+                    intensity_minus_sigma=sigma,
+                )
                 l_item_meas.append(item_meas)
-        elif flag_unpolarized:              
+        elif flag_unpolarized:
             l_item_meas = []
             for tth, plus, minus, bkg_calc, sigma in zip(np_tth, np_plus_net, np_minus_net, np_bkg_calc, np_sigma):
                 item_meas = PdMeas(ttheta=tth, intensity=plus + minus + bkg_calc, intensity_sigma=sigma,)

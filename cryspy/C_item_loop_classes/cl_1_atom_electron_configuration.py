@@ -7,7 +7,8 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 
 
 class AtomElectronConfiguration(ItemN):
-    """An atom’s electron configuration is defined by AtomElectronConfiguration, which is divided into the core and valence parts.
+    """An atom’s electron configuration is defined by AtomElectronConfiguration, which is divided into the core and
+    valence parts.
 The core is spherical while the valence is non-spherical.
 The orientation and population of the valence region are described by AtomRhoOrbitalValence (this is not yet realised).
 
@@ -97,7 +98,8 @@ of atom_rho_multipole) does not need it.
         return l_res
 
 class AtomElectronConfigurationL(LoopN):
-    """An atom’s electron configuration is defined by AtomElectronConfiguration, which is divided into the core and valence parts.
+    """An atom’s electron configuration is defined by AtomElectronConfiguration, which is divided into the core and
+    valence parts.
 The core is spherical while the valence is non-spherical.
 The orientation and population of the valence region are described by AtomRhoOrbitalValence (this is not yet realised).
 
@@ -111,10 +113,10 @@ of atom_rho_multipole) does not need it.
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
-        
+
     def get_core_shells_populations(self):
         """
-        Give list of shels and their population for core part of all atoms 
+        Give list of shels and their population for core part of all atoms
         """
         ll_res = [item.get_core_shells_populations() for item in self.items]
         return ll_res

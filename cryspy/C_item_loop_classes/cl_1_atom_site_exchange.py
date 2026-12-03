@@ -15,7 +15,8 @@ na = numpy.newaxis
 
 
 class AtomSiteExchange(ItemN):
-    """AtomSiteExchange defines exchange interaction only if the G-tensor is used to describe paramagnetic propeties of the crystal instead of atom_site_susceptibility.
+    """AtomSiteExchange defines exchange interaction only if the G-tensor is used to describe paramagnetic propeties of
+    the crystal instead of atom_site_susceptibility.
     """
 
     ATTR_MANDATORY_NAMES = ("label", )
@@ -90,11 +91,11 @@ class AtomSiteExchange(ItemN):
         label = atom_site.label
         index = label.index(label_aniso)
 
-        item_as = atom_site.items[index] 
+        item_as = atom_site.items[index]
         sc_exchange = item_as.calc_sc_chi(space_group, cell)
         # it should be checked
         sc_exchange = calc_constr_matrix(sc_exchange)
-        
+
 
 
         flag_j = self.is_attribute("j_type")
@@ -125,11 +126,11 @@ class AtomSiteExchange(ItemN):
             j_i_c = sc_exchange.dot(j_i)
             j_sigma_i_c = numpy.sqrt(numpy.square(sc_exchange).dot(numpy.square(j_sigma_i)))
             l_ind_independent = calc_independent_lines(sc_exchange)
-            
+
             j_con_i_c = numpy.ones(j_i_c.shape, dtype=bool)
             j_con_i_c[l_ind_independent] = False
             sc_exchange_bool = numpy.logical_not(numpy.isclose(numpy.round(sc_exchange, decimals=5), 0.))
-            
+
             # a refined component refines the independent one it follows
             j_ref_i_c = sc_exchange_bool.T.dot(j_ref_i) * numpy.logical_not(j_con_i_c)
 
@@ -159,7 +160,7 @@ class AtomSiteExchange(ItemN):
                 self.__dict__["j_13_constraint"], \
                 self.__dict__["j_23_constraint"] = j_con_i_c[0], j_con_i_c[1], j_con_i_c[2],\
                     j_con_i_c[3], j_con_i_c[4], j_con_i_c[5]
-   
+
 
     def apply_j_iso_constraint(self):
         """Isotropic constraint on exchange."""
@@ -169,14 +170,14 @@ class AtomSiteExchange(ItemN):
         if j_type.lower().startswith("jiso"):
             self.__dict__["j_22"] = self.j_11
             self.__dict__["j_33"] = self.j_11
-            self.__dict__["j_12"] = 0. 
-            self.__dict__["j_13"] = 0. 
-            self.__dict__["j_23"] = 0. 
+            self.__dict__["j_12"] = 0.
+            self.__dict__["j_13"] = 0.
+            self.__dict__["j_23"] = 0.
             self.__dict__["j_22_sigma"] = self.j_11_sigma
             self.__dict__["j_33_sigma"] = self.j_11_sigma
-            self.__dict__["j_12_sigma"] = 0. 
-            self.__dict__["j_13_sigma"] = 0. 
-            self.__dict__["j_23_sigma"] = 0. 
+            self.__dict__["j_12_sigma"] = 0.
+            self.__dict__["j_13_sigma"] = 0.
+            self.__dict__["j_23_sigma"] = 0.
             self.__dict__["j_22_refinement"] = False
             self.__dict__["j_33_refinement"] = False
             self.__dict__["j_12_refinement"] = False
@@ -197,7 +198,8 @@ class AtomSiteExchange(ItemN):
 
 
 class AtomSiteExchangeL(LoopN):
-    """AtomSiteExchange defines exchange interaction only if the G-tensor is used to describe paramagnetic propeties of the crystal instead of atom_site_susceptibility.
+    """AtomSiteExchange defines exchange interaction only if the G-tensor is used to describe paramagnetic propeties of
+    the crystal instead of atom_site_susceptibility.
     """
 
     ITEM_CLASS = AtomSiteExchange

@@ -78,9 +78,22 @@ class Pd2d(DataN):
 
     CLASSES_MANDATORY = (Pd2dInstrResolution, PhaseL, DiffrnRadiation,
                          Setup, Range, Pd2dBackground, Pd2dMeas)
-    CLASSES_OPTIONAL = (Extinction, ExcludeL, Chi2, Pd2dInstrReflexAsymmetry,
-                        TextureL, TextureShL, TextureShCoefficientL, SampleGoniometer, RefineLs, ReflnL, ReflnSusceptibilityL,
-                        Pd2dPeakL, Pd2dProc, PdPeakL)
+    CLASSES_OPTIONAL = (
+        Extinction,
+        ExcludeL,
+        Chi2,
+        Pd2dInstrReflexAsymmetry,
+        TextureL,
+        TextureShL,
+        TextureShCoefficientL,
+        SampleGoniometer,
+        RefineLs,
+        ReflnL,
+        ReflnSusceptibilityL,
+        Pd2dPeakL,
+        Pd2dProc,
+        PdPeakL,
+    )
 
     CLASSES = CLASSES_MANDATORY + CLASSES_OPTIONAL
 
@@ -156,7 +169,7 @@ class Pd2d(DataN):
                     l_gn = []
                     for i_h, i_k, i_l, i_g, i_n in zip(
                             index_h[flag_gn], index_k[flag_gn], index_l[flag_gn], gamma[flag_gn], nu[flag_gn]):
-                        if not((i_g, i_n) in l_gn):
+                        if (i_g, i_n) not in l_gn:
                             s_text = f"({i_h:}{i_k:}{i_l:})"
                             ax1.text(i_g, 0.5*(+i_n+nu_max), s_text, alpha=0.5, color="k")
                             ax2.text(i_g, 0.5*(+i_n+nu_max), s_text, alpha=0.5, color="k")
@@ -434,7 +447,11 @@ class Pd2d(DataN):
             if s_label in keys:
                 dict_crystal = ddict_diffrn[s_label]
                 dict_crystal_keys = dict_crystal.keys()
-                if (("index_hkl" in dict_crystal_keys) and  ("ttheta_hkl" in dict_crystal_keys) and  ("f_nucl" in dict_crystal_keys)):
+                if (
+                    ("index_hkl" in dict_crystal_keys)
+                    and ("ttheta_hkl" in dict_crystal_keys)
+                    and ("f_nucl" in dict_crystal_keys)
+                ):
                     pd_peak = PdPeakL(loop_name = item_phase.label)
                     int_max = numpy.square(numpy.abs(dict_crystal["f_nucl"]))
 

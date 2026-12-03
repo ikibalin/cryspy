@@ -101,7 +101,7 @@ class SpaceGroupSymop(ItemN):
     @classmethod
     def define_by_el_symm(cls, el_symm):
         """Define object by element of symmetry (class method).
-        
+
         Arguments
         ---------
             - el_symm is [b_1, r_11, r_12, r_13,
@@ -143,7 +143,7 @@ class SpaceGroupSymop(ItemN):
         r, b = self.r, self.b
         symop = []
         W_g, w_g = transform_string_to_r_b(generator_xyz, labels=("x", "y", "z"))
-        
+
         flag = True
         W_i = copy.deepcopy(r)
         w_i = copy.deepcopy(b)%1
@@ -161,8 +161,12 @@ class SpaceGroupSymop(ItemN):
                 symop.append(_symop)
         res = []
         gen_orig = ""
-        if not(self.generator_xyz is None): gen_orig = f"{self.generator_xyz:}"
-        res =[SpaceGroupSymop(id=f"{_i+1:}", operation_xyz=_symop, generator_xyz=f"{gen_orig:}_{generator_xyz:}") for _i, _symop in enumerate(symop)]
+        if self.generator_xyz is not None:
+            gen_orig = f"{self.generator_xyz:}"
+        res = [
+            SpaceGroupSymop(id=f"{_i + 1:}", operation_xyz=_symop, generator_xyz=f"{gen_orig:}_{generator_xyz:}")
+            for _i, _symop in enumerate(symop)
+        ]
         return res
 
     def get_coords_xyz_by_coord_xyz(self, coord_xyz: str) -> tuple:
@@ -213,7 +217,7 @@ class SpaceGroupSymopL(LoopN):
         item_uniq = []
         _i = 0
         for _item in items_1:
-            if not(_item.operation_xyz in symop):
+            if _item.operation_xyz not in symop:
                 _i += 1
                 symop.append(_item.operation_xyz)
                 _item.id = f"{_i:}"

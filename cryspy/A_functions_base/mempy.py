@@ -147,7 +147,9 @@ def calc_mem_col(  # noqa: PLR0912, PLR0913
         # [3, hkl, symm]
         # eh_ccs is (3,) or (3, hkl) for twin domains (a field per domain)
         eh_ccs_symm = numpy.expand_dims(eh_ccs.reshape(3, -1), axis=2)
-    else:  # two channel MEM where moment in one channel can along (M+) or opposite (M-) to the field in asymetric unit cell when outside of a.u.c. it is reproduced by
+    # two channel MEM where moment in one channel can along (M+) or opposite (M-) to the field in asymetric unit cell
+    # when outside of a.u.c. it is reproduced by
+    else:
         # [3, hkl, symm]
         eh_ccs_symm = calc_m_v(
             numpy.expand_dims(r_ccs, axis=1),
@@ -342,7 +344,8 @@ def calc_mem_chi(  # noqa: PLR0913
     :param unit_cell_parameters: Description
     :param h_ccs: Description
     :param full_symm_elems: Description
-    :param symm_elem_points: It is calculated by calc_symm_elem_points_by_index_points (position of points in asymmetric unit cell) [4, n_points_auc]
+    :param symm_elem_points: It is calculated by calc_symm_elem_points_by_index_points (position of points in asymmetric
+    unit cell) [4, n_points_auc]
     :param point_susceptibility: given in XYZ coordinate system
     :param volume_unit_cell: Description
     :param number_unit_cell: Description
@@ -580,6 +583,23 @@ def get_uniform_density_ani_2(
     return norm_density_ani
 
 
+# exp(300) = 2e130: larger factors of one step of MEM make the sum of the
+# density overflow (inf, then NaN after the renormalization)
+MAX_MEM_STEP_EXPONENT = 300.
+
+
+def calc_mem_step_factor(exponent):
+    """exp(exponent) of the multiplicative step of MEM, with the exponent
+    limited to MAX_MEM_STEP_EXPONENT.
+
+    The step is density * exp(-lambda dC/drho) (Sakata & Sato, Acta Cryst.
+    A46, 263 (1990)); a strong gradient, e.g. intensities scaled by a strong
+    absorption, may give exp(800) = inf. Factors below the limit are
+    unchanged.
+    """
+    return numpy.exp(numpy.minimum(exponent, MAX_MEM_STEP_EXPONENT))
+
+
 def renormailize_density_ani_2(
     point_density,
     point_multiplicity,
@@ -595,9 +615,13 @@ def renormailize_density_ani_2(
         / numpy.expand_dims(atom_multiplicity, axis=0)
     )
     # m_at is [Natom]
-    m_at = numpy.abs(prod_den_mult).sum(
+    m_at = numpy.abs(
+        prod_den_mult
+    ).sum(
         axis=0
-    )  # FIXME: it is done for multipolar model. In other cases density should be only positive and therefore the expression is as before.
+    # FIXME: it is done for multipolar model. In other cases density should be only positive and therefore the
+    # expression is as before.
+    )
     point_norm_density *= coeff / numpy.expand_dims(m_at, axis=0)
     return point_norm_density
 
@@ -982,7 +1006,8 @@ def calc_point_ordered(
     point_ordered_m_s = (
         numpy.expand_dims(atom_theta_s * det_r_s, axis=0) * rm_xyz
     )
-    # flag_2d is [Nsymm, Npoint] it is bool matrix that for every point shows which symm elemets should be applied to transorm point to point
+    # flag_2d is [Nsymm, Npoint] it is bool matrix that for every point shows which symm elemets should be applied to
+    # transorm point to point
     flag_2d = calc_symm_flags(
         numpy.expand_dims(full_symm_elems, axis=2),
         numpy.expand_dims(point_symm_elem, axis=1),
@@ -1172,10 +1197,10 @@ def calc_chi_atoms(
     l_hhh3 = []
     for ind in range(hhh2.shape[2]):
         hhhh3 = (
-            
+
                 numpy.expand_dims(hhh2[:, :, ind : (ind + 1), :], axis=(3, 4))
                 * numpy.expand_dims(hh2, axis=(0, 2))
-            
+
         ).sum(axis=1)
         l_hhh4 = [
             (
@@ -1253,21 +1278,22 @@ def calc_model_value_by_precalculated_data(
         extinction_radius = dict_diffrn["extinction_radius"]
         extinction_mosaicity = dict_diffrn["extinction_mosaicity"]
 
-        func_extinction = lambda f_sq, flag_f_sq: calc_extinction_sphere(
-            f_sq,
-            extinction_radius,
-            extinction_mosaicity,
-            volume_unit_cell,
-            cos_2theta,
-            wavelength,
-            extinction_model,
-            flag_f_sq=False,
-            flag_radius=False,
-            flag_mosaicity=False,
-            flag_volume_unit_cell=False,
-            flag_cos_2theta=False,
-            flag_wavelength=False,
-        )
+        def func_extinction(f_sq, flag_f_sq):
+            return calc_extinction_sphere(
+                f_sq,
+                extinction_radius,
+                extinction_mosaicity,
+                volume_unit_cell,
+                cos_2theta,
+                wavelength,
+                extinction_model,
+                flag_f_sq=False,
+                flag_radius=False,
+                flag_mosaicity=False,
+                flag_volume_unit_cell=False,
+                flag_cos_2theta=False,
+                flag_wavelength=False,
+            )
 
         axis_z = matrix_u[6:9]
         iint_plus, iint_minus, dder_plus, dder_minus = calc_iint(

@@ -11,7 +11,7 @@ def calc_extinction_sphere_primary(
     """
     x = 1.5 * f_sq * numpy.square(wavelength*radius/volume_unit_cell)
     A = 0.20 + 0.45 * cos_2theta
-    B = 0.22 - 0.12 * (0.5-cos_2theta)**2 
+    B = 0.22 - 0.12 * (0.5-cos_2theta)**2
     x_sq = numpy.square(x)
     y_p = 1./numpy.sqrt(1 + 2 * x + A * x_sq / (1.+ B*x))
     dder = {}
@@ -23,7 +23,7 @@ def calc_extinction_sphere_primary(
             wavelength*radius/volume_unit_cell)*ones_f_sq
     if flag_radius:
         dder["radius"] = der_yp_x * 3.0 * f_sq * radius*numpy.square(
-            wavelength/volume_unit_cell) 
+            wavelength/volume_unit_cell)
 
     if flag_volume_unit_cell:
         ones_volume_unit_cell = numpy.ones_like(volume_unit_cell)
@@ -33,8 +33,8 @@ def calc_extinction_sphere_primary(
         pass
     if flag_cos_2theta:
         ones_cos_2theta = numpy.ones_like(cos_2theta)
-        der_A_cos_2theta = 0.45 
-        der_B_cos_2theta = 0.24 * (0.5-cos_2theta) 
+        der_A_cos_2theta = 0.45
+        der_B_cos_2theta = 0.24 * (0.5-cos_2theta)
         der_yp_A = -0.5*numpy.power(y_p, 3)*x_sq / (1.+ B*x)
         der_yp_B = 0.5*numpy.power(y_p, 3)*A * x_sq*x / numpy.square(1.+ B*x)
         dder["cos_2theta"] = (der_yp_A*der_A_cos_2theta +
@@ -70,7 +70,7 @@ def calc_extinction_sphere_secondary_gauss(  # noqa: PLR0913
     B = 0.02 - 0.025 * cos_2theta
     x_sq = numpy.square(x)
     y_s = 1./numpy.sqrt(1 + 2.12 * x + A * x_sq / (1.+ B*x))
-    y_s[numpy.isnan(y_s)]=1. 
+    y_s[numpy.isnan(y_s)]=1.
     dder = {}
     der_ys_x = -0.5*numpy.power(y_s, 3)*(
         2.12 + 2.*A*x / (1.+B*x) - A*B*x_sq / numpy.square(1.+ B*x))
@@ -100,7 +100,7 @@ def calc_extinction_sphere_secondary_gauss(  # noqa: PLR0913
             dder["mosaicity"] = numpy.pi/(180*60)*der_ys_x*1.5 * f_sq * wavelength * \
                 numpy.square(wavelength*radius/volume_unit_cell)*(
                      1./ numpy.sqrt(numpy.square(mosaicity_rad * wavelength) +
-                        9./8. * numpy.square(radius) *(1.- numpy.square(cos_2theta))) + 
+                        9./8. * numpy.square(radius) *(1.- numpy.square(cos_2theta))) +
                                                 mosaicity_rad / \
                 denom*2.*numpy.square(wavelength)*mosaicity_rad)
     if flag_volume_unit_cell:
@@ -172,7 +172,7 @@ def calc_extinction_sphere(  # noqa: PLR0913
         flag_wavelength: bool = False):
 
     """Extinction correction for the sphere (Acta.Cryst.(1974), A30, 129)
-    
+
     model: "gauss" or "lorentz"
     mosaicity are given in minutes
     """
@@ -211,7 +211,7 @@ def calc_extinction_sphere(  # noqa: PLR0913
     if flag_radius:
         dder["radius"] = y_p * dder_y_s["radius"] + dder_y_p["radius"] * y_s
     if flag_mosaicity:
-        dder["mosaicity"] = y_p * dder_y_s["mosaicity"] 
+        dder["mosaicity"] = y_p * dder_y_s["mosaicity"]
     if flag_volume_unit_cell:
         dder["volume_unit_cell"] = y_p * dder_y_s["volume_unit_cell"] + \
             dder_y_p["volume_unit_cell"] * y_s
@@ -246,7 +246,9 @@ def calc_extinction_qani(np_hkl,  # noqa: PLR0913
     y =  1./numpy.sqrt(1. + coeff * x * q_hkl )
     dder = {}
     if flag_f_sq:
-        dder["f_sq"] = numpy.ones_like(f_sq)*(-0.5*y**3*coeff*q_hkl*numpy.power(wavelength, 5) / (numpy.power(sin_theta,3) * cos_theta))    
+        dder["f_sq"] = numpy.ones_like(f_sq) * (
+            -0.5 * y**3 * coeff * q_hkl * numpy.power(wavelength, 5) / (numpy.power(sin_theta, 3) * cos_theta)
+        )
     if flag_q_hh:
         dder["q_hh"] = numpy.ones_like(q_hh)*(-0.5*y**3*coeff*x*hh)
     if flag_q_kk:
@@ -264,6 +266,15 @@ def calc_extinction_qani(np_hkl,  # noqa: PLR0913
         der_x_cos_2theta = x * (0.75/numpy.square(sin_theta) - 0.25/numpy.square(cos_theta))
         dder["cos_2theta"] = -0.5*y**3*coeff*q_hkl*der_x_cos_2theta
     if flag_wavelength:
-        dder["wavelength"] = numpy.ones_like(wavelength)*(-0.5*y**3*coeff*q_hkl*f_sq*5*numpy.power(wavelength, 4) / (numpy.power(sin_theta,3) * cos_theta))
-        
+        dder["wavelength"] = numpy.ones_like(wavelength) * (
+            -0.5
+            * y**3
+            * coeff
+            * q_hkl
+            * f_sq
+            * 5
+            * numpy.power(wavelength, 4)
+            / (numpy.power(sin_theta, 3) * cos_theta)
+        )
+
     return y, dder

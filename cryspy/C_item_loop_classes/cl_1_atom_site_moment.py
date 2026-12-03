@@ -14,11 +14,15 @@ from cryspy.C_item_loop_classes.cl_1_cell import Cell
 class AtomSiteMoment(ItemN):
     """AtomSiteMoment describes an atom’s ordered magnetic moment.
 
-Instead of specifying the crystal space group, define the magnetic space group using space_group_symop_magn_operation and space_group_symop_magn_centering.
+Instead of specifying the crystal space group, define the magnetic space group using space_group_symop_magn_operation
+and space_group_symop_magn_centering.
 
-To express the magnetic moment in terms of crystal axes, use crystalaxis_x, crystalaxis_y and crystalaxis_z. These are refined parameters.
+To express the magnetic moment in terms of crystal axes, use crystalaxis_x, crystalaxis_y and crystalaxis_z. These are
+refined parameters.
 
-The symmform parameter defines the symmetry of the moment. For example, if the moment is along the x-axis, symmform can be “mx,0,0”.  If it’s in the xy-plane and mx=my, symmform can be “mx,mx,0”. This parameter is used to set constraints on the refined parameters.
+The symmform parameter defines the symmetry of the moment. For example, if the moment is along the x-axis, symmform can
+be “mx,0,0”.  If it’s in the xy-plane and mx=my, symmform can be “mx,mx,0”. This parameter is used to set constraints on
+the refined parameters.
 
 Ensure the ion label matches the label in the atom_site loop.
     """
@@ -54,8 +58,8 @@ Ensure the ion label matches the label in the atom_site loop.
 
     # formats if cif format
     D_FORMATS = {
-        "crystalaxis_x": "{:.5f}", 
-        "crystalaxis_y": "{:.5f}", 
+        "crystalaxis_x": "{:.5f}",
+        "crystalaxis_y": "{:.5f}",
         "crystalaxis_z": "{:.5f}",
         }
 
@@ -137,11 +141,15 @@ Ensure the ion label matches the label in the atom_site loop.
 class AtomSiteMomentL(LoopN):
     """AtomSiteMoment describes an atom’s ordered magnetic moment.
 
-Instead of specifying the crystal space group, define the magnetic space group using space_group_symop_magn_operation and space_group_symop_magn_centering.
+Instead of specifying the crystal space group, define the magnetic space group using space_group_symop_magn_operation
+and space_group_symop_magn_centering.
 
-To express the magnetic moment in terms of crystal axes, use crystalaxis_x, crystalaxis_y and crystalaxis_z. These are refined parameters.
+To express the magnetic moment in terms of crystal axes, use crystalaxis_x, crystalaxis_y and crystalaxis_z. These are
+refined parameters.
 
-The symmform parameter defines the symmetry of the moment. For example, if the moment is along the x-axis, symmform can be “mx,0,0”.  If it’s in the xy-plane and mx=my, symmform can be “mx,mx,0”. This parameter is used to set constraints on the refined parameters.
+The symmform parameter defines the symmetry of the moment. For example, if the moment is along the x-axis, symmform can
+be “mx,0,0”.  If it’s in the xy-plane and mx=my, symmform can be “mx,mx,0”. This parameter is used to set constraints on
+the refined parameters.
 
 Ensure the ion label matches the label in the atom_site loop.
     """
@@ -156,7 +164,7 @@ Ensure the ion label matches the label in the atom_site loop.
 
     def to_cif(self, separator: str = ".") -> str:
         return super().to_cif(separator=separator)
-    
+
     def calc_moment(self, cell):
         """Get moment in mu_B by unit cell parameters.
         """

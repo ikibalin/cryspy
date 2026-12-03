@@ -226,7 +226,7 @@ def calc_f_mag(  # noqa: PLR0915
         atom_multiplicity = calc_multiplicity(elem_symm_fs[:13], fract_xyz)
     else:
         atom_multiplicity = numpy.array(l_mult, dtype=int)
-    
+
 
     occ_mult = occupancy*atom_multiplicity
 

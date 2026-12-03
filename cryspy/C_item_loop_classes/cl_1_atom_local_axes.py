@@ -10,12 +10,13 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 class AtomLocalAxes(ItemN):
     """AtomLocalAxes defines local axes around each atom using vectors between neighbouring atoms.
 
-This is used to characterise chemical interactions (Coppens, 1997; Koritsanszky & Coppens, 2001).  
-The process involves constructing a mathematical model of the charge or magnetisation density within a crystal and then fitting the model’s parameters. 
+This is used to characterise chemical interactions (Coppens, 1997; Koritsanszky & Coppens, 2001).
+The process involves constructing a mathematical model of the charge or magnetisation density within a crystal and then
+fitting the model’s parameters.
 This dictionary is based on the multipole formalism proposed by Hansen and Coppens in 1978.
 
-In this model, the electron density within a crystal is described as a sum of aspherical “pseudoatoms”.  
-The pseudoatom density is defined in the atom_rho_multipole loop. 
+In this model, the electron density within a crystal is described as a sum of aspherical “pseudoatoms”.
+The pseudoatom density is defined in the atom_rho_multipole loop.
 
 For a more precise definition of local axes, dummy atoms (defined in the atom_site loop) can be used.
     """
@@ -141,12 +142,13 @@ def take_nearest_atoms(data, label: str, max_number: int = 5) -> list:
 class AtomLocalAxesL(LoopN):
     """AtomLocalAxes defines local axes around each atom using vectors between neighbouring atoms.
 
-This is used to characterise chemical interactions (Coppens, 1997; Koritsanszky & Coppens, 2001).  
-The process involves constructing a mathematical model of the charge or magnetisation density within a crystal and then fitting the model’s parameters. 
+This is used to characterise chemical interactions (Coppens, 1997; Koritsanszky & Coppens, 2001).
+The process involves constructing a mathematical model of the charge or magnetisation density within a crystal and then
+fitting the model’s parameters.
 This dictionary is based on the multipole formalism proposed by Hansen and Coppens in 1978.
 
-In this model, the electron density within a crystal is described as a sum of aspherical “pseudoatoms”.  
-The pseudoatom density is defined in the atom_rho_multipole loop. 
+In this model, the electron density within a crystal is described as a sum of aspherical “pseudoatoms”.
+The pseudoatom density is defined in the atom_rho_multipole loop.
 
 For a more precise definition of local axes, dummy atoms (defined in the atom_site loop) can be used.
     """

@@ -354,10 +354,15 @@ def estimate_absorption_of_diffrn(rcif_object: GlobalN, diffrn: Diffrn,  # noqa:
         radius = None
     if radius is None:
         d_res["verdict"] = "unknown"
-        ls_line.append("The size of the crystal is not given (exptl_crystal.size_rad or "
-                       "size_max, size_mid, size_min). Transmission of a sphere at 2theta = 0: " +
-                       ", ".join(f"D = {diameter:g} mm: {float(calc_transmission_sphere_zero_angle(mu * diameter / 2.)):.3f}"
-                                 for diameter in (0.5, 1., 2., 5.)) + ".")
+        ls_line.append(
+            "The size of the crystal is not given (exptl_crystal.size_rad or "
+            "size_max, size_mid, size_min). Transmission of a sphere at 2theta = 0: "
+            + ", ".join(
+                f"D = {diameter:g} mm: {float(calc_transmission_sphere_zero_angle(mu * diameter / 2.0)):.3f}"
+                for diameter in (0.5, 1.0, 2.0, 5.0)
+            )
+            + "."
+        )
         return d_res
     d_res["radius"], d_res["mu_r"] = radius, mu * radius
     ls_line.append(f"Sphere of the radius {radius:.3g} mm: mu R = {mu * radius:.3g}, transmission at "

@@ -12,7 +12,7 @@ from cryspy.A_functions_base.unit_cell import (
 
 def calc_extinction(radius:float, mosaicity:float, model:str,  # noqa: PLR0913
                     a:float, b:float, c:float, alpha:float, beta:float, gamma:float,
-                    h:float, k:float, l:float, 
+                    h:float, k:float, l:float,
                     f_sq:float, wavelength:float, flag_derivative_f_sq=False):
     """
     Isotropical extinction coorection y:
@@ -45,12 +45,12 @@ def calc_extinction(radius:float, mosaicity:float, model:str,  # noqa: PLR0913
     sthovl = calc_sthovl_by_unit_cell_parameters((h, k, l), unit_cell_parameters)[0]
 
     yext, dder  = calc_extinction_2(radius, mosaicity, model,
-                                f_sq, volume_unit_cell, sthovl, wavelength) 
-    return yext, dder 
-    
+                                f_sq, volume_unit_cell, sthovl, wavelength)
+    return yext, dder
+
 
 def calc_extinction_2(radius:float, mosaicity:float, model:str,  # noqa: PLR0915
-                    f_sq:float, volume_unit_cell:float, sthovl:float, 
+                    f_sq:float, volume_unit_cell:float, sthovl:float,
                     wavelength:float):
     """
     radius in micro meters
@@ -72,9 +72,9 @@ def calc_extinction_2(radius:float, mosaicity:float, model:str,  # noqa: PLR0915
     c2theta_sq = numpy.square(c2theta)
 
     wavelength_cube = wavelength**3
-    
-    q = (f_sq*kk/volume_sq)*(wavelength_cube)*1./s2theta 
-    delta_f_sq_q = (kk/volume_sq)*(wavelength_cube)*1./s2theta 
+
+    q = (f_sq*kk/volume_sq)*(wavelength_cube)*1./s2theta
+    delta_f_sq_q = (kk/volume_sq)*(wavelength_cube)*1./s2theta
 
     t = 1.5*r
     alpha = 1.5*r*s2theta*1./wavelength
@@ -89,9 +89,9 @@ def calc_extinction_2(radius:float, mosaicity:float, model:str,  # noqa: PLR0915
     yp_cube = yp**3
     delta_f_sq_yp = -0.5*(yp_cube)*(2.*delta_f_sq_x+
                       2.*A*delta_f_sq_x*x*1./(1.+B*x)-
-                      B*delta_f_sq_x*(A*x_sq)*1./(numpy.square(1.+B*x))) 
+                      B*delta_f_sq_x*(A*x_sq)*1./(numpy.square(1.+B*x)))
 
-    ag = 0.*sthovl 
+    ag = 0.*sthovl
     al = 0.*sthovl
 
     flag = alpha != 0.
@@ -133,4 +133,4 @@ def calc_extinction_2(radius:float, mosaicity:float, model:str,  # noqa: PLR0915
 
     dder = {"der_yext__f_sq": delta_f_sq_yext}
 
-    return yext, dder 
+    return yext, dder

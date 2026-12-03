@@ -30,11 +30,11 @@ def magnetization_ellipsoid_by_u_ij(
         thermal ellipsoid.
     """
     ucp = cell.get_unit_cell_parameters()
-    
+
     q_rn = numpy.array([
         atom_site_susceptibility.chi_11, atom_site_susceptibility.chi_22, atom_site_susceptibility.chi_33,
         atom_site_susceptibility.chi_12, atom_site_susceptibility.chi_13, atom_site_susceptibility.chi_23], dtype=float)
-    
+
 
     u_ij = local_susceptibility.calc_magnetization_ellipsoid_as_u(
         q_rn, ucp)[0]
@@ -77,10 +77,10 @@ def report_main_axes_of_magnetization_ellipsoids(
 
         moments, moments_sigma, eig_fields, eig_moments = \
             a_s_s.calc_main_axes_of_magnetization_ellipsoid(cell)
-        
+
         u_ij = magnetization_ellipsoid_by_u_ij(cell, a_s_s)
 
-        label = a_s_s.label 
+        label = a_s_s.label
         ls_out.append(f"For **`{label:}`** the principal axes of the atomic susceptibility tensor are:\n")
         # cycle over three main axes
         directions = eig_fields.transpose()

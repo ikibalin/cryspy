@@ -3,22 +3,23 @@ from typing import NoReturn
 import numpy
 import scipy
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
+from cryspy.A_functions_base.function_1_agreement_factors import (
+    calc_agreement_factors,
+    calc_chi_sq_by_signal,
+)
 from cryspy.A_functions_base.function_1_matrices import (
     calc_bilinear_interpolation_on_grid,
 )
 from cryspy.A_functions_base.optional_import import optional_module
-
-matplotlib = optional_module("matplotlib")
-plt = optional_module("matplotlib.pyplot")
-
-from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_ttheta_phi_by_gamma_nu,
 )
 from cryspy.B_parent_classes.cl_1_item import ItemN
 
 from .cl_1_pd2d_background import Pd2dBackground
+
+matplotlib = optional_module("matplotlib")
+plt = optional_module("matplotlib.pyplot")
 
 na = numpy.newaxis
 
@@ -172,7 +173,9 @@ class Pd2dProc(ItemN):
         ll_intensity_plus_net = numpy.array(ll_intensity_plus_net, dtype=float).transpose()
         ll_intensity_minus_net = numpy.array(ll_intensity_minus_net, dtype=float).transpose()
         ll_intensity_bkg_calc = numpy.array(ll_intensity_bkg_calc, dtype=float).transpose()
-        ll_excluded_points = numpy.array([[hhh == "True" for hhh in hh ]for hh in ll_excluded_points], dtype=bool).transpose()
+        ll_excluded_points = numpy.array(
+            [[hhh == "True" for hhh in hh] for hh in ll_excluded_points], dtype=bool
+        ).transpose()
 
         if flag_polarized:
             ll_intensity_plus = numpy.array(ll_intensity_plus, dtype=float).transpose()
@@ -205,7 +208,9 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_plus_net
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus_net"] = "\n".join(ls_out)
@@ -215,7 +220,9 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_minus_net
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus_net"] = "\n".join(ls_out)
@@ -225,7 +232,10 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.excluded_points
-            ll_intensity = [["True" if ll_intensity[_2][_1] else "False" for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                ["True" if ll_intensity[_2][_1] else "False" for _2 in range(len(ll_intensity))]
+                for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_excluded_points"] = "\n".join(ls_out)
@@ -235,7 +245,9 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_bkg_calc
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_bkg_calc"] = "\n".join(ls_out)
@@ -245,7 +257,9 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_plus
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus"] = "\n".join(ls_out)
@@ -255,7 +269,9 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_plus_sigma
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_plus_sigma"] = "\n".join(ls_out)
@@ -265,7 +281,9 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_minus
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus"] = "\n".join(ls_out)
@@ -275,7 +293,9 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_minus_sigma
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_minus_sigma"] = "\n".join(ls_out)
@@ -285,7 +305,9 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity"] = "\n".join(ls_out)
@@ -295,7 +317,9 @@ class Pd2dProc(ItemN):
             ls_out = []
             ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
             ll_intensity = self.intensity_sigma
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))]
+            ll_intensity = [
+                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
+            ]
             for nu, l_intensity in zip(self.nu, ll_intensity):
                 ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
             self.__dict__["gamma_nu_intensity_sigma"] = "\n".join(ls_out)
@@ -303,15 +327,15 @@ class Pd2dProc(ItemN):
 
     def plots(self):
         return [self.plot_gamma_nu()]
-    
+
     def plot_gamma_nu(self):  # noqa: PLR0915
         if not(self.is_attribute("gamma") & self.is_attribute("nu") &
-               self.is_attribute("intensity_plus_net") & 
+               self.is_attribute("intensity_plus_net") &
                self.is_attribute("intensity_minus_net")):
             return
 
-        gamma = self.gamma 
-        nu = self.nu 
+        gamma = self.gamma
+        nu = self.nu
         signal_plus = self.intensity_plus_net
         signal_minus = self.intensity_minus_net
         bkg_calc = self.intensity_bkg_calc
@@ -345,12 +369,14 @@ class Pd2dProc(ItemN):
 
         signal_em_sum = numpy.concatenate([numpy.flip(signal_sum, axis=1), signal_exp_sum], axis=1)
         if flag_polarized:
-            signal_em_difference = numpy.concatenate([numpy.flip(signal_difference, axis=1), signal_exp_difference], axis=1)
+            signal_em_difference = numpy.concatenate(
+                [numpy.flip(signal_difference, axis=1), signal_exp_difference], axis=1
+            )
 
         max_val = max([numpy.nanmax(signal_exp_sum[included_points]), numpy.nanmax(signal_sum[included_points])])
         min_val = numpy.nanmin(signal_em_sum)
         max_val = max_val - (max_val-min_val)*0.25
-        
+
         alpha_excl_points = numpy.zeros(signal_exp_sum.shape, dtype=int)
         alpha_excl_points[excluded_points]=200
         alpha_em_sum = numpy.concatenate([numpy.zeros_like(alpha_excl_points), alpha_excl_points], axis=1).transpose()
@@ -407,8 +433,13 @@ class Pd2dProc(ItemN):
             self.calc_projections_sum_difference()
 
         ax3.fill_between(
-            ttheta[:gamma.size],(signal_projection_exp_sum-signal_projection_exp_sum_sigma)[:gamma.size],
-            (signal_projection_exp_sum+signal_projection_exp_sum_sigma)[:gamma.size], color="k", alpha=0.4, label="experiment")
+            ttheta[: gamma.size],
+            (signal_projection_exp_sum - signal_projection_exp_sum_sigma)[: gamma.size],
+            (signal_projection_exp_sum + signal_projection_exp_sum_sigma)[: gamma.size],
+            color="k",
+            alpha=0.4,
+            label="experiment",
+        )
 
         # ax3.errorbar(
         #     yerr=signal_projection_exp_sum_sigma[:gamma.size], fmt="ko", alpha=0.2, label="experiment")
@@ -430,8 +461,13 @@ class Pd2dProc(ItemN):
             ax2.set_title(r"Polarized signal $\chi^2/n=$"+f"{chi_sq_per_n_difference:.2f}")
 
             ax4.fill_between(
-                ttheta[:gamma.size], (signal_projection_exp_difference-signal_projection_exp_difference_sigma)[:gamma.size],
-                (signal_projection_exp_difference+signal_projection_exp_difference_sigma)[:gamma.size], color="k", alpha=0.4, label="experiment")
+                ttheta[: gamma.size],
+                (signal_projection_exp_difference - signal_projection_exp_difference_sigma)[: gamma.size],
+                (signal_projection_exp_difference + signal_projection_exp_difference_sigma)[: gamma.size],
+                color="k",
+                alpha=0.4,
+                label="experiment",
+            )
             # ax4.errorbar(
             #     yerr=signal_projection_exp_difference_sigma[:gamma.size], fmt="ko", alpha=0.2, label="experiment")
             ax4.plot(ttheta[:gamma.size], signal_projection_difference[:gamma.size], "b-", label="model", linewidth=1)
@@ -439,16 +475,20 @@ class Pd2dProc(ItemN):
             y_min_d, y_max_d = ax4.get_ylim()
             param = y_min_d-numpy.nanmax((signal_projection_exp_difference-signal_projection_difference)[:gamma.size])
             ax4.plot([ttheta[:gamma.size].min(), ttheta[:gamma.size].max()], [param, param], "k:")
-            ax4.plot(ttheta[:gamma.size], (signal_projection_exp_difference-signal_projection_difference)[:gamma.size]+param,
-                "r-", alpha=0.5) #, label="difference"
+            ax4.plot(
+                ttheta[: gamma.size],
+                (signal_projection_exp_difference - signal_projection_difference)[: gamma.size] + param,
+                "r-",
+                alpha=0.5,
+            ) #, label="difference"
             ax4.legend()
             ax4.set_xlabel(r"$2\theta$ (deg.)")
-        
+
         return (fig, ax1)
 
     def calc_projections_sum_difference(self):  # noqa: PLR0915
-        gamma = self.gamma 
-        nu = self.nu 
+        gamma = self.gamma
+        nu = self.nu
 
         gamma_rad, nu_rad = gamma*numpy.pi/180., nu*numpy.pi/180.
         ttheta_rad, phi_rad = calc_ttheta_phi_by_gamma_nu(
@@ -475,7 +515,7 @@ class Pd2dProc(ItemN):
             flag_polarized = True
         elif self.is_attribute("intensity"):
             flag_unpolarized = True
-        
+
         if flag_polarized:
             signal_exp_plus = self.intensity_plus
             signal_exp_minus = self.intensity_minus
@@ -523,19 +563,21 @@ class Pd2dProc(ItemN):
                 if points != 0:
                     signal_projection_difference[ind] += numpy.sum(signal_difference[flag])/points
                     signal_projection_exp_difference[ind] += numpy.sum(signal_exp_difference[flag])/points
-                    signal_projection_exp_difference_sigma[ind] += numpy.sqrt(numpy.sum(signal_exp_sum_sigma_sq[flag]))/points
+                    signal_projection_exp_difference_sigma[ind] += (
+                        numpy.sqrt(numpy.sum(signal_exp_sum_sigma_sq[flag])) / points
+                    )
                 else:
                     signal_projection_difference[ind] = numpy.nan
                     signal_projection_exp_difference[ind] = numpy.nan
                     signal_projection_exp_difference_sigma[ind] = numpy.nan
-        
-        
+
+
         return ttheta, signal_projection_sum, signal_projection_exp_sum, signal_projection_exp_sum_sigma, \
             signal_projection_difference, signal_projection_exp_difference, signal_projection_exp_difference_sigma
 
     def plot_diff_total(self):
         if not(self.is_attribute("gamma") & self.is_attribute("nu") &
-               self.is_attribute("intensity_plus_total") & 
+               self.is_attribute("intensity_plus_total") &
                self.is_attribute("intensity_minus_total")):
             return
         fig, ax = plt.subplots()
@@ -548,15 +590,15 @@ class Pd2dProc(ItemN):
         np_up = self.intensity_plus_net
         np_down = self.intensity_minus_net
         np_diff = np_up - np_down
-        
+
         norm = matplotlib.colors.Normalize(vmax=abs(np_diff).max(),
                                            vmin=-abs(np_diff).max())
-        
+
         extent =(np_tth.min(), np_tth.max(), np_nu.min(), np_nu.max())
         plt.set_cmap('rainbow')
         ax.imshow(np_diff.transpose(), interpolation='bilinear', extent=extent,
-                  alpha=0.9, origin="lower", norm=norm)        
-        
+                  alpha=0.9, origin="lower", norm=norm)
+
         return (fig, ax)
 
 
@@ -581,9 +623,9 @@ class Pd2dProc(ItemN):
 
         signal_sum = self.intensity_plus_net + self.intensity_minus_net + self.intensity_bkg_calc
         signal_difference = self.intensity_plus_net - self.intensity_minus_net
-        
+
         if flag_polarized:
-            signal_exp_sum = self.intensity_plus + self.intensity_minus 
+            signal_exp_sum = self.intensity_plus + self.intensity_minus
             signal_exp_difference = self.intensity_plus - self.intensity_minus
             signal_exp_sum_sigma = numpy.sqrt(
                 numpy.square(self.intensity_plus_sigma) +
@@ -602,7 +644,7 @@ class Pd2dProc(ItemN):
             chi_sq_sum = calc_chi_sq_by_signal(
                 signal_exp_sum, signal_exp_sum_sigma, model_sum,
                 included_points=included_points, flag_skip_nan=True)[0]
-            
+
             if flag_polarized:
                 model_difference = calc_bilinear_interpolation_on_grid(
                     gamma, nu, signal_difference, gamma-offset_gamma, nu-offset_nu)
@@ -617,22 +659,22 @@ class Pd2dProc(ItemN):
         param = numpy.array([0., 0.], dtype=float)
         res = scipy.optimize.minimize(calc_chi_sq, param, method="Nelder-Mead")
         return res
-    
+
     def estimate_background(self,
             pd2d_background: Pd2dBackground, offset_gamma: float = 0, offset_nu: float = 0):
         gamma = self.gamma
         nu = self.nu
 
         if self.is_attribute("intensity_plus"):
-            signal_exp_sum = self.intensity_plus + self.intensity_minus 
+            signal_exp_sum = self.intensity_plus + self.intensity_minus
             signal_exp_sum_sigma = numpy.sqrt(
                 numpy.square(self.intensity_plus_sigma) +
                 numpy.square(self.intensity_minus_sigma))
         elif self.is_attribute("intensity"):
-            signal_exp_sum = self.intensity 
+            signal_exp_sum = self.intensity
             signal_exp_sum_sigma = self.intensity_sigma
 
-        signal_sum_net = self.intensity_plus_net + self.intensity_minus_net 
+        signal_sum_net = self.intensity_plus_net + self.intensity_minus_net
         included_points = numpy.logical_not(self.excluded_points)
 
         variable_names = pd2d_background.get_variable_names()

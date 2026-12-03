@@ -175,7 +175,7 @@ class Pd2dBackground(ItemN):
         """
         prefix = self.PREFIX
         if self.is_attribute("intensity"):
-            np_i, np_j = numpy.where(self.intensity_refinement == True)
+            np_i, np_j = numpy.where(numpy.asarray(self.intensity_refinement, dtype=bool))
             return [((prefix, None), ("intensity", (i, j)))
                     for i, j in zip(np_i, np_j)]
         else:

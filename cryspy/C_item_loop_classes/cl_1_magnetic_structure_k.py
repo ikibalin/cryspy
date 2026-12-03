@@ -81,7 +81,7 @@ class MagneticStructureKL(LoopN):
 
     def to_cif(self, separator: str = ".") -> str:
         return super().to_cif(separator=separator)
-    
+
 
     def get_dictionary(self):
         """Get dictionary of the class attributes."""

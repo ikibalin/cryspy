@@ -1,4 +1,6 @@
-"""AtomSiteFourierWaveVector, AtomSiteFourierWaveVectorL classes are given (mCIF category atom_site_Fourier_wave_vector)."""
+"""AtomSiteFourierWaveVector, AtomSiteFourierWaveVectorL classes are given (mCIF category
+atom_site_Fourier_wave_vector)."""
+
 from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary

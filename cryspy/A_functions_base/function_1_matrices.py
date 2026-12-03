@@ -94,7 +94,7 @@ def transform_string_to_digits(name: str, labels: tuple[str]):
         coefficients.append(res)
     res = Fraction(0, 1).limit_denominator(24)
     for _name in l_name:
-        flag = all([not (_label in _name) for _label in labels])
+        flag = all([_label not in _name for _label in labels])
         if flag:
             res += Fraction(_name).limit_denominator(24)
     offset = res
