@@ -390,7 +390,8 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
             l_out.append(("EXTINCTION", f"the strongest 10 % of reflections are weaker than the others "
                           f"compared with the model (median I_obs/I_calc {ratio_strong:.2f} for them, "
                           f"{ratio_rest:.2f} for the others; both are measured, none is expected): "
-                          "extinction (give a start radius or mosaicity before refining it)."))
+                          "extinction: give extinction.radius (e.g. 30) or extinction.mosaicity (e.g. 60) "
+                          "a start value with set_parameter, then refine it (a value of 0 does not move)."))
         elif ratio_strong > 1.1 * ratio_rest:
             l_out.append(("EXTINCTION", f"the strongest reflections are stronger than calculated "
                           f"(I_obs/I_calc = {ratio_strong:.2f} against {ratio_rest:.2f}): the "
