@@ -172,6 +172,12 @@ logger = logging.getLogger(__name__)
 na = numpy.newaxis
 
 
+# the Fourier components added with moment 0: why the satellites stay without intensity
+ZERO_MOMENTS = ("zero: the satellites of this k have no intensity and a refinement cannot move zero "
+                "components (no gradient); give moment (μB) or a start value (set_parameter) before "
+                "refining")
+
+
 class Crystal(DataN):
     """The block ‘Crystal’ describes the crystal structure.
 
@@ -1492,7 +1498,7 @@ class Crystal(DataN):
                   "Atoms split by the superspace group: "
                   + ("; ".join(l_split) if l_split else "none") + ".",
                   "Fourier components (atom_site_moment_fourier, "
-                  f"{'start ' + str(moment) + ' μB' if moment else 'zero'}; "
+                  f"{'start ' + str(moment) + ' μB' if moment else ZERO_MOMENTS}; "
                   "refine cos and sin): " + "; ".join(l_text) + ".",
                   f"Magnetic domains (Friedel pairs merged): {n_domain}; "
                   "Diffrn.define_magnetic_domains adds them to a single-crystal experiment."]
@@ -1535,7 +1541,7 @@ class Crystal(DataN):
             "Atoms split by the superspace group: "
             + ("; ".join(l_split) if l_split else "none") + ".",
             f"Fourier components of k{n_old + 1} (wave_vector_seq_id {n_old + 1}, "
-            f"{'start ' + str(moment) + ' μB' if moment else 'zero'}): {text_new}."]
+            f"{'start ' + str(moment) + ' μB' if moment else ZERO_MOMENTS}): {text_new}."]
             + (["atom_site_scat added (magnetic form factor): "
                 + "; ".join(l_scat_added) + "."] if l_scat_added else []))
 
