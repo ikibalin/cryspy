@@ -19,6 +19,7 @@ structure with k is still to be found when its crystal is 'nuclear'.
 
 import numpy
 
+from cryspy.A_functions_base.magnetic_k_symmetry import flag_fractional_indices
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
@@ -78,7 +79,7 @@ def flag_satellites(refln) -> bool:
         index_hkl = numpy.array([refln.index_h, refln.index_k, refln.index_l], dtype=float)
     except (AttributeError, TypeError, ValueError):
         return False
-    return bool(numpy.any(numpy.abs(index_hkl - numpy.round(index_hkl)) > 1e-4))
+    return bool(numpy.any(flag_fractional_indices(index_hkl)))
 
 
 def flag_polarized_data(block) -> bool:

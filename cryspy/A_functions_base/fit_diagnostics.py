@@ -29,6 +29,9 @@ J. Appl. Cryst. 57 (2024) 175, and L. B. McCusker et al., J. Appl. Cryst.
 """
 import numpy
 
+from cryspy.A_functions_base.magnetic_k_symmetry import flag_fractional_indices
+from cryspy.A_functions_base.plot_peak_labels import form_fractional_hkl_labels
+
 na = numpy.newaxis
 
 MIN_WINDOW_POINTS = 5
@@ -352,12 +355,14 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
     Returns
     -------
     list of (str, str)
-        EXTINCTION, INTENSITY_TREND, SCALE, WORST, DATA, FIT.
+        NO_INTENSITY, EXTINCTION, INTENSITY_TREND, SCALE, WORST, DATA, FIT.
     """
+    index_hkl = numpy.asarray(index_hkl, dtype=float)
     i_obs, i_sigma = numpy.asarray(i_obs, dtype=float), numpy.asarray(i_sigma, dtype=float)
     i_calc, sthovl = numpy.asarray(i_calc, dtype=float), numpy.asarray(sthovl, dtype=float)
     flag = (i_sigma > 0.) & (i_calc > 0.) & (i_obs > 2. * i_sigma)
     l_out = []
+    l_out.extend(_diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc))
     z_value = (i_obs - i_calc) / numpy.where(i_sigma > 0., i_sigma, numpy.inf)
     if numpy.count_nonzero(flag) >= 10:
         log_ratio = numpy.log(i_obs[flag] / i_calc[flag])
@@ -390,7 +395,7 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
                           f"the range): {hint:}."))
     l_worst = numpy.argsort(-numpy.abs(z_value))[:max_worst]
     s_worst = ", ".join(
-        f"({int(index_hkl[0, i]):d} {int(index_hkl[1, i]):d} {int(index_hkl[2, i]):d}) "
+        f"{form_fractional_hkl_labels(*index_hkl[:, i:i + 1])[0]:} "
         f"{z_value[i]:+.1f}" for i in l_worst if numpy.isfinite(z_value[i]))
     if s_worst:
         l_out.append(("WORST", f"reflections with the largest (I_obs - I_calc)/sigma: {s_worst:}."))
@@ -402,6 +407,32 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
     finite = numpy.isfinite(z_value)
     l_out.append(("FIT", f"chi_sq/n = {float(numpy.mean(numpy.square(z_value[finite]))):.4g}."))
     return l_out
+
+
+def _diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc) -> list:
+    """Observed reflections (I_obs > 3 sigma) that the model gives no
+    intensity at all: no parameter of the model can fit them, the model
+    lacks a part (R_F2 = 1 when it is so for all of them)."""
+    # relative to the strongest calculated intensity: rounding noise of a
+    # structure factor that vanishes by symmetry is not intensity
+    i_max = float(numpy.max(numpy.abs(i_calc), initial=0.))
+    flag_zero = numpy.abs(i_calc) <= 1e-8 * max(i_max, 1e-30)
+    flag_observed = (i_sigma > 0.) & (i_obs > 3. * i_sigma)
+    n_zero = int(numpy.count_nonzero(flag_zero & flag_observed))
+    if n_zero == 0:
+        return []
+    s_out = (f"{n_zero:} of {int(numpy.count_nonzero(flag_observed)):} observed reflections have "
+             "no calculated intensity: refining parameters cannot fit them, the model lacks what "
+             "scatters there")
+    flag_fraction = flag_fractional_indices(index_hkl)
+    n_satellite = int(numpy.count_nonzero(flag_zero & flag_observed & flag_fraction))
+    if n_satellite > 0:
+        i_first = int(numpy.flatnonzero(flag_zero & flag_observed & flag_fraction)[0])
+        s_hkl = form_fractional_hkl_labels(*index_hkl[:, i_first:i_first + 1])[0]
+        s_out += (f"; {n_satellite:} of them have fractional indices, e.g. "
+                  f"{s_hkl:}: satellites of a propagation vector, "
+                  "a magnetic (modulated) structure with this vector is missing")
+    return [("NO_INTENSITY", s_out + ".")]
 
 
 def diagnose_flip_ratios(index_hkl, fr_obs, fr_sigma, fr_calc, sthovl,
@@ -442,7 +473,7 @@ def diagnose_flip_ratios(index_hkl, fr_obs, fr_sigma, fr_calc, sthovl,
                           "the magnetic form factor (kappa) or the anisotropy of the susceptibility."))
     l_worst = numpy.argsort(-numpy.where(finite, numpy.abs(z_value), -1.))[:max_worst]
     s_worst = ", ".join(
-        f"({int(index_hkl[0, i]):d} {int(index_hkl[1, i]):d} {int(index_hkl[2, i]):d}) "
+        f"{form_fractional_hkl_labels(*index_hkl[:, i:i + 1])[0]:} "
         f"{z_value[i]:+.1f}" for i in l_worst if finite[i])
     if s_worst:
         l_out.append(("WORST", f"flip ratios with the largest (FR_obs - FR_calc)/sigma: {s_worst:}."))

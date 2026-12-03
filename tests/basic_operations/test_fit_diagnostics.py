@@ -102,6 +102,29 @@ def test_single_crystal_worst_reflection():
     assert "EXTINCTION" not in d_sign and "INTENSITY_TREND" not in d_sign
 
 
+def test_single_crystal_satellites_without_intensity():
+    """Satellites (fractional indices) measured but not calculated: the
+    model lacks the magnetic structure; their indices are printed as they are."""
+    index_hkl, sthovl, i_calc = reflections()
+    index_hkl = index_hkl.astype(float)
+    index_hkl[2, :20] += 0.5
+    i_calc[:20] = 0.
+    i_obs = i_calc.copy()
+    i_obs[:20] = 500.
+    i_sigma = 0.02 * i_obs + 1.
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl))
+    assert d_sign["NO_INTENSITY"].startswith("20 of 300 observed reflections have no calculated intensity")
+    assert "20 of them have fractional indices" in d_sign["NO_INTENSITY"]
+    hkl = " ".join(f"{value:g}" for value in index_hkl[:, 0])
+    assert f"({hkl})" in d_sign["NO_INTENSITY"] and ".5)" in d_sign["WORST"]
+
+
+def test_single_crystal_full_model_has_no_missing_intensity():
+    index_hkl, sthovl, i_calc = reflections()
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_calc, 0.02 * i_calc + 1., i_calc, sthovl))
+    assert "NO_INTENSITY" not in d_sign
+
+
 def test_flip_ratios_without_magnetic_signal():
     index_hkl = numpy.array([[1, 0, 0], [0, 1, 0], [1, 1, 1]]).transpose()
     d_sign = dict(diagnose_flip_ratios(index_hkl, numpy.array([1.2, 0.9, 1.1]),

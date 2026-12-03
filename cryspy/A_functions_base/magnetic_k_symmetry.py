@@ -36,6 +36,28 @@ def _is_integer(vector, tolerance: float = TOLERANCE) -> bool:
     return bool(numpy.all(numpy.abs(vector - numpy.round(vector)) < tolerance))
 
 
+def flag_fractional_indices(index_hkl, tolerance: float = 1e-4):
+    """Reflections with a fractional index: satellites H = h + k of a
+    propagation vector k.
+
+    Parameters
+    ----------
+    index_hkl : array-like
+        (3, n_hkl) indices of the reflections in the reciprocal lattice of
+        the crystal (the cell of the nuclear structure).
+    tolerance : float
+        Largest distance of an index from an integer counted as integer
+        (the indices are rounded in the files).
+
+    Returns
+    -------
+    numpy.ndarray
+        (n_hkl,) bool, True for a reflection with a fractional index.
+    """
+    index_hkl = numpy.asarray(index_hkl, dtype=float)
+    return numpy.any(numpy.abs(index_hkl - numpy.round(index_hkl)) > tolerance, axis=0)
+
+
 def calc_axial_moment_matrix(op_rotation):
     """``det(R) R`` for every rotation: the action on an axial vector.
 
