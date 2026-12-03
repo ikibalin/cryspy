@@ -232,7 +232,10 @@ def report_magnetic_models(l_model: list, k_vector) -> str:
                "does not allow a moment on it. The magnetic domains are the operations of the "
                "paramagnetic group (with time reversal) that are not in the magnetic group, "
                "Friedel pairs merged; the first domain is the crystal itself. "
-               "Crystal.add_magnetic_model gives the crystal the chosen model, "
+               "Crystal.add_propagation_vector with the representation of a model (irrep 1 for Γ1, "
+               "1,3 for Γ1⊕Γ3) and its mode gives the crystal the model; with measured data "
+               "rhochi_rank_magnetic_representations refines them and rhochi_keep_ranked_magnetic_model "
+               "keeps a row, "
                "Diffrn.define_magnetic_domains writes its domains in a single-crystal experiment."]
     return "\n".join(ls_out)
 

@@ -128,7 +128,7 @@ def test_is_satellite_of_k():
 def test_rank_with_domains_and_superpositions(paramagnetic):
     obj = cryspy.str_to_globaln(paramagnetic)
     report = cryspy.rhochi_rank_magnetic_representations(
-        obj, *K_VECTOR, "Tb", 3.0, magnetic_ion="Tb3+", keep_rank=0)
+        obj, *K_VECTOR, "Tb", 3.0, magnetic_ion="Tb3+")
     rows = [line.split("|") for line in report.splitlines()
             if line.startswith("| ") and line[2].isdigit()]
     names = [row[3].strip() for row in rows]
@@ -142,7 +142,7 @@ def test_rank_with_domains_and_superpositions(paramagnetic):
     # without the domains the generating model misses the satellites of the second arm
     report = cryspy.rhochi_rank_magnetic_representations(
         obj, *K_VECTOR, "Tb", 3.0, magnetic_ion="Tb3+", with_domains=False,
-        try_superpositions=False, keep_rank=0)
+        try_superpositions=False)
     rows = [line.split("|") for line in report.splitlines()
             if line.startswith("| ") and line[2].isdigit()]
     assert min(float(row[5].strip(" %")) for row in rows) > 1.
@@ -150,9 +150,8 @@ def test_rank_with_domains_and_superpositions(paramagnetic):
 
 def test_keep_rank_keeps_the_domains(paramagnetic):
     obj = cryspy.str_to_globaln(paramagnetic)
-    report = cryspy.rhochi_rank_magnetic_representations(
-        obj, *K_VECTOR, "Tb", 3.0, magnetic_ion="Tb3+", keep_rank=1,
-        try_superpositions=False)
-    assert "2 magnetic domains" in report
+    cryspy.rhochi_rank_magnetic_representations(
+        obj, *K_VECTOR, "Tb", 3.0, magnetic_ion="Tb3+", try_superpositions=False)
+    assert "2 magnetic domains" in cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)
     assert obj.diffrn_sat.is_attribute("magnetic_domain")
     assert obj.crystal_tbte3.is_attribute("atom_site_moment_fourier")

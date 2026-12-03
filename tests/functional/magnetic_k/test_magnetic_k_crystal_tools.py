@@ -215,9 +215,9 @@ def test_components_fixed_by_symmetry_are_not_refinable():
 
 
 def test_zero_start_moment_is_explained():
-    """add_magnetic_model with the default moment 0 left the satellites of
-    TbTe3 without intensity while the rank table showed R_F2 = 4.9 %: the
-    report says why and what to give."""
+    """A model added with moment 0 left the satellites of TbTe3 without
+    intensity while the rank table showed R_F2 = 4.9 %: the report says why
+    and what to give."""
     crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
-    report = crystal.add_magnetic_model(0.5, 0.5, 0, "Tb", 1, magnetic_ion="Tb3+")
+    report = crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 0., magnetic_ion="Tb3+")
     assert "satellites of this k have no intensity" in report and "give moment" in report

@@ -1,6 +1,5 @@
 """Magnetic models of a propagation vector without data
-(Crystal.report_magnetic_models) and the choice of one by its number
-(Crystal.add_magnetic_model)."""
+(Crystal.report_magnetic_models)."""
 import pytest
 from test_rank_magnetic_representations import CRYSTAL, K_VECTOR, TBTE3, take_rows
 
@@ -38,18 +37,6 @@ def test_models_of_p21m():
         *K_VECTOR, "Mn1", try_superpositions=False))
     assert {name: value[0] for name, value in d_single.items()} == {
         f"Γ{i}": i for i in (1, 2, 3, 4)}
-
-
-def test_add_magnetic_model_is_add_propagation_vector():
-    crystal = cryspy.str_to_globaln(CRYSTAL).crystal_phase
-    model = take_models(crystal.report_magnetic_models(*K_VECTOR, "Mn1"))["Γ1⊕Γ3"][0]
-    report = crystal.add_magnetic_model(*K_VECTOR, "Mn1", model, 2.0)
-    assert report.startswith(f"Model {model} (Γ1⊕Γ3)")
-    reference = cryspy.str_to_globaln(CRYSTAL).crystal_phase
-    reference.add_propagation_vector(*K_VECTOR, "Mn1", "1,3", 2.0)
-    assert crystal.to_cif() == reference.to_cif()
-    with pytest.raises(CrysPyError, match="model must be from 1 to 10"):
-        cryspy.str_to_globaln(CRYSTAL).crystal_phase.add_magnetic_model(*K_VECTOR, "Mn1", 11)
 
 
 def test_models_without_form_factor():

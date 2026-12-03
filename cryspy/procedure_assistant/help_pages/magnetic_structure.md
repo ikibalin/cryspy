@@ -64,7 +64,9 @@ The easiest way from a paramagnetic crystal with `space_group`:
    paramagnetic group that are not in the magnetic group; a domain is the
    whole structure, all its waves, transformed by the operation, so an
    operation that moves k gives the domain of another arm of the star).
-   Method `add_magnetic_model` gives the crystal the model by its number.
+   Method `add_propagation_vector` with the representation of a model
+   (irrep `1` for Γ1, `1,3` for Γ1⊕Γ3) and its mode gives the crystal that
+   model from a start moment.
    With measured data (the nuclear structure fitted in the paramagnetic
    space group), procedure `rhochi_rank_magnetic_representations` (k,
    magnetic atoms, start moment in μB) adds k with every representation
@@ -77,21 +79,19 @@ The easiest way from a paramagnetic crystal with `space_group`:
    experiments get the magnetic domains of every model with equal fractions
    (`with_domains`): the arms of the star of k change the satellites. The
    recommended model has the fewest Fourier parameters among those with
-   chi_sq/n within 5 % of the best (the report gives its rank). `keep_rank`
-   is the row number of the table whose refined model (with its domains)
-   replaces the crystal of the object: 1 is the best chi_sq/n, 2 the
-   second, ...; 0 (default) or a number not in the table leaves the object
-   unchanged. A row chosen after the ranking is kept by procedure
-   `rhochi_keep_ranked_magnetic_model` (its rank): the object gets the
-   refined model of that row with its domains and has the chi_sq/n of the
-   table; `add_magnetic_model` builds a model anew from a start moment
-   (zero by default: no intensity of the satellites). A row 'Γ5 mode 2' is
+   chi_sq/n within 5 % of the best (the report gives its rank). The object
+   is not changed by the ranking: procedure
+   `rhochi_keep_ranked_magnetic_model` with the rank of the chosen row gives
+   it the refined model of that row with its domains, so that it has the
+   chi_sq/n of the table (add_propagation_vector would build the model anew
+   from a start moment). A row 'Γ5 mode 2' is
    mode 2 of the multidimensional Γ5: one isotropy subgroup, i.e. one
    direction of the order parameter in the space of Γ5 (mode 1 keeps the
-   most symmetry); the equivalent directions are its magnetic domains. The other parameters keep their refinement flags: fix
-   the nuclear structure, the scale and the extinction from the nuclear
-   refinement, and give the experiments of one crystal the same scale
-   (equal marks, `40.5()s`), otherwise the size of the moments is lost;
+   most symmetry); the equivalent directions are its magnetic domains. Only the Fourier
+   components are refined: the nuclear structure, the scale and the
+   extinction stay those of the nuclear refinement; give the experiments
+   of one crystal the same scale (equal marks, `40.5()s`), otherwise the
+   size of the moments is lost;
 2. method `add_propagation_vector` (k, magnetic atoms, number of the
    representation, start moment, and `mode` for a multidimensional
    representation): converts the crystal; a magnetic atom without

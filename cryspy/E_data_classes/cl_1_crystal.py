@@ -122,7 +122,6 @@ from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     take_irrep_numbers,
     take_k_group,
     take_magnetic_models,
-    take_model_candidates,
     take_number_of_irreps,
     take_parent_space_group,
 )
@@ -1225,8 +1224,9 @@ class Crystal(DataN):
         the table gives its superspace group, the number of free Fourier
         parameters of every magnetic atom and the magnetic domains
         (operations "x,y,z,+1" of the paramagnetic group that are not in the
-        magnetic group). The crystal is not changed; add_magnetic_model
-        gives it the chosen model.
+        magnetic group). The crystal is not changed; add_propagation_vector
+        with the representation of a model (irrep '1' for Γ1, '1,3' for
+        Γ1⊕Γ3) and its mode gives it the model.
 
         Parameters
         ----------
@@ -1257,75 +1257,6 @@ class Crystal(DataN):
         if l_note:
             report = "k is taken as commensurate: " + ", ".join(l_note) + ".\n\n" + report
         return report
-
-    def add_magnetic_model(self, k_1: float, k_2: float, k_3: float,
-                           magnetic_atoms: str, model: int = 1,
-                           moment: float = 0.0,
-                           use_minus_k_operations: bool = True,
-                           magnetic_ion: str = "", lande: float = 0.0) -> str:
-        """Give the crystal the magnetic model number ``model`` of
-        report_magnetic_models (the same numbers as in
-        rhochi_rank_magnetic_representations).
-
-        The model is converted by add_propagation_vector with its
-        representation and mode. Diffrn.define_magnetic_domains then writes
-        its magnetic domains in a single-crystal experiment.
-
-        Parameters
-        ----------
-        k_1 : float
-            First component of the propagation vector (reciprocal lattice units).
-        k_2 : float
-            Second component of the propagation vector (reciprocal lattice units).
-        k_3 : float
-            Third component of the propagation vector (reciprocal lattice units).
-        magnetic_atoms : str
-            Labels of the magnetic atoms: separated by commas, as Fe1, Fe2.
-        model : int
-            Number of the model in report_magnetic_models.
-        moment : float
-            Start amplitude of the Fourier components in μB (0 keeps them zero).
-        use_minus_k_operations : bool
-            Add the operations mapping k to -k when the representation allows it.
-        magnetic_ion : str
-            Magnetic ion of the form factor (as Tb3+), used for the magnetic
-            atoms without atom_site_scat; empty takes the type_symbol of the
-            atom when it has a charge.
-        lande : float
-            Lande factor of the added atom_site_scat rows; 0 takes g_J of
-            Hund's rules for a 4f ion and 2 otherwise.
-
-        Returns
-        -------
-        str
-            Markdown report of the conversion.
-
-        Needs
-        -----
-        atom_site : label = magnetic_atoms
-            The magnetic atoms.
-
-        Adds
-        ----
-        cell_wave_vector
-            The propagation vector k (a second one when the crystal has one).
-        space_group_symop_magn_ssg_operation
-            The operations of the magnetic superspace group.
-        atom_site_moment_fourier
-            The Fourier components of the moments of the magnetic atoms.
-        """
-        k_vector = snap_k_vector([k_1, k_2, k_3])[0]
-        l_candidate = take_model_candidates(self.take_group_of_k(k_vector), k_vector, True)
-        model = int(model)
-        if not 1 <= model <= len(l_candidate):
-            raise CrysPyError(f"model must be from 1 to {len(l_candidate)} "
-                              "(the rows of report_magnetic_models).")
-        irrep, mode = l_candidate[model - 1]
-        report = self.add_propagation_vector(
-            k_1, k_2, k_3, magnetic_atoms, irrep, moment, use_minus_k_operations,
-            mode or 1, magnetic_ion, lande)
-        name = form_irrep_name(irrep.split(","), mode)
-        return f"Model {model} ({name}).\n\n" + report
 
     def take_group_of_k(self, k_vector) -> dict:
         """Group of k (take_k_group) of the paramagnetic space group or, for

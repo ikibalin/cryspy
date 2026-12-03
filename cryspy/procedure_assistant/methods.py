@@ -287,7 +287,7 @@ def take_description(function: Callable) -> str:
     """What a procedure or a method does: its docstring without the
     numpydoc sections (Parameters, Returns, Examples, ...), whose words
     describe the arguments, not the operation ('form factor' of the
-    argument magnetic_ion of add_magnetic_model must not make it an
+    argument magnetic_ion of add_propagation_vector must not make it an
     answer to 'add the magnetic form factor through multipoles')."""
     doc = inspect.getdoc(function) or ""
     return re.split(r"\n[^\n]+\n-{3,}[ \t]*(?:\n|$)", "\n" + doc, maxsplit=1)[0].strip()

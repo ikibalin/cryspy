@@ -201,7 +201,7 @@ def take_rank_candidates(k_group: dict, k_vector, try_superpositions: bool) -> l
 def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR0915
         rcif_object: GlobalN, k_1: float, k_2: float, k_3: float,
         magnetic_atoms: str, moment: float = 1.0, crystal_name: str = "",
-        keep_rank: int = 0, use_minus_k_operations: bool = True,
+        use_minus_k_operations: bool = True,
         magnetic_ion: str = "", lande: float = 0.0, with_domains: bool = True,
         try_superpositions: bool = True) -> str:
     """Refine the magnetic structure of every representation of k and compare chi_sq.
@@ -227,8 +227,8 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     vectors), the number of the refined Fourier components and the moment
     ranges, the best first. A crystal with a propagation vector already
     gets k as a second one (multi-k, see add_propagation_vector). The
-    object is not changed unless keep_rank is the number of a row of the
-    table: then its refined model replaces the crystal.
+    object is not changed: rhochi_keep_ranked_magnetic_model gives it the
+    refined model of a row of the table.
 
     Parameters
     ----------
@@ -247,13 +247,6 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
         of the satellites do not change at zero moment to first order).
     crystal_name : str
         Name of the crystal; empty when the object has one crystal.
-    keep_rank : int
-        Rank (row number of the table) of the representation whose refined
-        crystal replaces the crystal of the object: 1 is the best chi_sq/n,
-        2 the second and so on; the report names the rank of the
-        recommended one (the fewest Fourier parameters among those with
-        chi_sq/n within 5 % of the best). 0 (default) or a number that is
-        not in the table leaves the object unchanged.
     use_minus_k_operations : bool
         Add the operations mapping k to -k when the representation allows it.
     magnetic_ion : str
@@ -276,7 +269,6 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     """
     if abs(moment) < 1e-6:
         raise CrysPyError("Give a start moment (μB) that is not zero.")
-    keep_rank = int(keep_rank)
     crystal = take_crystal(rcif_object, crystal_name)
     crystal_name = crystal.data_name
     k_vector, l_note = snap_k_vector([k_1, k_2, k_3])
@@ -345,21 +337,15 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
         ls_out += ["", f"Recommended: {best['name']} (rank {rank_best}, {best['n_fourier']} "
                    f"Fourier parameters instead of {l_row[0]['n_fourier']}): its chi_sq/n is "
                    f"within {100. * CHI_SQ_SIMILAR:.0f} % of the best, so the simpler model "
-                   f"is preferred (keep_rank {rank_best} keeps it)."]
+                   f"is preferred."]
     else:
         ls_out += ["", f"Recommended: {best['name']} (rank 1), the best chi_sq/n."]
     # the refined models of the rows: rhochi_keep_ranked_magnetic_model keeps one later
     D_LAST_RANKING[id(rcif_object)] = {"object": weakref.ref(rcif_object), "rows": l_row,
                                        "crystal_name": crystal_name, "with_domains": with_domains}
-    if 1 <= keep_rank <= len(l_row):
-        del D_LAST_RANKING[id(rcif_object)]
-        ls_out += ["", keep_ranked_row(rcif_object, crystal_name, l_row[keep_rank - 1], keep_rank, with_domains)]
-    else:
-        text_rank = "" if keep_rank == 0 else \
-            f"keep_rank {keep_rank} is not a row of the table (1 to {len(l_row)}). "
-        ls_out += ["", f"{text_rank}The object is not changed: rhochi_keep_ranked_magnetic_model "
-                   f"with the rank of a row (rank {rank_best} is recommended) gives the object "
-                   "that refined model with its magnetic domains, as in the table."]
+    ls_out += ["", f"The object is not changed: rhochi_keep_ranked_magnetic_model with the rank of "
+               f"a row (rank {rank_best} is recommended) gives the object that refined model with "
+               "its magnetic domains, as in the table."]
     return "\n".join(ls_out)
 
 
@@ -412,7 +398,7 @@ def rhochi_keep_ranked_magnetic_model(rcif_object: GlobalN, rank: int) -> str:
     d_ranking = D_LAST_RANKING.get(id(rcif_object))
     if d_ranking is None or d_ranking["object"]() is not rcif_object:
         raise CrysPyError("No ranking of the representations of this object: run "
-                          "rhochi_rank_magnetic_representations first (or give keep_rank there).")
+                          "rhochi_rank_magnetic_representations first.")
     l_row = d_ranking["rows"]
     rank = int(rank)
     if not 1 <= rank <= len(l_row):

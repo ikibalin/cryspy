@@ -171,7 +171,7 @@ def test_steps_not_done_of_a_recipe_stopped_early():
     l_done = [("run_procedure", {"name": "find_propagation_vectors"}),
               ("call_method", {"method": "report_irreps_of_k"}),
               ("call_method", {"method": "report_magnetic_models"}),
-              ("run_procedure", {"name": "rhochi_rank_magnetic_representations", "keep_rank": 0}),
+              ("run_procedure", {"name": "rhochi_rank_magnetic_representations"}),
               ("call_method", {"method": "add_magnetic_model", "model": 6})]
     l_always, l_condition = recipes.find_steps_not_done(recipe, l_done)
     # add_magnetic_model builds a new model: the chosen row is not kept (convert)
