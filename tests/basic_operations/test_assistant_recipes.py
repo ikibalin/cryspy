@@ -236,3 +236,16 @@ def test_parameters_stuck_at_zero_are_named():
     cryspy.call_assistant_tool(obj, "refine_parameters", {"pattern": "b_iso"})
     l_before = [("crystal_fe.atom_site[O].b_iso_or_equiv", 0.), ("crystal_fe.atom_site[Fe].b_iso_or_equiv", 0.3)]
     assert find_stuck_at_zero(l_before, obj) == ["crystal_fe.atom_site[O].b_iso_or_equiv"]
+
+
+def test_better_fit_with_warnings_points_to_one_by_one():
+    """Positions and B_iso refined together improved chi_sq/n but gave a
+    negative B_iso: the step was undone and nothing kept. With several
+    refined parameters and a better chi_sq/n the result points to
+    refine_one_by_one; with one parameter only to the undo."""
+    d_metrics = {"chi_sq_per_n": 9., "chi_sq_per_n_previous": 10., "chi_sq_per_n_change": -0.1,
+                 "n_refined": 8, "warnings": ["Negative isotropic thermal parameters (unphysical): x."]}
+    text = history.format_metrics(d_metrics)
+    assert "undo_refinement returns" in text and history.ONE_BY_ONE_HINT in text
+    assert history.ONE_BY_ONE_HINT not in history.format_metrics(dict(d_metrics, n_refined=1))
+    assert history.ONE_BY_ONE_HINT not in history.format_metrics(dict(d_metrics, chi_sq_per_n_change=0.05))

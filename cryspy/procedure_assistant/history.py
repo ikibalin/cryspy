@@ -252,7 +252,7 @@ def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
     for title, l_record, is_unphysical in l_check:
         warning = form_value_warning(title, l_record, is_unphysical, d_value_before)
         if warning is not None:
-            l_warning.append(warning)
+            l_warning.append(f"{warning:} {D_UNPHYSICAL_HINT[title]:}" if title in D_UNPHYSICAL_HINT else warning)
     max_correlation = d_metrics.get("max_correlation", None)
     if max_correlation is not None and max_correlation >= CORRELATION_WARNING:
         l_warning.append(f"Strong correlation of refined parameters (|r| = {max_correlation:.3f}).")
@@ -285,6 +285,17 @@ def format_change(change: float | None) -> str:
     return f" ({100 * change:+.3g} %, {s_verdict:})"
 
 
+# what an unphysical value may say: it is judged by the user or the assistant, not undone by itself
+D_UNPHYSICAL_HINT = {
+    "Negative isotropic thermal parameters (unphysical)":
+        "With a good fit they may point to an absorption or an extinction not corrected (or to sigmas "
+        "of the data): judge them before undoing.",
+}
+ONE_BY_ONE_HINT = ("chi_sq/n got better: instead of undoing it all, refine_one_by_one with the same pattern "
+                   "(after undo_refinement) keeps the parameters that improve the fit significantly without "
+                   "high correlations.")
+
+
 def format_metrics(d_metrics: dict, flag_undo_hint: bool = True) -> str:
     """Comparison with the previous calculation (chi_sq/n, R_F2 of single
     crystals) and the warnings as text."""
@@ -306,4 +317,8 @@ def format_metrics(d_metrics: dict, flag_undo_hint: bool = True) -> str:
         ls_out.append(f"Note: {note:}")
     if flag_undo_hint and len(d_metrics.get("warnings", [])) > 0:
         ls_out.append("undo_refinement returns the parameters before this refinement.")
+        change = d_metrics.get("chi_sq_per_n_change", None)
+        if d_metrics.get("n_refined", 0) > 1 and change is not None and change < 0.:
+            # a better fit is not thrown away with the parameter that spoils it
+            ls_out.append(ONE_BY_ONE_HINT)
     return "\n".join(ls_out)

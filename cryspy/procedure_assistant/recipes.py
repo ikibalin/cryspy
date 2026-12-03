@@ -63,7 +63,10 @@ logger = logging.getLogger(__name__)
 DIR_RECIPE_FILES = os.path.join(os.path.dirname(__file__), "recipe_files")
 RECIPE_EXTENSION = ".txt"
 KIND_ANY = "any"  # a recipe for any object, never suggested for an experiment
-S_UNDO = "Undo the refinement (undo_refinement) and go to the next step."
+S_UNDO = ("Undo the refinement (undo_refinement); when it refined several parameters and chi_sq/n got "
+          "better, refine them one by one instead (refine_one_by_one with the same pattern: the ones "
+          "that improve the fit significantly without high correlations stay refined; an unphysical "
+          "value it gives is told to the user, who judges it); then go to the next step.")
 S_SUCCESS = ("chi_sq/n (and R_F2 for single crystals) is better or unchanged and there "
              "are no warnings.")
 S_TEMPLATE = """# A recipe: lines starting with '#' are comments.
