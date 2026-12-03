@@ -290,11 +290,19 @@ def tool_summarize_object(cryspy_object) -> str:
         l_item = cryspy_object.items
     else:
         l_item = [cryspy_object]
+    d_kind = experiments.take_object_kinds(cryspy_object) if isinstance(cryspy_object, GlobalN) else {}
     for item in l_item:
         if isinstance(item, DataN):
             l_block = [block.get_name() for block in item.items]
             ls_out.append(f"data block '{item.data_name:}' "
                           f"({type(item).__name__:}): {', '.join(l_block):}")
+            l_kind = d_kind.get(str(item.data_name), [])
+            if l_kind:
+                ls_out[-1] += f"\n  kinds of the experiment: {', '.join(l_kind):}"
+            if "satellites" in l_kind and "nuclear" in l_kind:
+                ls_out[-1] += ("\n  its reflections with fractional indices are satellites of a "
+                               "propagation vector k: the crystal has no magnetic structure with k "
+                               "and gives them no intensity")
         else:
             ls_out.append(f"item {item.get_name():}")
     if len(ls_out) == 0:

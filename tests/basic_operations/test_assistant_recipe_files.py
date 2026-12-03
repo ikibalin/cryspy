@@ -145,6 +145,10 @@ def test_suggest_by_kinds_most_specific_first():
     assert l_name == ["refine_polarized_powder"]
     l_name = [recipe.name for recipe in recipes.suggest_recipes(["tof", "unpolarized", "magnetic"])]
     assert l_name[:2] == ["refine_magnetic_structure", "refine_tof"]
+    # satellites of a nuclear crystal: the magnetic structure with k is to be found first
+    l_name = [recipe.name for recipe in recipes.suggest_recipes(
+        ["single_crystal", "unpolarized", "satellites", "nuclear"])]
+    assert l_name[0] == "magnetic_structure_k"
 
 
 def test_set_chi_type_and_kappa_warning():

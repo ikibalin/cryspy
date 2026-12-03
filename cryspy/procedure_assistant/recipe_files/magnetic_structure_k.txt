@@ -4,7 +4,7 @@
 # the conversion, the magnetic domains, the size of the moments and a simulation.
 Recipe magnetic_structure_k: Magnetic structure with a propagation vector k
 Requests: add a propagation vector, which representation fits the data, choose the irreducible representation by the data, find the magnetic space group from the data, rank the representations, add k to the magnetic structure, spiral, helix, cycloid, amplitude-modulated structure, moments of the atoms, magnetic structure with k, antiferromagnetic structure with k, incommensurate magnetic structure, magnetic satellites, magnetic domains, irreducible representations of k, simulate magnetic satellites, simulate the satellites of a propagation vector, which satellites can be measured, plan an experiment with a propagation vector, magnetic supercell, export to supercell, isotropy subgroups, second propagation vector, multi-k structure, add a second k, from the paramagnetic to the magnetic structure, find the propagation vector, which magnetic structures were tested, list the magnetic models, possible magnetic structures without data, magnetic domains of every representation
-For: satellites
+For: single_crystal, satellites
 
 1. find: The propagation vectors of the measured satellites (fractional indices of the single-crystal reflections) with the number of their satellites; with several vectors the steps irreps to refine are done for each of them, the vector with more satellites first.
    When: single crystal experiments (diffrn) with satellites
