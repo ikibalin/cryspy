@@ -148,6 +148,11 @@ def refine_representation(rcif_object: GlobalN, crystal_name: str, k_vector,  # 
     crystal.add_propagation_vector(
         float(k_vector[0]), float(k_vector[1]), float(k_vector[2]), magnetic_atoms,
         str(number), moment, use_minus_k_operations, mode or 1, magnetic_ion, lande)
+    # only the Fourier components: the nuclear structure, the scale and the
+    # extinction stay those of the paramagnetic refinement, so that all
+    # representations are compared on the same model and the nuclear fit of
+    # a kept row stays (the satellites have the scale of the nuclear reflections)
+    obj.fix_variables()
     for item in crystal.atom_site_moment_fourier.items:
         item.cos_refinement, item.sin_refinement = True, True
     n_domain = add_domains_to_experiments(obj, crystal) if with_domains else 1
@@ -208,9 +213,10 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     in a copy of the object. The Fourier components (cos and sin) of the
     magnetic atoms allowed by the representation are refined against all
     experiments of the object (powder patterns, single-crystal intensities
-    with fractional indices of the satellites, flip ratios); the other
-    parameters keep their refinement flags (fix them to compare the
-    representations faster). Single-crystal experiments of the crystal get
+    with fractional indices of the satellites, flip ratios); all the other
+    parameters are fixed: the nuclear structure, the scale (the satellites
+    have the scale of the nuclear reflections) and the extinction stay those
+    of the paramagnetic refinement, the same for every representation. Single-crystal experiments of the crystal get
     its magnetic domains with equal fractions (with_domains), as
     Diffrn.define_magnetic_domains does: the arms of the star of k and the
     orientation domains change the satellites seen by the data. With
