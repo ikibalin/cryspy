@@ -410,6 +410,12 @@ class Diffrn(DataN):
         -------
         str
             Short report.
+
+        Adds
+        ----
+        magnetic_domain
+            The operations of the magnetic domains (they follow from the
+            magnetic group of the crystal) with equal fractions.
         """
         l_operation = form_magnetic_domain_operations(crystal)
         n_domain = len(l_operation)

@@ -185,6 +185,12 @@ def tool_add_item(cryspy_object, category: str, block: str = "",
             "question": f"the data block where {category.strip():} is added"}]) from error
     except items.ValuesNeeded as error:
         item_class = items.take_category_class(category)
+        l_method = dependencies.find_methods_adding(cryspy_object, item_class.PREFIX)
+        if l_method:
+            # the rows follow from the object: computed, not asked from the user
+            return (f"{item_class.PREFIX:} is computed by {', '.join(l_method):}: call it (call_method or "
+                    f"run_procedure) instead of asking the values {', '.join(error.args):}; add_item "
+                    "with all of them adds a row by hand.")
         l_missing = []
         for name in error.args:
             d_missing = {"name": name, "question": f"the {name:} of {item_class.PREFIX:}",

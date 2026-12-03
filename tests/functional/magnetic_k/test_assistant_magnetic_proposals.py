@@ -203,3 +203,13 @@ def test_reflections_forbidden_by_the_centring_are_satellites_of_an_integer_k():
         cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)
         d_out = cryspy.rhochi_no_refinement(obj)
     assert d_out["chi_sq"] / d_out["n_point"] < 0.1
+
+
+def test_magnetic_domains_are_computed_not_asked():
+    """Asked to add the magnetic domains, an assistant called add_item
+    magnetic_domain and asked for the id and the operation of every domain:
+    the rows follow from the magnetic group, so add_item names the method
+    that computes them."""
+    obj = form_object()
+    text = cryspy.call_assistant_tool(obj, "add_item", {"category": "magnetic_domain", "block": "diffrn_nuc"})["text"]
+    assert text.startswith("magnetic_domain is computed by define_magnetic_domains of diffrn_nuc")
