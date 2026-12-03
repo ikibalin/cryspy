@@ -566,7 +566,10 @@ def find_propagation_vectors(rcif_object: GlobalN) -> str:
     ls_out = ["# Propagation vectors of the measured satellites", ""]
     if not d_found["vectors"]:
         ls_out.append(f"No satellites: all {n_integer} reflections have integer indices "
-                      "(k = 0 or a paramagnetic state).")
+                      "(k = 0 or a paramagnetic state). Measured reflections the nuclear "
+                      "model gives no or too little intensity (NO_INTENSITY of diagnose_fit "
+                      "at integer indices) are magnetic with k = (0, 0, 0): rank the "
+                      "representations of k = (0, 0, 0) as for any k.")
         return "\n".join(ls_out)
     ls_out += ["| k | Point | Satellites | Experiments (satellites, summed intensity) |",
                "|---|---|---|---|"]

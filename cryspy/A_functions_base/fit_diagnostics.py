@@ -451,6 +451,12 @@ def _diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc) -> list:
                   f"{s_hkl:}: satellites of a propagation vector; the model has no magnetic "
                   "(modulated) structure with this vector or not the magnetic domains "
                   "(other arms of the star of k) that give them")
+    n_integer = n_zero - n_satellite
+    if n_integer > 0:
+        s_out += (f"; {n_integer:} of them have integer indices: the nuclear structure gives them "
+                  "no intensity (forbidden by its symmetry or zero by the positions), so they are "
+                  "magnetic reflections of a structure with k = (0, 0, 0), or the space group or "
+                  "atoms of the model are wrong")
     return [("NO_INTENSITY", s_out + ".")]
 
 

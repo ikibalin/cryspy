@@ -1,6 +1,6 @@
 ---
 title: Ordered magnetic structure (magnetic space group, mcif)
-keywords: magnetic structure, find the magnetic structure from the data, determine the magnetic structure, magnetic atoms, add magnetic atoms, magnetic moments, satellites without intensity, NO_INTENSITY, second propagation vector, multi-k, two k vectors, superspace group, mcif, MAGNDATA, msCIF, propagation vector, k vector, satellites, magnetic domains, irreducible representation, incommensurate, ordered moment, moment, mcif, magnetic space group, shubnikov, representation analysis, choose representation by data, chi_sq of representations, antiferromagnet, ferromagnet, symmform
+keywords: magnetic structure, find the magnetic structure from the data, determine the magnetic structure, magnetic atoms, add magnetic atoms, magnetic moments, satellites without intensity, NO_INTENSITY, k = 0, zero propagation vector, magnetic reflections forbidden for the nuclear structure, second propagation vector, multi-k, two k vectors, superspace group, mcif, MAGNDATA, msCIF, propagation vector, k vector, satellites, magnetic domains, irreducible representation, incommensurate, ordered moment, moment, mcif, magnetic space group, shubnikov, representation analysis, choose representation by data, chi_sq of representations, antiferromagnet, ferromagnet, symmform
 categories: atom_site_moment, space_group_symop_magn_operation, space_group_symop_magn_centering, cell_wave_vector, atom_site_moment_fourier, atom_site_fourier_wave_vector, space_group_symop_magn_ssg_operation, space_group_symop_magn_ssg_centering, parent_space_group
 ---
 ## From the measured data
@@ -21,8 +21,12 @@ by the symmetry of the magnetic structure, which is found from the data:
    domains;
 4. the Fourier components are refined further, and the next k is added in
    the same way (multi-k);
-5. magnetic reflections on the nuclear positions (k = 0): the magnetic
-   space group and `atom_site_moment` below.
+5. magnetic reflections on the nuclear positions (k = 0: integer indices,
+   no satellites, NO_INTENSITY at reflections the nuclear structure
+   forbids or gives too little): the same steps with k = (0, 0, 0); the
+   ranking compares the representations by chi_sq/n of all points, as
+   the magnetic intensity adds to the nuclear one. A magnetic space group
+   can also be written by hand (below).
 
 Recipe `magnetic_structure_k` does steps 1 to 4 one by one.
 

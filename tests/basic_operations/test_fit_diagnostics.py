@@ -148,3 +148,16 @@ def test_single_crystal_high_chi_sq_with_low_r_f2_is_sigma():
     assert d_sign["FIT"].startswith("chi_sq/n = ") and "R_F2 = 3." in d_sign["FIT"]
     d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, 0.04 * i_calc, i_calc, sthovl))
     assert "SIGMA" not in d_sign
+
+
+def test_single_crystal_integer_reflections_without_intensity_point_to_k_zero():
+    """64 % of the reflections of an R-3m crystal had no calculated intensity
+    at integer indices, and NO_INTENSITY gave no hint: magnetic reflections
+    with k = (0, 0, 0) (or a wrong space group) are named."""
+    index_hkl, sthovl, i_calc = reflections()
+    i_calc[:30] = 0.
+    i_obs = i_calc.copy()
+    i_obs[:30] = 300.
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, 0.02 * i_obs + 1., i_calc, sthovl))
+    assert "30 of them have integer indices" in d_sign["NO_INTENSITY"]
+    assert "k = (0, 0, 0)" in d_sign["NO_INTENSITY"] and "fractional" not in d_sign["NO_INTENSITY"]
