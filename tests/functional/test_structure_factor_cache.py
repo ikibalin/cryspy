@@ -99,3 +99,20 @@ def test_powder_wavelength_refined_alone(file_name):
     dict_pd["wavelength"][0] *= 1.01
     chi_sq_kept = calc_chi_sq(global_dict, dict_in_out, flag_use_precalculated_data=True)
     assert chi_sq_kept == pytest.approx(calc_chi_sq(global_dict, {}), rel=1e-9)
+
+
+@pytest.mark.parametrize("block_prefix, key", [("pd2d_", "wavelength"), ("crystal_", "unit_cell_parameters")])
+def test_powder_2d_refined_alone(block_prefix, key):
+    """DyAl (2D pattern with texture): the kept reflections did not follow
+    the wavelength refined alone, and the kept directions of the
+    reflections of the textured peaks did not follow a new cell (the
+    calculation failed: the lists had different lengths)."""
+    global_dict = take_global_dictionary_without_refinement(
+        "rhochi_polarized_powder_2d_DyAl_5K_5T/rhochi_polarized_powder_2d_DyAl_5K_5T.rcif")
+    block = [block for name, block in global_dict.items() if name.startswith(block_prefix)][0]
+    block[f"flags_{key}"][0] = True
+    dict_in_out = {}
+    calc_chi_sq(global_dict, dict_in_out)
+    block[key][0] *= 1.01
+    chi_sq_kept = calc_chi_sq(global_dict, dict_in_out, flag_use_precalculated_data=True)
+    assert chi_sq_kept == pytest.approx(calc_chi_sq(global_dict, {}), rel=1e-9)

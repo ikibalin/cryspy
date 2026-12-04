@@ -284,7 +284,9 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         flag_only_nuclear = dict_crystal.get("flag_only_nuclear", False)
         if (flag_use_precalculated_data and
                 ("index_hkl" in dict_in_out_phase_keys) and
-                ("multiplicity_hkl" in dict_in_out_phase_keys) and not(flag_unit_cell_parameters or flag_ttheta)):
+                ("multiplicity_hkl" in dict_in_out_phase_keys) and
+                not (flag_unit_cell_parameters or flag_ttheta or numpy.any(flags_wavelength))):
+            # the range of sin(theta)/lambda follows the wavelength
             index_hkl = dict_in_out_phase["index_hkl"]
             multiplicity_hkl = dict_in_out_phase["multiplicity_hkl"]
         else:
@@ -434,7 +436,9 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
                 eq_axis = calc_eq_ccs_by_unit_cell_parameters(
                     texture_axis, unit_cell_parameters, flag_unit_cell_parameters=False)[0]
-                if "eq_ccs" in dict_in_out_phase_keys:
+                # the directions of the reflections follow their list and the cell
+                if flag_use_precalculated_data and not flag_unit_cell_parameters and \
+                        "eq_ccs" in dict_in_out_phase_keys:
                     eq_ccs = dict_in_out_phase["eq_ccs"]
                 else:
                     eq_ccs = calc_eq_ccs_by_unit_cell_parameters(
