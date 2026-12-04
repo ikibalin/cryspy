@@ -606,8 +606,9 @@ class Pd(DataN):
 
         The peaks of the measured intensity (pd_meas; for polarized data
         the sum of up and down) are cut off by smoothing in a window of
-        step_ttheta, and the result, shifted to fit the profile best,
-        becomes the background: one point at every measured 2theta. It is
+        step_ttheta, and the result, shifted to fit the profile best, is
+        the background, described by the fewest points (about 5 degrees
+        apart where it allows it; PdBackgroundL.define_points). It is
         written to pd_background, which is created when the experiment has
         none; the old points are replaced. The intensities of the points
         are then refined as usual ('pd_background.intensity').

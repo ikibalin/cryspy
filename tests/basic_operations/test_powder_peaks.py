@@ -1,0 +1,59 @@
+"""Background with the fewest points and the peaks of a measured powder
+pattern (A_functions_base.powder_peaks)."""
+import numpy
+
+from cryspy.A_functions_base.powder_peaks import (
+    MIN_DISTANCE_BACKGROUND,
+    calc_background_point_indices,
+    find_pattern_peaks,
+)
+from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackgroundL
+from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
+
+L_PEAK = (25.3, 47.81, 88.2)  # positions of the peaks (degrees)
+
+
+def make_pattern(seed: int = 3):
+    """A pattern of 0.05 degree steps: a background with a bend at low
+    angle (air scattering), three Gaussian peaks and Poisson noise."""
+    rng = numpy.random.default_rng(seed)
+    ttheta = numpy.arange(10., 120., 0.05)
+    background = 200. + 0.5 * ttheta + 400. * numpy.exp(-(ttheta - 10.) / 6.)
+    peaks = sum(3000. * numpy.exp(-0.5 * numpy.square((ttheta - position) / 0.15)) for position in L_PEAK)
+    intensity = rng.poisson(background + peaks).astype(float)
+    return ttheta, intensity, numpy.sqrt(numpy.maximum(intensity, 1.)), background
+
+
+def test_fewest_background_points_follow_the_background():
+    ttheta, _, _, background = make_pattern()
+    index = calc_background_point_indices(ttheta, background, tolerance=5.)
+    deviation = numpy.abs(background - numpy.interp(ttheta, ttheta[index], background[index]))
+    assert 4 <= index.size <= 15 and deviation.max() < 15.
+    # about 5 degrees apart: half of it only where the background bends
+    assert numpy.diff(ttheta[index]).min() >= 0.5 * MIN_DISTANCE_BACKGROUND
+    assert numpy.count_nonzero(numpy.diff(ttheta[index]) < MIN_DISTANCE_BACKGROUND) <= 2
+    # a straight background needs the ends only
+    assert list(calc_background_point_indices(ttheta, 100. + ttheta, tolerance=1.)) == [0, ttheta.size - 1]
+
+
+def test_peaks_of_a_measured_pattern():
+    ttheta, intensity, sigma, background = make_pattern()
+    l_peak = find_pattern_peaks(ttheta, intensity, sigma, background)
+    assert len(l_peak) == 3
+    for (position, height), expected in zip(l_peak, L_PEAK):
+        assert abs(position - expected) < 0.02 and height > 50.
+
+
+def test_background_points_of_a_measured_pattern():
+    ttheta, intensity, sigma, background = make_pattern()
+    pd_meas = PdMeasL()
+    pd_meas.items = [PdMeas(ttheta=float(x), intensity=float(y), intensity_sigma=float(s))
+                     for x, y, s in zip(ttheta, intensity, sigma)]
+    pd_background = PdBackgroundL()
+    pd_background.define_points(pd_meas, step_ttheta=2.)
+    position = numpy.array(pd_background.ttheta, dtype=float)
+    assert 3 <= position.size <= 20  # not one point at every measured 2theta
+    interpolated = pd_background.interpolate_by_points(ttheta)
+    far_from_peaks = numpy.min(numpy.abs(ttheta[:, numpy.newaxis] - numpy.array(L_PEAK)), axis=1) > 2.
+    # within a few percent of the true background away from the peaks
+    assert numpy.median(numpy.abs(interpolated - background)[far_from_peaks] / background[far_from_peaks]) < 0.05

@@ -53,14 +53,22 @@ def test_list_methods_short_and_with_pattern(powder):
     assert call(powder, "list_methods", {"path": "nothing_like_this"})["flag_error"]
 
 
+def assert_background_points_cover_the_pattern(experiment):
+    """The method ran: a few background points (the fewest, not one per
+    measured 2theta) from the first to the last measured point."""
+    ttheta_meas = [float(value) for value in experiment.pd_meas.ttheta]
+    ttheta_bkg = [float(value) for value in experiment.pd_background.ttheta]
+    assert 2 <= len(ttheta_bkg) < len(ttheta_meas) / 5
+    assert ttheta_bkg[0] == min(ttheta_meas) and ttheta_bkg[-1] == max(ttheta_meas)
+
+
 def test_call_method_of_data_block_by_its_class(powder):
     with warnings.catch_warnings():
         warnings.simplefilter("error", DeprecationWarning)
         result = call(powder, "call_method", {"method": "define_background_points", "step_ttheta": 3})
     assert not result["flag_error"] and result["flag_object_changed"]
     assert result["text"] == "pd_powder1.define_background_points finished."
-    n_point = len(powder.pd_powder1.pd_meas.items)
-    assert len(powder.pd_powder1.pd_background.items) == n_point
+    assert_background_points_cover_the_pattern(powder.pd_powder1)
 
 
 def test_call_method_finds_items_of_the_object(powder):
@@ -68,7 +76,7 @@ def test_call_method_finds_items_of_the_object(powder):
     result = call(powder, "call_method", {"path": "pd_powder1.pd_background", "method": "define_points",
                                           "arguments": {"step_ttheta": 5}})
     assert not result["flag_error"], result["text"]
-    assert len(powder.pd_powder1.pd_background.items) == len(powder.pd_powder1.pd_meas.items)
+    assert_background_points_cover_the_pattern(powder.pd_powder1)
 
 
 def test_call_method_asks_values_without_default():

@@ -4,6 +4,7 @@ import numpy
 import scipy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
+from cryspy.A_functions_base.powder_peaks import calc_background_point_indices
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.C_item_loop_classes.background_points import BackgroundPointsLoop
@@ -78,9 +79,11 @@ class PdBackgroundL(BackgroundPointsLoop, LoopN):
 
         The peaks of the measured intensity (for polarized data the sum of
         up and down) are cut off by smoothing in a window of step_ttheta,
-        and the result, shifted to fit the profile best, becomes the
-        background: one point at every measured 2theta. The old points are
-        replaced.
+        and the result, shifted to fit the profile best, is the background.
+        It is described by the fewest points whose linear interpolation
+        stays within the sigma of the data (at least 2 % of the range of the
+        background), kept about 5 degrees apart where the background allows
+        it: few points are refined steadily. The old points are replaced.
 
         Parameters
         ----------
@@ -114,8 +117,10 @@ class PdBackgroundL(BackgroundPointsLoop, LoopN):
         delta_0 = res["x"]
         intensity_bkg += delta_0
 
-        self.numpy_ttheta = ttheta
-        self.numpy_intensity = intensity_bkg
+        tolerance = max(float(numpy.median(intensity_sigma)), 0.02 * float(numpy.ptp(intensity_bkg)))
+        index = calc_background_point_indices(ttheta, intensity_bkg, tolerance)
+        self.numpy_ttheta = ttheta[index]
+        self.numpy_intensity = intensity_bkg[index]
         self.items = []
         self.numpy_to_items()
         return
