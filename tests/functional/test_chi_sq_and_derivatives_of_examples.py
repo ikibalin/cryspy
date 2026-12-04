@@ -7,7 +7,9 @@ tolerance CHI_SQ_TOLERANCE (1e-6: different platforms and BLAS give the
 last digits differently, a change of the model gives far more). Every
 analytical derivative of chi_sq is either NaN (not implemented: nothing
 may take chi_sq for independent of the parameter) or equal to the central
-finite difference within DERIVATIVE_TOLERANCE.
+finite difference within DERIVATIVE_TOLERANCE. The data kept for the next
+call of the minimizer follow every refined parameter, also one refined
+alone (the kept part must not be the one this parameter changes).
 """
 import os
 import warnings
@@ -119,3 +121,48 @@ def test_analytical_derivatives_are_unknown_or_right(file_name):
             l_wrong.append(f"{take_parameter_id(way)}: analytical {derivative:.6g}, numerical {numerical:.6g}")
     assert l_wrong == []
 
+
+
+def take_single_refinements(global_dict: dict) -> list:
+    """Ways (block, key, index) of the first element of every array of a
+    block that can be refined (flags_<key> of the same shape)."""
+    l_way = []
+    for block_name, block in global_dict.items():
+        if not isinstance(block, dict):
+            continue
+        for key in block.keys():
+            if key.startswith("flags_") and key[6:] in block.keys():
+                values = numpy.asarray(block[key[6:]])
+                if values.size > 0 and values.dtype.kind in "fc" and values.shape == numpy.shape(block[key]):
+                    l_way.append((block_name, key[6:], numpy.unravel_index(0, values.shape)))
+    return l_way
+
+
+@pytest.mark.parametrize("file_name", L_FILE, ids=L_ID)
+def test_precalculated_data_follow_a_parameter_refined_alone(file_name):
+    """As test_precalculated_data_follow_every_parameter, but with only one
+    parameter refined: a part of the calculation kept for the other
+    refined parameters must not hide the change of this one."""
+    global_dict = take_dictionary(file_name)
+    l_way = take_single_refinements(global_dict)
+    for block in global_dict.values():
+        if isinstance(block, dict):
+            for key in block.keys():
+                if key.startswith("flags_"):
+                    block[key] = numpy.zeros_like(block[key], dtype=bool)
+    l_wrong = []
+    for way in l_way:
+        flags = global_dict[way[0]]["flags_" + way[1]]
+        flags[way[2]] = True
+        values = global_dict[way[0]][way[1]]
+        value_0 = values[way[2]]
+        dict_in_out = {}
+        calc_chi_sq(global_dict, dict_in_out)
+        values[way[2]] = value_0 + 0.01 * max(abs(value_0), 0.1)
+        chi_sq_cached = calc_chi_sq(global_dict, dict_in_out, flag_use_precalculated_data=True)[0]
+        chi_sq_fresh = calc_chi_sq(global_dict)[0]
+        values[way[2]] = value_0
+        flags[way[2]] = False
+        if chi_sq_cached != pytest.approx(chi_sq_fresh, rel=1e-9):
+            l_wrong.append(f"{take_parameter_id(way)}: cached {chi_sq_cached:.10g}, fresh {chi_sq_fresh:.10g}")
+    assert l_wrong == []
