@@ -1,15 +1,11 @@
-from typing import NoReturn
-
-import numpy
-
-from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
+from cryspy.C_item_loop_classes.reflex_asymmetry import ReflexAsymmetryItem, ReflexAsymmetryLoop
 
 
-class PdInstrReflexAsymmetry(ItemN):
-    """Asymmetry of Bragg reflections for 1d powder diffractometer.
-    """
+class PdInstrReflexAsymmetry(ReflexAsymmetryItem, ItemN):
+    """Asymmetry of Bragg reflections for 1d powder diffractometer."""
+
     ATTR_MANDATORY_NAMES = ("p1", "p2", "p3", "p4")
     ATTR_MANDATORY_TYPES = (float, float, float, float)
     ATTR_MANDATORY_CIF = ("p1", "p2", "p3", "p4")
@@ -46,102 +42,9 @@ class PdInstrReflexAsymmetry(ItemN):
 
     PREFIX = "pd_instr_reflex_asymmetry"
 
-    def __init__(self, **kwargs) -> NoReturn:
-        super().__init__()
 
-        # defined for any integer and float parameters
-        D_MIN = {"ttheta": 0}
+class PdInstrReflexAsymmetryL(ReflexAsymmetryLoop, LoopN):
+    """Asymmetry of Bragg reflections for several 1d powder diffractometers."""
 
-        # defined for ani integer and float parameters
-        D_MAX = {}
-
-        self.__dict__["D_MIN"] = D_MIN
-        self.__dict__["D_MAX"] = D_MAX
-        for key, attr in self.D_DEFAULT.items():
-            setattr(self, key, attr)
-        for key, attr in kwargs.items():
-            setattr(self, key, attr)
-
-    def _func_fa(self, tth):
-        """
-        For assymmetry correction F_a(z).
-        """
-        return 2*tth*numpy.exp(-tth**2)
-
-    def _func_fb(self, tth):
-        """
-        For assymmetry correction F_b(z)
-        """
-        return 2.*(2.*tth**2-3.)* self._func_fa(tth)
-
-    def calc_asymmetry(self, tth, tth_hkl, fwhm):
-        """
-        Calculate asymmetry coefficients for  on the given list ttheta for
-        bragg reflections flaced on the position ttheta_hkl
-        tth and tth_hkl in degrees.
-
-        look page 54 in FullProf Manual
-        """
-        tth_2d, tth_hkl_2d = numpy.meshgrid(tth, tth_hkl, indexing="ij")
-        np_zero = numpy.zeros(tth_2d.shape, dtype = float)
-        np_one = numpy.ones(tth_2d.shape, dtype = float)
-        val_1, val_2 = np_zero, np_zero
-
-        z_2d = (tth_2d - tth_hkl_2d)/fwhm[numpy.newaxis, :]
-
-        p1, p2 = float(self.p1), float(self.p2)
-        p3, p4 = float(self.p3), float(self.p4)
-        flag_1, flag_2 = False, False
-        if ((p1!= 0.)|(p3!= 0.)):
-            flag_1 = True
-            fa = self._func_fa(z_2d)
-        if ((p2!= 0.)|(p4!= 0.)):
-            flag_2 = True
-            fb = self._func_fb(z_2d)
-
-        flag_3, flag_4 = False, False
-        if ((p1!= 0.)|(p2!= 0.)):
-            if flag_1:
-                val_1 += p1*fa
-                flag_3 = True
-            if flag_2:
-                val_1 += p2*fb
-                flag_3 = True
-            if flag_3:
-                c1 = 1./numpy.tanh(0.5*tth_hkl)
-                val_1 *= c1[numpy.newaxis, :]
-
-        if ((p3!= 0.)|(p4!= 0.)):
-            if flag_1:
-                val_2 += p3*fa
-                flag_4 = True
-            if flag_2:
-                val_2 += p4*fb
-                flag_4 = True
-            if flag_4:
-                c2 = 1./numpy.tanh(tth_hkl)
-                val_2 *= c2[numpy.newaxis, :]
-
-        asymmetry_2d = np_one+val_1+val_2
-        return asymmetry_2d
-
-    def get_dictionary(self):
-        res = {}
-        res["asymmetry_parameters"] = numpy.array([
-            self.p1, self.p2, self.p3,
-            self.p4], dtype=float)
-
-        res["flags_asymmetry_parameters"] = numpy.array([
-            self.p1_refinement, self.p2_refinement, self.p3_refinement,
-            self.p4_refinement], dtype=bool)
-        return res
-
-class PdInstrReflexAsymmetryL(LoopN):
-    """Asymmetry of Bragg reflections for several 1d powder diffractometers.
-    """
     ITEM_CLASS = PdInstrReflexAsymmetry
     ATTR_INDEX = None
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super().__init__()
-        self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
-        self.__dict__["loop_name"] = loop_name
