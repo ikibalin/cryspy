@@ -738,9 +738,18 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             elif name in dder_minus_diffrn_keys:
                 dder_minus_p = dder_minus_diffrn[name][:, flags]
                 dder_plus_p = numpy.zeros_like(dder_minus_p)
-            elif name == "phase_scale":#FIXME
+            elif name == "phase_scale":
+                # the scale cancels in flip ratios and asymmetries; unpolarized
+                # intensities are scale (I+ + I-): d model / d scale = I+ + I-
                 dder_plus_p = numpy.zeros(shape=(index_true.size, 1), dtype=float)
                 dder_minus_p = numpy.zeros(shape=(index_true.size, 1), dtype=float)
+                if flag_unpolarized:
+                    dder_plus_p[:, 0] = numpy.divide(
+                        iint_plus, der_model_int_plus, out=numpy.zeros_like(iint_plus, dtype=float),
+                        where=der_model_int_plus != 0.)
+                    dder_minus_p[:, 0] = numpy.divide(
+                        iint_minus, der_model_int_minus, out=numpy.zeros_like(iint_minus, dtype=float),
+                        where=der_model_int_minus != 0.)
             elif name in ("twin_fraction", "magnetic_domain_fraction"):
                 i_set = 0 if name == "twin_fraction" else 1
                 dder_plus_p = calc_dder_domain_fractions(

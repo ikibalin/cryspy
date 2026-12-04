@@ -49,3 +49,27 @@ def test_powder_derivatives_not_implemented_are_nan(file_name):
     _, _, der_chi_sq, _, l_way = calc_chi_sq(global_dict, flag_calc_analytical_derivatives=True)
     assert len(der_chi_sq) == len(l_way) and numpy.all(numpy.isnan(der_chi_sq))
 
+
+def test_scale_of_unpolarized_intensities_has_its_derivative():
+    """The derivative of chi_sq over the scale of a single crystal was zero
+    (FIXME): unpolarized intensities are scale (I+ + I-)."""
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "basic_operations"))
+    from test_assistant_chat_buttons import RCIF
+    obj = cryspy.str_to_globaln(RCIF)
+    cryspy.simulation_single_crystal(obj)
+    obj.diffrn_sc.phase.scale = 0.7
+    obj.diffrn_sc.phase.scale_refinement = True
+    obj.crystal_fe.atom_site["O"].b_iso_or_equiv_refinement = True
+    global_dict = obj.get_dictionary()
+    _, _, der_chi_sq, _, l_way = calc_chi_sq(global_dict, flag_calc_analytical_derivatives=True)
+    i_scale = [way[1] for way in l_way].index("phase_scale")
+    values = global_dict[l_way[i_scale][0]]["phase_scale"]
+    value_0 = float(values[0])
+    step = 1e-6 * value_0
+    values[0] = value_0 + step
+    chi_sq_plus = calc_chi_sq(global_dict)[0]
+    values[0] = value_0 - step
+    chi_sq_minus = calc_chi_sq(global_dict)[0]
+    values[0] = value_0
+    assert der_chi_sq[i_scale] == pytest.approx((chi_sq_plus - chi_sq_minus) / (2. * step), rel=1e-5)
