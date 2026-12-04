@@ -33,8 +33,8 @@ from cryspy.A_functions_base.unit_cell import (
     calc_sthovl_by_unit_cell_parameters,
 )
 
-from .rhochi_diffrn import get_flags
 from .rhochi_magnetic_broadening import form_y_mag_by_hkl
+from .rhochi_parameters import calc_chi_sq_of_difference, take_parameter_names
 from .rhochi_pd_matching import (
     calc_matching_phase,
     calc_matching_signal,
@@ -887,43 +887,16 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         n_point += numpy.sum(in_points)
 
     if flag_chi_sq_difference:
-        signal_exp_diff = signal_exp_plus[0, :] - signal_exp_minus[0, :]
-        signal_sigma_diff = numpy.sqrt(
-            numpy.square(signal_exp_plus[1, :])
-            + numpy.square(signal_exp_minus[1, :])
-        )
-        total_signal_diff = total_signal_plus - total_signal_minus
-        chi_sq_diff = calc_chi_sq_by_signal(
-            signal_exp_diff, signal_sigma_diff, total_signal_diff)[0]
+        chi_sq_diff, n_point_diff = calc_chi_sq_of_difference(
+            signal_exp_plus, signal_exp_minus, total_signal_plus, total_signal_minus)
         chi_sq += chi_sq_diff
-        n_point += signal_exp_diff.shape[0]
+        n_point += n_point_diff
     if numpy.isnan(chi_sq):
         chi_sq = 1e30
 
-    flags_pd = get_flags(dict_pd)
-    l_flags_crystal = [
-        get_flags(dict_crystal) for dict_crystal in dict_crystals
-    ]
-
-    l_parameter_name = []
-    for way, flags in flags_pd.items():
-        pd_type_name = dict_pd["type_name"]
-        ind_1d = numpy.atleast_1d(numpy.argwhere(flags))  # .flatten()
-        parameter_name = [
-            (pd_type_name,) + way + (tuple(ind_1d[ind, :]),)
-            for ind in range(ind_1d.shape[0])
-        ]
-        l_parameter_name.extend(parameter_name)
-
-    for flags_crystal, dict_crystal in zip(l_flags_crystal, dict_crystals):
-        for way, flags in flags_crystal.items():
-            crystal_type_name = dict_crystal["type_name"]
-            ind_1d = numpy.atleast_1d(numpy.argwhere(flags))  # .flatten()
-            parameter_name = [
-                (crystal_type_name,) + way + (tuple(ind_1d[ind, :]),)
-                for ind in range(ind_1d.shape[0])
-            ]
-            l_parameter_name.extend(parameter_name)
+    l_parameter_name = take_parameter_names(dict_pd)
+    for dict_crystal in dict_crystals:
+        l_parameter_name.extend(take_parameter_names(dict_crystal))
 
     # no analytical derivatives of a powder pattern yet: unknown (NaN), not
     # zero, so that nothing takes chi_sq for independent of the parameters

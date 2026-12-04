@@ -29,7 +29,7 @@ from cryspy.A_functions_base.unit_cell import (
 )
 from cryspy.exceptions import CrysPyError
 
-from .rhochi_diffrn import get_flags
+from .rhochi_parameters import calc_chi_sq_of_difference, get_flags, take_parameter_names, take_way_names
 from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
@@ -578,22 +578,15 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         n_point += numpy.sum(in_points)
 
     if flag_chi_sq_difference:
-        signal_exp_diff = signal_exp_plus[0, :] - signal_exp_minus[0, :]
-        signal_sigma_diff = numpy.sqrt(numpy.square(signal_exp_plus[1, :]) + numpy.square(signal_exp_minus[1, :]))
-        total_signal_diff = total_signal_plus - total_signal_minus
-        nan_points_diff = numpy.logical_not(numpy.isnan(signal_exp_diff))
-
-        chi_sq_diff = calc_chi_sq_by_signal(
-            signal_exp_diff, signal_sigma_diff, total_signal_diff,
-            included_points=nan_points_diff)[0]
+        chi_sq_diff, n_point_diff = calc_chi_sq_of_difference(
+            signal_exp_plus, signal_exp_minus, total_signal_plus, total_signal_minus, flag_skip_nan=True)
         chi_sq += chi_sq_diff
-        n_point += numpy.sum(nan_points_diff)
+        n_point += n_point_diff
 
     if numpy.isnan(chi_sq):
         chi_sq = 1e30
 
     flags_pd2d = get_flags(dict_pd)
-    l_flags_crystal = [get_flags(dict_crystal) for dict_crystal in dict_crystals]
 
     dder_signal_pd2d_sum = {}
 
@@ -607,20 +600,14 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     l_parameter_name = []
     l_index_known = []  # indices of the parameters with an analytical derivative
     for way, flags in flags_pd2d.items():
-        pd_type_name = dict_pd["type_name"]
-        ind_1d = numpy.atleast_1d(numpy.argwhere(flags)) #.flatten()
-        parameter_name = [(pd_type_name, ) + way + (tuple(ind_1d[ind,:]), ) for ind in range(ind_1d.shape[0])]
+        parameter_name = take_way_names(dict_pd["type_name"], way, flags)
         if flag_calc_analytical_derivatives and way[0] in dder_signal_pd2d_sum_keys:
             l_dder_plus_p.append(dder_signal_pd2d_sum[way[0]][:, :, flags])
             l_index_known.extend(range(len(l_parameter_name), len(l_parameter_name) + len(parameter_name)))
         l_parameter_name.extend(parameter_name)
 
-    for flags_crystal, dict_crystal in zip(l_flags_crystal, dict_crystals):
-        for way, flags in flags_crystal.items():
-            crystal_type_name = dict_crystal["type_name"]
-            ind_1d = numpy.atleast_1d(numpy.argwhere(flags)) #.flatten()
-            parameter_name = [(crystal_type_name, ) + way + (tuple(ind_1d[ind,:]), ) for ind in range(ind_1d.shape[0])]
-            l_parameter_name.extend(parameter_name)
+    for dict_crystal in dict_crystals:
+        l_parameter_name.extend(take_parameter_names(dict_crystal))
 
 
     # only the background has analytical derivatives: the others are unknown (NaN)

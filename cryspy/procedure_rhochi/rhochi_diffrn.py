@@ -40,6 +40,7 @@ from cryspy.A_functions_base.unit_cell import (
     calc_volume_uc_by_unit_cell_parameters,
 )
 from cryspy.exceptions import CrysPyWarning
+from cryspy.procedure_rhochi.rhochi_parameters import get_flags, take_way_names
 
 na = numpy.newaxis
 
@@ -89,29 +90,6 @@ def warn_net_moment_against_field(dict_crystal: dict, axis_z, twin_time_reversal
 
 
 
-def get_flags(obj_dict):
-    obj_dict_keys = obj_dict.keys()
-    dict_out_variable = {}
-    dict_out_refinement = {}
-    for key in obj_dict_keys:
-        if key.startswith("flags_"):
-            label = key[key.find("_")+1:]
-            flags = obj_dict[key]
-            if numpy.any(flags):
-                dict_out_variable[(label, )] = obj_dict[label]
-                dict_out_refinement[(label, )] = flags
-        if isinstance(obj_dict[key], dict):
-            data_dict = obj_dict[key]
-            data_dict_keys = data_dict.keys()
-            for key_2 in data_dict_keys:
-                if key_2.startswith("flags_"):
-                    label_2 = key_2[key_2.find("_")+1:]
-                    flags_2 = data_dict[key_2]
-                    if numpy.any(flags_2):
-                        dict_out_variable[(key, label_2)] = data_dict[label_2]
-                        dict_out_refinement[(key, label_2)] = flags_2
-
-    return dict_out_refinement
 
 
 def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
@@ -758,7 +736,7 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                     iint_minus_twin, d_domain["fraction_twin"], d_domain["fraction_magnetic"])[i_set][:, flags]
             else:
                 raise AttributeError("It should not be like this.")
-            parameter_name = [(diffrn_type_name, ) + way + (tuple(ind_1d[ind,:]), ) for ind in range(ind_1d.shape[0])]
+            parameter_name = take_way_names(diffrn_type_name, way, flags)
             l_dder_plus_p.append(dder_plus_p)
             l_dder_minus_p.append(dder_minus_p)
             l_parameter_name.extend(parameter_name)
@@ -781,7 +759,7 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 dder_plus_p = numpy.full((index_true.size, ind_1d.shape[0]), numpy.nan, dtype=float)
                 dder_minus_p = dder_plus_p
 
-            parameter_name = [(crystal_type_name, ) + way + (tuple(ind_1d[ind,:]), ) for ind in range(ind_1d.shape[0])]
+            parameter_name = take_way_names(crystal_type_name, way, flags)
             l_parameter_name.extend(parameter_name)
             l_dder_plus_p.append(dder_plus_p)
             l_dder_minus_p.append(dder_minus_p)
