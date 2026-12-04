@@ -735,7 +735,10 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 dder_minus_p = calc_dder_domain_fractions(
                     iint_minus_twin, d_domain["fraction_twin"], d_domain["fraction_magnetic"])[i_set][:, flags]
             else:
-                raise AttributeError("It should not be like this.")
+                # no analytical derivative of this parameter (wavelength,
+                # offsets, resolution, ...): NaN (unknown), as for the crystal
+                dder_plus_p = numpy.full((index_true.size, ind_1d.shape[0]), numpy.nan, dtype=float)
+                dder_minus_p = dder_plus_p
             parameter_name = take_way_names(diffrn_type_name, way, flags)
             l_dder_plus_p.append(dder_plus_p)
             l_dder_minus_p.append(dder_minus_p)

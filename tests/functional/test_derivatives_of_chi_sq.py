@@ -36,6 +36,20 @@ def test_parameter_without_derivative_keeps_the_columns_aligned():
     assert numpy.isfinite(d_der["extinction_radius"]) and numpy.isfinite(d_der["c_lambda2"])
 
 
+
+def test_experiment_parameter_without_derivative_is_nan():
+    """mnbi4te7: the wavelength of a single crystal experiment has no
+    analytical derivative; its refinement failed with AttributeError."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        global_dict = cryspy.load_file(os.path.join(
+            DIR_EXAMPLES, "only_for_test", "mnbi4te7_single_lambdaover2.rcif")).get_dictionary()
+    diffrn_name = [name for name in global_dict.keys() if name.startswith("diffrn_")][0]
+    global_dict[diffrn_name]["flags_wavelength"] = numpy.ones_like(global_dict[diffrn_name]["wavelength"], dtype=bool)
+    _, _, der_chi_sq, _, l_way = calc_chi_sq(global_dict, flag_calc_analytical_derivatives=True)
+    d_der = {way[1]: value for way, value in zip(l_way, der_chi_sq)}
+    assert len(der_chi_sq) == len(l_way) and numpy.isnan(d_der["wavelength"])
+
 @pytest.mark.parametrize("file_name", [
     "rhochi_polarized_powder_2d_DyAl_5K_5T/rhochi_polarized_powder_2d_DyAl_5K_5T.rcif",
     "rhochi_unpolarized_powder_1d_PbSO4/rhochi_unpolarized_powder_1d_PbSO4.rcif",
