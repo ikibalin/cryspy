@@ -307,6 +307,10 @@ from cryspy.procedure_rhochi.rhochi_magnetic_irreps import (
     rhochi_keep_ranked_magnetic_model,
     rhochi_rank_magnetic_representations,
 )
+from cryspy.procedure_rhochi.rhochi_powder_indexing import (
+    add_indexed_phase,
+    index_powder_pattern,
+)
 from cryspy.procedure_rhochi.rhochi_stacking_fault import (
     add_stacking_fault,
     diagnose_peak_widths,
@@ -484,6 +488,8 @@ L_FUNCTION = [
     find_propagation_vectors,
     rhochi_rank_magnetic_representations,
     rhochi_keep_ranked_magnetic_model,
+    index_powder_pattern,
+    add_indexed_phase,
     add_texture_spherical_harmonics,
     report_texture_spherical_harmonics,
     add_magnetic_broadening,

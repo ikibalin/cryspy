@@ -632,9 +632,11 @@ class Pd(DataN):
 
     def take_peak_width(self, ttheta) -> numpy.ndarray:
         """FWHM (degrees) of the peaks at 2theta (degrees) by the resolution
-        of the instrument and the broadening of the first phase."""
+        of the instrument and the broadening of the first phase (none
+        without a phase)."""
         resolution = self.pd_instr_resolution
-        i_g = float(self.phase.items[0].igsize) if self.phase.items[0].is_attribute("igsize") else 0.
+        l_phase = self.phase.items if self.is_attribute("phase") else []
+        i_g = float(l_phase[0].igsize) if l_phase and l_phase[0].is_attribute("igsize") else 0.
         ttheta_rad = numpy.radians(numpy.atleast_1d(numpy.asarray(ttheta, dtype=float)))
         h_g = calc_h_g(float(resolution.u), float(resolution.v), float(resolution.w), i_g, ttheta_rad)[0]
         h_l = calc_h_l(float(resolution.x), float(resolution.y), ttheta_rad)[0]

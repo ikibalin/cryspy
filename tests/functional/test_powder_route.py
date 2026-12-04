@@ -104,3 +104,22 @@ def test_a_model_that_explains_everything():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         assert "explains every peak" in find_propagation_vectors(obj)
+
+
+def test_pattern_without_a_crystal_is_indexed_and_matched():
+    """PbSO4 without its crystal: the peaks give its orthorhombic cell
+    (a = 8.48, b = 5.40, c = 6.96 Å, Pbnm), which describes the pattern by
+    profile matching as well as the full model of the example."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = cryspy.load_file(FILE_PBSO4)
+        obj.items.remove(obj.crystal_pbso4)
+        obj.pd_pd.phase.items.clear()
+        text = cryspy.index_powder_pattern(obj)
+        assert "| 1 | orthorhombic |" in text
+        result = cryspy.add_indexed_phase(obj, 1)
+        assert "phase_1 (orthorhombic, P m m m" in result
+        cell = obj.crystal_phase_1.cell
+        assert numpy.allclose(sorted([cell.length_a, cell.length_b, cell.length_c]), [5.40, 6.96, 8.48], rtol=3e-3)
+        d_out = cryspy.rhochi_profile_matching(obj)
+    assert d_out["chi_sq"] / 2910 < 8.
