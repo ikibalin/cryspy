@@ -137,3 +137,97 @@ def test_points_of_the_brillouin_zone():
     result = cryspy.call_assistant_tool(form_object(), "call_method",
                                         {"method": "add_propagation_vector"})
     assert "(1/2, 1/2, 0) (point S)" in result["missing"][0]["s_proposal"]
+
+
+def test_k_zero_is_proposed_without_satellites():
+    """An R-3m crystal with magnetic reflections at integer indices only: k
+    was asked with no proposal and R@R did not know what to answer. Without
+    satellites k = (0, 0, 0) is proposed."""
+    obj = cryspy.str_to_globaln(CRYSTAL + form_diffrn("nuc", NUCLEAR))
+    result = cryspy.call_assistant_tool(obj, "call_method", {"method": "add_propagation_vector"})
+    d_k = result["missing"][0]
+    assert d_k["name"] == "k" and d_k["proposal"] == [0., 0., 0.]
+    assert d_k["s_proposal"].startswith("(0, 0, 0): no satellites were measured")
+
+
+R_CRYSTAL = """global_
+data_fe
+_cell_length_a 5.84
+_cell_length_b 5.84
+_cell_length_c 43.26
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 120
+_space_group_name_H-M_alt "R -3 m"
+_space_group_IT_coordinate_system_code h
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_adp_type
+_atom_site_B_iso_or_equiv
+Fe1 Fe3+ 0 0 0.1 1 Biso 0.3
+"""
+
+
+def form_r_object(intensity=None):
+    """R-3m crystal (hexagonal axes) with reflections (h k l), h 0..2, k -2..2, l 0..12."""
+    index_hkl = numpy.array([[h, k, l] for h in range(0, 3) for k in range(-2, 3) for l in range(0, 13)
+                             if (h, k, l) != (0, 0, 0)], dtype=float).transpose()
+    return cryspy.str_to_globaln(R_CRYSTAL + form_diffrn("sc", index_hkl, intensity).replace("tbte3", "fe"))
+
+
+def test_reflections_forbidden_by_the_centring_are_satellites_of_an_integer_k():
+    """An R-3m crystal with magnetic reflections (0 0 l), l not 3n, as in a
+    hexaferrite: integer indices forbidden by the R centring, so not k = 0
+    (which keeps the centring) but the satellites of k = (0, 0, 1). The
+    order of Γ3 is found back: the vector, its proposal, the ranking and the
+    kept row with the numbers of the table."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        truth = form_r_object()
+        truth.crystal_fe.add_propagation_vector(0, 0, 1, "Fe1", "3", 3.0, magnetic_ion="Fe3+")
+        cryspy.rhochi_no_refinement(truth)
+        obj = form_r_object(numpy.array(truth.diffrn_sc.diffrn_refln.intensity_calc))
+        text = cryspy.find_propagation_vectors(obj)
+        assert "| (0, 0, 1) |" in text and "forbidden by the centring of the lattice" in text
+        result = cryspy.call_assistant_tool(obj, "call_method", {"method": "add_propagation_vector"})
+        assert result["missing"][0]["proposal"] == [0., 0., 1.]
+        report = cryspy.rhochi_rank_magnetic_representations(
+            obj, 0, 0, 1, "Fe1", 1.0, magnetic_ion="Fe3+", try_superpositions=False)
+        row = [line.split("|") for line in report.splitlines() if line.startswith("| 1 |")][0]
+        assert row[3].strip().startswith("Γ3") and float(row[5].strip(" %")) < 1.
+        cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)
+        d_out = cryspy.rhochi_no_refinement(obj)
+    assert d_out["chi_sq"] / d_out["n_point"] < 0.1
+
+
+def test_magnetic_domains_are_computed_not_asked():
+    """Asked to add the magnetic domains, an assistant called add_item
+    magnetic_domain and asked for the id and the operation of every domain:
+    the rows follow from the magnetic group, so add_item names the method
+    that computes them."""
+    obj = form_object()
+    text = cryspy.call_assistant_tool(obj, "add_item", {"category": "magnetic_domain", "block": "diffrn_nuc"})["text"]
+    assert text.startswith("magnetic_domain is computed by define_magnetic_domains of diffrn_nuc")
+
+
+def test_procedure_named_in_call_method_is_run():
+    """The assistant called the procedure rhochi_rank_magnetic_representations
+    with call_method and got 'no method': the ranking never ran. A procedure
+    named so is run as a procedure (its questions are asked as usual)."""
+    obj = form_object()
+    result = cryspy.call_assistant_tool(obj, "call_method", {"method": "find_propagation_vectors"})
+    assert "# Propagation vectors of the measured satellites" in result["text"], result["text"]
+
+
+def test_a_start_value_is_refined_first():
+    """R@R set extinction.radius to 30 and refined the scale: the fit got
+    worse. The result of set_parameter says to refine a start value first."""
+    obj = form_object()
+    text = cryspy.call_assistant_tool(obj, "set_parameter", {"path": "diffrn_nuc.phase.scale",
+                                                            "value": 30})["text"]
+    assert "refine these parameters first" in text

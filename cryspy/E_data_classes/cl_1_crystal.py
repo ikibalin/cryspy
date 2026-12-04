@@ -12,6 +12,7 @@ import numpy
 from cryspy.A_functions_base.magnetic_k_symmetry import (
     calc_supercell_magnetic_space_group,
     form_operation_xyz,
+    form_symmform_constraint,
     snap_k_vector,
 )
 from cryspy.A_functions_base.matrix_operations import (
@@ -112,6 +113,7 @@ from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     form_superspace_by_irrep,
     form_superspace_items,
     format_symmform,
+    report_free_ion_comparison,
     report_irreps,
     report_magnetic_models,
     report_moment_modulation,
@@ -121,7 +123,6 @@ from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     take_irrep_numbers,
     take_k_group,
     take_magnetic_models,
-    take_model_candidates,
     take_number_of_irreps,
     take_parent_space_group,
 )
@@ -169,6 +170,12 @@ from cryspy.exceptions import CrysPyError
 logger = logging.getLogger(__name__)
 
 na = numpy.newaxis
+
+
+# the Fourier components added with moment 0: why the satellites stay without intensity
+ZERO_MOMENTS = ("zero: the satellites of this k have no intensity and a refinement cannot move zero "
+                "components (no gradient); give moment (μB) or a start value (set_parameter) before "
+                "refining")
 
 
 class Crystal(DataN):
@@ -273,6 +280,7 @@ class Crystal(DataN):
             DESCRIPTION.
 
         """
+        self._apply_fourier_constraints()
         if self.is_attribute("space_group"):
             space_group = self.space_group
             space_group_wyckoff = space_group.space_group_wyckoff
@@ -305,6 +313,30 @@ class Crystal(DataN):
                 atom_site_exchange.apply_space_group_constraint(
                     atom_site, space_group, cell
                 )
+
+    def _apply_fourier_constraints(self):
+        """Mark the Fourier components of the moments fixed by the symmetry
+        of the superspace group (symmform 0 or a symbol defined by another
+        component of the same atom and wave) as constrained, so that they are not marked
+        for refinement (as fract_x of a special position)."""
+        if not self.is_attribute("atom_site_moment_fourier"):
+            return
+        l_item = self.atom_site_moment_fourier.items
+        l_symmform = [getattr(item, f"{part}_symmform") if item.is_attribute(f"{part}_symmform") else None
+                      for part in ("cos", "sin") for item in l_item]
+        # the symbols are local to an atom and its wave, as in the calculation
+        # (cl_1_crystal_dictionary): mxc1 of the second k is not that of the first
+        l_entry = [(str(item.atom_site_label),
+                    int(item.wave_vector_seq_id) if item.is_attribute("wave_vector_seq_id") else 1)
+                   for item in l_item]
+        scope = numpy.array([l_entry.index(entry) for entry in l_entry] * 2, dtype=int)
+        flag_free = form_symmform_constraint(l_symmform, scope)[1]
+        for i_part, part in enumerate(("cos", "sin")):
+            for i_item, item in enumerate(l_item):
+                flag_fixed = not bool(flag_free[i_part * len(l_item) + i_item])
+                setattr(item, f"{part}_constraint", flag_fixed)
+                if flag_fixed:
+                    setattr(item, f"{part}_refinement", False)
 
     def calc_b_iso_beta(self):
         """
@@ -1166,7 +1198,7 @@ class Crystal(DataN):
         k_3 : float
             Third component of the propagation vector (reciprocal lattice units).
         magnetic_atoms : str
-            Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+            Labels of the magnetic atoms: separated by commas, as Fe1, Fe2.
         use_minus_k_operations : bool
             Add the operations mapping k to -k when the representation allows it.
 
@@ -1197,8 +1229,9 @@ class Crystal(DataN):
         the table gives its superspace group, the number of free Fourier
         parameters of every magnetic atom and the magnetic domains
         (operations "x,y,z,+1" of the paramagnetic group that are not in the
-        magnetic group). The crystal is not changed; add_magnetic_model
-        gives it the chosen model.
+        magnetic group). The crystal is not changed; add_propagation_vector
+        with the representation of a model (irrep '1' for Γ1, '1,3' for
+        Γ1⊕Γ3) and its mode gives it the model.
 
         Parameters
         ----------
@@ -1209,7 +1242,7 @@ class Crystal(DataN):
         k_3 : float
             Third component of the propagation vector (reciprocal lattice units).
         magnetic_atoms : str
-            Labels of the magnetic atoms separated by commas, as Fe1, Fe2;
+            Labels of the magnetic atoms: separated by commas, as Fe1, Fe2;
             empty: the atoms of atom_site_scat, else those of the magnetic
             elements.
         use_minus_k_operations : bool
@@ -1229,75 +1262,6 @@ class Crystal(DataN):
         if l_note:
             report = "k is taken as commensurate: " + ", ".join(l_note) + ".\n\n" + report
         return report
-
-    def add_magnetic_model(self, k_1: float, k_2: float, k_3: float,
-                           magnetic_atoms: str, model: int = 1,
-                           moment: float = 0.0,
-                           use_minus_k_operations: bool = True,
-                           magnetic_ion: str = "", lande: float = 0.0) -> str:
-        """Give the crystal the magnetic model number ``model`` of
-        report_magnetic_models (the same numbers as in
-        rhochi_rank_magnetic_representations).
-
-        The model is converted by add_propagation_vector with its
-        representation and mode. Diffrn.define_magnetic_domains then writes
-        its magnetic domains in a single-crystal experiment.
-
-        Parameters
-        ----------
-        k_1 : float
-            First component of the propagation vector (reciprocal lattice units).
-        k_2 : float
-            Second component of the propagation vector (reciprocal lattice units).
-        k_3 : float
-            Third component of the propagation vector (reciprocal lattice units).
-        magnetic_atoms : str
-            Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
-        model : int
-            Number of the model in report_magnetic_models.
-        moment : float
-            Start amplitude of the Fourier components in μB (0 keeps them zero).
-        use_minus_k_operations : bool
-            Add the operations mapping k to -k when the representation allows it.
-        magnetic_ion : str
-            Magnetic ion of the form factor (as Tb3+), used for the magnetic
-            atoms without atom_site_scat; empty takes the type_symbol of the
-            atom when it has a charge.
-        lande : float
-            Lande factor of the added atom_site_scat rows; 0 takes g_J of
-            Hund's rules for a 4f ion and 2 otherwise.
-
-        Returns
-        -------
-        str
-            Markdown report of the conversion.
-
-        Needs
-        -----
-        atom_site : label = magnetic_atoms
-            The magnetic atoms.
-
-        Adds
-        ----
-        cell_wave_vector
-            The propagation vector k (a second one when the crystal has one).
-        space_group_symop_magn_ssg_operation
-            The operations of the magnetic superspace group.
-        atom_site_moment_fourier
-            The Fourier components of the moments of the magnetic atoms.
-        """
-        k_vector = snap_k_vector([k_1, k_2, k_3])[0]
-        l_candidate = take_model_candidates(self.take_group_of_k(k_vector), k_vector, True)
-        model = int(model)
-        if not 1 <= model <= len(l_candidate):
-            raise CrysPyError(f"model must be from 1 to {len(l_candidate)} "
-                              "(the rows of report_magnetic_models).")
-        irrep, mode = l_candidate[model - 1]
-        report = self.add_propagation_vector(
-            k_1, k_2, k_3, magnetic_atoms, irrep, moment, use_minus_k_operations,
-            mode or 1, magnetic_ion, lande)
-        name = form_irrep_name(irrep.split(","), mode)
-        return f"Model {model} ({name}).\n\n" + report
 
     def take_group_of_k(self, k_vector) -> dict:
         """Group of k (take_k_group) of the paramagnetic space group or, for
@@ -1353,7 +1317,7 @@ class Crystal(DataN):
         k_3 : float
             Third component of the propagation vector (reciprocal lattice units).
         magnetic_atoms : str
-            Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+            Labels of the magnetic atoms: separated by commas, as Fe1, Fe2.
         irrep : str
             Number of the irreducible representation (1 for Γ1; the
             one-dimensional ones come first), or several numbers of
@@ -1409,11 +1373,6 @@ class Crystal(DataN):
             raise CrysPyError("The crystal needs space_group (the paramagnetic group).")
         k_vector, l_note = snap_k_vector([k_1, k_2, k_3])
         l_magnetic = split_labels(magnetic_atoms)
-        l_label = list(self.atom_site.label)
-        l_unknown = [label for label in l_magnetic if label not in l_label]
-        if not l_magnetic or l_unknown:
-            raise CrysPyError(
-                f"Unknown magnetic atoms {l_unknown}; the atoms are {l_label}.")
         l_scat_added = add_magnetic_scattering(self, l_magnetic, magnetic_ion, lande)
         space_group = self.space_group
         k_group = take_k_group(space_group, k_vector)
@@ -1459,6 +1418,7 @@ class Crystal(DataN):
             if loop_name in d_split:
                 l_new.append(d_split[loop_name])
         self.add_items(l_new)
+        self._apply_fourier_constraints()
 
         l_split = [f"{label} → {', '.join(labels)}"
                    for label, labels in d_split["labels"].items() if len(labels) > 1]
@@ -1474,7 +1434,7 @@ class Crystal(DataN):
                   "Atoms split by the superspace group: "
                   + ("; ".join(l_split) if l_split else "none") + ".",
                   "Fourier components (atom_site_moment_fourier, "
-                  f"{'start ' + str(moment) + ' μB' if moment else 'zero'}; "
+                  f"{'start ' + str(moment) + ' μB' if moment else ZERO_MOMENTS}; "
                   "refine cos and sin): " + "; ".join(l_text) + ".",
                   f"Magnetic domains (Friedel pairs merged): {n_domain}; "
                   "Diffrn.define_magnetic_domains adds them to a single-crystal experiment."]
@@ -1493,11 +1453,6 @@ class Crystal(DataN):
         )
         k_vector, l_note = snap_k_vector(k_vector)
         l_magnetic = split_labels(magnetic_atoms)
-        l_label = list(self.atom_site.label)
-        l_unknown = [label for label in l_magnetic if label not in l_label]
-        if not l_magnetic or l_unknown:
-            raise CrysPyError(
-                f"Unknown magnetic atoms {l_unknown}; the atoms are {l_label}.")
         l_scat_added = add_magnetic_scattering(self, l_magnetic, magnetic_ion, lande)
         n_old = len(self.cell_wave_vector.items)
         n_operation_old = len(self.space_group_symop_magn_ssg_operation.items)
@@ -1507,6 +1462,7 @@ class Crystal(DataN):
             if self.is_attribute(loop_name):
                 self.items.remove(getattr(self, loop_name))
         self.add_items(l_new)
+        self._apply_fourier_constraints()
         l_split = [f"{label} → {', '.join(labels)}"
                    for label, labels in d_labels.items() if len(labels) > 1]
         if l_note:
@@ -1521,14 +1477,18 @@ class Crystal(DataN):
             "Atoms split by the superspace group: "
             + ("; ".join(l_split) if l_split else "none") + ".",
             f"Fourier components of k{n_old + 1} (wave_vector_seq_id {n_old + 1}, "
-            f"{'start ' + str(moment) + ' μB' if moment else 'zero'}): {text_new}."]
+            f"{'start ' + str(moment) + ' μB' if moment else ZERO_MOMENTS}): {text_new}."]
             + (["atom_site_scat added (magnetic form factor): "
                 + "; ".join(l_scat_added) + "."] if l_scat_added else []))
 
     def report_magnetic_moments(self) -> str:
-        """Real-space magnetic moments of a structure with a propagation vector.
+        """Real-space magnetic moments and whether they are physical (too large).
 
-        Every magnetic atom of the cell (generated by the superspace group)
+        Says whether the magnetic moments are physical: the largest moment
+        of every magnetic atom (over the cells, all waves added) is
+        compared with the free-ion moment of its ion (g_J·J of a 4f ion,
+        g·S of a 3d ion: 5 μB for Fe3+, 9 μB for Tb3+). Every magnetic
+        atom of the cell (generated by the superspace group)
         is listed with its complex amplitude A along a, b, c, the smallest
         and the largest moment over all cells (μB) and the kind of the
         modulation: collinear amplitude-modulated, helix (rotation plane
@@ -1550,9 +1510,11 @@ class Crystal(DataN):
             calc_moment_modulation_by_dictionary,
         )
         dict_crystal = self.get_dictionary()
-        return report_moment_modulation(
-            calc_moment_modulation_by_dictionary(dict_crystal),
-            dict_crystal["unit_cell_parameters"])
+        modulation = calc_moment_modulation_by_dictionary(dict_crystal)
+        d_label_ion = {str(item.label): str(item.type_symbol) for item in self.atom_site_scat.items} \
+            if self.is_attribute("atom_site_scat") else {}
+        return "\n".join([report_moment_modulation(modulation, dict_crystal["unit_cell_parameters"])]
+                         + report_free_ion_comparison(modulation, d_label_ion))
 
     def convert_to_superspace(self) -> str:
         """Write the symmetry operations as a magnetic superspace group (ssg).

@@ -63,7 +63,10 @@ logger = logging.getLogger(__name__)
 DIR_RECIPE_FILES = os.path.join(os.path.dirname(__file__), "recipe_files")
 RECIPE_EXTENSION = ".txt"
 KIND_ANY = "any"  # a recipe for any object, never suggested for an experiment
-S_UNDO = "Undo the refinement (undo_refinement) and go to the next step."
+S_UNDO = ("Undo the refinement (undo_refinement); when it refined several parameters and chi_sq/n got "
+          "better, refine them one by one instead (refine_one_by_one with the same pattern: the ones "
+          "that improve the fit significantly without high correlations stay refined; an unphysical "
+          "value it gives is told to the user, who judges it); then go to the next step.")
 S_SUCCESS = ("chi_sq/n (and R_F2 for single crystals) is better or unchanged and there "
              "are no warnings.")
 S_TEMPLATE = """# A recipe: lines starting with '#' are comments.
@@ -581,6 +584,37 @@ def take_recipe(name: str) -> Recipe | None:
         if recipe.name == name.strip():
             return recipe
     return None
+
+
+def is_action_done(action: tuple[str, dict], l_done: list[tuple[str, dict]]) -> bool:
+    """An action of a recipe step is among the done ones: the same tool with
+    the same text arguments (the method, the procedure, the pattern); the
+    numbers (start values) may differ."""
+    name, d_argument = action
+    d_text = {key: value for key, value in d_argument.items() if isinstance(value, str)}
+    return any(done_name == name and all(str(d_done.get(key, "")) == value for key, value in d_text.items())
+               for done_name, d_done in l_done)
+
+
+def find_steps_not_done(recipe: Recipe, l_done: list[tuple[str, dict]],
+                        cryspy_object=None) -> tuple[list[str], list[str]]:
+    """Steps of the recipe none of whose actions was done: (names of the
+    steps that apply, names of the steps with a condition 'When' in words),
+    so that an end of the work before the last step is told, not claimed
+    as done. A condition written with the kinds of experiments is checked
+    on the object (check_condition_kinds); steps without actions (a choice,
+    a jump) are not judged."""
+    l_always, l_condition = [], []
+    for step in recipe.steps:
+        if not step.actions or any(is_action_done(action, l_done) for action in step.actions):
+            continue
+        flag_holds = check_condition_kinds(cryspy_object, step.condition) \
+            if step.condition and cryspy_object is not None else None
+        if not step.condition or flag_holds:
+            l_always.append(step.name)
+        elif flag_holds is None:
+            l_condition.append(step.name)
+    return l_always, l_condition
 
 
 def recipes_as_text() -> str:

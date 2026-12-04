@@ -82,9 +82,14 @@ def diagnose_diffrn(cryspy_object, block, n_parameter: int) -> list[tuple]:
         return diagnose_flip_ratios(index_hkl, columns["fr"][flag], columns["fr_sigma"][flag],
                                     columns["fr_calc"][flag], sthovl, n_parameter)
     columns = take_columns(loop, ("intensity", "intensity_sigma", "intensity_calc"))
+    from cryspy.procedure_assistant.experiments import take_experiment_crystals
+    from cryspy.procedure_rhochi.rhochi_magnetic_irreps import take_centring_shift
+    l_crystal = take_experiment_crystals(cryspy_object, block)
+    centring_shift = take_centring_shift(l_crystal[0]) if len(l_crystal) == 1 else None
     return diagnose_single_crystal(index_hkl, columns["intensity"][flag],
                                    columns["intensity_sigma"][flag],
-                                   columns["intensity_calc"][flag], sthovl, n_parameter)
+                                   columns["intensity_calc"][flag], sthovl, n_parameter,
+                                   centring_shift=centring_shift)
 
 
 def diagnose_widths_of_reflections(cryspy_object, block) -> list[str]:

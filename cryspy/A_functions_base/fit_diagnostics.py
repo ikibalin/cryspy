@@ -29,12 +29,21 @@ J. Appl. Cryst. 57 (2024) 175, and L. B. McCusker et al., J. Appl. Cryst.
 """
 import numpy
 
+from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
+from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden, flag_fractional_indices
+from cryspy.A_functions_base.plot_peak_labels import form_fractional_hkl_labels
+
 na = numpy.newaxis
 
 MIN_WINDOW_POINTS = 5
 PEAK_LEVEL = 0.1  # a window is where the net intensity exceeds this part of its peak
 MIN_PEAK_SIGMA = 3.  # weaker calculated peaks (in sigma of the data) are not analysed
 UNEXPLAINED_SIGMA = 5.  # a residual peak above this (in sigma) is reported
+# single crystals: R_F2 = sum|I_obs - I_calc|/sum I_obs up to 10 % is a good fit of the
+# intensities; with it a chi_sq/n of 10 or more (errors 3 times the sigmas) comes from
+# sigmas that are too small (counting statistics only, data reduction), not from the model
+R_F2_GOOD = 0.1
+CHI_SQ_PER_N_SIGMA = 10.
 SCATTER_LIMIT = 0.15  # weighted rms of log(I_obs/I_calc) of the peak groups
 BACKGROUND_SIGMA = 2.  # mean residual (in sigma) of a background region
 MIN_SHIFT = 0.05  # smaller shifts (in peak widths) are not reported
@@ -333,7 +342,7 @@ def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: 
 
 
 def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
-                            n_parameter: int = 0, max_worst: int = 5):
+                            n_parameter: int = 0, max_worst: int = 5, centring_shift=None):
     """Signatures of the misfit of single-crystal intensities.
 
     Parameters
@@ -348,16 +357,23 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
         Number of refined parameters (0: not reported).
     max_worst : int
         Number of the worst reflections listed.
+    centring_shift : array-like, optional
+        (n_shift, 3) centring translations of the lattice of the crystal
+        (SpaceGroup.shift): reflections without intensity forbidden by them
+        are told apart.
 
     Returns
     -------
     list of (str, str)
-        EXTINCTION, INTENSITY_TREND, SCALE, WORST, DATA, FIT.
+        NO_INTENSITY, EXTINCTION, INTENSITY_TREND, SCALE, WORST, DATA, SIGMA, FIT.
     """
+    index_hkl = numpy.asarray(index_hkl, dtype=float)
     i_obs, i_sigma = numpy.asarray(i_obs, dtype=float), numpy.asarray(i_sigma, dtype=float)
     i_calc, sthovl = numpy.asarray(i_calc, dtype=float), numpy.asarray(sthovl, dtype=float)
-    flag = (i_sigma > 0.) & (i_calc > 0.) & (i_obs > 2. * i_sigma)
+    # the ratios I_obs/I_calc: without the reflections the model gives no intensity
+    flag = (i_sigma > 0.) & (i_calc > 0.) & ~_flag_no_intensity(i_calc) & (i_obs > 2. * i_sigma)
     l_out = []
+    l_out.extend(_diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc, centring_shift))
     z_value = (i_obs - i_calc) / numpy.where(i_sigma > 0., i_sigma, numpy.inf)
     if numpy.count_nonzero(flag) >= 10:
         log_ratio = numpy.log(i_obs[flag] / i_calc[flag])
@@ -371,9 +387,11 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
         ratio_strong = float(numpy.exp(numpy.median(log_ratio[strong])))
         ratio_rest = float(numpy.exp(numpy.median(log_ratio[rest])))
         if ratio_strong < 0.9 * ratio_rest:
-            l_out.append(("EXTINCTION", f"the strongest 10 % of reflections have I_obs/I_calc = "
-                          f"{ratio_strong:.2f} against {ratio_rest:.2f} for the others: extinction "
-                          "(give a start radius or mosaicity before refining it)."))
+            l_out.append(("EXTINCTION", f"the strongest 10 % of reflections are weaker than the others "
+                          f"compared with the model (median I_obs/I_calc {ratio_strong:.2f} for them, "
+                          f"{ratio_rest:.2f} for the others; both are measured, none is expected): "
+                          "extinction: give extinction.radius (e.g. 30) or extinction.mosaicity (e.g. 60) "
+                          "a start value with set_parameter, then refine it (a value of 0 does not move)."))
         elif ratio_strong > 1.1 * ratio_rest:
             l_out.append(("EXTINCTION", f"the strongest reflections are stronger than calculated "
                           f"(I_obs/I_calc = {ratio_strong:.2f} against {ratio_rest:.2f}): the "
@@ -390,7 +408,7 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
                           f"the range): {hint:}."))
     l_worst = numpy.argsort(-numpy.abs(z_value))[:max_worst]
     s_worst = ", ".join(
-        f"({int(index_hkl[0, i]):d} {int(index_hkl[1, i]):d} {int(index_hkl[2, i]):d}) "
+        f"{form_fractional_hkl_labels(*index_hkl[:, i:i + 1])[0]:} "
         f"{z_value[i]:+.1f}" for i in l_worst if numpy.isfinite(z_value[i]))
     if s_worst:
         l_out.append(("WORST", f"reflections with the largest (I_obs - I_calc)/sigma: {s_worst:}."))
@@ -399,9 +417,60 @@ def diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl,
         s_low = " (low: refine fewer parameters)" if ratio < 10 else ""
         l_out.append(("DATA", f"{i_obs.size:} reflections for {n_parameter:} refined parameters "
                       f"({ratio:.0f} per parameter){s_low:}."))
-    finite = numpy.isfinite(z_value)
-    l_out.append(("FIT", f"chi_sq/n = {float(numpy.mean(numpy.square(z_value[finite]))):.4g}."))
+    d_factor = calc_agreement_factors(i_obs, i_sigma, i_calc)
+    chi_sq_per_n, r_f2 = float(d_factor["chi_sq_per_n"]), float(d_factor["r_p"])
+    if r_f2 <= R_F2_GOOD and chi_sq_per_n >= CHI_SQ_PER_N_SIGMA:
+        l_out.append(("SIGMA", f"chi_sq/n = {chi_sq_per_n:.4g} with R_F2 = {100 * r_f2:.1f} %: the model "
+                      "describes the intensities well; so high a chi_sq/n points to sigmas of the "
+                      "reflections that are too small (data reduction), not to a wrong model. Judge the "
+                      "model by R_F2; check the integration of the WORST reflections (background, "
+                      "integration window, overlapping peaks) in the data reduction."))
+    l_out.append(("FIT", f"chi_sq/n = {chi_sq_per_n:.4g}, R_F2 = {100 * r_f2:.1f} %."))
     return l_out
+
+
+def _flag_no_intensity(i_calc):
+    """Calculated intensities that are zero: below 1e-8 of the strongest one
+    (rounding noise of a structure factor that vanishes by symmetry)."""
+    i_max = float(numpy.max(numpy.abs(i_calc), initial=0.))
+    return numpy.abs(i_calc) <= 1e-8 * max(i_max, 1e-30)
+
+
+def _diagnose_no_intensity(index_hkl, i_obs, i_sigma, i_calc, centring_shift=None) -> list:
+    """Observed reflections (I_obs > 3 sigma) that the model gives no
+    intensity at all: no parameter of the model can fit them, the model
+    lacks a part (R_F2 = 1 when it is so for all of them)."""
+    flag_zero = _flag_no_intensity(i_calc)
+    flag_observed = (i_sigma > 0.) & (i_obs > 3. * i_sigma)
+    n_zero = int(numpy.count_nonzero(flag_zero & flag_observed))
+    if n_zero == 0:
+        return []
+    s_out = (f"{n_zero:} of {int(numpy.count_nonzero(flag_observed)):} observed reflections have "
+             "no calculated intensity: refining parameters cannot fit them, the model lacks what "
+             "scatters there")
+    flag_fraction = flag_fractional_indices(index_hkl)
+    n_satellite = int(numpy.count_nonzero(flag_zero & flag_observed & flag_fraction))
+    if n_satellite > 0:
+        i_first = int(numpy.flatnonzero(flag_zero & flag_observed & flag_fraction)[0])
+        s_hkl = form_fractional_hkl_labels(*index_hkl[:, i_first:i_first + 1])[0]
+        s_out += (f"; {n_satellite:} of them have fractional indices, e.g. "
+                  f"{s_hkl:}: satellites of a propagation vector; the model has no magnetic "
+                  "(modulated) structure with this vector or not the magnetic domains "
+                  "(other arms of the star of k) that give them")
+    n_forbidden = 0 if centring_shift is None else int(numpy.count_nonzero(
+        flag_zero & flag_observed & flag_centring_forbidden(index_hkl, centring_shift)))
+    if n_forbidden > 0:
+        s_out += (f"; {n_forbidden:} of them have integer indices forbidden by the centring of the "
+                  "lattice: satellites of an integer k that breaks the centring (as (0, 0, 1) of an "
+                  "R lattice in hexagonal axes; find_propagation_vectors gives it), which a k = 0 "
+                  "structure cannot give, or a wrong lattice of the model")
+    n_integer = n_zero - n_satellite - n_forbidden
+    if n_integer > 0:
+        s_out += (f"; {n_integer:} of them have integer indices: the nuclear structure gives them "
+                  "no intensity (forbidden by its symmetry or zero by the positions), so they are "
+                  "magnetic reflections of a structure with k = (0, 0, 0), or the space group or "
+                  "atoms of the model are wrong")
+    return [("NO_INTENSITY", s_out + ".")]
 
 
 def diagnose_flip_ratios(index_hkl, fr_obs, fr_sigma, fr_calc, sthovl,
@@ -442,7 +511,7 @@ def diagnose_flip_ratios(index_hkl, fr_obs, fr_sigma, fr_calc, sthovl,
                           "the magnetic form factor (kappa) or the anisotropy of the susceptibility."))
     l_worst = numpy.argsort(-numpy.where(finite, numpy.abs(z_value), -1.))[:max_worst]
     s_worst = ", ".join(
-        f"({int(index_hkl[0, i]):d} {int(index_hkl[1, i]):d} {int(index_hkl[2, i]):d}) "
+        f"{form_fractional_hkl_labels(*index_hkl[:, i:i + 1])[0]:} "
         f"{z_value[i]:+.1f}" for i in l_worst if finite[i])
     if s_worst:
         l_out.append(("WORST", f"flip ratios with the largest (FR_obs - FR_calc)/sigma: {s_worst:}."))

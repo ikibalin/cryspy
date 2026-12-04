@@ -5,6 +5,9 @@ atoms or the magnetic ion, the value is estimated from the object first:
 
 - k from the fractional indices of the measured satellites
   (take_propagation_vectors), the vectors not yet in the crystal first;
+  an integer k that breaks the centring of the lattice from the integer
+  indices it forbids; k = (0, 0, 0) when the single-crystal reflections all
+  have integer indices the centring allows;
   the three components k_1, k_2, k_3 are asked as one vector "k";
 - the magnetic atoms: those with atom_site_scat, or the atoms of the
   elements with magnetic ions in the knowledge base (cryspy/knowledge);
@@ -59,10 +62,12 @@ def take_crystal_for(cryspy_object, block=None, crystal_name: str = ""):
 
 def take_crystal_k_vectors(crystal) -> list:
     """Canonical propagation vectors already in the crystal."""
-    from cryspy.procedure_rhochi.rhochi_magnetic_irreps import take_canonical_k
+    from cryspy.procedure_rhochi.rhochi_magnetic_irreps import take_canonical_k, take_centring_shift
     if crystal is None or not crystal.is_attribute("cell_wave_vector"):
         return []
-    return [take_canonical_k([item.x, item.y, item.z]) for item in crystal.cell_wave_vector.items]
+    centring_shift = take_centring_shift(crystal)
+    return [take_canonical_k([item.x, item.y, item.z], centring_shift=centring_shift)
+            for item in crystal.cell_wave_vector.items]
 
 
 def propose_k(cryspy_object, crystal) -> dict:
@@ -73,19 +78,26 @@ def propose_k(cryspy_object, crystal) -> dict:
     from cryspy.procedure_rhochi.rhochi_magnetic_irreps import (
         form_k_fraction_text,
         take_canonical_k,
+        take_centring_shift,
         take_propagation_vectors,
     )
     d_question = dict(D_K_QUESTION)
     try:
-        l_vector = take_propagation_vectors(cryspy_object)["vectors"] \
-            if isinstance(cryspy_object, GlobalN) else []
+        d_found = take_propagation_vectors(cryspy_object) if isinstance(cryspy_object, GlobalN) else {}
     except CrysPyError:  # no single-crystal experiments
-        l_vector = []
+        d_found = {}
+    l_vector = d_found.get("vectors", [])
     if len(l_vector) == 0:
+        if d_found.get("n_integer", 0) > 0 and not take_crystal_k_vectors(crystal):
+            # no satellites: magnetic reflections of the measured crystal are at integer indices
+            d_question["proposal"] = [0., 0., 0.]
+            d_question["s_proposal"] = (f"(0, 0, 0): no satellites were measured, all "
+                                        f"{d_found['n_integer']} reflections have integer indices")
         return d_question
     l_present = take_crystal_k_vectors(crystal)
     l_new = [d_vector for d_vector in l_vector
-             if not any(numpy.allclose(take_canonical_k(d_vector["k"]), present, atol=1e-4)
+             if not any(numpy.allclose(take_canonical_k(d_vector["k"], centring_shift=take_centring_shift(crystal)),
+                                       present, atol=1e-4)
                         for present in l_present)]
     def form_text(d_vector) -> str:
         point = f" (point {d_vector['point']})" if d_vector.get("point") else ""

@@ -145,6 +145,10 @@ def test_suggest_by_kinds_most_specific_first():
     assert l_name == ["refine_polarized_powder"]
     l_name = [recipe.name for recipe in recipes.suggest_recipes(["tof", "unpolarized", "magnetic"])]
     assert l_name[:2] == ["refine_magnetic_structure", "refine_tof"]
+    # satellites of a nuclear crystal: the magnetic structure with k is to be found first
+    l_name = [recipe.name for recipe in recipes.suggest_recipes(
+        ["single_crystal", "unpolarized", "satellites", "nuclear"])]
+    assert l_name[0] == "magnetic_structure_k"
 
 
 def test_set_chi_type_and_kappa_warning():
@@ -158,3 +162,37 @@ def test_set_chi_type_and_kappa_warning():
     assert history.find_warnings({}, obj) == []  # not refined
     record.set_refinement(True)
     assert "kappa outside" in " ".join(history.find_warnings({}, obj))
+
+
+def test_steps_not_done_of_a_recipe_stopped_early():
+    """An assistant ended magnetic_structure_k after add_magnetic_model and
+    claimed all done: the steps whose actions never ran are found."""
+    recipe = recipes.take_recipe("magnetic_structure_k")
+    l_done = [("run_procedure", {"name": "find_propagation_vectors"}),
+              ("call_method", {"method": "report_irreps_of_k"}),
+              ("call_method", {"method": "report_magnetic_models"}),
+              ("run_procedure", {"name": "rhochi_rank_magnetic_representations"}),
+              ("call_method", {"method": "add_magnetic_model", "model": 6})]
+    l_always, l_condition = recipes.find_steps_not_done(recipe, l_done)
+    # add_magnetic_model builds a new model: the chosen row is not kept (convert)
+    assert l_always == ["convert", "refine", "moments"]
+    assert "domains" in l_condition and "simulate" in l_condition
+    assert recipes.find_steps_not_done(recipe, l_done + [
+        ("run_procedure", {"name": "rhochi_keep_ranked_magnetic_model", "rank": 2}),
+        ("refine_parameters", {"pattern": "atom_site_moment_fourier"}),
+        ("call_method", {"method": "report_magnetic_moments"})])[0] == []
+
+
+
+def test_steps_not_done_with_a_condition_of_kinds():
+    """'When: powder_1d' is checked on the object: a single crystal leaves
+    the powder steps out and needs its own step; without the object the
+    conditions stay for the reader."""
+    from test_assistant_chat_buttons import RCIF
+    obj = cryspy.str_to_globaln(RCIF)
+    cryspy.simulation_single_crystal(obj)
+    recipe = recipes.take_recipe("refine_structure")
+    l_always, l_condition = recipes.find_steps_not_done(recipe, [], obj)
+    assert "single_crystal" in l_always and "powder" not in l_always + l_condition
+    l_always, l_condition = recipes.find_steps_not_done(recipe, [])
+    assert {"powder", "single_crystal"} <= set(l_condition)

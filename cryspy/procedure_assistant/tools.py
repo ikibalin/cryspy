@@ -41,8 +41,10 @@ from fractions import Fraction
 
 import numpy
 
+from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
+from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.exceptions import CrysPyError
 from cryspy.procedure_assistant import experiments, recipes
 from cryspy.procedure_assistant.attributes import explain_allowed_value
@@ -284,17 +286,96 @@ def tool_get_help(cryspy_object, query: str) -> str:
     return get_help(query)
 
 
+N_MAX_SUMMARY_LINE = 300  # characters of the values of a category in the summary
+N_MAX_SUMMARY_TEXT = 40  # longer texts (descriptions) are left out of the summary
+N_MAX_SUMMARY_LABELS = 12  # labels of the rows of a loop shown in the summary
+N_MAX_SUMMARY_ROWS = 4  # a loop with so few rows is shown with the values of its rows
+
+
+def form_values_text(item) -> str:
+    """'attribute value, ...' of the attributes an item has (texts longer
+    than N_MAX_SUMMARY_TEXT, as descriptions, left out)."""
+    ls_value = []
+    for attribute in item.ATTR_NAMES:
+        if not item.is_attribute(attribute):
+            continue
+        value = getattr(item, attribute)
+        s_value = f"{value:g}" if isinstance(value, float) else str(value)
+        if len(s_value) <= N_MAX_SUMMARY_TEXT:
+            ls_value.append(f"{attribute:} {s_value:}")
+    return ", ".join(ls_value)
+
+
+def shorten_summary_line(text: str) -> str:
+    if len(text) > N_MAX_SUMMARY_LINE:
+        text = text[:max(text.rfind(", ", 0, N_MAX_SUMMARY_LINE), text.rfind("; ", 0, N_MAX_SUMMARY_LINE))] + ", ..."
+    return text
+
+
+def describe_category_values(category) -> str:
+    """One line of a category of a data block in the summary: the values of
+    an item (setup: wavelength 2.369, temperature 1.8, ...: the conditions
+    of an experiment, the cell, the space group), the values of the rows
+    of a short loop (propagation vectors, symmetry operations) or the
+    number of rows of a longer loop with their keys (ATTR_INDEX of the
+    loop). It is the same for every category: no name of a category is
+    known here."""
+    name = category.get_name()
+    if isinstance(category, LoopN):
+        n_row = len(category.items)
+        if 0 < n_row <= N_MAX_SUMMARY_ROWS:
+            return shorten_summary_line(f"{name:}: {n_row:} rows: " + "; ".join(
+                form_values_text(row) for row in category.items))
+        # the key of the rows (ATTR_INDEX: label, id, ...) of any loop
+        attr_index = getattr(category, "ATTR_INDEX", None)
+        l_label = [] if attr_index is None else [
+            str(getattr(row, attr_index)) for row in category.items if row.is_attribute(attr_index)]
+        s_label = ""
+        if l_label:
+            s_more = ", ..." if len(l_label) > N_MAX_SUMMARY_LABELS else ""
+            s_label = f" ({', '.join(l_label[:N_MAX_SUMMARY_LABELS]):}{s_more:})"
+        return f"{name:}: {n_row:} rows{s_label:}"
+    text = form_values_text(category)
+    return shorten_summary_line(f"{name:}: {text:}" if text else name)
+
+
+def describe_crystal_symmetry(crystal) -> str:
+    """Which symmetry the crystal has now: a magnetic superspace group (with
+    propagation vectors), a magnetic space group (mcif) or a space group;
+    parent_space_group is the paramagnetic group it comes from."""
+    s_parent = " (parent_space_group is the paramagnetic group it comes from, not the symmetry now)" \
+        if crystal.is_attribute("parent_space_group") else ""
+    if crystal.is_attribute("space_group_symop_magn_ssg_operation"):
+        n_k = len(crystal.cell_wave_vector.items) if crystal.is_attribute("cell_wave_vector") else 0
+        return (f"symmetry of the crystal: a magnetic superspace group with {n_k:} propagation "
+                f"vectors (space_group_symop_magn_ssg_operation, cell_wave_vector){s_parent:}")
+    if crystal.is_attribute("space_group_symop_magn_operation"):
+        return f"symmetry of the crystal: a magnetic space group (space_group_symop_magn_operation){s_parent:}"
+    if crystal.is_attribute("space_group"):
+        return "symmetry of the crystal: the space group (no magnetic structure)"
+    return ""
+
+
 def tool_summarize_object(cryspy_object) -> str:
     ls_out = []
     if isinstance(cryspy_object, GlobalN):
         l_item = cryspy_object.items
     else:
         l_item = [cryspy_object]
+    d_kind = experiments.take_object_kinds(cryspy_object) if isinstance(cryspy_object, GlobalN) else {}
     for item in l_item:
         if isinstance(item, DataN):
-            l_block = [block.get_name() for block in item.items]
-            ls_out.append(f"data block '{item.data_name:}' "
-                          f"({type(item).__name__:}): {', '.join(l_block):}")
+            ls_out.append(f"data block '{item.data_name:}' ({type(item).__name__:}):")
+            ls_out.extend(f"  {line:}" for line in map(describe_category_values, item.items))
+            if isinstance(item, Crystal) and describe_crystal_symmetry(item):
+                ls_out.append(f"  {describe_crystal_symmetry(item):}")
+            l_kind = d_kind.get(str(item.data_name), [])
+            if l_kind:
+                ls_out[-1] += f"\n  kinds of the experiment: {', '.join(l_kind):}"
+            if "satellites" in l_kind and "nuclear" in l_kind:
+                ls_out[-1] += ("\n  its reflections with fractional indices are satellites of a "
+                               "propagation vector k: the crystal has no magnetic structure with k "
+                               "and gives them no intensity")
         else:
             ls_out.append(f"item {item.get_name():}")
     if len(ls_out) == 0:
@@ -392,6 +473,11 @@ def tool_fix_parameters(cryspy_object, pattern: str = "") -> str:
     return "Fixed:\n" + "\n".join(record.path for record in l_record)
 
 
+# a start value is a guess: the fit is judged only after it is refined
+START_VALUE_FIRST = ("A start value is a guess: refine these parameters first, before other ones are "
+                     "added, and judge the fit after it.")
+
+
 def set_zero_parameters(cryspy_object, path: str, value: float) -> str:
     """Start values: every free parameter matching the pattern that is zero
     gets the value; the others keep theirs."""
@@ -407,7 +493,7 @@ def set_zero_parameters(cryspy_object, path: str, value: float) -> str:
     if len(l_set) == 0:
         return f"No parameter matching '{path:}' is zero: all {len(l_record):} values are kept."
     return (f"Start value {format_value(value):} set for {len(l_set):} parameters "
-            f"({', '.join(record.path for record in l_set[:10])}){s_kept:}.")
+            f"({', '.join(record.path for record in l_set[:10])}){s_kept:}. {START_VALUE_FIRST:}")
 
 
 def tool_set_parameter(cryspy_object, path: str, value: float, if_zero: bool = False) -> str:
@@ -429,7 +515,8 @@ def tool_set_parameter(cryspy_object, path: str, value: float, if_zero: bool = F
     old_value = record.value
     record.set_value(value)
     return (f"{record.path:}: {format_value(old_value):} -> "
-            f"{format_value(record.value):}")
+            f"{format_value(record.value):}. If it is a start value, {START_VALUE_FIRST[0].lower():}"
+            f"{START_VALUE_FIRST[1:]:}")
 
 
 def parse_mark_paths(parameters: str) -> dict[str, str]:
@@ -1425,6 +1512,18 @@ def add_new_data_block(cryspy_object, block) -> str:
     return f"The new data block {name:} is added to the object."
 
 
+def answer_method_not_found(cryspy_object, method: str, path: str, arguments: dict):
+    """A procedure named as a method (a model mixes up call_method and
+    run_procedure) is run as the procedure it is; otherwise the error says
+    where the method is."""
+    l_all = find_method_blocks(cryspy_object, "", method)
+    if not l_all and method in take_procedures():
+        return tool_run_procedure(cryspy_object, method, **arguments)
+    s_where = (f"; it is a method of {', '.join(block_path for block_path, _ in l_all[:5]):}"
+               if l_all else "; list_methods gives the methods")
+    return f"Error: {path or 'the object':} has no method '{method:}'{s_where:}."
+
+
 def tool_call_method(cryspy_object, method: str, path: str = "", **arguments) -> str:  # noqa: PLR0912
     """Call a method of the blocks given by the path (every block that has
     it when the path is a class, a category or empty); items of the object
@@ -1434,10 +1533,7 @@ def tool_call_method(cryspy_object, method: str, path: str = "", **arguments) ->
         arguments.update(arguments.pop("arguments"))
     l_block = find_method_blocks(cryspy_object, path, method)
     if len(l_block) == 0:
-        l_all = find_method_blocks(cryspy_object, "", method)
-        s_where = (f"; it is a method of {', '.join(block_path for block_path, _ in l_all[:5]):}"
-                   if l_all else "; list_methods gives the methods")
-        return f"Error: {path or 'the object':} has no method '{method:}'{s_where:}."
+        return answer_method_not_found(cryspy_object, method, path, arguments)
     l_text = []
     for block_path, block in l_block[:MAX_METHOD_BLOCKS]:
         function = take_methods(type(block))[method]
@@ -1586,7 +1682,10 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
     AssistantTool(
         "diagnose_fit",
         "What is wrong in the fit, read from the residuals of every experiment, one line per "
-        "finding with a keyword: SHIFT (peak positions: zero shift or cell), WIDTH (profile), "
+        "finding with a keyword: NO_INTENSITY (observed reflections the model gives no "
+        "intensity, e.g. magnetic satellites), SIGMA (a high chi_sq/n with a low "
+        "R_F2: sigmas of the data too small, not a wrong model), SHIFT (peak positions: "
+        "zero shift or cell), WIDTH (profile), "
         "SCALE, INTENSITY_TREND (displacement parameters), INTENSITY_SCATTER (structure), "
         "EXTINCTION, BACKGROUND, UNEXPLAINED_PEAK (impurity, magnetic peaks), WORST "
         "reflections, DATA (reflections per parameter). Use it to choose the next step.",
@@ -1662,7 +1761,8 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         flag_object_needed=False),
     AssistantTool(
         "calculate",
-        "Calculate the model without refinement: chi-square and calculated data.",
+        "Calculate the model without refinement: the agreement factors (chi_sq/n of every "
+        "experiment, R_F2 of single crystals) and the calculated data.",
         tool_calculate, flag_object_changed=True),
     AssistantTool(
         "refine",
@@ -2137,6 +2237,19 @@ def assistant_tools_as_text() -> str:
     return "\n".join(tool.to_short_text() for tool in L_ASSISTANT_TOOLS)
 
 
+TEXT_KEYS = ("text", "label", "name", "value")  # the text of an object given for a string
+
+
+def take_text(value) -> str:
+    """A value as text; a model may write a text as an object, e.g. an option
+    of a question as {"text": ..., "action": ...}: then its text."""
+    if isinstance(value, dict):
+        for key in TEXT_KEYS:
+            if key in value:
+                return str(value[key])
+    return str(value)
+
+
 def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
     """Value of the argument of the type given by its JSON schema; raises
     ValueError or TypeError when it does not fit.
@@ -2198,7 +2311,7 @@ def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
             return value.strip().lower() in ("true", "yes", "1")
         return bool(value)
     else:
-        out = str(value)
+        out = take_text(value)
     if "enum" in d_param:
         d_enum = {str(item).lower(): item for item in d_param["enum"]}
         if str(out).lower() not in d_enum:

@@ -38,3 +38,24 @@ def test_chi_sq_is_finite_at_excluded_points_without_sigma():
             flag_signal_model=True)
     assert chi_sq == pytest.approx(1.)
     assert numpy.all(numpy.isfinite(dder["signal_model"]))
+
+
+def test_report_with_a_friedel_pair_without_sigma():
+    """The report of the measured reflections averaged the Friedel pairs
+    with weights sigma**-2 and failed (ZeroDivisionError) on a row with
+    sigma 0; such a pair is left out of the average."""
+    loop = DiffrnReflnL.from_cif(S_LOOP + " 0 -3 0 4.0 0.4\n 0 0 -2 11.0 1.0\n")
+    text = loop.report_agreement_factor_exp()
+    assert "| Number of reflections | 5 |" in text
+
+
+def test_report_of_the_agreement_leaves_out_the_rows_out_of_chi_sq():
+    """report_chi_sq_exp divided by sigma 0 of an excluded row; it reports
+    the rows of chi_sq only."""
+    s_loop = S_LOOP.replace("_diffrn_refln_intensity_sigma", "_diffrn_refln_intensity_sigma\n"
+                            "_diffrn_refln_intensity_calc\n_diffrn_refln_excluded")
+    s_loop = s_loop.replace(" 0 0 2 10.0 1.0", " 0 0 2 10.0 1.0 9.0 False").replace(
+        " 0 3 0  0.0 0.0", " 0 3 0  0.0 0.0 0.0 True").replace(" 0 0 0.5 5.0 0.5", " 0 0 0.5 5.0 0.5 0.0 False")
+    loop = DiffrnReflnL.from_cif(s_loop)
+    text = loop.report_chi_sq_exp()
+    assert "| Number of reflections | 2 |" in text

@@ -5,7 +5,7 @@ For: any
 
 1. diagnose: Read the residuals of every experiment.
    Actions: diagnose_fit
-   Success: only FIT (and maybe WORST with |z| < 5) is reported.
+   Success: only FIT (and maybe WORST with |z| < 5, or SIGMA: a good R_F2 with sigmas of the data too small) is reported.
    Otherwise: Report every keyword found with the step it calls for: SHIFT → offset_ttheta or cell, WIDTH → profile, BACKGROUND → background, EXTINCTION → extinction, INTENSITY_TREND → displacement parameters, INTENSITY_SCATTER or UNEXPLAINED_PEAK → the model (atoms, impurity phase, magnetic structure) for the user to decide.
 2. values: The refined values with sigmas: a sigma larger than the value means the data do not define the parameter; refined occupancies and displacement parameters must be physical.
    Actions: list_parameters {"refined_only": true}

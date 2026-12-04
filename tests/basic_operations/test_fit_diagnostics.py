@@ -102,8 +102,103 @@ def test_single_crystal_worst_reflection():
     assert "EXTINCTION" not in d_sign and "INTENSITY_TREND" not in d_sign
 
 
+def test_single_crystal_satellites_without_intensity():
+    """Satellites (fractional indices) measured but not calculated: the
+    model lacks the magnetic structure; their indices are printed as they are."""
+    index_hkl, sthovl, i_calc = reflections()
+    index_hkl = index_hkl.astype(float)
+    index_hkl[2, :20] += 0.5
+    i_calc[:20] = 0.
+    i_obs = i_calc.copy()
+    i_obs[:20] = 500.
+    i_sigma = 0.02 * i_obs + 1.
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl))
+    assert d_sign["NO_INTENSITY"].startswith("20 of 300 observed reflections have no calculated intensity")
+    assert "20 of them have fractional indices" in d_sign["NO_INTENSITY"]
+    assert "EXTINCTION" not in d_sign and "SCALE" not in d_sign
+    i_calc[:20] = 1e-25  # rounding noise of a vanishing structure factor is no intensity either
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl))
+    assert "NO_INTENSITY" in d_sign and "EXTINCTION" not in d_sign and "SCALE" not in d_sign
+    hkl = " ".join(f"{value:g}" for value in index_hkl[:, 0])
+    assert f"({hkl})" in d_sign["NO_INTENSITY"] and ".5)" in d_sign["WORST"]
+
+
+def test_single_crystal_full_model_has_no_missing_intensity():
+    index_hkl, sthovl, i_calc = reflections()
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_calc, 0.02 * i_calc + 1., i_calc, sthovl))
+    assert "NO_INTENSITY" not in d_sign
+
+
 def test_flip_ratios_without_magnetic_signal():
     index_hkl = numpy.array([[1, 0, 0], [0, 1, 0], [1, 1, 1]]).transpose()
     d_sign = dict(diagnose_flip_ratios(index_hkl, numpy.array([1.2, 0.9, 1.1]),
                                        numpy.full(3, 0.02), numpy.ones(3), numpy.full(3, 0.2)))
     assert "NO_MAGNETIC_SIGNAL" in d_sign
+
+
+def test_single_crystal_high_chi_sq_with_low_r_f2_is_sigma():
+    """chi_sq/n = 94 with R_F2 = 4 % (TbTe3) is a good fit with sigmas that
+    are too small after the data reduction, not a wrong model."""
+    index_hkl, sthovl, i_calc = reflections()
+    rng = numpy.random.default_rng(7)
+    i_obs = i_calc * (1. + 0.04 * rng.standard_normal(i_calc.size))
+    i_sigma = 0.004 * i_calc  # sigmas 10 times smaller than the errors
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, i_sigma, i_calc, sthovl))
+    assert "SIGMA" in d_sign and "not to a wrong model" in d_sign["SIGMA"]
+    assert d_sign["FIT"].startswith("chi_sq/n = ") and "R_F2 = 3." in d_sign["FIT"]
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, 0.04 * i_calc, i_calc, sthovl))
+    assert "SIGMA" not in d_sign
+
+
+def test_single_crystal_integer_reflections_without_intensity_point_to_k_zero():
+    """64 % of the reflections of an R-3m crystal had no calculated intensity
+    at integer indices, and NO_INTENSITY gave no hint: magnetic reflections
+    with k = (0, 0, 0) (or a wrong space group) are named."""
+    index_hkl, sthovl, i_calc = reflections()
+    i_calc[:30] = 0.
+    i_obs = i_calc.copy()
+    i_obs[:30] = 300.
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, 0.02 * i_obs + 1., i_calc, sthovl))
+    assert "30 of them have integer indices" in d_sign["NO_INTENSITY"]
+    assert "k = (0, 0, 0)" in d_sign["NO_INTENSITY"] and "fractional" not in d_sign["NO_INTENSITY"]
+
+
+def test_centring_forbidden_reflections():
+    """C: h + k odd is forbidden; R (hexagonal axes): -h + k + l not 3n."""
+    from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden
+    shift_c = [(0., 0., 0.), (0.5, 0.5, 0.)]
+    index_hkl = numpy.array([[1, 0, 0], [1, 1, 0], [0, 0, 1], [0.5, 0, 0]]).transpose()
+    assert list(flag_centring_forbidden(index_hkl, shift_c)) == [True, False, False, False]
+    shift_r = [(0., 0., 0.), (2 / 3, 1 / 3, 1 / 3), (1 / 3, 2 / 3, 2 / 3)]
+    index_hkl = numpy.array([[0, 0, l] for l in (2, 3, 8, 9, 10)]).transpose()
+    assert list(flag_centring_forbidden(index_hkl, shift_r)) == [True, False, True, False, True]
+
+
+def test_no_intensity_forbidden_by_the_centring_is_not_k_zero():
+    """An R-3m crystal: the reflections without intensity were (0 0 2),
+    (0 0 8), (0 0 10), forbidden by the R centring; they were taken for
+    k = 0, which keeps the centring and cannot give them."""
+    index_hkl, sthovl, i_calc = reflections()
+    index_hkl = index_hkl.astype(float)
+    index_hkl[:, :10] = numpy.array([[0, 0, 2]] * 10).transpose()
+    i_calc[:10] = 0.
+    i_obs = i_calc.copy()
+    i_obs[:10] = 300.
+    shift_r = [(0., 0., 0.), (2 / 3, 1 / 3, 1 / 3), (1 / 3, 2 / 3, 2 / 3)]
+    d_sign = dict(diagnose_single_crystal(index_hkl, i_obs, 0.02 * i_obs + 1., i_calc, sthovl,
+                                          centring_shift=shift_r))
+    assert "10 of them have integer indices forbidden by the centring" in d_sign["NO_INTENSITY"]
+    assert "k = (0, 0, 0)" not in d_sign["NO_INTENSITY"]
+
+
+def test_integer_k_of_the_reflections_forbidden_by_the_centring():
+    """R (hexagonal axes): every forbidden reflection belongs to k = (0, 0, 1)
+    or -k; C: to (0, 1, 0); fractional and allowed ones give 0."""
+    from cryspy.A_functions_base.magnetic_k_symmetry import take_centring_k
+    shift_r = [(0., 0., 0.), (2 / 3, 1 / 3, 1 / 3), (1 / 3, 2 / 3, 2 / 3)]
+    index_hkl = numpy.array([[0, 0, 1], [0, 0, 2], [1, 0, 0], [0, 0, 3], [0, 0, 0.5]]).transpose()
+    assert take_centring_k(index_hkl, shift_r).transpose().tolist() == [
+        [0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0, 0], [0, 0, 0]]
+    shift_c = [(0., 0., 0.), (0.5, 0.5, 0.)]
+    assert take_centring_k(numpy.array([[1, 0, 0], [1, 1, 0]]).transpose(), shift_c).transpose().tolist() == [
+        [0, 1, 0], [0, 0, 0]]

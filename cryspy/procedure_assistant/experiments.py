@@ -19,6 +19,7 @@ structure with k is still to be found when its crystal is 'nuclear'.
 
 import numpy
 
+from cryspy.A_functions_base.magnetic_k_symmetry import flag_fractional_indices
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
@@ -78,7 +79,41 @@ def flag_satellites(refln) -> bool:
         index_hkl = numpy.array([refln.index_h, refln.index_k, refln.index_l], dtype=float)
     except (AttributeError, TypeError, ValueError):
         return False
-    return bool(numpy.any(numpy.abs(index_hkl - numpy.round(index_hkl)) > 1e-4))
+    return bool(numpy.any(flag_fractional_indices(index_hkl)))
+
+
+def flag_only_satellites(refln) -> bool:
+    """All reflections have fractional indices: magnetic satellites only,
+    no nuclear reflection to set the scale."""
+    try:
+        index_hkl = numpy.array([refln.index_h, refln.index_k, refln.index_l], dtype=float)
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return index_hkl.size > 0 and bool(numpy.all(flag_fractional_indices(index_hkl)))
+
+
+def find_scales_of_satellites_only(cryspy_object) -> list[str]:
+    """Names of the single-crystal experiments with satellites only whose
+    scale is refined without being the scale of an experiment with nuclear
+    reflections (the same mark, as 40.5()s): the scale and the magnetic
+    moments of such an experiment are fully correlated (I ~ scale M^2)."""
+    l_diffrn = [item for item in take_experiments(cryspy_object)
+                if isinstance(item, Diffrn) and item.is_attribute("phase") and item.is_attribute("diffrn_refln")]
+    l_nuclear_mark = []
+    for diffrn in l_diffrn:
+        if not flag_only_satellites(diffrn.diffrn_refln):
+            for phase in (diffrn.phase.items if isinstance(diffrn.phase, LoopN) else [diffrn.phase]):
+                if str(getattr(phase, "scale_mark", "")).strip():
+                    l_nuclear_mark.append(str(phase.scale_mark).strip())
+    l_name = []
+    for diffrn in l_diffrn:
+        if not flag_only_satellites(diffrn.diffrn_refln):
+            continue
+        for phase in (diffrn.phase.items if isinstance(diffrn.phase, LoopN) else [diffrn.phase]):
+            if bool(getattr(phase, "scale_refinement", False)) and \
+                    str(getattr(phase, "scale_mark", "")).strip() not in l_nuclear_mark:
+                l_name.append(str(diffrn.data_name))
+    return l_name
 
 
 def flag_polarized_data(block) -> bool:

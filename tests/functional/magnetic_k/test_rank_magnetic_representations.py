@@ -132,11 +132,18 @@ def test_generating_representation_is_best(measured):
     assert not obj.crystal_phase.is_attribute("atom_site_moment_fourier")
 
 
+def test_unknown_magnetic_atoms_are_named(measured):
+    """An answer that is not a label (as 'no; Mn2') gives the labels of the
+    crystal, not an AttributeError."""
+    obj = form_object(*measured)
+    with pytest.raises(CrysPyError, match=r"Unknown magnetic atoms \['no', 'Mn2'\]; the atoms are \['Mn1'"):
+        cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "no; Mn2", 1.0)
+
+
 def test_keep_rank_1_keeps_the_best(measured):
     obj = form_object(*measured)
-    report = cryspy.rhochi_rank_magnetic_representations(
-        obj, *K_VECTOR, "Mn1", 1.0, keep_rank=1)
-    assert "with Γ2 (rank 1), refined" in report
+    cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0)
+    assert "with Γ2 (rank 1), refined" in cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)
     crystal = obj.crystal_phase
     assert crystal.is_attribute("atom_site_moment_fourier")
     assert cryspy.rhochi_no_refinement(obj)["chi_sq"] / TTHETA.size < 1e-2
@@ -145,9 +152,9 @@ def test_keep_rank_1_keeps_the_best(measured):
 def test_keep_rank_second(measured):
     obj = form_object(*measured)
     report = cryspy.rhochi_rank_magnetic_representations(
-        obj, *K_VECTOR, "Mn1", 1.0, keep_rank=2, try_superpositions=False)
+        obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
     table = take_table(report)
-    assert f"with {table[1][0]} (rank 2), refined" in report
+    assert f"with {table[1][0]} (rank 2), refined" in cryspy.rhochi_keep_ranked_magnetic_model(obj, 2)
     assert obj.crystal_phase.is_attribute("atom_site_moment_fourier")
     # the second model misfits the data of Γ2
     assert cryspy.rhochi_no_refinement(obj)["chi_sq"] / TTHETA.size > 0.5
@@ -155,9 +162,9 @@ def test_keep_rank_second(measured):
 
 def test_keep_rank_above_the_table(measured):
     obj = form_object(*measured)
-    report = cryspy.rhochi_rank_magnetic_representations(
-        obj, *K_VECTOR, "Mn1", 1.0, keep_rank=99, try_superpositions=False)
-    assert "keep_rank 99 is not a row of the table (1 to 4)" in report
+    cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
+    with pytest.raises(CrysPyError, match="rank must be from 1 to 4"):
+        cryspy.rhochi_keep_ranked_magnetic_model(obj, 99)
     assert not obj.crystal_phase.is_attribute("atom_site_moment_fourier")
 
 
@@ -226,3 +233,31 @@ def test_lande_factors_of_rare_earths():
                 "Yb3+": 8 / 7, "Fe3+": 2.}
     for ion, value in expected.items():
         assert calc_lande_factor(ion) == pytest.approx(value, abs=1e-6), ion
+
+
+def test_chosen_row_of_the_table_is_the_model_of_the_object(measured):
+    """A row chosen after the ranking gives
+    the object the model refined for it: the chi_sq/n of the table, not a
+    new model from a start moment."""
+    obj = form_object(*measured)
+    report = cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
+    assert not obj.crystal_phase.is_attribute("atom_site_moment_fourier")
+    assert "rhochi_keep_ranked_magnetic_model with the rank of a row" in report
+    table = take_table(report)
+    text = cryspy.rhochi_keep_ranked_magnetic_model(obj, 2)
+    assert f"with {table[1][0]} (rank 2), refined" in text
+    d_out = cryspy.rhochi_no_refinement(obj)
+    assert d_out["chi_sq"] / d_out["n_point"] == pytest.approx(table[1][1], rel=1e-3)
+    with pytest.raises(CrysPyError, match="No ranking"):  # the ranking is used once
+        cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)
+
+
+
+def test_powder_ranks_by_chi_sq_of_all_points(measured):
+    """The representations are compared by chi_sq/n of the satellites of k
+    on single crystals; a powder has no separate satellites, the table says
+    that its chi_sq/n is of all the points."""
+    obj = form_object(*measured)
+    report = cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
+    assert "| Rank | Model | Representation | chi_sq/n all points | R_F2 satellites of k |" in report
+    assert "no single-crystal satellites of k" in report

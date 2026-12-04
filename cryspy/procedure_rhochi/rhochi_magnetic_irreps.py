@@ -10,11 +10,17 @@ refinement of every model (FullProf, Jana2020).
 import copy
 import logging
 import warnings
+import weakref
 from fractions import Fraction
 
 import numpy
 
-from cryspy.A_functions_base.magnetic_k_symmetry import snap_k_vector
+from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
+from cryspy.A_functions_base.magnetic_k_symmetry import (
+    flag_centring_forbidden,
+    snap_k_vector,
+    take_centring_k,
+)
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     add_magnetic_scattering,
@@ -23,6 +29,7 @@ from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     split_labels,
     take_k_group,
     take_model_candidates,
+    take_parent_space_group,
 )
 from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.exceptions import CrysPyError
@@ -33,6 +40,8 @@ from cryspy.procedure_rhochi.rhochi_by_dictionary import (
 )
 
 logger = logging.getLogger(__name__)
+# {id of an object: its last ranking of representations (rhochi_keep_ranked_magnetic_model)}
+D_LAST_RANKING = {}
 
 
 def take_crystal(rcif_object: GlobalN, crystal_name: str = "") -> Crystal:
@@ -92,24 +101,37 @@ def add_domains_to_experiments(rcif_object: GlobalN, crystal: Crystal) -> int:
     return n_domain
 
 
-def is_satellite_of_k(index_hkl, k_vector, tolerance: float = 1e-4):
-    """Reflections (3, n) that are satellites H = h ± k of k (h integer)."""
+def is_satellite_of_k(index_hkl, k_vector, tolerance: float = 1e-4, centring_shift=None):
+    """Reflections (3, n) that are satellites H = h ± k of k (h integer, H
+    not). An integer k that breaks the centring of the lattice
+    (centring_shift given) has its satellites at the integer indices the
+    centring forbids: h is then a vector of the reciprocal lattice of the
+    centred cell. A fractional k keeps h integer, so that the satellites of
+    the other arms of its star (magnetic domains) count too."""
     index_hkl = numpy.asarray(index_hkl, dtype=float)
     k_vector = numpy.asarray(k_vector, dtype=float)[:, numpy.newaxis]
-    flag_fractional = numpy.any(numpy.abs(index_hkl - numpy.round(index_hkl)) > tolerance, axis=0)
+    flag_integer_k = bool(numpy.all(numpy.abs(k_vector - numpy.round(k_vector)) < tolerance))
+    shift = centring_shift if (centring_shift is not None and flag_integer_k) else [(0., 0., 0.)]
+
+    def is_lattice(vectors):
+        flag_integer = numpy.all(numpy.abs(vectors - numpy.round(vectors)) < tolerance, axis=0)
+        return flag_integer & ~flag_centring_forbidden(vectors, shift, tolerance)
+
     flag = numpy.zeros(index_hkl.shape[1], dtype=bool)
     for sign in (1., -1.):
-        shifted = index_hkl - sign * k_vector
-        flag |= numpy.all(numpy.abs(shifted - numpy.round(shifted)) < tolerance, axis=0)
-    return flag & flag_fractional
+        flag |= is_lattice(index_hkl - sign * k_vector)
+    return flag & ~is_lattice(index_hkl)
 
 
 def calc_satellite_agreement(rcif_object: GlobalN, k_vector):
-    """R_F2 = sum |I_obs - I_calc| / sum I_obs and the number of the
-    satellites of k measured in the single-crystal intensity experiments
-    (excluded reflections are left out); (None, 0) without them."""
+    """R_F2 = sum |I_obs - I_calc| / sum I_obs, chi_sq/n and the number of
+    the satellites of k measured in the single-crystal intensity
+    experiments (excluded reflections are left out); (None, None, 0)
+    without them."""
     from cryspy.E_data_classes.cl_2_diffrn import Diffrn
-    sum_diff, sum_obs, n_satellite = 0., 0., 0
+    l_crystal = [item for item in rcif_object.items if isinstance(item, Crystal)]
+    centring_shift = take_centring_shift(l_crystal[0]) if len(l_crystal) == 1 else None
+    l_obs, l_sigma, l_calc = [], [], []
     for item in rcif_object.items:
         if not (isinstance(item, Diffrn) and item.is_attribute("diffrn_refln")):
             continue
@@ -117,17 +139,19 @@ def calc_satellite_agreement(rcif_object: GlobalN, k_vector):
         if not (refln.is_attribute("intensity") and refln.is_attribute("intensity_calc")):
             continue
         index_hkl = numpy.array([refln.index_h, refln.index_k, refln.index_l], dtype=float)
-        flag = is_satellite_of_k(index_hkl, k_vector)
+        flag = is_satellite_of_k(index_hkl, k_vector, centring_shift=centring_shift)
         if refln.is_attribute("excluded"):
             flag &= numpy.logical_not(numpy.array(refln.excluded, dtype=bool))
-        intensity = numpy.array(refln.intensity, dtype=float)[flag]
-        intensity_calc = numpy.array(refln.intensity_calc, dtype=float)[flag]
-        sum_diff += float(numpy.abs(intensity - intensity_calc).sum())
-        sum_obs += float(numpy.abs(intensity).sum())
-        n_satellite += int(flag.sum())
-    if n_satellite == 0 or sum_obs == 0.:
-        return None, 0
-    return sum_diff / sum_obs, n_satellite
+        l_obs.append(numpy.array(refln.intensity, dtype=float)[flag])
+        l_sigma.append(numpy.array(refln.intensity_sigma, dtype=float)[flag])
+        l_calc.append(numpy.array(refln.intensity_calc, dtype=float)[flag])
+    if not l_obs or sum(array.size for array in l_obs) == 0:
+        return None, None, 0
+    d_factor = calc_agreement_factors(numpy.concatenate(l_obs), numpy.concatenate(l_sigma),
+                                      numpy.concatenate(l_calc))
+    if d_factor["n_point"] == 0 or not numpy.isfinite(d_factor["r_p"]):
+        return None, None, 0
+    return float(d_factor["r_p"]), float(d_factor["chi_sq_per_n"]), int(d_factor["n_point"])
 
 
 def refine_representation(rcif_object: GlobalN, crystal_name: str, k_vector,  # noqa: PLR0913
@@ -145,6 +169,11 @@ def refine_representation(rcif_object: GlobalN, crystal_name: str, k_vector,  # 
     crystal.add_propagation_vector(
         float(k_vector[0]), float(k_vector[1]), float(k_vector[2]), magnetic_atoms,
         str(number), moment, use_minus_k_operations, mode or 1, magnetic_ion, lande)
+    # only the Fourier components: the nuclear structure, the scale and the
+    # extinction stay those of the paramagnetic refinement, so that all
+    # representations are compared on the same model and the nuclear fit of
+    # a kept row stays (the satellites have the scale of the nuclear reflections)
+    obj.fix_variables()
     for item in crystal.atom_site_moment_fourier.items:
         item.cos_refinement, item.sin_refinement = True, True
     n_domain = add_domains_to_experiments(obj, crystal) if with_domains else 1
@@ -158,12 +187,13 @@ def refine_representation(rcif_object: GlobalN, crystal_name: str, k_vector,  # 
                                             l_sigma=None)
         d_out = rhochi_no_refinement(obj)
     n_fourier = sum(1 for name in parameter_name if "atom_fourier" in str(name))
-    r_satellite, n_satellite = calc_satellite_agreement(obj, k_vector)
+    r_satellite, chi_sq_satellite, n_satellite = calc_satellite_agreement(obj, k_vector)
     return {"object": obj, "chi_sq": float(d_out["chi_sq"]),
             "n_point": int(d_out["n_point"]), "n_fourier": n_fourier,
             "n_parameter": len(parameter_name),
             "moments": take_moment_ranges(crystal),
-            "r_satellite": r_satellite, "n_satellite": n_satellite, "n_domain": n_domain}
+            "r_satellite": r_satellite, "chi_sq_per_n_satellite": chi_sq_satellite,
+            "n_satellite": n_satellite, "n_domain": n_domain}
 
 
 # models fit equally well when chi_sq/n differs by less than 5 % of the best
@@ -173,14 +203,23 @@ CHI_SQ_SIMILAR = 0.05
 
 def take_recommended_row(l_row: list) -> dict:
     """The row with the fewest Fourier parameters among those whose chi_sq/n
-    is within CHI_SQ_SIMILAR (relative, or absolute near a perfect fit) of
-    the best one (rows sorted by chi_sq): more parameters always fit a
-    little better by themselves."""
-    def chi_sq_n(row):
-        return row["chi_sq"] / max(row["n_point"], 1)
-    limit = chi_sq_n(l_row[0]) * (1. + CHI_SQ_SIMILAR) + CHI_SQ_SIMILAR
-    l_similar = [row for row in l_row if chi_sq_n(row) <= limit]
-    return min(l_similar, key=lambda row: (row["n_fourier"], row["chi_sq"]))
+    (take_compared_chi_sq) is within CHI_SQ_SIMILAR (relative, or absolute
+    near a perfect fit) of the best one (rows sorted by it): more
+    parameters always fit a little better by themselves."""
+    limit = take_compared_chi_sq(l_row[0]) * (1. + CHI_SQ_SIMILAR) + CHI_SQ_SIMILAR
+    l_similar = [row for row in l_row if take_compared_chi_sq(row) <= limit]
+    return min(l_similar, key=lambda row: (row["n_fourier"], take_compared_chi_sq(row)))
+
+
+def take_compared_chi_sq(row: dict) -> float:
+    """chi_sq/n the representations are compared by: of the satellites of k
+    measured on single crystals (only they change with the moments of k:
+    the nuclear reflections and the satellites of another k add the same
+    to every row), else of all the points (a powder has no separate
+    satellites)."""
+    if row["chi_sq_per_n_satellite"] is not None:
+        return row["chi_sq_per_n_satellite"]
+    return row["chi_sq"] / max(row["n_point"], 1)
 
 
 def take_rank_candidates(k_group: dict, k_vector, try_superpositions: bool) -> list:
@@ -193,7 +232,7 @@ def take_rank_candidates(k_group: dict, k_vector, try_superpositions: bool) -> l
 def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR0915
         rcif_object: GlobalN, k_1: float, k_2: float, k_3: float,
         magnetic_atoms: str, moment: float = 1.0, crystal_name: str = "",
-        keep_rank: int = 0, use_minus_k_operations: bool = True,
+        use_minus_k_operations: bool = True,
         magnetic_ion: str = "", lande: float = 0.0, with_domains: bool = True,
         try_superpositions: bool = True) -> str:
     """Refine the magnetic structure of every representation of k and compare chi_sq.
@@ -205,9 +244,10 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     in a copy of the object. The Fourier components (cos and sin) of the
     magnetic atoms allowed by the representation are refined against all
     experiments of the object (powder patterns, single-crystal intensities
-    with fractional indices of the satellites, flip ratios); the other
-    parameters keep their refinement flags (fix them to compare the
-    representations faster). Single-crystal experiments of the crystal get
+    with fractional indices of the satellites, flip ratios); all the other
+    parameters are fixed: the nuclear structure, the scale (the satellites
+    have the scale of the nuclear reflections) and the extinction stay those
+    of the paramagnetic refinement, the same for every representation. Single-crystal experiments of the crystal get
     its magnetic domains with equal fractions (with_domains), as
     Diffrn.define_magnetic_domains does: the arms of the star of k and the
     orientation domains change the satellites seen by the data. With
@@ -218,8 +258,8 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     vectors), the number of the refined Fourier components and the moment
     ranges, the best first. A crystal with a propagation vector already
     gets k as a second one (multi-k, see add_propagation_vector). The
-    object is not changed unless keep_rank is the number of a row of the
-    table: then its refined model replaces the crystal.
+    object is not changed: rhochi_keep_ranked_magnetic_model gives it the
+    refined model of a row of the table.
 
     Parameters
     ----------
@@ -232,19 +272,12 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     k_3 : float
         Third component of the propagation vector (reciprocal lattice units).
     magnetic_atoms : str
-        Labels of the magnetic atoms separated by commas, as Fe1, Fe2.
+        Labels of the magnetic atoms: separated by commas, as Fe1, Fe2.
     moment : float
         Start moment of the magnetic atoms, μB (not zero: the intensities
         of the satellites do not change at zero moment to first order).
     crystal_name : str
         Name of the crystal; empty when the object has one crystal.
-    keep_rank : int
-        Rank (row number of the table) of the representation whose refined
-        crystal replaces the crystal of the object: 1 is the best chi_sq/n,
-        2 the second and so on; the report names the rank of the
-        recommended one (the fewest Fourier parameters among those with
-        chi_sq/n within 5 % of the best). 0 (default) or a number that is
-        not in the table leaves the object unchanged.
     use_minus_k_operations : bool
         Add the operations mapping k to -k when the representation allows it.
     magnetic_ion : str
@@ -267,7 +300,6 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     """
     if abs(moment) < 1e-6:
         raise CrysPyError("Give a start moment (μB) that is not zero.")
-    keep_rank = int(keep_rank)
     crystal = take_crystal(rcif_object, crystal_name)
     crystal_name = crystal.data_name
     k_vector, l_note = snap_k_vector([k_1, k_2, k_3])
@@ -292,7 +324,8 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
         l_row.append(d_res)
     if not l_row:
         raise CrysPyError("No representation could be refined:\n" + "\n".join(l_fail))
-    l_row.sort(key=lambda row: row["chi_sq"])
+    l_row.sort(key=take_compared_chi_sq)
+    flag_satellite = all(row["chi_sq_per_n_satellite"] is not None for row in l_row)
 
     k_text = ", ".join(f"{float(value):g}" for value in k_vector)
     ls_out = [f"# Representations of k = ({k_text}) refined against the data", ""]
@@ -301,7 +334,8 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
     if l_scat_added:
         ls_out += ["Magnetic form factor of every model (atom_site_scat): "
                    + "; ".join(l_scat_added) + ".", ""]
-    ls_out += ["| Rank | Model | Representation | chi_sq/n | R_F2 satellites of k "
+    s_chi_sq = "chi_sq/n satellites of k" if flag_satellite else "chi_sq/n all points"
+    ls_out += [f"| Rank | Model | Representation | {s_chi_sq} | R_F2 satellites of k "
                "| Fourier parameters | Domains | Moments (μB) |",
                "|---|---|---|---|---|---|---|---|"]
     for i_row, row in enumerate(l_row):
@@ -310,9 +344,16 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
             for label, (low, high, kind) in row["moments"].items())
         text_r = "–" if row["r_satellite"] is None else f"{100. * row['r_satellite']:.1f} %"
         ls_out.append(
-            f"| {i_row + 1} | {row['model']} | {row['name']} | {row['chi_sq'] / max(row['n_point'], 1):.3f} "
+            f"| {i_row + 1} | {row['model']} | {row['name']} | {take_compared_chi_sq(row):.3f} "
             f"| {text_r} | {row['n_fourier']} | {row['n_domain']} | {text_moment} |")
     n_satellite = l_row[0]["n_satellite"]
+    if flag_satellite:
+        ls_out += ["", "chi_sq/n and R_F2 are those of the satellites of k measured on single "
+                   "crystals: only they change with the moments of k (the nuclear reflections "
+                   "and the satellites of another k add the same to every row)."]
+    else:
+        ls_out += ["", "chi_sq/n is that of all the points: the data have no single-crystal "
+                   "satellites of k to compare the representations by."]
     ls_out += ["", f"n = {l_row[0]['n_point']} points, {n_satellite} satellites of k in the "
                "single-crystal experiments. A representation with more Fourier "
                "parameters fits better by itself: prefer it only when chi_sq/n is clearly "
@@ -336,45 +377,87 @@ def rhochi_rank_magnetic_representations(  # noqa: C901, PLR0912, PLR0913, PLR09
         ls_out += ["", f"Recommended: {best['name']} (rank {rank_best}, {best['n_fourier']} "
                    f"Fourier parameters instead of {l_row[0]['n_fourier']}): its chi_sq/n is "
                    f"within {100. * CHI_SQ_SIMILAR:.0f} % of the best, so the simpler model "
-                   f"is preferred (keep_rank {rank_best} keeps it)."]
+                   f"is preferred."]
     else:
         ls_out += ["", f"Recommended: {best['name']} (rank 1), the best chi_sq/n."]
-    if 1 <= keep_rank <= len(l_row):
-        kept = l_row[keep_rank - 1]
-        i_item = rcif_object.items.index(crystal)
-        rcif_object.items[i_item] = take_crystal(kept["object"], crystal_name)
-        text_domain = ""
-        if kept["n_domain"] > 1 and with_domains:
-            # the experiments keep the magnetic domains the model was refined with
-            from cryspy.E_data_classes.cl_2_diffrn import Diffrn
-            d_kept = {item.data_name: item for item in kept["object"].items
-                      if isinstance(item, Diffrn)}
-            for i_item, item in enumerate(rcif_object.items):
-                if isinstance(item, Diffrn) and item.data_name in d_kept:
-                    rcif_object.items[i_item] = d_kept[item.data_name]
-            text_domain = f" The single-crystal experiments have its {kept['n_domain']} " \
-                "magnetic domains (equal fractions)."
-        ls_out += ["", f"The crystal now has k with {kept['name']} (rank {keep_rank}), "
-                   f"refined.{text_domain} Another row is kept by a new ranking with its "
-                   "keep_rank, or by add_propagation_vector on the paramagnetic crystal."]
-    else:
-        text_domain = ""
-        if best["n_domain"] > 1 and with_domains:
-            text_domain = " Then define_magnetic_domains gives the single-crystal experiments " \
-                f"its {best['n_domain']} magnetic domains, as in the ranking."
-        mode_text = f", mode {best['mode']}" if best["mode"] is not None else ""
-        text_rank = "" if keep_rank == 0 else \
-            f"keep_rank {keep_rank} is not a row of the table (1 to {len(l_row)}). "
-        ls_out += ["", f"{text_rank}The object is not changed: add_propagation_vector with "
-                   f"irrep {best['number']}{mode_text} gives the recommended model (or a "
-                   f"ranking with keep_rank {rank_best}).{text_domain}"]
+    # the refined models of the rows: rhochi_keep_ranked_magnetic_model keeps one later
+    D_LAST_RANKING[id(rcif_object)] = {"object": weakref.ref(rcif_object), "rows": l_row,
+                                       "crystal_name": crystal_name, "with_domains": with_domains}
+    ls_out += ["", f"The object is not changed: rhochi_keep_ranked_magnetic_model with the rank of "
+               f"a row (rank {rank_best} is recommended) gives the object that refined model with "
+               "its magnetic domains, as in the table."]
     return "\n".join(ls_out)
 
 
-def take_canonical_k(fraction, tolerance: float = 1e-4):
+def keep_ranked_row(rcif_object: GlobalN, crystal_name: str, kept: dict, rank: int,
+                    with_domains: bool) -> str:
+    """Replace the crystal of the object by the refined crystal of a row of
+    the ranking and the single-crystal experiments by those with its
+    magnetic domains; the text that says so."""
+    crystal = take_crystal(rcif_object, crystal_name)
+    i_item = rcif_object.items.index(crystal)
+    rcif_object.items[i_item] = take_crystal(kept["object"], crystal_name)
+    text_domain = ""
+    if kept["n_domain"] > 1 and with_domains:
+        # the experiments keep the magnetic domains the model was refined with
+        from cryspy.E_data_classes.cl_2_diffrn import Diffrn
+        d_kept = {item.data_name: item for item in kept["object"].items
+                  if isinstance(item, Diffrn)}
+        for i_item, item in enumerate(rcif_object.items):
+            if isinstance(item, Diffrn) and item.data_name in d_kept:
+                rcif_object.items[i_item] = d_kept[item.data_name]
+        text_domain = f" The single-crystal experiments have its {kept['n_domain']} " \
+            "magnetic domains (equal fractions)."
+    return (f"The crystal now has k with {kept['name']} (rank {rank}), refined: the object gives "
+            f"the chi_sq/n and R_F2 of the table.{text_domain} Another row is kept by "
+            "rhochi_keep_ranked_magnetic_model, or by add_propagation_vector on the paramagnetic crystal.")
+
+
+def rhochi_keep_ranked_magnetic_model(rcif_object: GlobalN, rank: int) -> str:
+    """Apply the chosen magnetic structure of the ranking table to the crystal.
+
+    Applies (keeps) the recommended or chosen representation of the last
+    ranking of the magnetic representations of k: the crystal of the object
+    is replaced by the crystal refined for this row by
+    rhochi_rank_magnetic_representations, with its Fourier components
+    (magnetic moments), and the single-crystal experiments get its magnetic
+    domains, so that the object gives the chi_sq/n and R_F2 of the table. Nothing is refined
+    again; the ranking is the last one of this object in this session (the
+    crystal and the experiments are those of the ranking).
+
+    Parameters
+    ----------
+    rcif_object : GlobalN
+        The object with the crystal and the experiments.
+    rank : int
+        Rank of the chosen row of the table (1 is the best chi_sq/n).
+
+    Returns
+    -------
+    str
+        What is kept.
+    """
+    d_ranking = D_LAST_RANKING.get(id(rcif_object))
+    if d_ranking is None or d_ranking["object"]() is not rcif_object:
+        raise CrysPyError("No ranking of the representations of this object: run "
+                          "rhochi_rank_magnetic_representations first.")
+    l_row = d_ranking["rows"]
+    rank = int(rank)
+    if not 1 <= rank <= len(l_row):
+        raise CrysPyError(f"rank must be from 1 to {len(l_row)} (the rows of the last ranking).")
+    del D_LAST_RANKING[id(rcif_object)]  # its crystal and experiments are those of the object now
+    return keep_ranked_row(rcif_object, d_ranking["crystal_name"], l_row[rank - 1], rank,
+                           d_ranking["with_domains"])
+
+
+def take_canonical_k(fraction, tolerance: float = 1e-4, centring_shift=None):
     """The propagation vector of a satellite as k or -k reduced to [0, 1):
     the one of the two that is lexicographically smaller, so that h + k
-    and h - k give the same k."""
+    and h - k give the same k. An integer k that breaks the centring of the
+    lattice (centring_shift given) is its class of take_centring_k."""
+    vector = numpy.asarray(fraction, dtype=float)
+    if centring_shift is not None and numpy.all(numpy.abs(vector - numpy.round(vector)) < tolerance):
+        return tuple(float(value) for value in take_centring_k(vector[:, numpy.newaxis], centring_shift)[:, 0])
     l_k = []
     for sign in (1., -1.):
         k_vector = numpy.mod(sign * numpy.asarray(fraction, dtype=float), 1.)
@@ -395,12 +478,18 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
         "n_satellite", "experiments" ({name: (count, summed intensity)}),
         "point" (label of the special point of the Brillouin zone of the
         only crystal, see name_special_k_point; '' if none)}],
-        the vector with more satellites first; "n_integer" (reflections
-        with integer indices); "experiments" (names of the single-crystal
-        experiments with reflections).
+        the vector with more satellites first (reflections with integer
+        indices forbidden by the centring of the lattice are satellites of
+        a k that breaks the centring, take_centring_k); "n_integer"
+        (reflections with integer indices the centring allows);
+        "n_centring_forbidden" (those it forbids); "experiments" (names of
+        the single-crystal experiments with reflections).
     """
     from cryspy.E_data_classes.cl_2_diffrn import Diffrn
-    d_k, l_experiment, n_integer = {}, [], 0
+    d_k, l_experiment, n_integer, n_forbidden = {}, [], 0, 0
+    l_crystal = [item for item in rcif_object.items if isinstance(item, Crystal)]
+    crystal = l_crystal[0] if len(l_crystal) == 1 else None
+    centring_shift = take_centring_shift(crystal)
     for item in rcif_object.items:
         if not (isinstance(item, Diffrn) and item.is_attribute("diffrn_refln")):
             continue
@@ -411,17 +500,22 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
         else:
             intensity = numpy.full(index_hkl.shape[1], numpy.nan)
         flag_fractional = numpy.any(numpy.abs(index_hkl - numpy.round(index_hkl)) > 1e-4, axis=0)
-        n_integer += int((~flag_fractional).sum())
+        # integer indices forbidden by the centring: satellites of a k that breaks it
+        flag_forbidden = flag_centring_forbidden(index_hkl, centring_shift)
+        k_centring = take_centring_k(index_hkl, centring_shift)
+        n_integer += int((~flag_fractional & ~flag_forbidden).sum())
+        n_forbidden += int(flag_forbidden.sum())
         l_experiment.append(item.data_name)
-        for hkl, value in zip(index_hkl[:, flag_fractional].transpose(), intensity[flag_fractional]):
-            key = take_canonical_k(hkl - numpy.round(hkl))
+        flag_satellite = flag_fractional | flag_forbidden
+        for hkl, k_hkl, value in zip(index_hkl[:, flag_satellite].transpose(),
+                                     k_centring[:, flag_satellite].transpose(), intensity[flag_satellite]):
+            key = take_canonical_k(hkl - numpy.round(hkl)) if numpy.any(
+                numpy.abs(hkl - numpy.round(hkl)) > 1e-4) else tuple(float(value) for value in k_hkl)
             d_exp = d_k.setdefault(key, {})
             count, total = d_exp.get(item.data_name, (0, 0.))
             d_exp[item.data_name] = (count + 1, total + (0. if numpy.isnan(value) else value))
     if not l_experiment:
         raise CrysPyError("The object has no single-crystal experiments with reflections.")
-    l_crystal = [item for item in rcif_object.items if isinstance(item, Crystal)]
-    crystal = l_crystal[0] if len(l_crystal) == 1 else None
     l_key = sorted(d_k, key=lambda key: -sum(count for count, _ in d_k[key].values()))
     l_vector = []
     for key in l_key:
@@ -430,7 +524,19 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
                          "n_satellite": sum(count for count, _ in d_k[key].values()),
                          "experiments": d_k[key],
                          "point": "" if crystal is None else name_special_k_point(crystal, k_vector)})
-    return {"vectors": l_vector, "n_integer": n_integer, "experiments": l_experiment}
+    return {"vectors": l_vector, "n_integer": n_integer, "n_centring_forbidden": n_forbidden,
+            "experiments": l_experiment}
+
+
+def take_centring_shift(crystal):
+    """Centring translations of the paramagnetic group of the crystal;
+    (0, 0, 0) only when it is not known."""
+    if crystal is None:
+        return [(0., 0., 0.)]
+    try:
+        return [tuple(float(value) for value in shift) for shift in take_parent_space_group(crystal).shift]
+    except (CrysPyError, AttributeError, TypeError):
+        return [(0., 0., 0.)]
 
 
 def form_k_fraction_text(k_vector) -> str:
@@ -503,8 +609,11 @@ def find_propagation_vectors(rcif_object: GlobalN) -> str:
     n_integer = d_found["n_integer"]
     ls_out = ["# Propagation vectors of the measured satellites", ""]
     if not d_found["vectors"]:
-        ls_out.append(f"No satellites: all {n_integer} reflections have integer indices "
-                      "(k = 0 or a paramagnetic state).")
+        ls_out.append(f"No satellites: all {n_integer} reflections have integer indices allowed by "
+                      "the centring of the lattice (k = 0 or a paramagnetic state). Measured "
+                      "reflections the nuclear model gives no or too little intensity "
+                      "(NO_INTENSITY of diagnose_fit at integer indices) are magnetic with k = "
+                      "(0, 0, 0): rank the representations of k = (0, 0, 0) as for any k.")
         return "\n".join(ls_out)
     ls_out += ["| k | Point | Satellites | Experiments (satellites, summed intensity) |",
                "|---|---|---|---|"]
@@ -514,9 +623,14 @@ def find_propagation_vectors(rcif_object: GlobalN) -> str:
                              for name, (count, total) in d_vector["experiments"].items())
         ls_out.append(f"| ({k_text}) | {d_vector['point'] or '–'} | {d_vector['n_satellite']} "
                       f"| {text_exp} |")
-    ls_out += ["", f"{n_integer} reflections with integer indices (nuclear and k = 0). Point: "
-               "the special point of the Brillouin zone of the paramagnetic group "
-               "(search_knowledge 'special points')."]
+    ls_out += ["", f"{n_integer} reflections with integer indices allowed by the centring (nuclear "
+               "and k = 0). Point: the special point of the Brillouin zone of the paramagnetic "
+               "group (search_knowledge 'special points')."]
+    if d_found["n_centring_forbidden"] > 0:
+        ls_out.append(f"{d_found['n_centring_forbidden']} reflections have integer indices forbidden by "
+                      "the centring of the lattice: they are satellites of an integer k that breaks "
+                      "the centring (k is not 0 modulo the reciprocal lattice of the centred cell) "
+                      "and are ranked and refined as the satellites of any k.")
     if len(d_found["vectors"]) > 1:
         ls_out.append(
             f"{len(d_found['vectors'])} propagation vectors: add them one by one (the first k with "

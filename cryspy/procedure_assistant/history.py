@@ -19,6 +19,7 @@ import weakref
 from collections.abc import Callable
 
 from cryspy.B_parent_classes.cl_3_data import DataN
+from cryspy.procedure_assistant.experiments import find_scales_of_satellites_only
 from cryspy.procedure_assistant.parameters import take_parameter_records
 
 MAX_SNAPSHOTS = 10
@@ -205,6 +206,13 @@ def form_value_warning(title: str, l_record: list, is_unphysical: Callable[[floa
     return text
 
 
+SATELLITE_SCALE = (
+    "The scale of {names} is refined on magnetic satellites only: the scale and the moments are "
+    "fully correlated. Give it the scale of an experiment with nuclear reflections of the same "
+    "crystal (the same mark, as 40.5()s) or fix it; without nuclear reflections the scale is not "
+    "refined, it is changed by hand only when the moments are unphysical.")
+
+
 def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
                   d_value_before: dict | None = None) -> list[str]:
     """Signs that the result is wrong or unphysical, as text for the
@@ -223,6 +231,9 @@ def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
         change = calc_change(d_metrics["r_f2"][name], previous)
         if change is not None and change > CHI_SQ_TOLERANCE:
             l_warning.append(f"R_F2 of {name:} got worse by {100 * change:.2g} % since the previous calculation.")
+    l_satellite = find_scales_of_satellites_only(cryspy_object)
+    if l_satellite:
+        l_warning.append(SATELLITE_SCALE.format(names=", ".join(l_satellite)))
     # only the refined parameters: a fixed value is not a result of this refinement
     l_refined = [record for record in take_parameter_records(cryspy_object) if record.flag_refinement]
     l_check = [
@@ -241,7 +252,7 @@ def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
     for title, l_record, is_unphysical in l_check:
         warning = form_value_warning(title, l_record, is_unphysical, d_value_before)
         if warning is not None:
-            l_warning.append(warning)
+            l_warning.append(f"{warning:} {D_UNPHYSICAL_HINT[title]:}" if title in D_UNPHYSICAL_HINT else warning)
     max_correlation = d_metrics.get("max_correlation", None)
     if max_correlation is not None and max_correlation >= CORRELATION_WARNING:
         l_warning.append(f"Strong correlation of refined parameters (|r| = {max_correlation:.3f}).")
@@ -274,6 +285,17 @@ def format_change(change: float | None) -> str:
     return f" ({100 * change:+.3g} %, {s_verdict:})"
 
 
+# what an unphysical value may say: it is judged by the user or the assistant, not undone by itself
+D_UNPHYSICAL_HINT = {
+    "Negative isotropic thermal parameters (unphysical)":
+        "With a good fit they may point to an absorption or an extinction not corrected (or to sigmas "
+        "of the data): judge them before undoing.",
+}
+ONE_BY_ONE_HINT = ("chi_sq/n got better: instead of undoing it all, refine_one_by_one with the same pattern "
+                   "(after undo_refinement) keeps the parameters that improve the fit significantly without "
+                   "high correlations.")
+
+
 def format_metrics(d_metrics: dict, flag_undo_hint: bool = True) -> str:
     """Comparison with the previous calculation (chi_sq/n, R_F2 of single
     crystals) and the warnings as text."""
@@ -295,4 +317,8 @@ def format_metrics(d_metrics: dict, flag_undo_hint: bool = True) -> str:
         ls_out.append(f"Note: {note:}")
     if flag_undo_hint and len(d_metrics.get("warnings", [])) > 0:
         ls_out.append("undo_refinement returns the parameters before this refinement.")
+        change = d_metrics.get("chi_sq_per_n_change", None)
+        if d_metrics.get("n_refined", 0) > 1 and change is not None and change < 0.:
+            # a better fit is not thrown away with the parameter that spoils it
+            ls_out.append(ONE_BY_ONE_HINT)
     return "\n".join(ls_out)

@@ -138,7 +138,7 @@ def tool_add_atom(cryspy_object, crystal: str, label: str, type_symbol: str,
                   b_iso_or_equiv: float = 0.) -> str:
     data = take_data_block(cryspy_object, crystal)
     if not isinstance(data, Crystal):
-        return f"Error: crystal '{crystal:}' is not found."
+        return f"Error: {form_crystal_not_found(cryspy_object, crystal):}"
     atom_site = data.atom_site
     if label in [str(item.label) for item in atom_site.items]:
         return f"Error: atom '{label:}' already exists in '{crystal:}'."
@@ -185,6 +185,12 @@ def tool_add_item(cryspy_object, category: str, block: str = "",
             "question": f"the data block where {category.strip():} is added"}]) from error
     except items.ValuesNeeded as error:
         item_class = items.take_category_class(category)
+        l_method = dependencies.find_methods_adding(cryspy_object, item_class.PREFIX)
+        if l_method:
+            # the rows follow from the object: computed, not asked from the user
+            return (f"{item_class.PREFIX:} is computed by {', '.join(l_method):}: call it (call_method or "
+                    f"run_procedure) instead of asking the values {', '.join(error.args):}; add_item "
+                    "with all of them adds a row by hand.")
         l_missing = []
         for name in error.args:
             d_missing = {"name": name, "question": f"the {name:} of {item_class.PREFIX:}",
@@ -236,7 +242,7 @@ def tool_calculate_structure_factor(
     else:
         l_crystal = [take_data_block(cryspy_object, crystal)]
         if not isinstance(l_crystal[0], Crystal):
-            return f"Error: crystal '{crystal:}' is not found."
+            return f"Error: {form_crystal_not_found(cryspy_object, crystal):}"
     if len(l_crystal) == 0:
         return "Error: the object has no crystal."
     s_hkl = " ".join(f"{index:g}" for index in index_hkl[:, 0])
@@ -253,6 +259,14 @@ def tool_calculate_structure_factor(
     return "\n".join(ls_out)
 
 
+def form_crystal_not_found(cryspy_object, crystal: str) -> str:
+    """The error of a crystal name that is not in the object, with the names
+    of its crystals (the data names, as 'tbte3', not a space group)."""
+    l_name = [str(item.data_name) for item in getattr(cryspy_object, "items", []) if isinstance(item, Crystal)]
+    s_name = ", ".join(l_name) if l_name else "none"
+    return f"crystal '{crystal:}' is not found; the crystals of the object are: {s_name:}."
+
+
 def take_named_crystals(cryspy_object, crystal: str = "") -> list:
     """Crystals of the object, or the one named; ValueError if not found."""
     if crystal.strip() == "":
@@ -262,7 +276,7 @@ def take_named_crystals(cryspy_object, crystal: str = "") -> list:
         return l_crystal
     item = take_data_block(cryspy_object, crystal)
     if not isinstance(item, Crystal):
-        raise ValueError(f"crystal '{crystal:}' is not found.")
+        raise ValueError(form_crystal_not_found(cryspy_object, crystal))
     return [item]
 
 

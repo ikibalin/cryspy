@@ -198,3 +198,52 @@ def test_3d_view_keeps_moments_after_conversion_to_superspace():
     l_after = take_atoms(crystal.get_structure_scene(settings))
     assert l_after == l_before
     assert max(abs(value) for row in l_after for value in row[3:]) > 0.5
+
+
+def test_components_fixed_by_symmetry_are_not_refinable():
+    """The Fourier components with symmform 0 (forbidden by the superspace
+    group) were marked for refinement and an assistant set them to 1; they
+    are constrained as a coordinate of a special position, the allowed
+    ones stay refinable."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    for item in crystal.atom_site_moment_fourier.items:
+        for part in ("cos", "sin"):
+            flag_zero = str(getattr(item, f"{part}_symmform")) == "0"
+            assert getattr(item, f"{part}_constraint") is flag_zero
+    assert any(not item.cos_constraint for item in crystal.atom_site_moment_fourier.items)
+
+
+def test_zero_start_moment_is_explained():
+    """A model added with moment 0 left the satellites of TbTe3 without
+    intensity while the rank table showed R_F2 = 4.9 %: the report says why
+    and what to give."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    report = crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 0., magnetic_ion="Tb3+")
+    assert "satellites of this k have no intensity" in report and "give moment" in report
+
+
+def test_components_of_a_second_wave_stay_refinable():
+    """The second k has the same symbols (mxc1, ...) as the first; they were
+    taken for the symbols of the first wave and constrained, so a ranking
+    of the second k of TbTe3 refined nothing (moments 0.577, R_F2 98 %)."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    crystal.add_propagation_vector(0, 0, 0.5, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    for seq_id in (1, 2):
+        l_item = [item for item in crystal.atom_site_moment_fourier.items if int(item.wave_vector_seq_id) == seq_id]
+        assert any(not item.cos_constraint for item in l_item), seq_id
+        for item in l_item:
+            assert item.cos_constraint is (str(item.cos_symmform) == "0")
+
+
+def test_moments_are_compared_with_the_free_ion():
+    """Asked whether the moments are physical, the assistant did not find
+    the answer: report_magnetic_moments compares the largest moment of
+    every magnetic atom with the free-ion moment of its ion."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 12.0, magnetic_ion="Tb3+")
+    assert "free ion 9 μB: larger, unphysical" in crystal.report_magnetic_moments()
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    assert "free ion 9 μB: physical" in crystal.report_magnetic_moments()
