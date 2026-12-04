@@ -700,7 +700,10 @@ def calc_f_nucl(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
     flag_scat_length_neutron = False
     flag_debye_waller = flag_atom_b_iso or flag_atom_beta
-    flag_f_asym = flag_scat_length_neutron or flag_debye_waller or flag_pr_1
+    # the kept f_asym is stale when any of its factors changes: also the
+    # occupancy and the Debye-Waller factor through sin(theta)/lambda
+    flag_f_asym = (flag_scat_length_neutron or flag_debye_waller_factor or flag_atom_occupancy or
+                   flag_pr_1)
 
     if (
         flag_use_precalculated_data
@@ -1076,7 +1079,10 @@ def calc_f_charge(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
     flag_scat_length_neutron = False
     flag_debye_waller = flag_atom_b_iso or flag_atom_beta
-    flag_f_asym = flag_scat_length_neutron or flag_debye_waller or flag_pr_1
+    # the kept f_asym is stale when any of its factors changes: also the
+    # occupancy and the Debye-Waller factor through sin(theta)/lambda
+    flag_f_asym = (flag_scat_length_neutron or flag_debye_waller_factor or flag_atom_occupancy or
+                   flag_pr_1)
 
     if (
         flag_use_precalculated_data
