@@ -313,7 +313,9 @@ def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         flag_only_nuclear = dict_crystal.get("flag_only_nuclear", False)
         if (flag_use_precalculated_data and
                 ("index_hkl" in dict_in_out_phase_keys) and
-                ("multiplicity_hkl" in dict_in_out_phase_keys) and not(flag_unit_cell_parameters)):
+                ("multiplicity_hkl" in dict_in_out_phase_keys) and
+                not (flag_unit_cell_parameters or flag_time)):
+            # the range of d follows the conversion of time (zero, dtt1, ...)
             index_hkl = dict_in_out_phase["index_hkl"]
             multiplicity_hkl = dict_in_out_phase["multiplicity_hkl"]
         else:

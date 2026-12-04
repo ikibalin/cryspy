@@ -116,3 +116,17 @@ def test_powder_2d_refined_alone(block_prefix, key):
     block[key][0] *= 1.01
     chi_sq_kept = calc_chi_sq(global_dict, dict_in_out, flag_use_precalculated_data=True)
     assert chi_sq_kept == pytest.approx(calc_chi_sq(global_dict, {}), rel=1e-9)
+
+
+def test_time_of_flight_conversion_refined_alone():
+    """CeCuAl: the kept reflections did not follow dtt1 refined alone (the
+    range of d follows the conversion of time)."""
+    global_dict = take_global_dictionary_without_refinement(
+        "rhochi_unpolarized_tof_powder_CeCuAl/rhochi_unpolarized_tof_powder_CeCuAl.rcif")
+    dict_tof = [block for name, block in global_dict.items() if name.startswith("tof_")][0]
+    dict_tof["flags_dtt1"][0] = True
+    dict_in_out = {}
+    calc_chi_sq(global_dict, dict_in_out)
+    dict_tof["dtt1"][0] *= 1.01
+    chi_sq_kept = calc_chi_sq(global_dict, dict_in_out, flag_use_precalculated_data=True)
+    assert chi_sq_kept == pytest.approx(calc_chi_sq(global_dict, {}), rel=1e-9)
