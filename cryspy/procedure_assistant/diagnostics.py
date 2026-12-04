@@ -120,13 +120,87 @@ def diagnose_widths_of_reflections(cryspy_object, block) -> list[str]:
     return ls_out
 
 
-def diagnose_object(cryspy_object, experiment: str = "") -> str:
-    """Text of the signatures of every experiment (or of the one named)."""
+NEXT_INDEX = ("no crystal describes the pattern: find its cell from the peaks (index_powder_pattern), add "
+              "the cell of the best figure of merit (add_indexed_phase) and describe the profile by profile "
+              "matching (diagnose_fit with profile_matching true).")
+NEXT_PROFILE = ("the profile first, without the structure: profile matching (recipe profile_matching; "
+                "diagnose_fit with profile_matching true) for the zero shift, the cell, the background and "
+                "the peak shape; no parameter of the intensities (atoms, B_iso, occupancy, texture, magnetic "
+                "moments) before the profile is described.")
+NEXT_PEAKS = ("the peaks the model does not explain: the satellites of a propagation vector or the "
+              "reflections the space group forbids (find_propagation_vectors), an impurity phase "
+              "(index_powder_pattern); when nothing explains them and no change of the model is proposed, "
+              "exclude them (method exclude_unexplained_peaks) and describe the profile by profile "
+              "matching to the end.")
+NEXT_RIETVELD = ("the profile is described: the Rietveld refinement with the background, the zero shift, the "
+                 "cell and the peak shape fixed, of the parameters of the intensities: the scale, the atomic "
+                 "positions, then B_iso; texture and occupancy only when they really improve the fit.")
+
+
+def form_profile_steps(l_key) -> str:
+    """What the profile matching refines for the findings."""
+    ls_step = []
+    if "SHIFT" in l_key:
+        ls_step.append("the zero shift (offset_ttheta) or the cell (as SHIFT says)")
+    if "BACKGROUND" in l_key:
+        ls_step.append("the background points")
+    if "WIDTH" in l_key:
+        ls_step.append("the peak width: the resolution of the instrument (W, then U and V) unless it is known "
+                       "from a standard (ask the person); when it is known, the broadening of the phase "
+                       "(phase igsize: size; phase x, y: strain) only")
+    return "; ".join(ls_step)
+
+
+def form_magnetic_note(cryspy_object, block) -> str:
+    """Magnetic parameters only for the potentially magnetic atoms; the
+    susceptibility first for polarized data."""
+    from cryspy.D_functions_item_loop.function_1_magnetic_ions import guess_magnetic_atoms
+    l_magnetic = sorted({label for crystal in experiments.take_experiment_crystals(cryspy_object, block)
+                         for label in guess_magnetic_atoms(crystal)})
+    if not l_magnetic:
+        return " No atom of the crystal is potentially magnetic: no magnetic parameter is refined."
+    s_polarized = (" For polarized data describe the difference first by the susceptibility of these atoms, "
+                   "then think of an ordered magnetic structure." if experiments.flag_polarized_data(block) else
+                   " When the nuclear model does not describe some peaks, think of a magnetic phase "
+                   "(find_propagation_vectors).")
+    return f" Magnetic parameters only for the potentially magnetic atoms {', '.join(l_magnetic)}.{s_polarized}"
+
+
+def advise_powder_step(cryspy_object, block, l_sign: list, flag_matching: bool) -> str:
+    """NEXT: the next step of the route of a powder refinement (help page
+    powder_strategy) by the findings of a 1D powder pattern."""
+    l_key = {key for key, _ in l_sign}
+    s_profile = form_profile_steps(l_key)
+    if s_profile and not flag_matching:
+        return f"NEXT: {NEXT_PROFILE} Here: {s_profile}."
+    if s_profile:
+        # the peaks the model does not explain also lift the background around them
+        s_peaks = f" Then {NEXT_PEAKS}" if "UNEXPLAINED_PEAK" in l_key else ""
+        return f"NEXT: refine in the profile matching {s_profile}.{s_peaks}"
+    if "UNEXPLAINED_PEAK" in l_key:
+        return f"NEXT: {NEXT_PEAKS}"
+    if flag_matching:
+        return f"NEXT: {NEXT_RIETVELD}{form_magnetic_note(cryspy_object, block)}"
+    if l_key & {"SCALE", "INTENSITY_TREND", "INTENSITY_SCATTER"}:
+        return ("NEXT: the parameters of the intensities with the profile fixed (scale, atomic positions, "
+                "B_iso; texture and occupancy only when they really improve the fit)."
+                + form_magnetic_note(cryspy_object, block))
+    return "NEXT: nothing systematic is left; compare chi_sq/n with the quality of the data."
+
+
+def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = False) -> str:
+    """Text of the signatures of every experiment (or of the one named);
+    flag_matching: the calculation was a profile matching (free
+    intensities), so the findings are of the profile alone."""
     n_parameter = len(cryspy_object.get_variable_names())
     ls_out = []
     for block in experiments.take_experiments(cryspy_object):
         name = block.get_name()
         if experiment and experiment not in (name, block.data_name):
+            continue
+        flag_pd = type(block).__name__ == "Pd"
+        if flag_pd and not experiments.take_experiment_crystals(cryspy_object, block):
+            ls_out += [f"{name:}:", f"- NEXT: {NEXT_INDEX}"]
             continue
         try:
             if block.is_attribute("pd_proc") or block.is_attribute("tof_proc"):
@@ -141,9 +215,10 @@ def diagnose_object(cryspy_object, experiment: str = "") -> str:
             continue
         ls_out.append(f"{name:}:")
         ls_out.extend(f"- {key:}: {text:}" for key, text in l_sign)
-        if block.is_attribute("pd_proc") and type(block).__name__ == "Pd":
+        if block.is_attribute("pd_proc") and flag_pd:
             ls_out.extend(f"- {line:}" for line in diagnose_widths_of_reflections(
                 cryspy_object, block))
+            ls_out.append(f"- {advise_powder_step(cryspy_object, block, l_sign, flag_matching)}")
     if not ls_out:
         return f"Error: no experiment '{experiment:}' in the object."
     return "\n".join(ls_out)

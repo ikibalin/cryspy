@@ -1,8 +1,9 @@
 # Profile matching (Le Bail / Pawley fit with intensities >= 0) of a 1D powder pattern: the
 # integrated intensities are fitted at every step, so the cell, the zero shift, the peak shape
-# and the background are refined without a structure model (FullProf Jbt=2).
+# and the background are refined without a structure model (FullProf Jbt=2). Step 2 of the
+# route of a powder refinement (help 'powder strategy'): the profile before the structure.
 Recipe profile_matching: Profile matching (Le Bail fit) of a powder pattern with free integrated intensities
-Requests: profile matching, Le Bail fit, Pawley fit, matching mode, fit the intensities of the reflections, refine the cell without a structure, integrated intensities of the powder peaks, extract intensities from the powder pattern
+Requests: profile matching, Le Bail fit, Pawley fit, matching mode, fit the intensities of the reflections, refine the cell without a structure, integrated intensities of the powder peaks, extract intensities from the powder pattern, describe the profile, background and peak shape first
 For: any
 
 1. start: Fix all and fit only the intensities at the present cell and peak shape; the atoms and the scale factor are not used.
@@ -15,11 +16,16 @@ For: any
 3. cell: Unit cell parameters with the zero shift.
    Actions: refine_parameters {"pattern": "unit cell"}; profile_matching
    Otherwise: undo_refinement
-4. width: Peak width: W, then U and V.
+4. width: Peak width. Ask the user (ask_user) whether the resolution of the instrument is known from a standard (a sample with narrow peaks on the same instrument); when nobody knows, it is not known. Not known: W, then U and V. Known: keep U, V, W and refine instead only the broadening of the phase (phase.igsize, then phase.x and phase.y).
    Actions: refine_parameters {"pattern": "pd_instr_resolution.w"}; profile_matching; refine_parameters {"pattern": "pd_instr_resolution.u, pd_instr_resolution.v"}; profile_matching
    Otherwise: undo_refinement (U, V, W correlate strongly) and keep W only.
-5. background: Intensities of the background points (broad free peaks and the background correlate: refine it last).
+5. background: Intensities of the background points (broad free peaks and the background correlate: refine it last). Without points, or with one point at every measured 2theta, call_method {"method": "define_background_points", "step_ttheta": 2} first: the fewest points, about 5 degrees apart.
    Actions: refine_parameters {"pattern": "pd_background"}; profile_matching
    Otherwise: undo_refinement
+6. check: The misfit of the profile alone; NEXT names what is left (the profile steps above again, or the peaks the model does not explain).
+   Actions: diagnose_fit {"profile_matching": true}
+7. peaks: The peaks the model does not explain: satellites of a propagation vector or reflections the space group forbids; an impurity phase is found by run_procedure {"name": "index_powder_pattern"}; when nothing explains them and the user proposes no change of the model, call_method {"method": "exclude_unexplained_peaks"} and profile_matching again.
+   When: diagnose_fit reports UNEXPLAINED_PEAK
+   Actions: run_procedure {"name": "find_propagation_vectors"}
 
-Final answer: chi_sq/n at the start and at the end, the refined cell, zero shift and widths with their errors; the fitted integrated intensities are in the loop pd_peak of every phase (intensity_plus + intensity_minus). The tool refine returns to the Rietveld refinement.
+Final answer: chi_sq/n at the start and at the end, the refined cell, zero shift, widths and background with their errors, the peaks left unexplained or excluded; the fitted integrated intensities are in the loop pd_peak of every phase (intensity_plus + intensity_minus). The tool refine returns to the Rietveld refinement.

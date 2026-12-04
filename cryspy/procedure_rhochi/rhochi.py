@@ -145,6 +145,20 @@ def rhochi_profile_matching(
         cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
 
 
+def calc_profile_matching(cryspy_object: GlobalN) -> dict:
+    """The profile matching of the 1D powder patterns without a refinement:
+    the integrated intensities are fitted (>= 0) at the present cell, zero
+    shift, background and peak shape, and pd_proc gets the fit (for the
+    diagnosis of the profile)."""
+    rhochi_check_items(cryspy_object)
+    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd)]
+
+    def prepare_dictionary(obj_dict: dict):
+        for experiment in l_pd:
+            obj_dict[experiment.get_name()]["matching_mode"] = "refine_intensities"
+    return calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary)
+
+
 def rhochi_rietveld_refinement_with_parameters(
         cryspy_object: GlobalN,
         optimization_method: str = "BFGS", *, callback=None) -> dict:

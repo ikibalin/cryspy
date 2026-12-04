@@ -771,11 +771,16 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
     return {"text": "\n".join(ls_out), "metrics": d_metrics, "steps": d_out["steps"]}
 
 
-def tool_diagnose_fit(cryspy_object, experiment: str = "") -> str:
+def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: bool = False) -> str:
     from cryspy.procedure_assistant.diagnostics import diagnose_object
-    from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
-    rhochi_no_refinement(cryspy_object)  # the calculated data of the present parameters
-    return diagnose_object(cryspy_object, experiment)
+    from cryspy.procedure_assistant.experiments import take_crystals
+    from cryspy.procedure_rhochi.rhochi import calc_profile_matching, rhochi_no_refinement
+    if take_crystals(cryspy_object):  # the calculated data of the present parameters
+        if profile_matching:
+            calc_profile_matching(cryspy_object)
+        else:
+            rhochi_no_refinement(cryspy_object)
+    return diagnose_object(cryspy_object, experiment, flag_matching=profile_matching)
 
 
 MAX_SCAN_POINTS = 41
@@ -1688,9 +1693,14 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         "zero shift or cell), WIDTH (profile), "
         "SCALE, INTENSITY_TREND (displacement parameters), INTENSITY_SCATTER (structure), "
         "EXTINCTION, BACKGROUND, UNEXPLAINED_PEAK (impurity, magnetic peaks), WORST "
-        "reflections, DATA (reflections per parameter). Use it to choose the next step.",
+        "reflections, DATA (reflections per parameter); for a 1D powder pattern NEXT names the "
+        "next step of the route of a powder refinement (help 'powder strategy'). Use it to choose "
+        "the next step.",
         tool_diagnose_fit,
-        {"experiment": {"type": "string", "description": "Name of one experiment; all if empty."}}),
+        {"experiment": {"type": "string", "description": "Name of one experiment; all if empty."},
+         "profile_matching": {"type": "boolean", "description": (
+             "Diagnose the profile matching (free integrated intensities: the background, the zero "
+             "shift, the cell and the peak shape alone) instead of the structure model.")}}),
     AssistantTool(
         "scan_parameter",
         "Calculate chi_sq/n for n_point values of one parameter from start to stop "
