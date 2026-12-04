@@ -12,9 +12,6 @@ from cryspy.A_functions_base.powder_diffraction_tof_zcode import (
     calc_profile_by_zcode_parameters,
 )
 from cryspy.A_functions_base.preferred_orientation import calc_preferred_orientation_pd
-from cryspy.A_functions_base.structure_factor import (
-    calc_index_hkl_multiplicity_in_range,
-)
 from cryspy.A_functions_base.unit_cell import (
     calc_sthovl_by_unit_cell_parameters,
 )
@@ -22,7 +19,12 @@ from cryspy.exceptions import CrysPyError
 
 from .rhochi_parameters import calc_chi_sq_of_difference, take_parameter_names
 from .rhochi_pd import calc_background
-from .rhochi_powder_phase import calc_phase_structure_factors, calc_powder_iint_1d_of_phase, take_texture_of_phase
+from .rhochi_powder_phase import (
+    calc_phase_structure_factors,
+    calc_powder_iint_1d_of_phase,
+    take_reflections_of_phase,
+    take_texture_of_phase,
+)
 from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
@@ -157,38 +159,6 @@ def calc_tof_profile(dict_tof: dict, d, time_hkl, d_hkl):
     return calc_peak_shape_function(
         dict_tof["profile_alphas"], dict_tof["profile_betas"], dict_tof["profile_sigmas"], d, time, time_hkl,
         gammas=gammas, **d_option)
-
-
-def take_reflections_of_phase(dict_crystal: dict, dict_in_out_phase: dict, unit_cell_parameters,
-                              sthovl_min: float, sthovl_max: float, flag_phase_texture: bool,
-                              flag_use_precalculated_data: bool, flag_changed: bool) -> tuple:
-    """Indices (3, n_hkl) and multiplicities of the reflections of a phase
-    in the range of sin(theta)/lambda; all of them in P1 with texture. The
-    ones of the call before are taken unless flag_changed (the cell or the
-    range is refined). Gives also whether the data kept for these
-    reflections can still be used."""
-    if (flag_use_precalculated_data and ("index_hkl" in dict_in_out_phase.keys()) and
-            ("multiplicity_hkl" in dict_in_out_phase.keys()) and not flag_changed):
-        return dict_in_out_phase["index_hkl"], dict_in_out_phase["multiplicity_hkl"], True
-    if flag_phase_texture:
-        reduced_symm_elems = numpy.array(
-            [[0], [0], [0], [1], [1], [0], [0], [0], [1], [0], [0], [0], [1]], dtype=int)
-        translation_elems = numpy.array([[0], [0], [0], [1]], dtype=int)
-    else:
-        reduced_symm_elems = dict_crystal["reduced_symm_elems"]
-        translation_elems = dict_crystal["translation_elems"]
-    index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-        sthovl_min, sthovl_max, unit_cell_parameters, reduced_symm_elems, translation_elems,
-        dict_crystal["centrosymmetry"], flag_only_nuclear=dict_crystal.get("flag_only_nuclear", False))
-    if ("index_hkl" in dict_in_out_phase.keys()) and flag_use_precalculated_data:
-        if index_hkl.shape != dict_in_out_phase["index_hkl"].shape:
-            flag_use_precalculated_data = False
-        else:
-            flag_use_precalculated_data = numpy.all(
-                numpy.logical_and(dict_in_out_phase["index_hkl"], index_hkl))
-    dict_in_out_phase["index_hkl"] = index_hkl
-    dict_in_out_phase["multiplicity_hkl"] = multiplicity_hkl
-    return index_hkl, multiplicity_hkl, flag_use_precalculated_data
 
 
 def calc_texture_correction_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: dict, p_name: str,

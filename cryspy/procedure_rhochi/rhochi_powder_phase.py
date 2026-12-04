@@ -19,6 +19,7 @@ from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t, calc_m_v
 from cryspy.A_functions_base.structure_factor import (
     calc_f_m_perp_ordered_by_dictionary,
     calc_f_nucl_by_dictionary,
+    calc_index_hkl_multiplicity_in_range,
     calc_sft_ccs_by_dictionary,
 )
 from cryspy.A_functions_base.unit_cell import calc_matrix_t
@@ -118,3 +119,61 @@ def take_texture_of_phase(dict_exp: dict, phase_name: str):
     return (dict_exp["texture_g1"][ind], dict_exp["texture_g2"][ind], dict_exp["texture_axis"][:, ind],
             dict_exp["flags_texture_g1"][ind], dict_exp["flags_texture_g2"][ind],
             dict_exp["flags_texture_axis"][:, ind])
+
+
+def calc_index_hkl_multiplicity_for_phase(
+        dict_crystal: dict, sthovl_min: float, sthovl_max: float,
+        unit_cell_parameters: numpy.ndarray, flag_p1: bool = False):
+    """Reflections of a phase in the range of sin(theta)/lambda (1/Å).
+
+    flag_p1: all reflections of the P1 group (a texture breaks the
+    equivalence of the symmetry-related reflections). Returns index_hkl
+    (3, n_hkl) and multiplicity_hkl (n_hkl,).
+    """
+    flag_only_nuclear = dict_crystal.get('flag_only_nuclear', False)
+    translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
+    if flag_p1:
+        reduced_symm_elems_p1 = numpy.array(
+            [[0], [0], [0], [1], [1], [0], [0], [0], [1], [0], [0], [0], [1]], dtype=int
+        )
+        return calc_index_hkl_multiplicity_in_range(
+            sthovl_min,
+            sthovl_max,
+            unit_cell_parameters,
+            reduced_symm_elems_p1,
+            translation_elems_p1,
+            False,
+            flag_only_nuclear=flag_only_nuclear,
+        )
+    if "reduced_symm_elems" in dict_crystal.keys():
+        return calc_index_hkl_multiplicity_in_range(
+            sthovl_min, sthovl_max, unit_cell_parameters, dict_crystal["reduced_symm_elems"],
+            dict_crystal["translation_elems"], dict_crystal["centrosymmetry"], flag_only_nuclear=flag_only_nuclear)
+    return calc_index_hkl_multiplicity_in_range(
+        sthovl_min, sthovl_max, unit_cell_parameters, dict_crystal["full_mcif_elems"][:13],
+        translation_elems_p1, False, flag_only_nuclear=flag_only_nuclear)
+
+
+def take_reflections_of_phase(dict_crystal: dict, dict_in_out_phase: dict, unit_cell_parameters,  # noqa: PLR0913
+                              sthovl_min: float, sthovl_max: float, flag_p1: bool,
+                              flag_use_precalculated_data: bool, flag_changed: bool) -> tuple:
+    """Indices (3, n_hkl) and multiplicities (n_hkl,) of the reflections of
+    a phase in the range of sin(theta)/lambda (Å^-1), all of P1 with
+    flag_p1 (texture). The ones of the call before are taken unless
+    flag_changed (the cell or the range is refined). Gives also whether
+    the data kept for the reflections can still be used.
+    """
+    if (flag_use_precalculated_data and ("index_hkl" in dict_in_out_phase.keys()) and
+            ("multiplicity_hkl" in dict_in_out_phase.keys()) and not flag_changed):
+        return dict_in_out_phase["index_hkl"], dict_in_out_phase["multiplicity_hkl"], True
+    index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_for_phase(
+        dict_crystal, sthovl_min, sthovl_max, unit_cell_parameters, flag_p1=flag_p1)
+    if ("index_hkl" in dict_in_out_phase.keys()) and flag_use_precalculated_data:
+        if index_hkl.shape != dict_in_out_phase["index_hkl"].shape:
+            flag_use_precalculated_data = False
+        else:
+            flag_use_precalculated_data = numpy.all(
+                numpy.logical_and(dict_in_out_phase["index_hkl"], index_hkl))
+    dict_in_out_phase["index_hkl"] = index_hkl
+    dict_in_out_phase["multiplicity_hkl"] = multiplicity_hkl
+    return index_hkl, multiplicity_hkl, flag_use_precalculated_data

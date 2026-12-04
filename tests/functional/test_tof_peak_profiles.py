@@ -143,7 +143,7 @@ def test_tof_profile_dictionary_non_convoluted_pseudo_voigt_has_no_alpha_beta():
 
 @pytest.mark.parametrize("profile_peak_shape", ["Gauss", "pseudo-Voigt"], ids=["Jorgensen", "JvD"])
 def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_peak_shape):
-    from cryspy.procedure_rhochi import rhochi_tof
+    from cryspy.procedure_rhochi import rhochi_powder_phase, rhochi_tof
 
     time = numpy.array([1.0, 2.0, 3.0], dtype=float)
     ttheta_bank = numpy.deg2rad(100.0)
@@ -154,7 +154,7 @@ def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_pea
     phase_scale = numpy.array([7.0], dtype=float)
 
     monkeypatch.setattr(
-        rhochi_tof,
+        rhochi_powder_phase,
         "calc_index_hkl_multiplicity_in_range",
         lambda *args, **kwargs: (
             numpy.array([[1], [0], [0]], dtype=int),

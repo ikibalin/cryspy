@@ -15,9 +15,6 @@ from cryspy.A_functions_base.preferred_orientation import (
     calc_gamma_nu_for_textured_peaks,
     calc_preferred_orientation_pd2d,
 )
-from cryspy.A_functions_base.structure_factor import (
-    calc_index_hkl_multiplicity_in_range,
-)
 from cryspy.A_functions_base.unit_cell import (
     calc_eq_ccs_by_unit_cell_parameters,
     calc_sthovl_by_unit_cell_parameters,
@@ -25,7 +22,7 @@ from cryspy.A_functions_base.unit_cell import (
 from cryspy.exceptions import CrysPyError
 
 from .rhochi_parameters import calc_chi_sq_of_difference, get_flags, take_parameter_names, take_way_names
-from .rhochi_powder_phase import calc_phase_structure_factors, take_texture_of_phase
+from .rhochi_powder_phase import calc_phase_structure_factors, take_reflections_of_phase, take_texture_of_phase
 from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
@@ -239,7 +236,6 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 "(atom_site_moment_Fourier) are not supported in 2D powder experiments yet; the "
                 "magnetic satellites would be missing. Use the 1D powder (pd) or "
                 "single-crystal (diffrn_refln) experiments.")
-        dict_crystal_keys = dict_crystal.keys()
         dict_in_out_keys = dict_in_out.keys()
         if f"dict_in_out_{p_name:}" in dict_in_out_keys:
             dict_in_out_phase = dict_in_out[f"dict_in_out_{p_name:}"]
@@ -248,12 +244,6 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_in_out[f"dict_in_out_{p_name:}"] = dict_in_out_phase
 
         dict_in_out_phase_keys = dict_in_out_phase.keys()
-
-        if "reduced_symm_elems" in dict_crystal_keys:
-            reduced_symm_elems  = dict_crystal["reduced_symm_elems"]
-            translation_elems = dict_crystal["translation_elems"]
-        elif "full_mcif_elems" in dict_crystal_keys:
-            full_mcif_elems  = dict_crystal["full_mcif_elems"]
 
         unit_cell_parameters = dict_crystal["unit_cell_parameters"]
         flags_unit_cell_parameters = dict_crystal["flags_unit_cell_parameters"]
@@ -264,63 +254,10 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             v_uc = dict_crystal["v_uc"]
             unit_cell_parameters = numpy.dot(sc_uc, unit_cell_parameters) + v_uc
 
-        flag_only_nuclear = dict_crystal.get("flag_only_nuclear", False)
-        if (flag_use_precalculated_data and
-                ("index_hkl" in dict_in_out_phase_keys) and
-                ("multiplicity_hkl" in dict_in_out_phase_keys) and
-                not (flag_unit_cell_parameters or flag_ttheta or numpy.any(flags_wavelength))):
-            # the range of sin(theta)/lambda follows the wavelength
-            index_hkl = dict_in_out_phase["index_hkl"]
-            multiplicity_hkl = dict_in_out_phase["multiplicity_hkl"]
-        else:
-            if flag_phase_texture:
-                reduced_symm_elems_p1 = numpy.array(
-                    [[0], [0], [0], [1], [1], [0], [0], [0], [1], [0], [0], [0], [1]], dtype=int
-                )
-                translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
-                index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                    sthovl_min,
-                    sthovl_max,
-                    unit_cell_parameters,
-                    reduced_symm_elems_p1,
-                    translation_elems_p1,
-                    False,
-                    flag_only_nuclear=flag_only_nuclear,
-                )
-            else:
-                if "reduced_symm_elems" in dict_crystal_keys:
-                    centrosymmetry = dict_crystal["centrosymmetry"]
-                    index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                        sthovl_min,
-                        sthovl_max,
-                        unit_cell_parameters,
-                        reduced_symm_elems,
-                        translation_elems,
-                        centrosymmetry,
-                        flag_only_nuclear=flag_only_nuclear,
-                    )
-                else:
-                    translation_elems_p1 = numpy.array([[0], [0], [0], [1]], dtype=int)
-                    index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_in_range(
-                        sthovl_min,
-                        sthovl_max,
-                        unit_cell_parameters,
-                        full_mcif_elems[:13],
-                        translation_elems_p1,
-                        False,
-                        flag_only_nuclear=flag_only_nuclear,
-                    )
-
-            if (("index_hkl" in dict_in_out_phase_keys) and flag_use_precalculated_data):
-                if index_hkl.shape != dict_in_out_phase["index_hkl"].shape:
-                    flag_use_precalculated_data = False
-                else:
-                    flag_use_precalculated_data = numpy.all(
-                        numpy.logical_and(dict_in_out_phase["index_hkl"], index_hkl)
-                    )
-
-            dict_in_out_phase["index_hkl"] = index_hkl
-            dict_in_out_phase["multiplicity_hkl"] = multiplicity_hkl
+        # the range of sin(theta)/lambda follows the wavelength (or the conversion of time)
+        index_hkl, multiplicity_hkl, flag_use_precalculated_data = take_reflections_of_phase(
+            dict_crystal, dict_in_out_phase, unit_cell_parameters, sthovl_min, sthovl_max, flag_phase_texture,
+            flag_use_precalculated_data, flag_unit_cell_parameters or flag_ttheta or numpy.any(flags_wavelength))
 
         flag_sthovl_hkl = flag_unit_cell_parameters
         sthovl_hkl, dder_sthovl_hkl = calc_sthovl_by_unit_cell_parameters(index_hkl,
