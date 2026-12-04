@@ -4,9 +4,9 @@ import numpy
 import scipy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
+from cryspy.C_item_loop_classes.background_points import BackgroundPointsLoop
 from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeasL
 
 na = numpy.newaxis
@@ -67,26 +67,11 @@ class PdBackground(ItemN):
             setattr(self, key, attr)
 
 
-class PdBackgroundL(LoopN):
+class PdBackgroundL(BackgroundPointsLoop, LoopN):
     """Background points in powder 1d experiment.
     """
     ITEM_CLASS = PdBackground
     ATTR_INDEX = "ttheta"
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super().__init__()
-        self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
-        self.__dict__["loop_name"] = loop_name
-
-    def interpolate_by_points(self, tth):
-        l_ttheta = self.ttheta
-        l_intensity = self.intensity
-        tth_b = numpy.array(l_ttheta, dtype=float)
-        int_b = numpy.array(l_intensity, dtype=float)
-        if len(l_ttheta) == 0:
-            int_1d = numpy.zeros(tth.size, dtype=float)
-        else:
-            int_1d = numpy.interp(tth, tth_b, int_b)
-        return int_1d
 
     def define_points(self, pd_meas: PdMeasL, step_ttheta: float = 10.) -> None:
         """Define the background points from a measured profile.
