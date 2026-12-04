@@ -33,3 +33,12 @@ def test_chi_sq_of_the_difference_of_polarizations():
     assert chi_sq == pytest.approx(1.) and n_point == 2
     assert calc_chi_sq_of_difference(plus[:, :2], minus[:, :2], signal_plus[:2], signal_minus[:2]) == (
         pytest.approx(1.), 2)
+
+
+def test_registry_of_the_powder_experiments():
+    """The kinds of powder experiments are one registry, in the order in
+    which their chi_sq and parameters are summed (pd, pd2d, tof)."""
+    from cryspy.procedure_rhochi.rhochi_by_dictionary import POWDER_EXPERIMENTS
+    from cryspy.procedure_rhochi.rhochi_pd import calc_chi_sq_for_pd_by_dictionary
+    assert [prefix for prefix, _ in POWDER_EXPERIMENTS] == ["pd_", "pd2d_", "tof_"]
+    assert POWDER_EXPERIMENTS[0][1] is calc_chi_sq_for_pd_by_dictionary
