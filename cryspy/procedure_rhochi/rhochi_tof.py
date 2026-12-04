@@ -24,7 +24,7 @@ from cryspy.exceptions import CrysPyError
 
 from .rhochi_parameters import calc_chi_sq_of_difference, take_parameter_names
 from .rhochi_pd import calc_background
-from .rhochi_powder_phase import calc_phase_structure_factors, calc_powder_iint_1d_of_phase
+from .rhochi_powder_phase import calc_phase_structure_factors, calc_powder_iint_1d_of_phase, take_texture_of_phase
 from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
@@ -252,34 +252,17 @@ def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             numpy.any(dict_tof["flags_profile_gammas"]) or
             numpy.any(dict_tof["flags_profile_rs"]))
 
-    if "texture_name" in dict_tof_keys:
-        flag_texture = True
-        texture_name = dict_tof["texture_name"]
-        texture_g1 = dict_tof["texture_g1"]
-        texture_g2 = dict_tof["texture_g2"]
-        texture_axis = dict_tof["texture_axis"]
-        flags_texture_g1 = dict_tof["flags_texture_g1"]
-        flags_texture_g2 = dict_tof["flags_texture_g2"]
-        flags_texture_axis = dict_tof["flags_texture_axis"]
-    else:
-        flag_texture = False
 
     total_signal_plus = numpy.zeros_like(time)
     total_signal_minus = numpy.zeros_like(time)
     for p_name, p_scale, _p_ig, _flags_p_scale, _flags_p_ig in zip(
             pd_phase_name, phase_scale, phase_ig, flags_phase_scale, flags_phase_ig):
         p_name = p_name.lower()
-        flag_phase_texture = False
-        if flag_texture:
-            ind_texture = numpy.argwhere(texture_name == p_name)
-            if ind_texture.shape[0] != 0:
-                texture_g1 = texture_g1[ind_texture[0]]
-                texture_g2 = texture_g2[ind_texture[0]]
-                texture_axis = texture_axis[:, ind_texture[0]]
-                flag_phase_texture = True
-                flags_texture_g1 = flags_texture_g1[ind_texture[0]]
-                flags_texture_g2 = flags_texture_g2[ind_texture[0]]
-                flags_texture_axis = flags_texture_axis[:, ind_texture[0]]
+        texture_of_phase = take_texture_of_phase(dict_tof, p_name)
+        flag_phase_texture = texture_of_phase is not None
+        if flag_phase_texture:
+            (texture_g1, texture_g2, texture_axis,
+             flags_texture_g1, flags_texture_g2, flags_texture_axis) = texture_of_phase
 
         ind_phase = phase_name.index(p_name)
         dict_crystal = dict_crystals[ind_phase]

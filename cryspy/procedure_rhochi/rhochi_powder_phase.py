@@ -103,3 +103,18 @@ def calc_powder_iint_1d_of_phase(d_factor: dict, beam_polarization, flipper_effi
     dict_in_out_phase["iint_plus"] = iint_plus
     dict_in_out_phase["iint_minus"] = iint_minus
     return iint_plus, iint_minus
+
+
+def take_texture_of_phase(dict_exp: dict, phase_name: str):
+    """March-Dollase texture of a phase of a powder experiment (pd, pd2d,
+    tof): (g1, g2, axis, flags_g1, flags_g2, flags_axis) of its row of
+    texture_name, shapes (1,), (1,), (3, 1); None without texture."""
+    if "texture_name" not in dict_exp.keys():
+        return None
+    ind_texture = numpy.argwhere(dict_exp["texture_name"] == phase_name)
+    if ind_texture.shape[0] == 0:
+        return None
+    ind = ind_texture[0]
+    return (dict_exp["texture_g1"][ind], dict_exp["texture_g2"][ind], dict_exp["texture_axis"][:, ind],
+            dict_exp["flags_texture_g1"][ind], dict_exp["flags_texture_g2"][ind],
+            dict_exp["flags_texture_axis"][:, ind])
