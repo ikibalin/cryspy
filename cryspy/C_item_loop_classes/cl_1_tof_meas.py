@@ -1,16 +1,11 @@
 from typing import NoReturn
 
-import numpy
-
-from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
-from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
+from cryspy.C_item_loop_classes.measured_intensity import MeasuredIntensityItem, MeasuredIntensityLoop
 
-plt = optional_module("matplotlib.pyplot")
 
-
-class TOFMeas(ItemN):
+class TOFMeas(MeasuredIntensityItem, ItemN):
     """Measured data for time-of-flight experiments.
 
     Attributes
@@ -83,18 +78,8 @@ class TOFMeas(ItemN):
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def apply_constraints(self):
-        """Apply constraints."""
-        keys = self.__dict__.keys()
-        if (("intensity_plus" in keys) & ("intensity_plus_sigma" not in keys)):
-            self.intensity_plus_sigma = (self.intensity_plus)**0.5
-        if (("intensity_minus" in keys) & ("intensity_minus_sigma" not in keys)):
-            self.intensity_minus_sigma = (self.intensity_minus)**0.5
-        if (("intensity" in keys) & ("intensity_sigma" not in keys)):
-            self.intensity_sigma = (self.intensity)**0.5
 
-
-class TOFMeasL(LoopN):
+class TOFMeasL(MeasuredIntensityLoop, LoopN):
     """Measured data for time-of-flight experiments.
 
     This section contains the measured diffractogram and information
@@ -121,121 +106,12 @@ class TOFMeasL(LoopN):
 
     ITEM_CLASS = TOFMeas
     ATTR_INDEX = "time"
-
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super().__init__()
-        self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
-        self.__dict__["loop_name"] = loop_name
-
-    def is_polarized(self):
-        """Give True if polaraized data are defined."""
-        flag = False
-        if len(self.items) != 0:
-            items_0 = self.items[0]
-            flag_up = items_0.is_attribute("intensity_plus")
-            flag_down = items_0.is_attribute("intensity_minus")
-            flag = flag_up & flag_down
-        return flag
-
-    def apply_constraints(self):
-        """Redefined applyied constraints."""
-        for item in self.items:
-            item.apply_constraints()
+    AXIS_LABEL = "Time (microseconds)"
 
     def plots(self):
-        return [self.plot_up_down(), self.plot_sum(), self.plot_diff()]
+        return [self.plot_plus_minus(), self.plot_sum(), self.plot_diff()]
 
     def plot_up_down(self):
-        """Plot experimental intensity up and down vs. 2 theta (degrees)
-        """
-        fig, ax = plt.subplots()
-        ax.set_title("I_up and I_down")
-        ax.set_xlabel("Time (microseconds)")
-        ax.set_ylabel('Intensity')
-
-        if (self.is_attribute("time") & self.is_attribute("intensity_plus") &
-            self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") &
-            self.is_attribute("intensity_minus_sigma")):
-            np_time = numpy.array(self.time, dtype=float)
-            np_up = numpy.array(self.intensity_plus, dtype=float)
-            np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)
-            np_down = numpy.array(self.intensity_minus, dtype=float)
-            np_sdown = numpy.array(self.intensity_minus_sigma, dtype=float)
-
-            ax.fill_between(np_time, (np_up-np_sup), (np_up+np_sup), color="r", alpha=0.4, label="plus")
-            ax.fill_between(np_time, (np_down-np_sdown), (np_down+np_sdown), color="b", alpha=0.4, label="minus")
-
-            # ax.errorbar(np_time, np_up, yerr=np_sup, fmt="ro", alpha=0.2,
-            #             label="up")
-            # ax.errorbar(np_time, np_down, yerr=np_sdown, fmt="bs", alpha=0.2,
-            #             label="down")
-        else:
-            return
-        ax.legend(loc='upper right')
-        fig.tight_layout()
-        return (fig, ax)
-
-    def plot_sum(self):
-        """Plot experimental unpolarized intensity vs. time
-        """
-        fig, ax = plt.subplots()
-        ax.set_title("Unpolarized intensity: I_up + I_down")
-        ax.set_xlabel("Time (microseconds)")
-        ax.set_ylabel('Intensity')
-
-        if (self.is_attribute("time") & self.is_attribute("intensity_plus") &
-            self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") &
-            self.is_attribute("intensity_minus_sigma")):
-            np_time = numpy.array(self.time, dtype=float)
-            np_up = numpy.array(self.intensity_plus, dtype=float)
-            np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)
-            np_down = numpy.array(self.intensity_minus, dtype=float)
-            np_sdown = numpy.array(self.intensity_minus_sigma, dtype=float)
-            np_sum = np_up + np_down
-            np_ssum = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
-            ax.fill_between(np_time, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-            # ax.errorbar(np_time, np_sum, yerr=np_ssum, fmt="ko", alpha=0.2,
-            #             label="experiment")
-        elif (self.is_attribute("time") & self.is_attribute("intensity") &
-              self.is_attribute("intensity_sigma")):
-            np_time = numpy.array(self.time, dtype=float)
-            np_sum = numpy.array(self.intensity, dtype=float)
-            np_ssum = numpy.array(self.intensity_sigma, dtype=float)
-            ax.fill_between(np_time, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-            # ax.errorbar(np_time, np_sum, yerr=np_ssum, fmt="ko", alpha=0.2,
-            #             label="experiment")
-        ax.legend(loc='upper right')
-        fig.tight_layout()
-        return (fig, ax)
-
-    def plot_diff(self):
-        """Plot experimental polarized intensity vs. time
-        """
-        if not(self.is_attribute("time") & self.is_attribute("intensity_plus") &
-               self.is_attribute("intensity_plus_sigma") &
-               self.is_attribute("intensity_minus") &
-               self.is_attribute("intensity_minus_sigma")):
-            return
-        fig, ax = plt.subplots()
-        ax.set_title("Polarized intensity: I_up - I_down")
-        ax.set_xlabel("Time (microseconds)")
-        ax.set_ylabel('Intensity')
-
-        np_time = numpy.array(self.time, dtype=float)
-        np_up = numpy.array(self.intensity_plus, dtype=float)
-        np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)
-        np_down = numpy.array(self.intensity_minus, dtype=float)
-        np_sdown = numpy.array(self.intensity_minus_sigma, dtype=float)
-        np_diff = np_up - np_down
-        np_sdiff = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
-
-        ax.plot([np_time.min(), np_time.max()], [0., 0.], "k:")
-        ax.fill_between(np_time, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")
-
-        # ax.errorbar(np_time, np_diff, yerr=np_sdiff, fmt="ko", alpha=0.2,
-        #             label="experiment")
-        ax.legend(loc='upper right')
-        fig.tight_layout()
-        return (fig, ax)
+        """Plot the measured intensities for the two polarizations (the
+        same as plot_plus_minus)."""
+        return self.plot_plus_minus()

@@ -514,6 +514,12 @@ def calc_sft_ccs(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
     if flag_atom_para_beta:
         dder["atom_para_beta"] = None
+    # the callers keep their results unless a key is given: also for the
+    # refined parameters without an analytical derivative
+    if flag_atom_para_lande_factor:
+        dder["atom_para_lande_factor"] = None
+    if flag_atom_para_kappa:
+        dder["atom_para_kappa"] = None
     if flag_atom_para_susceptibility:
         dder["atom_para_susceptibility"] = (
             dder_sft_ccs["f_asym_a_real"][:, na, :, :]
@@ -919,10 +925,19 @@ def calc_f_m_perp_ordered(  # noqa: C901, PLR0912, PLR0913, PLR0915
         eq_ccs, f_m, flag_v1=flag_unit_cell_parameters, flag_v2=flag_f_m
     )
     dict_in_out["f_m_perp_o"] = f_m_perp_o
-    dder = {}
-    if flag_atom_ordered_moment_crystalaxis_dn:
-        dder["atom_ordered_moment_crystalaxis_dn"] = None
-
+    # every refined parameter it depends on, without an analytical
+    # derivative: the callers keep their results unless a key is given
+    d_flag = {
+        "unit_cell_parameters": flag_unit_cell_parameters,
+        "atom_ordered_fract_xyz": flag_atom_ordered_fract_xyz,
+        "atom_ordered_occupancy": flag_atom_ordered_occupancy,
+        "atom_ordered_moment_crystalaxis_dn": flag_atom_ordered_moment_crystalaxis_dn,
+        "atom_ordered_b_iso": flag_atom_ordered_b_iso,
+        "atom_ordered_beta": flag_atom_ordered_beta,
+        "atom_ordered_lande_factor": flag_atom_ordered_lande_factor,
+        "atom_ordered_kappa": flag_atom_ordered_kappa,
+    }
+    dder = {name: None for name, flag in d_flag.items() if flag}
     return f_m_perp_o, dder
 
 

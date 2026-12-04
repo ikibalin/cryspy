@@ -700,7 +700,10 @@ def calc_f_nucl(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
     flag_scat_length_neutron = False
     flag_debye_waller = flag_atom_b_iso or flag_atom_beta
-    flag_f_asym = flag_scat_length_neutron or flag_debye_waller or flag_pr_1
+    # the kept f_asym is stale when any of its factors changes: also the
+    # occupancy and the Debye-Waller factor through sin(theta)/lambda
+    flag_f_asym = (flag_scat_length_neutron or flag_debye_waller_factor or flag_atom_occupancy or
+                   flag_pr_1)
 
     if (
         flag_use_precalculated_data
@@ -889,6 +892,9 @@ def calc_f_charge_by_dictionary(  # noqa: PLR0915
         ],
         dtype=complex,
     )
+    # the dispersion follows the wavelength (a parameter of the experiment)
+    flag_atom_dispersion = "atom_dispersion" in dict_in_out_keys and not numpy.array_equal(
+        dict_in_out["atom_dispersion"], atom_dispersion)
     dict_in_out["atom_dispersion"] = atom_dispersion
 
     atom_b_iso = dict_crystal["atom_b_iso"]
@@ -931,6 +937,7 @@ def calc_f_charge_by_dictionary(  # noqa: PLR0915
         flag_atom_b_iso=flag_atom_b_iso,
         flag_atom_beta=flag_atom_beta,
         flag_use_precalculated_data=flag_use_precalculated_data,
+        flag_atom_dispersion=flag_atom_dispersion,
     )
 
     if "atom_multiplicity" in dict_in_out.keys():
@@ -959,9 +966,11 @@ def calc_f_charge(  # noqa: C901, PLR0912, PLR0913, PLR0915
     flag_atom_b_iso: bool = False,
     flag_atom_beta: bool = False,
     flag_use_precalculated_data: bool = False,
+    flag_atom_dispersion: bool = False,
 ):
-    """Calculate nuclear structure factor based on the information given in dictionary.
-    Output information is written in the same dictionary. The following keys have to be defined.
+    """Calculate X-ray structure factor based on the information given in dictionary.
+    Output information is written in the same dictionary. flag_atom_dispersion: the
+    dispersion changed since the kept data (the wavelength is refined).
     """
     if dict_in_out is None:
         flag_dict = False
@@ -1074,9 +1083,10 @@ def calc_f_charge(  # noqa: C901, PLR0912, PLR0913, PLR0915
         if flag_dict:
             dict_in_out["debye_waller_factor"] = debye_waller_factor
 
-    flag_scat_length_neutron = False
     flag_debye_waller = flag_atom_b_iso or flag_atom_beta
-    flag_f_asym = flag_scat_length_neutron or flag_debye_waller or flag_pr_1
+    # the kept f_asym is stale when any of its factors changes: also the
+    # occupancy and the Debye-Waller factor through sin(theta)/lambda
+    flag_f_asym = flag_debye_waller_factor or flag_atom_occupancy or flag_pr_1
 
     if (
         flag_use_precalculated_data
@@ -1085,14 +1095,6 @@ def calc_f_charge(  # noqa: C901, PLR0912, PLR0913, PLR0915
     ):
         f_asym = dict_in_out["f_asym"]
     else:
-        l_scat_length_xray = [
-            numpy.interp(sthovl, table_sthovl, table_sc_ampl)
-            for table_sc_ampl in table_atom_scattering_amplitude
-        ]
-        scat_length_xray = numpy.stack(
-            l_scat_length_xray, axis=1
-        ) + numpy.expand_dims(atom_dispersion, axis=0)
-
         f_asym, dder_f_asym = calc_f_asym_a_by_pr(
             atom_multiplicity,
             debye_waller_factor,
@@ -1106,7 +1108,16 @@ def calc_f_charge(  # noqa: C901, PLR0912, PLR0913, PLR0915
         if flag_dict:
             dict_in_out["f_asym"] = f_asym
 
-    flag_f_charge = flag_f_asym
+    # the scattering amplitude follows sin(theta)/lambda, the dispersion the wavelength
+    l_scat_length_xray = [
+        numpy.interp(sthovl, table_sthovl, table_sc_ampl)
+        for table_sc_ampl in table_atom_scattering_amplitude
+    ]
+    scat_length_xray = numpy.stack(
+        l_scat_length_xray, axis=1
+    ) + numpy.expand_dims(atom_dispersion, axis=0)
+
+    flag_f_charge = flag_f_asym or flag_sthovl or flag_atom_dispersion
     if (
         flag_use_precalculated_data
         and ("f_charge" in dict_in_out_keys)
@@ -1121,7 +1132,7 @@ def calc_f_charge(  # noqa: C901, PLR0912, PLR0913, PLR0915
             centrosymmetry,
             pr_4,
             flag_f_asym_a=flag_f_asym,
-            flag_scattering_length=flag_scat_length_neutron,
+            flag_scattering_length=False,
         )
         if flag_dict:
             dict_in_out["f_charge"] = f_charge

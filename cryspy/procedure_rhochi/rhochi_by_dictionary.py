@@ -394,6 +394,16 @@ def rhochi_lsq_by_dictionary(global_dict):
     return chi_sq_sum, n_point, delta_p, parameter_name_sum, der_chi_sq_sum, dder_chi_sq_sum, dict_in_out
 
 
+# registry of the experiments of the powder kinds: prefix of the data block
+# in the global dictionary and its chi_sq (same arguments and returns); a new
+# kind is one entry here
+POWDER_EXPERIMENTS = (
+    ("pd_", calc_chi_sq_for_pd_by_dictionary),
+    ("pd2d_", calc_chi_sq_for_pd2d_by_dictionary),
+    ("tof_", calc_chi_sq_for_tof_by_dictionary),
+)
+
+
 def rhochi_calc_chi_sq_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         global_dict, dict_in_out:dict=None, flag_use_precalculated_data: bool=False,
         flag_calc_analytical_derivatives: bool = False):
@@ -403,18 +413,11 @@ def rhochi_calc_chi_sq_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     dict_keys = global_dict.keys()
     l_dict_crystal, l_dict_magcrystal = [], []
     l_dict_diffrn = []
-    l_dict_pd, l_dict_pd2d, l_dict_tof = [], [], []
     for name_key in dict_keys:
         if name_key.startswith("crystal_"):
             l_dict_crystal.append((name_key, global_dict[name_key]))
         if name_key.startswith("diffrn_"):
             l_dict_diffrn.append((name_key, global_dict[name_key]))
-        if name_key.startswith("pd_"):
-            l_dict_pd.append((name_key, global_dict[name_key]))
-        if name_key.startswith("pd2d_"):
-            l_dict_pd2d.append((name_key, global_dict[name_key]))
-        if name_key.startswith("tof_"):
-            l_dict_tof.append((name_key, global_dict[name_key]))
 
     l_chi_sq, l_der_chi_sq, l_dder_chi_sq = [], [], []
     l_n_point = []
@@ -455,59 +458,29 @@ def rhochi_calc_chi_sq_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         l_experiments.append(name_key_diffrn)
 
     dict_crystals = [hh[1] for hh in l_dict_crystal]
-    for name_key_exp, dict_exp in l_dict_pd + l_dict_pd2d + l_dict_tof:
+    # the experiments of the powder kinds, kind by kind in the order of the
+    # registry (the order of the refined parameters follows it)
+    l_powder = [(name_key, global_dict[name_key], calc_chi_sq_for_kind)
+                for prefix, calc_chi_sq_for_kind in POWDER_EXPERIMENTS
+                for name_key in dict_keys if name_key.startswith(prefix)]
+    for name_key_exp, dict_exp, calc_chi_sq_for_kind in l_powder:
         if flag_use_precalculated_data and (name_key_exp in dict_in_out_keys):
             dict_in_out_diffrn = dict_in_out[name_key_exp]
         else:
             dict_in_out_diffrn = {}
             dict_in_out[name_key_exp] = dict_in_out_diffrn
-
-        if name_key_exp.startswith("pd_"):
-            chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_name = \
-                calc_chi_sq_for_pd_by_dictionary(
-                    dict_exp, dict_crystals,
-                    dict_in_out=dict_in_out_diffrn,
-                    flag_use_precalculated_data=flag_use_precalculated_data,
-                    flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
-            l_chi_sq.append(chi_sq)
-            l_n_point.append(n_point)
-            l_der_chi_sq.append(der_chi_sq)
-            l_dder_chi_sq.append(dder_chi_sq)
-            l_parameter_name.append(parameter_name)
-            parameter_name_full.extend(parameter_name)
-            l_experiments.append(name_key_exp)
-
-        elif name_key_exp.startswith("tof_"):
-            chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_name = \
-                calc_chi_sq_for_tof_by_dictionary(
-                    dict_exp, dict_crystals,
-                    dict_in_out=dict_in_out_diffrn,
-                    flag_use_precalculated_data=flag_use_precalculated_data,
-                    flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
-            l_chi_sq.append(chi_sq)
-            l_n_point.append(n_point)
-            l_der_chi_sq.append(der_chi_sq)
-            l_dder_chi_sq.append(dder_chi_sq)
-            l_parameter_name.append(parameter_name)
-            parameter_name_full.extend(parameter_name)
-            l_experiments.append(name_key_exp)
-
-        elif name_key_exp.startswith("pd2d_"):
-            chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_name = \
-                calc_chi_sq_for_pd2d_by_dictionary(
-                    dict_exp, dict_crystals,
-                    dict_in_out=dict_in_out_diffrn,
-                    flag_use_precalculated_data=flag_use_precalculated_data,
-                    flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
-
-            l_chi_sq.append(chi_sq)
-            l_n_point.append(n_point)
-            l_der_chi_sq.append(der_chi_sq)
-            l_dder_chi_sq.append(dder_chi_sq)
-            l_parameter_name.append(parameter_name)
-            parameter_name_full.extend(parameter_name)
-            l_experiments.append(name_key_exp)
-
+        chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_name = calc_chi_sq_for_kind(
+            dict_exp, dict_crystals,
+            dict_in_out=dict_in_out_diffrn,
+            flag_use_precalculated_data=flag_use_precalculated_data,
+            flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
+        l_chi_sq.append(chi_sq)
+        l_n_point.append(n_point)
+        l_der_chi_sq.append(der_chi_sq)
+        l_dder_chi_sq.append(dder_chi_sq)
+        l_parameter_name.append(parameter_name)
+        parameter_name_full.extend(parameter_name)
+        l_experiments.append(name_key_exp)
 
     chi_sq_sum = sum(l_chi_sq) #Unity weighting scheme
     n_point_sum = sum(l_n_point)

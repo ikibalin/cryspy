@@ -78,31 +78,21 @@ def calc_extinction_sphere_secondary_gauss(  # noqa: PLR0913
         ones_f_sq = numpy.ones_like(f_sq)
         dder["f_sq"] = der_ys_x * 1.5 * wavelength*numpy.square(
             wavelength*radius/volume_unit_cell)*term_1*ones_f_sq
+    # x = c r^2 m / D, D = sqrt(m^2 lambda^2 + 9/8 r^2 sin^2(2theta)), m in radians
+    coeff = 1.5 * f_sq * wavelength * numpy.square(wavelength/volume_unit_cell)
+    sin_sq = 1. - numpy.square(cos_2theta)
+    denominator = numpy.sqrt(numpy.square(mosaicity_rad * wavelength) + 9./8. * numpy.square(radius) * sin_sq)
+    flag_d = denominator > 0.
+    safe_d = numpy.where(flag_d, denominator, 1.)
     if flag_radius:
-        denom = numpy.power(numpy.sqrt(numpy.square(mosaicity_rad * wavelength) + \
-            9./8. * numpy.square(radius) * (1.- numpy.square(cos_2theta))),3)
-        if not(radius*mosaicity_rad>0):
-            dder["radius"] = 0*der_ys_x*f_sq * wavelength
-        else:
-            dder["radius"] = der_ys_x*(2*radius*1.5 * f_sq * wavelength * \
-                numpy.square(wavelength/volume_unit_cell)*term_1+
-                1.5 * f_sq * wavelength * \
-                numpy.square(wavelength*radius/volume_unit_cell) * mosaicity_rad / \
-                denom *
-                9./8. * 2*radius * (1.- numpy.square(cos_2theta))
-                )
+        der_x_radius = coeff * (2. * radius * term_1 - numpy.square(radius) * mosaicity_rad
+                                * 9./8. * radius * sin_sq / numpy.power(safe_d, 3))
+        dder["radius"] = numpy.where(flag_d & (mosaicity_rad > 0.), der_ys_x * der_x_radius, 0.)
     if flag_mosaicity:
-        denom = numpy.power(numpy.sqrt(numpy.square(mosaicity_rad * wavelength) + \
-            9./8. * numpy.square(radius) * (1.- numpy.square(cos_2theta))),3)
-        if not(radius*mosaicity_rad>0):
-            dder["mosaicity"] = 0*der_ys_x*f_sq * wavelength
-        else:
-            dder["mosaicity"] = numpy.pi/(180*60)*der_ys_x*1.5 * f_sq * wavelength * \
-                numpy.square(wavelength*radius/volume_unit_cell)*(
-                     1./ numpy.sqrt(numpy.square(mosaicity_rad * wavelength) +
-                        9./8. * numpy.square(radius) *(1.- numpy.square(cos_2theta))) +
-                                                mosaicity_rad / \
-                denom*2.*numpy.square(wavelength)*mosaicity_rad)
+        # the derivative from the right at m = 0: x grows linearly with m
+        der_term_m = 1. / safe_d - numpy.square(mosaicity_rad * wavelength) / numpy.power(safe_d, 3)
+        der_x_m = coeff * numpy.square(radius) * der_term_m * numpy.pi/(180*60)
+        dder["mosaicity"] = numpy.where(flag_d & (radius > 0.), der_ys_x * der_x_m, 0.)
     if flag_volume_unit_cell:
         ones_volume_unit_cell = numpy.ones_like(volume_unit_cell)
         dder["volume_unit_cell"] = 0*ones_volume_unit_cell
@@ -146,12 +136,20 @@ def calc_extinction_sphere_secondary_lorentz(  # noqa: PLR0913
         ones_f_sq = numpy.ones_like(f_sq)
         dder["f_sq"] = der_ys_x * 1.5 * wavelength*numpy.square(
             wavelength*radius/volume_unit_cell)*term_1*ones_f_sq
+    # x = c r^2 m / (m lambda + r |sin(2theta)|), m in radians
+    coeff = 1.5 * f_sq * wavelength * numpy.square(wavelength/volume_unit_cell)
+    sin_abs = numpy.sqrt(1. - numpy.square(cos_2theta))
+    denominator = mosaicity_rad * wavelength + radius * sin_abs
+    flag_d = denominator > 0.
+    safe_d = numpy.where(flag_d, denominator, 1.)
     if flag_radius:
-        ones_radius = numpy.ones_like(radius)
-        dder["radius"] = 0*ones_radius
+        der_x_radius = coeff * (2. * radius * term_1 - numpy.square(radius) * mosaicity_rad * sin_abs
+                                / numpy.square(safe_d))
+        dder["radius"] = numpy.where(flag_d & (mosaicity_rad > 0.), der_ys_x * der_x_radius, 0.)
     if flag_mosaicity:
-        ones_mosaicity = numpy.ones_like(mosaicity)
-        dder["mosaicity"] = 0*ones_mosaicity
+        # the derivative from the right at m = 0: x grows linearly with m
+        der_x_m = coeff * numpy.square(radius) * radius * sin_abs / numpy.square(safe_d) * numpy.pi/(180*60)
+        dder["mosaicity"] = numpy.where(flag_d & (radius > 0.), der_ys_x * der_x_m, 0.)
     if flag_volume_unit_cell:
         ones_volume_unit_cell = numpy.ones_like(volume_unit_cell)
         dder["volume_unit_cell"] = 0*ones_volume_unit_cell

@@ -40,6 +40,7 @@ from cryspy.A_functions_base.unit_cell import (
     calc_volume_uc_by_unit_cell_parameters,
 )
 from cryspy.exceptions import CrysPyWarning
+from cryspy.procedure_rhochi.rhochi_parameters import get_flags, take_way_names
 
 na = numpy.newaxis
 
@@ -89,29 +90,6 @@ def warn_net_moment_against_field(dict_crystal: dict, axis_z, twin_time_reversal
 
 
 
-def get_flags(obj_dict):
-    obj_dict_keys = obj_dict.keys()
-    dict_out_variable = {}
-    dict_out_refinement = {}
-    for key in obj_dict_keys:
-        if key.startswith("flags_"):
-            label = key[key.find("_")+1:]
-            flags = obj_dict[key]
-            if numpy.any(flags):
-                dict_out_variable[(label, )] = obj_dict[label]
-                dict_out_refinement[(label, )] = flags
-        if isinstance(obj_dict[key], dict):
-            data_dict = obj_dict[key]
-            data_dict_keys = data_dict.keys()
-            for key_2 in data_dict_keys:
-                if key_2.startswith("flags_"):
-                    label_2 = key_2[key_2.find("_")+1:]
-                    flags_2 = data_dict[key_2]
-                    if numpy.any(flags_2):
-                        dict_out_variable[(key, label_2)] = data_dict[label_2]
-                        dict_out_refinement[(key, label_2)] = flags_2
-
-    return dict_out_refinement
 
 
 def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
@@ -328,7 +306,7 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     if "atom_ordered_index" in dict_crystal_keys:
         f_m_perp_o_ccs, dder_f_m_perp_o_ccs = calc_f_m_perp_ordered_by_dictionary(
             dict_crystal, dict_in_out, flag_use_precalculated_data=flag_use_precalculated_data)
-        flag_f_m_perp_o_ccs =  dict_crystal["flags_atom_ordered_moment_crystalaxis_dn"].any()
+        flag_f_m_perp_o_ccs = len(dder_f_m_perp_o_ccs.keys()) > 0
         if "flags_atom_rho_multipole_plm" in dict_crystal_keys:
             flag_f_m_perp_o_ccs = flag_f_m_perp_o_ccs or dict_crystal["flags_atom_rho_multipole_plm"].any()
         if "flags_atom_rho_multipole_kappa" in dict_crystal_keys:
@@ -738,9 +716,18 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             elif name in dder_minus_diffrn_keys:
                 dder_minus_p = dder_minus_diffrn[name][:, flags]
                 dder_plus_p = numpy.zeros_like(dder_minus_p)
-            elif name == "phase_scale":#FIXME
+            elif name == "phase_scale":
+                # the scale cancels in flip ratios and asymmetries; unpolarized
+                # intensities are scale (I+ + I-): d model / d scale = I+ + I-
                 dder_plus_p = numpy.zeros(shape=(index_true.size, 1), dtype=float)
                 dder_minus_p = numpy.zeros(shape=(index_true.size, 1), dtype=float)
+                if flag_unpolarized:
+                    dder_plus_p[:, 0] = numpy.divide(
+                        iint_plus, der_model_int_plus, out=numpy.zeros_like(iint_plus, dtype=float),
+                        where=der_model_int_plus != 0.)
+                    dder_minus_p[:, 0] = numpy.divide(
+                        iint_minus, der_model_int_minus, out=numpy.zeros_like(iint_minus, dtype=float),
+                        where=der_model_int_minus != 0.)
             elif name in ("twin_fraction", "magnetic_domain_fraction"):
                 i_set = 0 if name == "twin_fraction" else 1
                 dder_plus_p = calc_dder_domain_fractions(
@@ -748,14 +735,16 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 dder_minus_p = calc_dder_domain_fractions(
                     iint_minus_twin, d_domain["fraction_twin"], d_domain["fraction_magnetic"])[i_set][:, flags]
             else:
-                raise AttributeError("It should not be like this.")
-            parameter_name = [(diffrn_type_name, ) + way + (tuple(ind_1d[ind,:]), ) for ind in range(ind_1d.shape[0])]
+                # no analytical derivative of this parameter (wavelength,
+                # offsets, resolution, ...): NaN (unknown), as for the crystal
+                dder_plus_p = numpy.full((index_true.size, ind_1d.shape[0]), numpy.nan, dtype=float)
+                dder_minus_p = dder_plus_p
+            parameter_name = take_way_names(diffrn_type_name, way, flags)
             l_dder_plus_p.append(dder_plus_p)
             l_dder_minus_p.append(dder_minus_p)
             l_parameter_name.extend(parameter_name)
 
         for way, flags in flags_crystal.items():
-            flag_der_hh = True
             ind_1d = numpy.atleast_1d(numpy.argwhere(flags)) #.flatten()
             name = way[0]
             if ((name in dder_plus_crystal_keys) and (name in dder_minus_crystal_keys)):
@@ -768,13 +757,15 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 dder_minus_p = dder_minus_crystal[name][:, flags]
                 dder_plus_p = numpy.zeros_like(dder_minus_p)
             else:
-                flag_der_hh = False # raise AttributeError("It should not be like this.")
+                # no analytical derivative of this parameter: NaN (unknown), so that
+                # the columns stay aligned with the names
+                dder_plus_p = numpy.full((index_true.size, ind_1d.shape[0]), numpy.nan, dtype=float)
+                dder_minus_p = dder_plus_p
 
-            parameter_name = [(crystal_type_name, ) + way + (tuple(ind_1d[ind,:]), ) for ind in range(ind_1d.shape[0])]
+            parameter_name = take_way_names(crystal_type_name, way, flags)
             l_parameter_name.extend(parameter_name)
-            if flag_der_hh:
-                l_dder_plus_p.append(dder_plus_p)
-                l_dder_minus_p.append(dder_minus_p)
+            l_dder_plus_p.append(dder_plus_p)
+            l_dder_minus_p.append(dder_minus_p)
 
         if len(l_dder_plus_p) > 0:
             dder_plus_p = numpy.concatenate(l_dder_plus_p, axis=1)
