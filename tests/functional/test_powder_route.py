@@ -123,3 +123,28 @@ def test_pattern_without_a_crystal_is_indexed_and_matched():
         assert numpy.allclose(sorted([cell.length_a, cell.length_b, cell.length_c]), [5.40, 6.96, 8.48], rtol=3e-3)
         d_out = cryspy.rhochi_profile_matching(obj)
     assert d_out["chi_sq"] / 2910 < 8.
+
+
+def test_diagnosis_names_the_next_step_of_the_route():
+    """diagnose_fit of a 1D powder pattern ends with NEXT: the profile
+    first when it misfits, the peaks the model does not explain, the
+    indexing without a crystal."""
+    from cryspy.procedure_assistant.tools import tool_diagnose_fit
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = cryspy.load_file(FILE_PBSO4)
+        obj.pd_pd.setup.offset_ttheta = float(obj.pd_pd.setup.offset_ttheta) + 0.05  # the peaks shifted
+        text = tool_diagnose_fit(obj)
+        assert "SHIFT" in text and "NEXT: the profile first, without the structure" in text
+        assert "the zero shift (offset_ttheta) or the cell" in text
+        text_matching = tool_diagnose_fit(obj, profile_matching=True)
+        assert "NEXT: refine in the profile matching the zero shift" in text_matching
+
+        obj, _ = load_pbso4_with_peaks("free")
+        text = tool_diagnose_fit(obj, profile_matching=True)
+        assert "UNEXPLAINED_PEAK" in text and "find_propagation_vectors" in text
+
+        obj = cryspy.load_file(FILE_PBSO4)
+        obj.items.remove(obj.crystal_pbso4)
+        obj.pd_pd.phase.items.clear()
+        assert "NEXT: no crystal describes the pattern" in tool_diagnose_fit(obj)
