@@ -600,11 +600,11 @@ def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                               for ind in range(ind_1d.shape[0])]
             l_parameter_name.extend(parameter_name)
 
-    # if flag_background_coefficients:
-    #     pass
-
-    der_chi_sq = numpy.zeros((len(l_parameter_name), ), dtype=float)
-    dder_chi_sq = numpy.zeros(
-        (len(l_parameter_name), len(l_parameter_name)), dtype=float)
+    # no analytical derivatives of a powder pattern yet: unknown (NaN), not
+    # zero, so that nothing takes chi_sq for independent of the parameters
+    fill = numpy.nan if flag_calc_analytical_derivatives else 0.
+    der_chi_sq = numpy.full((len(l_parameter_name), ), fill, dtype=float)
+    dder_chi_sq = numpy.full(
+        (len(l_parameter_name), len(l_parameter_name)), fill, dtype=float)
 
     return chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name

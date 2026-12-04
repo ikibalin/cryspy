@@ -755,7 +755,6 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             l_parameter_name.extend(parameter_name)
 
         for way, flags in flags_crystal.items():
-            flag_der_hh = True
             ind_1d = numpy.atleast_1d(numpy.argwhere(flags)) #.flatten()
             name = way[0]
             if ((name in dder_plus_crystal_keys) and (name in dder_minus_crystal_keys)):
@@ -768,13 +767,15 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 dder_minus_p = dder_minus_crystal[name][:, flags]
                 dder_plus_p = numpy.zeros_like(dder_minus_p)
             else:
-                flag_der_hh = False # raise AttributeError("It should not be like this.")
+                # no analytical derivative of this parameter: NaN (unknown), so that
+                # the columns stay aligned with the names
+                dder_plus_p = numpy.full((index_true.size, ind_1d.shape[0]), numpy.nan, dtype=float)
+                dder_minus_p = dder_plus_p
 
             parameter_name = [(crystal_type_name, ) + way + (tuple(ind_1d[ind,:]), ) for ind in range(ind_1d.shape[0])]
             l_parameter_name.extend(parameter_name)
-            if flag_der_hh:
-                l_dder_plus_p.append(dder_plus_p)
-                l_dder_minus_p.append(dder_minus_p)
+            l_dder_plus_p.append(dder_plus_p)
+            l_dder_minus_p.append(dder_minus_p)
 
         if len(l_dder_plus_p) > 0:
             dder_plus_p = numpy.concatenate(l_dder_plus_p, axis=1)

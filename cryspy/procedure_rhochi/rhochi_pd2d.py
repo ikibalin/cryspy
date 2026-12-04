@@ -605,16 +605,14 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
     l_dder_plus_p = []
     l_parameter_name = []
+    l_index_known = []  # indices of the parameters with an analytical derivative
     for way, flags in flags_pd2d.items():
-        if flag_calc_analytical_derivatives:
-            name = way[0]
-            if name in dder_signal_pd2d_sum_keys:
-                dder_plus_p = dder_signal_pd2d_sum[name][:, :, flags]
-            l_dder_plus_p.append(dder_plus_p)
-
         pd_type_name = dict_pd["type_name"]
         ind_1d = numpy.atleast_1d(numpy.argwhere(flags)) #.flatten()
         parameter_name = [(pd_type_name, ) + way + (tuple(ind_1d[ind,:]), ) for ind in range(ind_1d.shape[0])]
+        if flag_calc_analytical_derivatives and way[0] in dder_signal_pd2d_sum_keys:
+            l_dder_plus_p.append(dder_signal_pd2d_sum[way[0]][:, :, flags])
+            l_index_known.extend(range(len(l_parameter_name), len(l_parameter_name) + len(parameter_name)))
         l_parameter_name.extend(parameter_name)
 
     for flags_crystal, dict_crystal in zip(l_flags_crystal, dict_crystals):
@@ -625,15 +623,18 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             l_parameter_name.extend(parameter_name)
 
 
-    der_chi_sq = numpy.zeros((len(l_parameter_name), ), dtype=float)
-    dder_chi_sq = numpy.zeros((len(l_parameter_name), len(l_parameter_name)), dtype=float)
+    # only the background has analytical derivatives: the others are unknown (NaN)
+    fill = numpy.nan if flag_calc_analytical_derivatives else 0.
+    der_chi_sq = numpy.full((len(l_parameter_name), ), fill, dtype=float)
+    dder_chi_sq = numpy.full((len(l_parameter_name), len(l_parameter_name)), fill, dtype=float)
     if flag_calc_analytical_derivatives:
-        if len(l_dder_plus_p) > 0:
+        if len(l_dder_plus_p) > 0 and flag_chi_sq_sum:
             dder_plus_p = numpy.concatenate(l_dder_plus_p, axis=2)
-            if flag_chi_sq_sum:
-                # Gauss-Newton: the second derivatives of the signal are neglected
-                der_chi_sq = (dder_chi_sq_sum["signal_model"][:, :, na] * dder_plus_p).sum(axis=(0, 1))
-                dder_chi_sq = (dder_chi_sq_sum["signal_model_signal_model"][:, :, na, na]
-                               * dder_plus_p[:, :, :, na] * dder_plus_p[:, :, na, :]).sum(axis=(0, 1))
+            index_known = numpy.array(l_index_known, dtype=int)
+            # Gauss-Newton: the second derivatives of the signal are neglected
+            der_chi_sq[index_known] = (dder_chi_sq_sum["signal_model"][:, :, na] * dder_plus_p).sum(axis=(0, 1))
+            dder_chi_sq[numpy.ix_(index_known, index_known)] = (
+                dder_chi_sq_sum["signal_model_signal_model"][:, :, na, na]
+                * dder_plus_p[:, :, :, na] * dder_plus_p[:, :, na, :]).sum(axis=(0, 1))
 
     return chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name
