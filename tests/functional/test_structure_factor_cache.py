@@ -8,6 +8,7 @@ import pytest
 
 import cryspy
 from cryspy.A_functions_base.structure_factor import calc_f_nucl_by_dictionary
+from cryspy.procedure_rhochi.rhochi_by_dictionary import rhochi_calc_chi_sq_by_dictionary
 
 DIR_EXAMPLES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "examples")
 FILE_PBSO4 = os.path.join(DIR_EXAMPLES, "rhochi_unpolarized_powder_1d_PbSO4", "rhochi_unpolarized_powder_1d_PbSO4.rcif")
@@ -37,3 +38,35 @@ def test_nuclear_structure_factor_follows_a_parameter_refined_alone(key):
     f_kept = calc_f_nucl_by_dictionary(dict_crystal, dict_in_out, flag_use_precalculated_data=True)[0]
     f_fresh = calc_f_nucl_by_dictionary(dict_crystal, {"index_hkl": dict_in_out["index_hkl"]})[0]
     assert numpy.allclose(f_kept, f_fresh, rtol=1e-12, atol=0.)
+
+
+def calc_chi_sq(global_dict: dict, dict_in_out: dict, flag_use_precalculated_data: bool = False) -> float:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return rhochi_calc_chi_sq_by_dictionary(
+            global_dict, dict_in_out=dict_in_out, flag_use_precalculated_data=flag_use_precalculated_data)[0]
+
+
+@pytest.mark.parametrize("file_name", [
+    "rhochi_single_susceptibility_Ho2Ti2O7/rhochi_single_susceptibility_Ho2Ti2O7.rcif",
+    "rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2/rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2.rcif"])
+@pytest.mark.parametrize("key", ["mag_atom_kappa", "mag_atom_lande_factor"])
+def test_magnetic_form_factor_refined_alone(file_name, key):
+    """The magnetic structure factors (paramagnetic: Ho2Ti2O7, ordered:
+    URu2Si2) told no change of kappa or of the Lande factor: the kept
+    intensities were taken and chi_sq did not change with them."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        global_dict = cryspy.load_file(os.path.join(DIR_EXAMPLES, file_name)).get_dictionary()
+    for block in global_dict.values():
+        if isinstance(block, dict):
+            for name in block.keys():
+                if name.startswith("flags_"):
+                    block[name] = numpy.zeros_like(block[name], dtype=bool)
+    dict_crystal = [block for name, block in global_dict.items() if name.startswith("crystal_")][0]
+    dict_crystal[f"flags_{key}"][0] = True
+    dict_in_out = {}
+    calc_chi_sq(global_dict, dict_in_out)
+    dict_crystal[key][0] *= 1.05
+    chi_sq_kept = calc_chi_sq(global_dict, dict_in_out, flag_use_precalculated_data=True)
+    assert chi_sq_kept == pytest.approx(calc_chi_sq(global_dict, {}), rel=1e-9)
