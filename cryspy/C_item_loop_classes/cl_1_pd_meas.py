@@ -1,16 +1,11 @@
 from typing import NoReturn
 
-import numpy
-
-from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
-from cryspy.A_functions_base.optional_import import optional_module
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
+from cryspy.C_item_loop_classes.measured_intensity import MeasuredIntensityItem, MeasuredIntensityLoop
 
-plt = optional_module("matplotlib.pyplot")
 
-
-class PdMeas(ItemN):
+class PdMeas(MeasuredIntensityItem, ItemN):
     """Measured data point.
 
     Attributes
@@ -75,18 +70,8 @@ class PdMeas(ItemN):
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def apply_constraints(self):
-        """Apply constraints."""
-        keys = self.__dict__.keys()
-        if (("intensity_plus" in keys) & ("intensity_plus_sigma" not in keys)):
-            self.intensity_plus_sigma = (self.intensity_plus)**0.5
-        if (("intensity_minus" in keys) & ("intensity_minus_sigma" not in keys)):
-            self.intensity_minus_sigma = (self.intensity_minus)**0.5
-        if (("intensity" in keys) & ("intensity_sigma" not in keys)):
-            self.intensity_sigma = (self.intensity)**0.5
 
-
-class PdMeasL(LoopN):
+class PdMeasL(MeasuredIntensityLoop, LoopN):
     """Measured data points.
 
     This section contains the measured diffractogram and information
@@ -113,150 +98,4 @@ class PdMeasL(LoopN):
 
     ITEM_CLASS = PdMeas
     ATTR_INDEX = "ttheta"
-
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
-        super().__init__()
-        self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
-        self.__dict__["loop_name"] = loop_name
-
-    def is_polarized(self):
-        """Give True if polaraized data are defined."""
-        flag = False
-        if len(self.items) != 0:
-            items_0 = self.items[0]
-            flag_up = items_0.is_attribute("intensity_plus")
-            flag_down = items_0.is_attribute("intensity_minus")
-            flag = flag_up & flag_down
-        return flag
-
-    def apply_constraints(self):
-        """Redefined applyied constraints."""
-        for item in self.items:
-            item.apply_constraints()
-
-
-    def plots(self):
-        return [self.plot_plus_minus(), self.plot_sum_diff()]
-
-    def plot_plus_minus(self):
-        """Plot experimental intensity up and down vs. 2 theta (degrees)
-        """
-
-        if (self.is_attribute("ttheta") & self.is_attribute("intensity_plus") &
-            self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") &
-            self.is_attribute("intensity_minus_sigma")):
-            fig, ax = plt.subplots()
-            ax.set_title(r"$I_{plus}$ and $I_{minus}$")
-            ax.set_xlabel(r"$2\theta$ (degrees)")
-            ax.set_ylabel('Intensity (arb.u.)')
-
-            np_tth = numpy.array(self.ttheta, dtype=float)
-            np_up = numpy.array(self.intensity_plus, dtype=float)
-            np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)
-            np_down = numpy.array(self.intensity_minus, dtype=float)
-            np_sdown = numpy.array(self.intensity_minus_sigma, dtype=float)
-
-            ax.fill_between(np_tth, (np_up-np_sup), (np_up+np_sup), color="r", alpha=0.4, label="plus")
-            ax.fill_between(np_tth, (np_down-np_sdown), (np_down+np_sdown), color="b", alpha=0.4, label="minus")
-            ax.legend(loc='upper right')
-            fig.tight_layout()
-
-        else:
-            return
-
-        return (fig, ax)
-
-    def plot_sum_diff(self):
-
-        if (self.is_attribute("ttheta") & self.is_attribute("intensity_plus") &
-            self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") &
-            self.is_attribute("intensity_minus_sigma")):
-            fig, axs = plt.subplots(2)
-            ax_1, ax_2 = axs
-            ax_1.set_title(r"Unpolarized signal: $I_{plus}$ + $I_{minus}$")
-            ax_1.set_xlabel(r"$2\theta$ (degrees)")
-            ax_1.set_ylabel('Intensity (arb.u.)')
-
-            ax_2.set_title(r"Polarized signal: $I_{plus}$ - $I_{minus}$")
-            ax_2.set_xlabel(r"2\theta (degrees)")
-            ax_2.set_ylabel('Intensity (arb.u.)')
-
-            np_tth = numpy.array(self.ttheta, dtype=float)
-            np_up = numpy.array(self.intensity_plus, dtype=float)
-            np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)
-            np_down = numpy.array(self.intensity_minus, dtype=float)
-            np_sdown = numpy.array(self.intensity_minus_sigma, dtype=float)
-            np_sum = np_up + np_down
-            np_ssum = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
-            ax_1.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-            ax_1.legend(loc='upper right')
-
-            np_diff = np_up - np_down
-            np_sdiff = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
-            ax_2.plot([np_tth.min(), np_tth.max()], [0., 0.], "k:")
-            ax_2.fill_between(np_tth, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")
-            ax_2.legend(loc='upper right')
-            fig.tight_layout()
-            return (fig, ax_1)
-        else:
-            return self.plot_sum()
-
-
-    def plot_sum(self):
-        """Plot experimental unpolarized intensity vs. 2 theta (degrees)
-        """
-        fig, ax = plt.subplots()
-        ax.set_title("Unpolarized signal")
-        ax.set_xlabel(r"$2\theta$ (degrees)")
-        ax.set_ylabel('Intensity (arb.u.)')
-
-        if (self.is_attribute("ttheta") & self.is_attribute("intensity_plus") &
-            self.is_attribute("intensity_plus_sigma") &
-            self.is_attribute("intensity_minus") &
-            self.is_attribute("intensity_minus_sigma")):
-            np_tth = numpy.array(self.ttheta, dtype=float)
-            np_up = numpy.array(self.intensity_plus, dtype=float)
-            np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)
-            np_down = numpy.array(self.intensity_minus, dtype=float)
-            np_sdown = numpy.array(self.intensity_minus_sigma, dtype=float)
-            np_sum = np_up + np_down
-            np_ssum = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
-            ax.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-        elif (self.is_attribute("ttheta") & self.is_attribute("intensity") &
-              self.is_attribute("intensity_sigma")):
-            np_tth = numpy.array(self.ttheta, dtype=float)
-            np_sum = numpy.array(self.intensity, dtype=float)
-            np_ssum = numpy.array(self.intensity_sigma, dtype=float)
-            ax.fill_between(np_tth, (np_sum-np_ssum), (np_sum+np_ssum), color="k", alpha=0.4, label="experiment")
-        ax.legend(loc='upper right')
-        fig.tight_layout()
-        return (fig, ax)
-
-    def plot_diff(self):
-        """Plot experimental polarized signal vs. 2 theta (degrees)
-        """
-        if not(self.is_attribute("ttheta") & self.is_attribute("intensity_plus") &
-               self.is_attribute("intensity_plus_sigma") &
-               self.is_attribute("intensity_minus") &
-               self.is_attribute("intensity_minus_sigma")):
-            return
-        fig, ax = plt.subplots()
-        ax.set_title(r"Polarized signal: $I_{plus}$ - $I_{minus}$")
-        ax.set_xlabel(r"$2\theta$ (degrees)")
-        ax.set_ylabel('Intensity (arb.u.)')
-
-        np_tth = numpy.array(self.ttheta, dtype=float)
-        np_up = numpy.array(self.intensity_plus, dtype=float)
-        np_sup = numpy.array(self.intensity_plus_sigma, dtype=float)
-        np_down = numpy.array(self.intensity_minus, dtype=float)
-        np_sdown = numpy.array(self.intensity_minus_sigma, dtype=float)
-        np_diff = np_up - np_down
-        np_sdiff = numpy.sqrt(numpy.square(np_sup)+numpy.square(np_sdown))
-        ax.plot([np_tth.min(), np_tth.max()], [0., 0.], "k:")
-        ax.fill_between(np_tth, (np_diff-np_sdiff), (np_diff+np_sdiff), color="k", alpha=0.4, label="experiment")
-        ax.legend(loc='upper right')
-        fig.tight_layout()
-        return (fig, ax)
-
+    AXIS_LABEL = r"$2\theta$ (degrees)"
