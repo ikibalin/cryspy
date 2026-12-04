@@ -70,3 +70,32 @@ def test_magnetic_form_factor_refined_alone(file_name, key):
     dict_crystal[key][0] *= 1.05
     chi_sq_kept = calc_chi_sq(global_dict, dict_in_out, flag_use_precalculated_data=True)
     assert chi_sq_kept == pytest.approx(calc_chi_sq(global_dict, {}), rel=1e-9)
+
+
+def take_global_dictionary_without_refinement(file_name: str) -> dict:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        global_dict = cryspy.load_file(os.path.join(DIR_EXAMPLES, file_name)).get_dictionary()
+    for block in global_dict.values():
+        if isinstance(block, dict):
+            for name in block.keys():
+                if name.startswith("flags_"):
+                    block[name] = numpy.zeros_like(block[name], dtype=bool)
+    return global_dict
+
+
+@pytest.mark.parametrize("file_name", [
+    "rhochi_unpolarized_powder_1d_PbSO4/rhochi_unpolarized_powder_1d_PbSO4.rcif",
+    "rhochi_unpolarized_powder_1d_xrays_PbSO4/rhochi_unpolarized_powder_1d_xrays_PbSO4.rcif"])
+def test_powder_wavelength_refined_alone(file_name):
+    """The kept reflections (their range of sin(theta)/lambda) and, for
+    X-rays, the kept structure factors (the dispersion) did not follow the
+    wavelength refined alone."""
+    global_dict = take_global_dictionary_without_refinement(file_name)
+    dict_pd = [block for name, block in global_dict.items() if name.startswith("pd_")][0]
+    dict_pd["flags_wavelength"][0] = True
+    dict_in_out = {}
+    calc_chi_sq(global_dict, dict_in_out)
+    dict_pd["wavelength"][0] *= 1.01
+    chi_sq_kept = calc_chi_sq(global_dict, dict_in_out, flag_use_precalculated_data=True)
+    assert chi_sq_kept == pytest.approx(calc_chi_sq(global_dict, {}), rel=1e-9)

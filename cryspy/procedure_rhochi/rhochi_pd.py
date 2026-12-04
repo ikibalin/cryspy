@@ -411,8 +411,9 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             flag_use_precalculated_data
             and ("index_hkl" in dict_in_out_phase_keys)
             and ("multiplicity_hkl" in dict_in_out_phase_keys)
-            and not (flag_unit_cell_parameters or flag_offset)
+            and not (flag_unit_cell_parameters or flag_offset or numpy.any(flags_wavelength))
         ):
+            # the range of sin(theta)/lambda follows the wavelength
             index_hkl = dict_in_out_phase["index_hkl"]
             multiplicity_hkl = dict_in_out_phase["multiplicity_hkl"]
         else:
