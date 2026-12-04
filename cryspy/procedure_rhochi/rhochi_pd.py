@@ -1,12 +1,6 @@
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
-    calc_powder_iint_1d_mix,
-    calc_powder_iint_1d_ordered,
-    calc_powder_iint_1d_para,
-)
-from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t, calc_m_v
 from cryspy.A_functions_base.powder_diffraction_axial_divergence import (
     take_axial_divergence_by_dictionary,
 )
@@ -20,16 +14,12 @@ from cryspy.A_functions_base.preferred_orientation import (
 )
 from cryspy.A_functions_base.structure_factor import (
     calc_f_charge_by_dictionary,
-    calc_f_m_perp_ordered_by_dictionary,
-    calc_f_nucl_by_dictionary,
     calc_index_hkl_multiplicity_in_range,
-    calc_sft_ccs_by_dictionary,
 )
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
     calc_powder_iint_magnetic_k_by_dictionary,
 )
 from cryspy.A_functions_base.unit_cell import (
-    calc_matrix_t,
     calc_sthovl_by_unit_cell_parameters,
 )
 
@@ -41,6 +31,7 @@ from .rhochi_pd_matching import (
     fit_matching_intensities,
     take_matching_mode,
 )
+from .rhochi_powder_phase import calc_phase_structure_factors, calc_powder_iint_1d_of_phase
 from .rhochi_stacking_fault import (
     calc_stacking_fault_profile,
     calc_stacking_fault_scale,
@@ -458,167 +449,15 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         )
         dict_in_out_phase["ttheta_hkl"] = ttheta_hkl + ttheta_hkl_shift
         if radiation[0].startswith("neutrons"):
-            f_nucl, dder_f_nucl = calc_f_nucl_by_dictionary(
-                dict_crystal,
-                dict_in_out_phase,
+            d_factor = calc_phase_structure_factors(
+                dict_crystal, dict_in_out_phase, index_hkl, unit_cell_parameters,
+                flag_unit_cell_parameters=flag_unit_cell_parameters,
+                flag_use_precalculated_data=flag_use_precalculated_data)
+            f_nucl = d_factor["f_nucl"]
+            iint_plus, iint_minus = calc_powder_iint_1d_of_phase(
+                d_factor, beam_polarization, flipper_efficiency, magnetic_field, dict_in_out_phase,
                 flag_use_precalculated_data=flag_use_precalculated_data,
-            )
-            flag_f_nucl = len(dder_f_nucl.keys()) > 0
-
-            flag_para = False
-            if ("atom_para_index" in dict_crystal_keys) and (
-                "atom_para_susceptibility" in dict_crystal_keys
-            ):
-                sft_ccs, dder_sft_ccs = calc_sft_ccs_by_dictionary(
-                    dict_crystal,
-                    dict_in_out_phase,
-                    flag_use_precalculated_data=flag_use_precalculated_data,
-                )
-                flag_sft_ccs = len(dder_sft_ccs.keys()) > 0
-
-                matrix_t, dder_matrix_t = calc_matrix_t(
-                    index_hkl,
-                    unit_cell_parameters,
-                    flag_unit_cell_parameters=flag_unit_cell_parameters,
-                )
-
-                flag_tensor_sigma = flag_sft_ccs or flag_unit_cell_parameters
-                tensor_sigma, dder_tensor_sigma = calc_m1_m2_m1t(
-                    matrix_t,
-                    sft_ccs,
-                    flag_m1=flag_sft_ccs,
-                    flag_m2=flag_unit_cell_parameters,
-                )
-                flag_para = True
-
-            flag_ordered = False
-            if "atom_ordered_index" in dict_crystal_keys:
-                f_m_perp_o_ccs, dder_f_m_perp_o_ccs = (
-                    calc_f_m_perp_ordered_by_dictionary(
-                        dict_crystal,
-                        dict_in_out_phase,
-                        flag_use_precalculated_data=flag_use_precalculated_data,
-                    )
-                )
-                flag_f_m_perp_o = len(dder_f_m_perp_o_ccs.keys()) > 0
-                flag_ordered = True
-
-                matrix_t, dder_matrix_t = calc_matrix_t(
-                    index_hkl,
-                    unit_cell_parameters,
-                    flag_unit_cell_parameters=flag_unit_cell_parameters,
-                )
-                f_m_perp_o, dder_f_m_perp_o = calc_m_v(
-                    matrix_t,
-                    f_m_perp_o_ccs,
-                    flag_m=flag_unit_cell_parameters,
-                    flag_v=flag_f_m_perp_o,
-                )
-
-            if flag_para and not (flag_ordered):
-                flag_iint_plus_minus = (
-                    flag_f_nucl
-                    or flag_tensor_sigma
-                    or flags_beam_polarization
-                    or flags_flipper_efficiency
-                )
-                if (
-                    ("iint_plus" in dict_in_out_phase_keys)
-                    and ("iint_minus" in dict_in_out_phase_keys)
-                    and flag_use_precalculated_data
-                    and not (flag_iint_plus_minus)
-                ):
-                    iint_plus, iint_minus = (
-                        dict_in_out_phase["iint_plus"],
-                        dict_in_out_phase["iint_minus"],
-                    )
-                else:
-                    iint_plus, iint_minus, dder_plus, dder_minus = (
-                        calc_powder_iint_1d_para(
-                            f_nucl,
-                            tensor_sigma,
-                            beam_polarization,
-                            flipper_efficiency,
-                            magnetic_field,
-                            flag_f_nucl=flag_f_nucl,
-                            flag_tensor_sigma=flag_tensor_sigma,
-                            flag_polarization=flags_beam_polarization,
-                            flag_flipper=flags_flipper_efficiency,
-                        )
-                    )
-            elif not (flag_para) and flag_ordered:
-                flag_iint_plus_minus = (
-                    flag_f_nucl
-                    or flag_f_m_perp_o
-                    or flags_beam_polarization
-                    or flags_flipper_efficiency
-                )
-                if (
-                    ("iint_plus" in dict_in_out_phase_keys)
-                    and ("iint_minus" in dict_in_out_phase_keys)
-                    and flag_use_precalculated_data
-                    and not (flag_iint_plus_minus)
-                ):
-                    iint_plus, iint_minus = (
-                        dict_in_out_phase["iint_plus"],
-                        dict_in_out_phase["iint_minus"],
-                    )
-                else:
-                    iint_plus, dder_plus = calc_powder_iint_1d_ordered(
-                        f_nucl,
-                        f_m_perp_o,
-                        flag_f_nucl=flag_f_nucl
-                        and flag_calc_analytical_derivatives,
-                        flag_f_m_perp=flag_f_m_perp_o
-                        and flag_calc_analytical_derivatives,
-                    )
-                    iint_minus = iint_plus
-                    dder_minus = dder_plus
-            elif flag_para and flag_ordered:
-                flag_iint_plus_minus = (
-                    flag_f_nucl
-                    or flag_tensor_sigma
-                    or flag_f_m_perp_o
-                    or flags_beam_polarization
-                    or flags_flipper_efficiency
-                )
-                if (
-                    ("iint_plus" in dict_in_out_phase_keys)
-                    and ("iint_minus" in dict_in_out_phase_keys)
-                    and flag_use_precalculated_data
-                    and not (flag_iint_plus_minus)
-                ):
-                    iint_plus, iint_minus = (
-                        dict_in_out_phase["iint_plus"],
-                        dict_in_out_phase["iint_minus"],
-                    )
-                else:
-                    iint_plus, iint_minus, dder_plus, dder_minus = (
-                        calc_powder_iint_1d_mix(
-                            f_nucl,
-                            f_m_perp_o,
-                            tensor_sigma,
-                            beam_polarization,
-                            flipper_efficiency,
-                            magnetic_field,
-                            flag_f_nucl=flag_f_nucl
-                            and flag_calc_analytical_derivatives,
-                            flag_f_m_perp_ordered=flag_f_m_perp_o
-                            and flag_calc_analytical_derivatives,
-                            flag_tensor_sigma=flag_tensor_sigma
-                            and flag_calc_analytical_derivatives,
-                            flag_polarization=flags_beam_polarization
-                            and flag_calc_analytical_derivatives,
-                            flag_flipper=flags_flipper_efficiency
-                            and flag_calc_analytical_derivatives,
-                        )
-                    )
-            else:
-                iint_plus = numpy.square(numpy.abs(f_nucl))
-                iint_minus = numpy.square(numpy.abs(f_nucl))
-
-            dict_in_out_phase["iint_plus"] = iint_plus
-            dict_in_out_phase["iint_minus"] = iint_minus
+                flags_beam_polarization=flags_beam_polarization, flags_flipper_efficiency=flags_flipper_efficiency)
         elif radiation[0].startswith("X-rays"):
             f_charge, dder_f_charge = calc_f_charge_by_dictionary(
                 dict_crystal,

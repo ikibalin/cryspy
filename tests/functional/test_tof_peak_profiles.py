@@ -168,28 +168,14 @@ def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_pea
     )
     monkeypatch.setattr(
         rhochi_tof,
-        "calc_f_nucl_by_dictionary",
-        lambda *args, **kwargs: (numpy.array([1.0], dtype=float), {}),
+        "calc_phase_structure_factors",
+        lambda *args, **kwargs: {"f_nucl": numpy.array([1.0], dtype=float), "flag_f_nucl": False,
+                                 "flag_para": False, "flag_ordered": False},
     )
     monkeypatch.setattr(
         rhochi_tof,
-        "calc_sft_ccs_by_dictionary",
-        lambda *args, **kwargs: (numpy.zeros((3, 3, 1), dtype=float), {}),
-    )
-    monkeypatch.setattr(
-        rhochi_tof,
-        "calc_matrix_t",
-        lambda *args, **kwargs: (numpy.zeros((3, 3, 1), dtype=float), {}),
-    )
-    monkeypatch.setattr(
-        rhochi_tof,
-        "calc_m1_m2_m1t",
-        lambda *args, **kwargs: (numpy.zeros((3, 3, 1), dtype=float), {}),
-    )
-    monkeypatch.setattr(
-        rhochi_tof,
-        "calc_powder_iint_1d_para",
-        lambda *args, **kwargs: (iint_plus, iint_minus, {}, {}),
+        "calc_powder_iint_1d_of_phase",
+        lambda *args, **kwargs: (iint_plus, iint_minus),
     )
     monkeypatch.setattr(
         rhochi_tof,

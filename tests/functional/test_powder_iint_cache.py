@@ -11,25 +11,49 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_rhochi import rhochi_pd, rhochi_pd2d, rhochi_tof
+from cryspy.procedure_rhochi import rhochi_pd, rhochi_pd2d, rhochi_powder_phase, rhochi_tof
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 CASES = [
     (os.path.join(DIR, "Ho2Ti2O7_5K_1T_powder_1d_test", "main.rcif"),
-     "pd_", rhochi_pd, "calc_powder_iint_1d_para",
+     "pd_", rhochi_powder_phase, "calc_powder_iint_1d_para",
      rhochi_pd.calc_chi_sq_for_pd_by_dictionary),
     (os.path.join(DIR, "Fe3O4_150K_6T_powder_2d_test", "Fe3O4_150K_6.0T.rcif"),
      "pd2d_", rhochi_pd2d, "calc_powder_iint_2d_para",
      rhochi_pd2d.calc_chi_sq_for_pd2d_by_dictionary),
     (os.path.join(DIR, "test_tof", "model_pV.rcif"),
-     "tof_", rhochi_tof, "calc_powder_iint_1d_para",
+     "tof_", rhochi_powder_phase, "calc_powder_iint_1d_para",
      rhochi_tof.calc_chi_sq_for_tof_by_dictionary),
 ]
 
 
+# the TOF crystal is made paramagnetic (a susceptibility of Ce1), so that its
+# intensities are those of calc_powder_iint_1d_para, as for the others
+PARAMAGNETIC_CE = """
+loop_
+_atom_site_susceptibility_label
+_atom_site_susceptibility_chi_type
+_atom_site_susceptibility_chi_11
+Ce1 Ciso 0.1
+
+loop_
+_atom_site_scat_label
+_atom_site_scat_type_symbol
+Ce1 Ce3+
+"""
+
+
+def load_object(f_name: str):
+    if f_name.endswith("model_pV.rcif"):
+        with open(f_name, encoding="utf-8") as fid:
+            text = fid.read()
+        return cryspy.str_to_globaln(text.replace("data_cecual\n", "data_cecual\n" + PARAMAGNETIC_CE, 1))
+    return cryspy.file_to_globaln(f_name)
+
+
 @pytest.mark.parametrize("f_name, prefix, module, iint_name, calc_chi_sq", CASES)
 def test_iint_taken_from_cache(monkeypatch, f_name, prefix, module, iint_name, calc_chi_sq):
-    obj = cryspy.file_to_globaln(f_name)
+    obj = load_object(f_name)
     obj.fix_variables()
     global_dict = obj.get_dictionary()
     dict_exp = [value for key, value in global_dict.items() if key.startswith(prefix)][0]

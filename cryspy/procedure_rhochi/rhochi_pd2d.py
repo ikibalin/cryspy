@@ -6,7 +6,6 @@ from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
     calc_powder_iint_2d_ordered,
     calc_powder_iint_2d_para,
 )
-from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t, calc_m_v
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_lorentz_factor,
     calc_profile_pseudo_voight_2d,
@@ -17,19 +16,16 @@ from cryspy.A_functions_base.preferred_orientation import (
     calc_preferred_orientation_pd2d,
 )
 from cryspy.A_functions_base.structure_factor import (
-    calc_f_m_perp_ordered_by_dictionary,
-    calc_f_nucl_by_dictionary,
     calc_index_hkl_multiplicity_in_range,
-    calc_sft_ccs_by_dictionary,
 )
 from cryspy.A_functions_base.unit_cell import (
     calc_eq_ccs_by_unit_cell_parameters,
-    calc_matrix_t,
     calc_sthovl_by_unit_cell_parameters,
 )
 from cryspy.exceptions import CrysPyError
 
 from .rhochi_parameters import calc_chi_sq_of_difference, get_flags, take_parameter_names, take_way_names
+from .rhochi_powder_phase import calc_phase_structure_factors
 from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
@@ -349,36 +345,16 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         ttheta_hkl = 2*numpy.arcsin(wavelength * sthovl_hkl)
         dict_in_out_phase["ttheta_hkl"] = ttheta_hkl
 
-        f_nucl, dder_f_nucl = calc_f_nucl_by_dictionary(
-            dict_crystal, dict_in_out_phase, flag_use_precalculated_data=flag_use_precalculated_data)
-        flag_f_nucl = len(dder_f_nucl.keys()) > 0
-
-        flag_para = False
-        if "atom_para_index" in dict_crystal_keys:
-            sft_ccs, dder_sft_ccs = calc_sft_ccs_by_dictionary(
-                dict_crystal, dict_in_out_phase, flag_use_precalculated_data=flag_use_precalculated_data)
-            flag_sft_ccs  = len(dder_sft_ccs.keys()) > 0
-            matrix_t, dder_matrix_t = calc_matrix_t(
-                index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
-
-            flag_tensor_sigma = flag_sft_ccs or flag_unit_cell_parameters
-            tensor_sigma, dder_tensor_sigma = calc_m1_m2_m1t(
-                matrix_t, sft_ccs, flag_m1=flag_sft_ccs, flag_m2=flag_unit_cell_parameters
-            )
-            flag_para = True
-
-        flag_ordered = False
-        if "atom_ordered_index" in dict_crystal_keys:
-            f_m_perp_o_ccs, dder_f_m_perp_o_ccs = calc_f_m_perp_ordered_by_dictionary(
-                dict_crystal, dict_in_out_phase, flag_use_precalculated_data=flag_use_precalculated_data)
-            flag_f_m_perp_o =  len(dder_f_m_perp_o_ccs.keys()) > 0
-            flag_ordered = True
-
-            matrix_t, dder_matrix_t = calc_matrix_t(
-                index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
-            f_m_perp_o, dder_f_m_perp_o = calc_m_v(
-                matrix_t, f_m_perp_o_ccs, flag_m=flag_unit_cell_parameters, flag_v=flag_f_m_perp_o
-            )
+        d_factor = calc_phase_structure_factors(
+            dict_crystal, dict_in_out_phase, index_hkl, unit_cell_parameters,
+            flag_unit_cell_parameters=flag_unit_cell_parameters,
+            flag_use_precalculated_data=flag_use_precalculated_data)
+        f_nucl, flag_f_nucl = d_factor["f_nucl"], d_factor["flag_f_nucl"]
+        flag_para, flag_ordered = d_factor["flag_para"], d_factor["flag_ordered"]
+        if flag_para:
+            tensor_sigma, flag_tensor_sigma = d_factor["tensor_sigma"], d_factor["flag_tensor_sigma"]
+        if flag_ordered:
+            f_m_perp_o, flag_f_m_perp_o = d_factor["f_m_perp_o"], d_factor["flag_f_m_perp_o"]
 
         if flag_para and not(flag_ordered):
             flag_iint_plus_minus = (

@@ -1,10 +1,6 @@
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
-    calc_powder_iint_1d_para,
-)
-from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t
 from cryspy.A_functions_base.powder_diffraction_tof import (
     calc_d_by_time_for_thermal_neutrons,
     calc_d_min_max_by_time_epithermal_neutrons,
@@ -19,18 +15,16 @@ from cryspy.A_functions_base.powder_diffraction_tof_zcode import (
 )
 from cryspy.A_functions_base.preferred_orientation import calc_preferred_orientation_pd
 from cryspy.A_functions_base.structure_factor import (
-    calc_f_nucl_by_dictionary,
     calc_index_hkl_multiplicity_in_range,
-    calc_sft_ccs_by_dictionary,
 )
 from cryspy.A_functions_base.unit_cell import (
-    calc_matrix_t,
     calc_sthovl_by_unit_cell_parameters,
 )
 from cryspy.exceptions import CrysPyError
 
 from .rhochi_parameters import calc_chi_sq_of_difference, take_parameter_names
 from .rhochi_pd import calc_background
+from .rhochi_powder_phase import calc_phase_structure_factors, calc_powder_iint_1d_of_phase
 from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
@@ -375,33 +369,14 @@ def calc_chi_sq_for_tof_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_in_out_phase["time_hkl"] = time_hkl
         dict_in_out_phase["d_hkl"] = d_hkl
 
-        f_nucl, dder_f_nucl = calc_f_nucl_by_dictionary(
-            dict_crystal, dict_in_out_phase, flag_use_precalculated_data=flag_use_precalculated_data)
-        flag_f_nucl = len(dder_f_nucl.keys()) > 0
-
-        sft_ccs, dder_sft_ccs = calc_sft_ccs_by_dictionary(
-            dict_crystal, dict_in_out_phase, flag_use_precalculated_data=flag_use_precalculated_data)
-        flag_sft_ccs = len(dder_sft_ccs.keys()) > 0
-
-        matrix_t, dder_matrix_t = calc_matrix_t(
-            index_hkl, unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
-
-        flag_tensor_sigma = flag_sft_ccs or flag_unit_cell_parameters
-        tensor_sigma, dder_tensor_sigma = calc_m1_m2_m1t(
-            matrix_t, sft_ccs, flag_m1=flag_sft_ccs, flag_m2=flag_unit_cell_parameters)
-
-        flag_iint_plus_minus = flag_f_nucl or flag_tensor_sigma or flags_beam_polarization or flags_flipper_efficiency
-
-        if (("iint_plus" in dict_in_out_phase_keys) and ("iint_minus" in dict_in_out_phase_keys) and
-                flag_use_precalculated_data and not(flag_iint_plus_minus)):
-            iint_plus, iint_minus = dict_in_out_phase["iint_plus"], dict_in_out_phase["iint_minus"]
-        else:
-            iint_plus, iint_minus, dder_plus, dder_minus = calc_powder_iint_1d_para(
-                f_nucl, tensor_sigma, beam_polarization, flipper_efficiency, magnetic_field,
-                flag_f_nucl=flag_f_nucl, flag_tensor_sigma=flag_tensor_sigma,
-                flag_polarization=flags_beam_polarization, flag_flipper=flags_flipper_efficiency)
-            dict_in_out_phase["iint_plus"] = iint_plus
-            dict_in_out_phase["iint_minus"] = iint_minus
+        d_factor = calc_phase_structure_factors(
+            dict_crystal, dict_in_out_phase, index_hkl, unit_cell_parameters,
+            flag_unit_cell_parameters=flag_unit_cell_parameters,
+            flag_use_precalculated_data=flag_use_precalculated_data)
+        iint_plus, iint_minus = calc_powder_iint_1d_of_phase(
+            d_factor, beam_polarization, flipper_efficiency, magnetic_field, dict_in_out_phase,
+            flag_use_precalculated_data=flag_use_precalculated_data,
+            flags_beam_polarization=flags_beam_polarization, flags_flipper_efficiency=flags_flipper_efficiency)
 
         if flag_phase_texture:
             flag_texture_g1 = numpy.any(flags_texture_g1)
