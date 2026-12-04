@@ -52,19 +52,43 @@ def calc_symm_elem_points_by_index_points(index_point, n_abc):
     return symm_elem_points
 
 
-def calc_mem_col(  # noqa: PLR0912, PLR0913
-    index_hkl,
-    unit_cell_parameters,
-    eh_ccs,
-    full_symm_elems,
-    symm_elem_points,
-    volume_unit_cell,
-    number_unit_cell,
-    full_symm_theta=None,
-    point_multiplicity=None,
-    dict_in_out: dict = None,
-    flag_use_precalculated_data: bool = False,
-):
+def take_fract_of_points(symm_elem_points):
+    """Fractional coordinates (3, n_point) of the points given as integer
+    numerators and a common denominator (4, n_point)."""
+    return symm_elem_points[:3] / numpy.expand_dims(symm_elem_points[3], axis=0)
+
+
+def calc_fract_by_symm_elems(fract_xyz, full_symm_elems):
+    """Fractional coordinates R r + b (3, n_point, n_symm) of the points
+    fract_xyz (3, n_point) after every symmetry element (13, n_symm: b1,
+    b2, b3, denominator, r_11 ... r_33)."""
+    rr = calc_m_v(
+        numpy.expand_dims(full_symm_elems[4:13], axis=1),
+        numpy.expand_dims(fract_xyz, axis=2),
+        flag_m=False,
+        flag_v=False,
+    )[0]
+    fract_b = full_symm_elems[:3] / numpy.expand_dims(full_symm_elems[3], axis=0)
+    return rr + numpy.expand_dims(fract_b, axis=1)
+
+
+def calc_phase_by_index_hkl_fract(index_hkl, fract_s):
+    """Phases exp(-2 pi i h r) (n_hkl, n_point, n_symm) of the reflections
+    index_hkl (3, n_hkl) at the points fract_s (3, n_point, n_symm,
+    fractional coordinates)."""
+    hh = numpy.expand_dims(fract_s, axis=1)
+    index_hkl_3d = numpy.expand_dims(index_hkl, axis=(2, 3))
+    return numpy.exp(
+        -2.0 * numpy.pi * 1j * (
+            hh[0] * index_hkl_3d[0] + hh[1] * index_hkl_3d[1] + hh[2] * index_hkl_3d[2]))
+
+
+def take_eq_ccs_and_point_multiplicity(index_hkl, unit_cell_parameters, full_symm_elems, symm_elem_points,  # noqa: PLR0913
+                                       point_multiplicity, dict_in_out: dict, flag_use_precalculated_data: bool):
+    """Unit vectors of the scattering vectors (3, n_hkl; Cartesian x || a*,
+    z || c) and the multiplicity of the points (n_point,), kept in
+    dict_in_out for the next call with the same reflections. A given
+    point_multiplicity is used and kept."""
     dict_in_out_keys = dict_in_out.keys()
     if ("index_hkl" in dict_in_out_keys) and flag_use_precalculated_data:
         if numpy.any(dict_in_out["index_hkl"] != index_hkl):
@@ -93,26 +117,51 @@ def calc_mem_col(  # noqa: PLR0912, PLR0913
             dict_in_out["point_multiplicity"] = point_multiplicity
     else:
         dict_in_out["point_multiplicity"] = point_multiplicity
+    return eq_ccs, point_multiplicity
 
-    fract_points = symm_elem_points[:3] / numpy.expand_dims(
-        symm_elem_points[3], axis=0
-    )
 
-    rr = calc_m_v(
-        numpy.expand_dims(full_symm_elems[4:13], axis=1),
-        numpy.expand_dims(fract_points, axis=2),
-        flag_m=False,
-        flag_v=False,
+def calc_dist_sq_to_symmetric_atoms(fract_xyz, fract_atom_xyz, full_symm_elems, unit_cell_parameters):
+    """Squared distances (n_point, n_atom, n_symm; Å^2) from the points
+    fract_xyz (3, n_point) to the atoms fract_atom_xyz (3, n_atom) moved by
+    every symmetry element, the nearest of the translations of the cell."""
+    fract_xyz = numpy.mod(fract_xyz, 1.0)
+    fract_atom_s = numpy.mod(calc_fract_by_symm_elems(fract_atom_xyz, full_symm_elems), 1.0)
+
+    diff_fract = numpy.expand_dims(
+        numpy.expand_dims(fract_xyz, axis=2), axis=3
+    ) - numpy.expand_dims(fract_atom_s, axis=1)
+
+    flag_g_half = numpy.abs(diff_fract) > 0.5
+    flag_sign = numpy.where(diff_fract >= 0.0, -1.0, 1.0)
+    diff_fract_1 = numpy.where(flag_g_half, diff_fract + flag_sign, diff_fract)
+
+    m_m = calc_m_m_by_unit_cell_parameters(
+        unit_cell_parameters, flag_unit_cell_parameters=False
     )[0]
+    diff_position_1 = calc_m_v(m_m, diff_fract_1, flag_m=False, flag_v=False)[0]
+    return numpy.square(diff_position_1).sum(axis=0)
 
-    fract_b = full_symm_elems[:3] / numpy.expand_dims(
-        full_symm_elems[3], axis=0
-    )
-    hh = numpy.expand_dims(rr + numpy.expand_dims(fract_b, axis=1), axis=1)
-    index_hkl_3d = numpy.expand_dims(
-        numpy.expand_dims(index_hkl, axis=2), axis=3
-    )
+
+def calc_mem_col(  # noqa: PLR0912, PLR0913
+    index_hkl,
+    unit_cell_parameters,
+    eh_ccs,
+    full_symm_elems,
+    symm_elem_points,
+    volume_unit_cell,
+    number_unit_cell,
+    full_symm_theta=None,
+    point_multiplicity=None,
+    dict_in_out: dict = None,
+    flag_use_precalculated_data: bool = False,
+):
+    eq_ccs, point_multiplicity = take_eq_ccs_and_point_multiplicity(
+        index_hkl, unit_cell_parameters, full_symm_elems, symm_elem_points, point_multiplicity,
+        dict_in_out, flag_use_precalculated_data)
+
     # [hkl, points, symm]
+    phase_3d = calc_phase_by_index_hkl_fract(
+        index_hkl, calc_fract_by_symm_elems(take_fract_of_points(symm_elem_points), full_symm_elems))
     r_direct = full_symm_elems[4:]
     m_m = calc_m_m_by_unit_cell_parameters(
         unit_cell_parameters, flag_unit_cell_parameters=False
@@ -126,20 +175,7 @@ def calc_mem_col(  # noqa: PLR0912, PLR0913
         theta_s = full_symm_theta
         coeff = numpy.expand_dims(det_r * theta_s, axis=(0, 1))
 
-    # [hkl,points,symm]
-    phase_3d = (
-        numpy.exp(
-            -2.0
-            * numpy.pi
-            * 1j
-            * (
-                hh[0] * index_hkl_3d[0]
-                + hh[1] * index_hkl_3d[1]
-                + hh[2] * index_hkl_3d[2]
-            )
-        )
-        * coeff
-    )
+    phase_3d = phase_3d * coeff
 
     if (
         full_symm_theta is None
@@ -216,66 +252,15 @@ def calc_mem_m(
     :param flag_use_precalculated_data: Description
     :type flag_use_precalculated_data: bool
     """
-    dict_in_out_keys = dict_in_out.keys()
-    if ("index_hkl" in dict_in_out_keys) and flag_use_precalculated_data:
-        if numpy.any(dict_in_out["index_hkl"] != index_hkl):
-            flag_use_precalculated_data = False
-            dict_in_out["index_hkl"] = index_hkl
-    else:
-        dict_in_out["index_hkl"] = index_hkl
-
-    if ("eq_ccs" in dict_in_out_keys) and flag_use_precalculated_data:
-        eq_ccs = dict_in_out["eq_ccs"]
-    else:
-        eq_ccs = calc_eq_ccs_by_unit_cell_parameters(
-            index_hkl, unit_cell_parameters, flag_unit_cell_parameters=False
-        )[0]
-        dict_in_out["eq_ccs"] = eq_ccs
-
     full_symm_elems = full_mag_symm_elems[:13, :]
-    if point_multiplicity is None:
-        if (
-            "point_multiplicity" in dict_in_out_keys
-        ) and flag_use_precalculated_data:
-            point_multiplicity = dict_in_out["point_multiplicity"]
-        else:
-            point_multiplicity = calc_multiplicity_by_atom_symm_elems(
-                full_symm_elems, symm_elem_points
-            )
-            dict_in_out["point_multiplicity"] = point_multiplicity
-    else:
-        dict_in_out["point_multiplicity"] = point_multiplicity
-
-    fract_points = symm_elem_points[:3] / numpy.expand_dims(
-        symm_elem_points[3], axis=0
-    )
+    eq_ccs, point_multiplicity = take_eq_ccs_and_point_multiplicity(
+        index_hkl, unit_cell_parameters, full_symm_elems, symm_elem_points, point_multiplicity,
+        dict_in_out, flag_use_precalculated_data)
 
     r_direct = full_symm_elems[4:13, :]
-    rr = calc_m_v(
-        numpy.expand_dims(r_direct, axis=1),
-        numpy.expand_dims(fract_points, axis=2),
-        flag_m=False,
-        flag_v=False,
-    )[0]
-
-    fract_b = full_symm_elems[:3, :] / numpy.expand_dims(
-        full_symm_elems[3, :], axis=0
-    )
-    # hh is [3,1,Npoints, Nsymm]
-    hh = numpy.expand_dims(rr + numpy.expand_dims(fract_b, axis=1), axis=1)
-    index_hkl_3d = numpy.expand_dims(index_hkl, axis=(2, 3))
-
     # [hkl, points, symm]
-    phase_3d = numpy.exp(
-        -2.0
-        * numpy.pi
-        * 1j
-        * (
-            hh[0] * index_hkl_3d[0]
-            + hh[1] * index_hkl_3d[1]
-            + hh[2] * index_hkl_3d[2]
-        )
-    )
+    phase_3d = calc_phase_by_index_hkl_fract(
+        index_hkl, calc_fract_by_symm_elems(take_fract_of_points(symm_elem_points), full_symm_elems))
 
     # [hkl, points, symm]
     m_m = calc_m_m_by_unit_cell_parameters(
@@ -355,34 +340,9 @@ def calc_mem_chi(  # noqa: PLR0913
     :param flag_use_precalculated_data: Description
     :type flag_use_precalculated_data: bool
     """
-    dict_in_out_keys = dict_in_out.keys()
-    if ("index_hkl" in dict_in_out_keys) and flag_use_precalculated_data:
-        if numpy.any(dict_in_out["index_hkl"] != index_hkl):
-            flag_use_precalculated_data = False
-            dict_in_out["index_hkl"] = index_hkl
-    else:
-        dict_in_out["index_hkl"] = index_hkl
-
-    if ("eq_ccs" in dict_in_out_keys) and flag_use_precalculated_data:
-        eq_ccs = dict_in_out["eq_ccs"]
-    else:
-        eq_ccs = calc_eq_ccs_by_unit_cell_parameters(
-            index_hkl, unit_cell_parameters, flag_unit_cell_parameters=False
-        )[0]
-        dict_in_out["eq_ccs"] = eq_ccs
-
-    if point_multiplicity is None:
-        if (
-            "point_multiplicity" in dict_in_out_keys
-        ) and flag_use_precalculated_data:
-            point_multiplicity = dict_in_out["point_multiplicity"]
-        else:
-            point_multiplicity = calc_multiplicity_by_atom_symm_elems(
-                full_symm_elems, symm_elem_points
-            )
-            dict_in_out["point_multiplicity"] = point_multiplicity
-    else:
-        dict_in_out["point_multiplicity"] = point_multiplicity
+    eq_ccs, point_multiplicity = take_eq_ccs_and_point_multiplicity(
+        index_hkl, unit_cell_parameters, full_symm_elems, symm_elem_points, point_multiplicity,
+        dict_in_out, flag_use_precalculated_data)
 
     rs_xyz = calc_m_r_inv_m(
         unit_cell_parameters, full_symm_elems, flag_unit_cell_parameters=False
@@ -403,22 +363,8 @@ def calc_mem_chi(  # noqa: PLR0913
         flag_v=False,
     )[0]
 
-    # [symm]
-    fract_points = symm_elem_points[:3] / numpy.expand_dims(
-        symm_elem_points[3], axis=0
-    )
-    rr = calc_m_v(
-        numpy.expand_dims(full_symm_elems[4:13], axis=1),
-        numpy.expand_dims(fract_points, axis=2),
-        flag_m=False,
-        flag_v=False,
-    )[0]
-
-    fract_b = full_symm_elems[:3] / numpy.expand_dims(
-        full_symm_elems[3], axis=0
-    )
     # [3, points, symm]
-    hh = rr + numpy.expand_dims(fract_b, axis=1)
+    hh = calc_fract_by_symm_elems(take_fract_of_points(symm_elem_points), full_symm_elems)
 
     # sum over the symmetry elements one by one: the arrays
     # [3, hkl, points, Nmag, symm] took several GB for large grids
@@ -465,66 +411,13 @@ def calc_mem_nucl(
     dict_in_out: dict = None,
     flag_use_precalculated_data: bool = False,
 ):
-    dict_in_out_keys = dict_in_out.keys()
-    if ("index_hkl" in dict_in_out_keys) and flag_use_precalculated_data:
-        if numpy.any(dict_in_out["index_hkl"] != index_hkl):
-            flag_use_precalculated_data = False
-            dict_in_out["index_hkl"] = index_hkl
-    else:
-        dict_in_out["index_hkl"] = index_hkl
+    eq_ccs, point_multiplicity = take_eq_ccs_and_point_multiplicity(
+        index_hkl, unit_cell_parameters, full_symm_elems, symm_elem_points, point_multiplicity,
+        dict_in_out, flag_use_precalculated_data)
 
-    if ("eq_ccs" in dict_in_out_keys) and flag_use_precalculated_data:
-        eq_ccs = dict_in_out["eq_ccs"]
-    else:
-        eq_ccs = calc_eq_ccs_by_unit_cell_parameters(
-            index_hkl, unit_cell_parameters, flag_unit_cell_parameters=False
-        )[0]
-        dict_in_out["eq_ccs"] = eq_ccs
-
-    if point_multiplicity is None:
-        if (
-            "point_multiplicity" in dict_in_out_keys
-        ) and flag_use_precalculated_data:
-            point_multiplicity = dict_in_out["point_multiplicity"]
-        else:
-            point_multiplicity = calc_multiplicity_by_atom_symm_elems(
-                full_symm_elems, symm_elem_points
-            )
-            dict_in_out["point_multiplicity"] = point_multiplicity
-    else:
-        dict_in_out["point_multiplicity"] = point_multiplicity
-
-    fract_points = symm_elem_points[:3] / numpy.expand_dims(
-        symm_elem_points[3], axis=0
-    )
-
-    rr = calc_m_v(
-        numpy.expand_dims(full_symm_elems[4:13], axis=1),
-        numpy.expand_dims(fract_points, axis=2),
-        flag_m=False,
-        flag_v=False,
-    )[0]
-
-    fract_b = full_symm_elems[:3] / numpy.expand_dims(
-        full_symm_elems[3], axis=0
-    )
-    hh = numpy.expand_dims(rr + numpy.expand_dims(fract_b, axis=1), axis=1)
-    # [3, hkl, points, symm]
-    index_hkl_3d = numpy.expand_dims(
-        numpy.expand_dims(index_hkl, axis=2), axis=3
-    )
-
-    # [hkl,points,symm]
-    phase_3d = numpy.exp(
-        -2.0
-        * numpy.pi
-        * 1j
-        * (
-            hh[0] * index_hkl_3d[0]
-            + hh[1] * index_hkl_3d[1]
-            + hh[2] * index_hkl_3d[2]
-        )
-    )
+    # [hkl, points, symm]
+    phase_3d = calc_phase_by_index_hkl_fract(
+        index_hkl, calc_fract_by_symm_elems(take_fract_of_points(symm_elem_points), full_symm_elems))
 
     # [hkl, pointss]
     m_phase_2d = phase_3d.sum(axis=2)
@@ -830,38 +723,7 @@ def calc_index_atom_symmetry_closest_to_fract_xyz(
         - n_symmetry = [n_points]: integers from 0 until n_symmetry
     """
 
-    fract_xyz = numpy.mod(fract_xyz, 1.0)
-    fract_atom_xyz = fract_atom_xyz
-
-    elem_r = full_symm_elems[4:13]
-    fract_b = full_symm_elems[:3] / numpy.expand_dims(
-        full_symm_elems[3], axis=0
-    )
-    rr_atom = calc_m_v(
-        numpy.expand_dims(elem_r, axis=1),
-        numpy.expand_dims(fract_atom_xyz, axis=2),
-        flag_m=False,
-        flag_v=False,
-    )[0]
-
-    fract_atom_s = numpy.mod(rr_atom + numpy.expand_dims(fract_b, axis=1), 1.0)
-
-    diff_fract = numpy.expand_dims(
-        numpy.expand_dims(fract_xyz, axis=2), axis=3
-    ) - numpy.expand_dims(fract_atom_s, axis=1)
-
-    flag_g_half = numpy.abs(diff_fract) > 0.5
-    flag_sign = numpy.where(diff_fract >= 0.0, -1.0, 1.0)
-    diff_fract_1 = numpy.where(flag_g_half, diff_fract + flag_sign, diff_fract)
-
-    m_m = calc_m_m_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=False
-    )[0]
-    diff_position_1 = calc_m_v(m_m, diff_fract_1, flag_m=False, flag_v=False)[
-        0
-    ]
-
-    dist_sq_3d = numpy.square(diff_position_1).sum(axis=0)
+    dist_sq_3d = calc_dist_sq_to_symmetric_atoms(fract_xyz, fract_atom_xyz, full_symm_elems, unit_cell_parameters)
     dist_sq_2d_over_sym = numpy.min(dist_sq_3d, axis=2)
     dist_sq_2d_over_at = numpy.min(dist_sq_3d, axis=1)
 
@@ -889,38 +751,8 @@ def calc_index_atom_symmetry_closest_to_fract_xyz_2(
         - n_symmetry = [n_points]: integers from 0 until n_symmetry
     """
 
-    fract_xyz = numpy.mod(fract_xyz, 1.0)
-    fract_atom_xyz = fract_atom_xyz
-
-    elem_r = full_symm_elems[4:13]
-    fract_b = full_symm_elems[:3] / numpy.expand_dims(
-        full_symm_elems[3], axis=0
-    )
-    rr_atom = calc_m_v(
-        numpy.expand_dims(elem_r, axis=1),
-        numpy.expand_dims(fract_atom_xyz, axis=2),
-        flag_m=False,
-        flag_v=False,
-    )[0]
-
-    fract_atom_s = numpy.mod(rr_atom + numpy.expand_dims(fract_b, axis=1), 1.0)
-
-    diff_fract = numpy.expand_dims(
-        numpy.expand_dims(fract_xyz, axis=2), axis=3
-    ) - numpy.expand_dims(fract_atom_s, axis=1)
-
-    flag_g_half = numpy.abs(diff_fract) > 0.5
-    flag_sign = numpy.where(diff_fract >= 0.0, -1.0, 1.0)
-    diff_fract_1 = numpy.where(flag_g_half, diff_fract + flag_sign, diff_fract)
-
-    m_m = calc_m_m_by_unit_cell_parameters(
-        unit_cell_parameters, flag_unit_cell_parameters=False
-    )[0]
-    diff_position_1 = calc_m_v(m_m, diff_fract_1, flag_m=False, flag_v=False)[
-        0
-    ]
     # [Npoints, Natom, Nsym]
-    dist_sq_3d = numpy.square(diff_position_1).sum(axis=0)
+    dist_sq_3d = calc_dist_sq_to_symmetric_atoms(fract_xyz, fract_atom_xyz, full_symm_elems, unit_cell_parameters)
     # [Npoints, Natom] index of symetry giving a minimal distance
     ind_sym = numpy.argmin(dist_sq_3d, axis=2)
     # [Npoints, Natom] distance squared
@@ -1032,6 +864,26 @@ def calc_point_ordered(
     return point_m_aver
 
 
+def calc_point_sc_chi(full_symm_elems, point_symm_elems, unit_cell_parameters):
+    """Symmetry constraints of the susceptibility (9, 9, n_point) at the
+    points point_symm_elems (4, n_point): the matrices SC of the elements
+    of full_symm_elems (13, n_symm) that leave each point in place."""
+    flag_2d = calc_symm_flags(
+        numpy.expand_dims(full_symm_elems, axis=2),
+        numpy.expand_dims(point_symm_elems, axis=1),
+    )
+    l_scm_chi = []
+    for ind in range(flag_2d.shape[1]):
+        symm_elem_direct = full_symm_elems[:, flag_2d[:, ind]]
+        scm_chi = calc_sc_chi_full(
+            symm_elem_direct,
+            unit_cell_parameters,
+            flag_unit_cell_parameters=False,
+        )[0]
+        l_scm_chi.append(scm_chi)
+    return numpy.stack(l_scm_chi, axis=-1)
+
+
 def calc_point_susceptibility(
     unit_cell_parameters,
     atom_symm_elems_chi,
@@ -1059,25 +911,8 @@ def calc_point_susceptibility(
         0
     ]  # chi_i
 
-    flag_2d = calc_symm_flags(
-        numpy.expand_dims(full_symm_elems, axis=2),
-        numpy.expand_dims(point_symm_elem, axis=1),
-    )
-
-    l_scm_chi = []
-    for ind in range(flag_2d.shape[1]):
-        symm_elem_direct = full_symm_elems[:, flag_2d[:, ind]]
-        # [9, 9]
-        scm_chi = calc_sc_chi_full(
-            symm_elem_direct,
-            unit_cell_parameters,
-            flag_unit_cell_parameters=False,
-        )[
-            0
-        ]  # SC_i
-        l_scm_chi.append(scm_chi)
     # [9, 9, Natom]
-    point_scm_chi = numpy.stack(l_scm_chi, axis=-1)
+    point_scm_chi = calc_point_sc_chi(full_symm_elems, point_symm_elem, unit_cell_parameters)
 
     point_susceptibility_aver = (
         numpy.expand_dims(point_scm_chi, axis=3)
@@ -1105,21 +940,7 @@ def calc_chi_atoms(
     m_m, dder = calc_m_m_by_unit_cell_parameters(unit_cell_parameters)
 
     # for SCM
-    flag_2d = calc_symm_flags(
-        numpy.expand_dims(full_symm_elems, axis=2),
-        numpy.expand_dims(symm_elem_channel_ani, axis=1),
-    )
-
-    l_scm_chi = []
-    for ind in range(flag_2d.shape[1]):
-        symm_elem_direct = full_symm_elems[:, flag_2d[:, ind]]
-        scm_chi = calc_sc_chi_full(
-            symm_elem_direct,
-            unit_cell_parameters,
-            flag_unit_cell_parameters=False,
-        )[0]
-        l_scm_chi.append(scm_chi)
-    point_scm_chi = numpy.stack(l_scm_chi, axis=-1)
+    point_scm_chi = calc_point_sc_chi(full_symm_elems, symm_elem_channel_ani, unit_cell_parameters)
 
     point_fract_xyz_auc = symm_elem_channel_ani[:3, :] / numpy.expand_dims(
         symm_elem_channel_ani[3, :], axis=0
