@@ -1,0 +1,106 @@
+"""The route of a powder refinement: the peaks the model does not explain,
+the propagation vector that explains them, and their exclusion."""
+import os
+import warnings
+
+import numpy
+
+import cryspy
+from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
+from cryspy.procedure_rhochi.rhochi_magnetic_irreps import find_propagation_vectors, take_propagation_vectors
+
+FILE_PBSO4 = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "examples",
+                          "rhochi_unpolarized_powder_1d_PbSO4", "rhochi_unpolarized_powder_1d_PbSO4.rcif")
+
+
+def load_pbso4_with_peaks(l_extra=None):
+    """PbSO4 whose measured pattern is its calculated one plus peaks at
+    l_extra ("free": two positions where the model has no peak)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = cryspy.load_file(FILE_PBSO4)
+        rhochi_no_refinement(obj)
+    experiment = obj.pd_pd
+    proc = experiment.pd_proc
+    ttheta = numpy.array(proc.ttheta, dtype=float)
+    ttheta_corrected = numpy.array(proc.ttheta_corrected, dtype=float)
+    y_calc = numpy.array(proc.intensity_plus_net, dtype=float) + numpy.array(proc.intensity_minus_net, dtype=float) \
+        + numpy.array(proc.intensity_bkg_calc, dtype=float)
+    net = y_calc - numpy.array(proc.intensity_bkg_calc, dtype=float)
+    sigma = numpy.array(proc.intensity_sigma, dtype=float)
+
+    def is_free(position) -> bool:  # the model has no peak there
+        index = numpy.abs(ttheta_corrected - position) < 0.3
+        return bool(numpy.all(net[index] < sigma[index]))
+    if l_extra == "free":  # two free positions far apart, no satellites
+        l_extra = []
+        for position in numpy.arange(20., 150., 0.5):
+            if is_free(position) and all(abs(position - other) > 4. for other in l_extra):
+                l_extra.append(float(position))
+        l_extra = l_extra[:2]
+    y_obs = y_calc.copy()
+    for position in l_extra:
+        y_obs += 30. * numpy.sqrt(y_calc.mean()) * numpy.exp(-0.5 * numpy.square((ttheta_corrected - position) / 0.06))
+    meas = experiment.pd_meas
+    d_obs = dict(zip(numpy.round(ttheta, 6), y_obs))
+    for item in meas.items:
+        key = round(float(item.ttheta), 6)
+        if key in d_obs:
+            item.intensity = float(d_obs[key])
+            item.intensity_sigma = float(numpy.sqrt(max(d_obs[key], 1.)))
+    return obj, l_extra
+
+
+FILE_HO2BANIO5 = os.path.join(os.path.dirname(FILE_PBSO4), "..", "rhochi_unpolarized_powder_1d_k_Ho2BaNiO5",
+                              "rhochi_unpolarized_powder_1d_k_Ho2BaNiO5.rcif")
+
+
+def test_magnetic_satellites_give_their_propagation_vector():
+    """Ho2BaNiO5 (D1B, 1.5 K) without its magnetic moments: the magnetic
+    satellites of the data are unexplained, and they give the known
+    k = (1/2, 0, 1/2) of the published structure."""
+    with open(FILE_HO2BANIO5, encoding="utf-8") as fid:
+        text = fid.read()
+    head, rest = text.split("_atom_site_moment_Fourier_param.sin\n", 1)
+    body, tail = rest.split("\n\n", 1)
+    body = "\n".join(" ".join(line.split()[:3] + ["0.0", "0.0"]) for line in body.split("\n") if line.strip())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = cryspy.str_to_globaln(f"{head}_atom_site_moment_Fourier_param.sin\n{body}\n\n{tail}")
+        d_found = take_propagation_vectors(obj)
+        text = find_propagation_vectors(obj)
+    best = d_found["vectors"][0]
+    assert best["k"] == (0.5, 0., 0.5) and best["n_satellite"] >= 10 and best["n_chance"] < 3.
+    assert "| (1/2, 0, 1/2) |" in text and "Potentially magnetic atoms: Ho, Ni" in text
+
+
+def test_a_few_peaks_are_not_taken_for_satellites():
+    """Two peaks at free positions: some commensurate k matches them, but
+    not more than chance among all the candidates."""
+    obj, l_extra = load_pbso4_with_peaks("free")
+    assert len(l_extra) == 2
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        d_found = take_propagation_vectors(obj)
+    assert len(d_found["unexplained"]["pd"]) == 2 and d_found["vectors"] == []
+
+
+def test_peaks_without_a_reason_are_excluded():
+    obj, l_extra = load_pbso4_with_peaks("free")
+    assert len(l_extra) == 2
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        text = find_propagation_vectors(obj)
+        assert "exclude_unexplained_peaks" in text
+        result = obj.pd_pd.exclude_unexplained_peaks()
+        assert result.startswith("2 regions excluded")
+        rhochi_no_refinement(obj)
+    assert len(obj.pd_pd.exclude.items) == 2
+    assert obj.pd_pd.take_unexplained_peaks() == []  # excluded: not seen again
+
+
+def test_a_model_that_explains_everything():
+    obj, _ = load_pbso4_with_peaks([])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        assert "explains every peak" in find_propagation_vectors(obj)

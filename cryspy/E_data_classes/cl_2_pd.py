@@ -12,6 +12,8 @@ from cryspy.A_functions_base.plot_peak_labels import (
     form_fractional_hkl_labels,
     form_hkl_labels,
 )
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_h_g, calc_h_l, calc_h_pv
+from cryspy.A_functions_base.powder_peaks import find_pattern_peaks
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
     merge_equivalent_satellites,
 )
@@ -19,7 +21,7 @@ from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.preocedures import take_items_by_class
 from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2
 from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import DiffrnRadiation
-from cryspy.C_item_loop_classes.cl_1_exclude import ExcludeL
+from cryspy.C_item_loop_classes.cl_1_exclude import Exclude, ExcludeL
 from cryspy.C_item_loop_classes.cl_1_extinction import Extinction
 from cryspy.C_item_loop_classes.cl_1_magnetic_broadening import MagneticBroadeningL
 from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackgroundL
@@ -627,6 +629,95 @@ class Pd(DataN):
         pd_meas = self.pd_meas
         pd_background.define_points(pd_meas, step_ttheta)
         return
+
+    def take_peak_width(self, ttheta) -> numpy.ndarray:
+        """FWHM (degrees) of the peaks at 2theta (degrees) by the resolution
+        of the instrument and the broadening of the first phase."""
+        resolution = self.pd_instr_resolution
+        i_g = float(self.phase.items[0].igsize) if self.phase.items[0].is_attribute("igsize") else 0.
+        ttheta_rad = numpy.radians(numpy.atleast_1d(numpy.asarray(ttheta, dtype=float)))
+        h_g = calc_h_g(float(resolution.u), float(resolution.v), float(resolution.w), i_g, ttheta_rad)[0]
+        h_l = calc_h_l(float(resolution.x), float(resolution.y), ttheta_rad)[0]
+        return calc_h_pv(h_g, h_l)[0]
+
+    def take_unexplained_peaks(self) -> list:
+        """Peaks of the measured pattern the calculated one (pd_proc of the
+        last calculation) does not explain: above the calculated pattern by
+        more than 5 sigma where the model has no peak (its net intensity
+        below 3 sigma), excluded regions left out.
+
+        Returns
+        -------
+        list of (float, float, float)
+            (2theta corrected for the zero shift in degrees, height in sigma,
+            FWHM of the peaks there in degrees), sorted by 2theta.
+        """
+        proc = self.pd_proc
+        ttheta = numpy.array(proc.ttheta_corrected if proc.is_attribute("ttheta_corrected") else proc.ttheta,
+                             dtype=float)
+        if proc.is_attribute("intensity"):
+            y_obs = numpy.array(proc.intensity, dtype=float)
+            sigma = numpy.array(proc.intensity_sigma, dtype=float)
+        else:
+            y_obs = numpy.array(proc.intensity_plus, dtype=float) + numpy.array(proc.intensity_minus, dtype=float)
+            sigma = numpy.hypot(numpy.array(proc.intensity_plus_sigma, dtype=float),
+                                numpy.array(proc.intensity_minus_sigma, dtype=float))
+        net = numpy.array(proc.intensity_plus_net, dtype=float) + numpy.array(proc.intensity_minus_net, dtype=float)
+        y_calc = net + numpy.array(proc.intensity_bkg_calc, dtype=float)
+        flag = numpy.isfinite(y_obs) & numpy.isfinite(y_calc)
+        if proc.is_attribute("excluded"):
+            flag &= ~numpy.array([bool(value) for value in proc.excluded], dtype=bool)
+        ttheta, y_obs, sigma, y_calc, net = (array[flag] for array in (ttheta, y_obs, sigma, y_calc, net))
+        l_out = []
+        for position, height in find_pattern_peaks(ttheta, y_obs, sigma, y_calc):
+            index = int(numpy.argmin(numpy.abs(ttheta - position)))
+            if net[index] < 3. * sigma[index]:
+                l_out.append((position, height, float(self.take_peak_width(position)[0])))
+        return l_out
+
+    def exclude_unexplained_peaks(self, width_fwhm: float = 3.) -> str:
+        """Exclude the peaks the model does not explain from chi_sq.
+
+        The peaks of the measured pattern above the calculated one where the
+        model has no peak (calculate the model first) are excluded in
+        windows of width_fwhm peak widths (FWHM by the resolution), added to
+        the excluded regions of the experiment. Do it only when nothing
+        explains them (an impurity phase, the satellites of a propagation
+        vector, a lower symmetry: find_propagation_vectors) and the person
+        does not propose a change of the model.
+
+        Parameters
+        ----------
+        width_fwhm : float
+            Width of each excluded region in peak widths (FWHM).
+
+        Returns
+        -------
+        str
+            The regions excluded.
+
+        Adds
+        ----
+        exclude
+            One region for every unexplained peak.
+        """
+        l_peak = self.take_unexplained_peaks()
+        if not l_peak:
+            return "No unexplained peak: nothing is excluded."
+        if self.is_attribute("exclude"):
+            exclude = self.exclude
+        else:
+            exclude = ExcludeL()
+            self.add_items([exclude])
+        offset = float(self.setup.offset_ttheta) if self.setup.is_attribute("offset_ttheta") else 0.
+        ls_out = []
+        for position, height, fwhm in l_peak:
+            half = 0.5 * width_fwhm * fwhm
+            # the measured 2theta: the zero shift is added back
+            low, high = position + offset - half, position + offset + half
+            exclude.items.append(Exclude(ttheta_min=round(low, 4), ttheta_max=round(high, 4)))
+            ls_out.append(f"{low:.3f}-{high:.3f} (peak at {position:.3f}, {height:.0f} sigma)")
+        return f"{len(ls_out)} regions excluded from chi_sq: " + "; ".join(ls_out) + "."
 
     def estimate_background(self):
         """Estimate the intensities of the background points.

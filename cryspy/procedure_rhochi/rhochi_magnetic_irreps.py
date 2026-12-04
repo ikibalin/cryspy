@@ -515,7 +515,11 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
             count, total = d_exp.get(item.data_name, (0, 0.))
             d_exp[item.data_name] = (count + 1, total + (0. if numpy.isnan(value) else value))
     if not l_experiment:
-        raise CrysPyError("The object has no single-crystal experiments with reflections.")
+        d_powder = take_powder_propagation_vectors(rcif_object)
+        if d_powder is not None:
+            return d_powder
+        raise CrysPyError("The object has no single-crystal experiments with reflections and no 1D powder "
+                          "experiment.")
     l_key = sorted(d_k, key=lambda key: -sum(count for count, _ in d_k[key].values()))
     l_vector = []
     for key in l_key:
@@ -526,6 +530,147 @@ def take_propagation_vectors(rcif_object: GlobalN) -> dict:
                          "point": "" if crystal is None else name_special_k_point(crystal, k_vector)})
     return {"vectors": l_vector, "n_integer": n_integer, "n_centring_forbidden": n_forbidden,
             "experiments": l_experiment}
+
+
+def take_phase_crystal(rcif_object: GlobalN, experiment) -> Crystal | None:
+    """The crystal of the first phase of a powder experiment."""
+    name = str(experiment.phase.items[0].label).lower()
+    for item in rcif_object.items:
+        if isinstance(item, Crystal) and item.data_name.lower() == name:
+            return item
+    return None
+
+
+def take_powder_propagation_vectors(rcif_object: GlobalN) -> dict | None:
+    """Propagation vectors that explain the peaks of the 1D powder patterns
+    the model does not explain (Pd.take_unexplained_peaks after a
+    calculation), as take_propagation_vectors gives them; None without a
+    1D powder experiment.
+
+    The candidates (powder_k_search.rank_k_candidates) are k = 0 at the
+    reflections of the centred lattice the space group forbids and the
+    commensurate vectors with components 0, 1/4, 1/3, 1/2; the tolerance is
+    a quarter of the peak width (at least half a step); only the vectors
+    significant against the chance among all candidates are given. "n_satellite" is the number of the peaks explained,
+    "n_chance" those expected by chance; "unexplained" lists the peaks
+    {experiment: [(2theta, height in sigma)]}.
+    """
+    from cryspy.A_functions_base.powder_k_search import rank_k_candidates
+    from cryspy.E_data_classes.cl_2_pd import Pd
+    from cryspy.procedure_rhochi.rhochi_powder_phase import calc_index_hkl_multiplicity_for_phase
+    l_pd = [item for item in rcif_object.items if isinstance(item, Pd)]
+    if not l_pd:
+        return None
+    rhochi_no_refinement(rcif_object)
+    d_k, d_unexplained = {}, {}
+    for experiment in l_pd:
+        crystal = take_phase_crystal(rcif_object, experiment)
+        l_peak = experiment.take_unexplained_peaks() if experiment.is_attribute("pd_proc") else []
+        d_unexplained[experiment.data_name] = [(position, height) for position, height, _ in l_peak]
+        if crystal is None or not l_peak:
+            continue
+        ttheta = numpy.array(experiment.pd_proc.ttheta, dtype=float)
+        ttheta_range = (float(ttheta.min()), float(ttheta.max()))
+        step = float(numpy.median(numpy.diff(ttheta)))
+        peak_ttheta = numpy.array([position for position, _, _ in l_peak])
+        # the top of a parabola gives the position to a fraction of the width and of the step
+        tolerance = numpy.maximum(numpy.array([0.25 * fwhm for _, _, fwhm in l_peak]), 0.5 * step)
+        wavelength = float(experiment.setup.wavelength)
+        unit_cell_parameters = crystal.cell.get_unit_cell_parameters()
+        centring_shift = take_centring_shift(crystal)
+        sthovl_max = numpy.sin(numpy.radians(ttheta_range[1]) / 2.) / wavelength
+        # reflections of the centred lattice the space group forbids: satellites of k = 0
+        index_lattice = calc_lattice_points_of_range(unit_cell_parameters, sthovl_max, centring_shift)
+        index_allowed = calc_index_hkl_multiplicity_for_phase(
+            crystal.get_dictionary(), 0., sthovl_max, unit_cell_parameters)[0]
+        ttheta_lattice = calc_ttheta_of_index(index_lattice, unit_cell_parameters, wavelength)
+        ttheta_allowed = calc_ttheta_of_index(index_allowed, unit_cell_parameters, wavelength)
+        forbidden = ttheta_lattice[numpy.min(numpy.abs(
+            ttheta_lattice[:, numpy.newaxis] - ttheta_allowed[numpy.newaxis, :]), axis=1) > 1e-4] \
+            if ttheta_allowed.size else ttheta_lattice
+        for d_rank in rank_k_candidates(peak_ttheta, tolerance, unit_cell_parameters, wavelength, ttheta_range,
+                                        centring_shift=centring_shift, forbidden_ttheta=forbidden):
+            key = take_canonical_k(d_rank["k"])
+            d_exp = d_k.setdefault(key, {"experiments": {}, "n_chance": 0., "score": 0.})
+            height = float(sum(l_peak[i][1] for i in d_rank["matched"]))
+            d_exp["experiments"][experiment.data_name] = (int(d_rank["matched"].size), height)
+            d_exp["n_chance"] += d_rank["n_chance"]
+            d_exp["score"] += d_rank["score"]
+    crystal = take_phase_crystal(rcif_object, l_pd[0])
+    l_vector = []
+    for key in sorted(d_k, key=lambda key: -d_k[key]["score"]):
+        k_vector = snap_k_vector(list(key))[0]
+        l_vector.append({"k": tuple(float(value) for value in k_vector),
+                         "n_satellite": sum(count for count, _ in d_k[key]["experiments"].values()),
+                         "n_chance": d_k[key]["n_chance"], "experiments": d_k[key]["experiments"],
+                         "point": "" if crystal is None else name_special_k_point(crystal, k_vector)})
+    return {"vectors": l_vector, "n_integer": 0, "n_centring_forbidden": 0,
+            "experiments": [experiment.data_name for experiment in l_pd], "powder": True,
+            "unexplained": d_unexplained}
+
+
+def form_powder_propagation_text(rcif_object: GlobalN, d_found: dict) -> str:
+    """Markdown of the propagation vectors of the peaks of the powder
+    patterns the model does not explain (take_powder_propagation_vectors)."""
+    from cryspy.D_functions_item_loop.function_1_magnetic_ions import guess_magnetic_atoms
+    from cryspy.E_data_classes.cl_2_pd import Pd
+    ls_out = ["# Propagation vectors of the unexplained powder peaks", ""]
+    l_peak_text = [f"{name}: " + ", ".join(f"{position:.3f}° ({height:.0f} sigma)" for position, height in l_peak)
+                   for name, l_peak in d_found["unexplained"].items() if l_peak]
+    if not l_peak_text:
+        ls_out.append("The model explains every peak of the powder patterns (no measured peak above the "
+                      "calculated pattern by 5 sigma where the model has none): nothing to search.")
+        return "\n".join(ls_out)
+    ls_out += ["Peaks the model does not explain (2theta corrected for the zero shift):"]
+    ls_out += [f"- {text}" for text in l_peak_text]
+    ls_out.append("")
+    if not d_found["vectors"]:
+        ls_out.append("No commensurate propagation vector (components 0, 1/4, 1/3, 1/2) and no reflection the "
+                      "space group forbids explains them better than chance: an impurity phase, peaks not "
+                      "related to this cell, or an incommensurate k. When nothing explains them and no change "
+                      "of the model is proposed, exclude them from chi_sq (method "
+                      "exclude_unexplained_peaks of the experiment).")
+        return "\n".join(ls_out)
+    ls_out += ["| k | Point | Peaks explained | Expected by chance | Experiments (peaks, summed height in sigma) |",
+               "|---|---|---|---|---|"]
+    for d_vector in d_found["vectors"]:
+        text_exp = "; ".join(f"{name} ({count}, {total:.0f})" for name, (count, total) in
+                             d_vector["experiments"].items())
+        ls_out.append(f"| {form_k_fraction_text(d_vector['k'])} | {d_vector['point'] or '–'} | "
+                      f"{d_vector['n_satellite']} | {d_vector['n_chance']:.1f} | {text_exp} |")
+    ls_out += ["", "k = (0, 0, 0): the peaks are at reflections of the lattice the space group forbids "
+               "(magnetic with k = 0, or a lower symmetry). A commensurate k: satellites of a magnetic "
+               "structure or of a superstructure (the cell multiplied along the axes where k is not 0). "
+               "Peaks explained by more than chance support k; add it and compare the fit."]
+    l_crystal = [take_phase_crystal(rcif_object, item) for item in rcif_object.items if isinstance(item, Pd)]
+    l_magnetic = sorted({label for crystal in l_crystal if crystal is not None
+                         for label in guess_magnetic_atoms(crystal)})
+    if l_magnetic:
+        ls_out.append(f"Potentially magnetic atoms: {', '.join(l_magnetic)}: a magnetic structure of k "
+                      "(add_propagation_vector, rhochi_rank_magnetic_representations).")
+    else:
+        ls_out.append("No atom of the crystal is potentially magnetic: the peaks are not magnetic; a "
+                      "commensurate k means a superstructure or a lower symmetry.")
+    return "\n".join(ls_out)
+
+
+def calc_lattice_points_of_range(unit_cell_parameters, sthovl_max: float, centring_shift) -> numpy.ndarray:
+    """H ≠ 0 of the centred lattice up to sthovl_max, one of ±H."""
+    from cryspy.A_functions_base.powder_k_search import calc_lattice_points
+    from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
+    index = calc_lattice_points(unit_cell_parameters, sthovl_max, centring_shift)
+    sthovl = calc_sthovl_by_unit_cell_parameters(index.astype(float), unit_cell_parameters)[0]
+    return index[:, (sthovl > 0.) & (sthovl <= sthovl_max)]
+
+
+def calc_ttheta_of_index(index_hkl, unit_cell_parameters, wavelength: float) -> numpy.ndarray:
+    """Distinct 2theta (degrees) of the reflections index_hkl (3, n)."""
+    from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
+    if numpy.size(index_hkl) == 0:
+        return numpy.zeros(0)
+    sthovl = calc_sthovl_by_unit_cell_parameters(numpy.asarray(index_hkl, dtype=float), unit_cell_parameters)[0]
+    sthovl = sthovl[wavelength * sthovl < 1.]
+    return numpy.unique(numpy.round(numpy.degrees(2. * numpy.arcsin(wavelength * sthovl)), 4))
 
 
 def take_centring_shift(crystal):
@@ -606,6 +751,8 @@ def find_propagation_vectors(rcif_object: GlobalN) -> str:
         Markdown table of the propagation vectors.
     """
     d_found = take_propagation_vectors(rcif_object)
+    if d_found.get("powder"):
+        return form_powder_propagation_text(rcif_object, d_found)
     n_integer = d_found["n_integer"]
     ls_out = ["# Propagation vectors of the measured satellites", ""]
     if not d_found["vectors"]:
