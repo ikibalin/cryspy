@@ -17,14 +17,14 @@ from cryspy.procedure_assistant.tools import L_ASSISTANT_TOOLS, call_assistant_t
 
 F_CRYSTAL = os.path.join(os.path.dirname(cryspy.__file__), "procedure_simulation",
                          "crystal_Ho2Ti2O7.rcif")
-SECRET = "conclusion of an earlier session"
+REPORT_TEXT = "conclusion of an earlier session"
 
 
 def form_object():
     """Crystal Ho2Ti2O7 with a report of the analysis."""
-    with open(F_CRYSTAL, "r") as fid:
+    with open(F_CRYSTAL) as fid:
         obj = cryspy.str_to_globaln("global_test\n" + fid.read())
-    obj.add_items([ReportMd(md=f"# Report\n\n{SECRET}")])
+    obj.add_items([ReportMd(md=f"# Report\n\n{REPORT_TEXT}")])
     return obj
 
 
@@ -66,7 +66,7 @@ def test_unknown_category_is_seen():
 def test_reading_tools_do_not_show_report(tool, word):
     obj = form_object()
     result = call_assistant_tool(obj, tool.name, form_arguments(tool, word))
-    assert SECRET not in result["text"]
+    assert REPORT_TEXT not in result["text"]
     # the name may only come back in an error about the argument given
     assert "report_md" not in result["text"] or (word == "report_md" and result["flag_error"])
 
@@ -80,8 +80,8 @@ def test_reading_tools_do_not_show_report(tool, word):
 def test_report_cannot_be_changed(name, arguments):
     obj = form_object()
     result = call_assistant_tool(obj, name, arguments)
-    assert SECRET not in result["text"]
-    assert obj.report_md.md == f"# Report\n\n{SECRET}"
+    assert REPORT_TEXT not in result["text"]
+    assert obj.report_md.md == f"# Report\n\n{REPORT_TEXT}"
     assert len([item for item in obj.items if isinstance(item, ReportMd)]) == 1
 
 
@@ -91,7 +91,7 @@ def test_object_keeps_report():
     obj = form_object()
     call_assistant_tool(obj, "show_model")
     call_assistant_tool(obj, "summarize_object")
-    assert SECRET in obj.to_cif()
+    assert REPORT_TEXT in obj.to_cif()
     assert len(take_visible_items(obj)) == len(obj.items) - 1
 
 
