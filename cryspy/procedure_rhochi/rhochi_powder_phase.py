@@ -1,6 +1,6 @@
 """Neutron structure factors of a crystal phase at its reflections and the
 integrated intensities of a 1D powder pattern (constant wavelength and time
-of flight), shared by the calculations of pd, pd2d and tof.
+of flight) and of a 2D one, shared by the calculations of pd, pd2d and tof.
 
 The magnetic part is a paramagnetic one (the tensor of the susceptibility
 of atom_site_susceptibility, atom_para_*), an ordered one (the moments of a
@@ -14,8 +14,12 @@ from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
     calc_powder_iint_1d_mix,
     calc_powder_iint_1d_ordered,
     calc_powder_iint_1d_para,
+    calc_powder_iint_2d_mix,
+    calc_powder_iint_2d_ordered,
+    calc_powder_iint_2d_para,
 )
 from cryspy.A_functions_base.matrix_operations import calc_m1_m2_m1t, calc_m_v
+from cryspy.A_functions_base.preferred_orientation import calc_preferred_orientation_pd
 from cryspy.A_functions_base.structure_factor import (
     calc_f_m_perp_ordered_by_dictionary,
     calc_f_nucl_by_dictionary,
@@ -23,6 +27,18 @@ from cryspy.A_functions_base.structure_factor import (
     calc_sft_ccs_by_dictionary,
 )
 from cryspy.A_functions_base.unit_cell import calc_matrix_t
+from cryspy.procedure_rhochi.rhochi_texture import calc_texture_sh_for_phase
+
+
+def take_unit_cell_of_phase(dict_crystal: dict) -> tuple:
+    """Unit cell parameters (6,; a, b, c in Å, angles in radians) of a crystal
+    and whether they are refined; refined ones are constrained by the
+    symmetry of the crystal (sc_uc, v_uc)."""
+    unit_cell_parameters = dict_crystal["unit_cell_parameters"]
+    flag_unit_cell_parameters = numpy.any(dict_crystal.get("flags_unit_cell_parameters", False))
+    if flag_unit_cell_parameters:
+        unit_cell_parameters = numpy.dot(dict_crystal["sc_uc"], unit_cell_parameters) + dict_crystal["v_uc"]
+    return unit_cell_parameters, flag_unit_cell_parameters
 
 
 def calc_phase_structure_factors(dict_crystal: dict, dict_in_out_phase: dict, index_hkl, unit_cell_parameters,
@@ -106,6 +122,55 @@ def calc_powder_iint_1d_of_phase(d_factor: dict, beam_polarization, flipper_effi
     return iint_plus, iint_minus
 
 
+def calc_powder_iint_2d_of_phase(d_factor: dict, beam_polarization, flipper_efficiency, magnetic_field,  # noqa: PLR0913
+                                 alpha_det, dict_in_out_phase: dict, flag_use_precalculated_data: bool = False,
+                                 flags_beam_polarization: bool = False, flags_flipper_efficiency: bool = False,
+                                 flag_calc_analytical_derivatives: bool = False) -> tuple:
+    """Integrated intensities (I+, I-) of the reflections of a phase on the
+    points of a 2D powder pattern for the two polarizations of the beam,
+    from the structure factors of calc_phase_structure_factors.
+
+    alpha_det is the angle (radians) between the magnetic field and the
+    scattering vector at every point; the rest as in
+    calc_powder_iint_1d_of_phase. The intensities of the call before are
+    taken from dict_in_out_phase when flag_use_precalculated_data is set
+    and nothing they depend on is refined.
+    """
+    flag_para, flag_ordered = d_factor["flag_para"], d_factor["flag_ordered"]
+    f_nucl, flag_f_nucl = d_factor["f_nucl"], d_factor["flag_f_nucl"]
+    flag_tensor_sigma = flag_para and d_factor["flag_tensor_sigma"]
+    flag_f_m_perp_o = flag_ordered and d_factor["flag_f_m_perp_o"]
+    flag_changed = (flag_f_nucl or flag_tensor_sigma or flag_f_m_perp_o or flags_beam_polarization or
+                    flags_flipper_efficiency)
+    d_flag = {"flag_f_nucl": flag_f_nucl and flag_calc_analytical_derivatives,
+              "flag_polarization": flags_beam_polarization and flag_calc_analytical_derivatives,
+              "flag_flipper": flags_flipper_efficiency and flag_calc_analytical_derivatives}
+    if (flag_para or flag_ordered) and flag_use_precalculated_data and not flag_changed and \
+            "iint_plus" in dict_in_out_phase.keys() and "iint_minus" in dict_in_out_phase.keys():
+        iint_plus, iint_minus = dict_in_out_phase["iint_plus"], dict_in_out_phase["iint_minus"]
+    elif flag_para and flag_ordered:
+        iint_plus, iint_minus = calc_powder_iint_2d_mix(
+            f_nucl, d_factor["tensor_sigma"], d_factor["f_m_perp_o"], beam_polarization, flipper_efficiency,
+            magnetic_field, alpha_det, dict_in_out_phase,
+            flag_tensor_sigma=flag_tensor_sigma and flag_calc_analytical_derivatives,
+            flag_f_m_perp_ordered=flag_f_m_perp_o and flag_calc_analytical_derivatives, **d_flag)[:2]
+    elif flag_para:
+        iint_plus, iint_minus = calc_powder_iint_2d_para(
+            f_nucl, d_factor["tensor_sigma"], beam_polarization, flipper_efficiency, magnetic_field,
+            alpha_det, dict_in_out_phase,
+            flag_tensor_sigma=flag_tensor_sigma and flag_calc_analytical_derivatives, **d_flag)[:2]
+    elif flag_ordered:
+        iint_plus, iint_minus = calc_powder_iint_2d_ordered(
+            f_nucl, d_factor["f_m_perp_o"], beam_polarization, flipper_efficiency, alpha_det, dict_in_out_phase,
+            flag_f_m_perp=flag_f_m_perp_o and flag_calc_analytical_derivatives, **d_flag)[:2]
+    else:
+        iint_plus = numpy.square(numpy.abs(f_nucl))
+        iint_minus = numpy.square(numpy.abs(f_nucl))
+    dict_in_out_phase["iint_plus"] = iint_plus
+    dict_in_out_phase["iint_minus"] = iint_minus
+    return iint_plus, iint_minus
+
+
 def take_texture_of_phase(dict_exp: dict, phase_name: str):
     """March-Dollase texture of a phase of a powder experiment (pd, pd2d,
     tof): (g1, g2, axis, flags_g1, flags_g2, flags_axis) of its row of
@@ -119,6 +184,53 @@ def take_texture_of_phase(dict_exp: dict, phase_name: str):
     return (dict_exp["texture_g1"][ind], dict_exp["texture_g2"][ind], dict_exp["texture_axis"][:, ind],
             dict_exp["flags_texture_g1"][ind], dict_exp["flags_texture_g2"][ind],
             dict_exp["flags_texture_axis"][:, ind])
+
+
+def calc_texture_correction_of_phase(dict_exp: dict, dict_crystal: dict, dict_in_out_phase: dict,  # noqa: PLR0913
+                                     p_name: str, index_hkl, unit_cell_parameters, theta_hkl,
+                                     flag_use_precalculated_data: bool, flag_calc_analytical_derivatives: bool):
+    """Correction of the intensities (n_hkl,) of the reflections of a phase
+    in a 1D powder pattern (pd, tof) for its texture: March-Dollase
+    (texture_*) or spherical harmonics (texture_sh); None without texture.
+
+    theta_hkl is the Bragg angle in radians: (n_hkl,) for a constant
+    wavelength, a scalar (half of the angle of the bank) for time of flight.
+    """
+    texture_of_phase = take_texture_of_phase(dict_exp, p_name)
+    preferred_orientation = None
+    if texture_of_phase is not None:
+        (texture_g1, texture_g2, texture_axis,
+         flags_texture_g1, flags_texture_g2, flags_texture_axis) = texture_of_phase
+        flag_texture_g1 = numpy.any(flags_texture_g1)
+        flag_texture_g2 = numpy.any(flags_texture_g2)
+        flag_texture_axis = numpy.any(flags_texture_axis)
+        if (flag_use_precalculated_data and ("preferred_orientation" in dict_in_out_phase.keys()) and
+                not (flag_texture_g1 or flag_texture_g2 or flag_texture_axis)):
+            preferred_orientation = dict_in_out_phase["preferred_orientation"]
+        else:
+            preferred_orientation = calc_preferred_orientation_pd(
+                index_hkl, texture_g1, texture_g2, texture_axis, unit_cell_parameters,
+                flag_texture_g1=flag_texture_g1 and flag_calc_analytical_derivatives,
+                flag_texture_g2=flag_texture_g2 and flag_calc_analytical_derivatives,
+                flag_texture_axis=flag_texture_axis and flag_calc_analytical_derivatives)[0]
+            dict_in_out_phase["preferred_orientation"] = preferred_orientation
+
+    texture_sh_correction = calc_texture_sh_for_phase(
+        dict_exp, dict_crystal, dict_in_out_phase, p_name, index_hkl, unit_cell_parameters, theta_hkl, 0.,
+        flag_use_precalculated_data=flag_use_precalculated_data)
+    return choose_texture_correction(p_name, preferred_orientation, texture_sh_correction)
+
+
+def choose_texture_correction(p_name: str, preferred_orientation, texture_sh_correction):
+    """The texture correction of a phase: March-Dollase or spherical
+    harmonics, the one that is not None; a phase with both is an error."""
+    if texture_sh_correction is None:
+        return preferred_orientation
+    if preferred_orientation is not None:
+        raise ValueError(
+            f"Phase '{p_name:}' has both the March-Dollase texture and "
+            "the spherical harmonics texture (texture_sh): keep one.")
+    return texture_sh_correction
 
 
 def calc_index_hkl_multiplicity_for_phase(

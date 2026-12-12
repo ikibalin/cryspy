@@ -1,11 +1,6 @@
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_derivatives_by_model_derivatives
-from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
-    calc_powder_iint_2d_mix,
-    calc_powder_iint_2d_ordered,
-    calc_powder_iint_2d_para,
-)
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_lorentz_factor,
     calc_profile_pseudo_voight_2d,
@@ -29,7 +24,14 @@ from .rhochi_parameters import (
     form_unknown_derivatives,
     take_measured_signal,
 )
-from .rhochi_powder_phase import calc_phase_structure_factors, take_reflections_of_phase, take_texture_of_phase
+from .rhochi_powder_phase import (
+    calc_phase_structure_factors,
+    calc_powder_iint_2d_of_phase,
+    choose_texture_correction,
+    take_reflections_of_phase,
+    take_texture_of_phase,
+    take_unit_cell_of_phase,
+)
 from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
@@ -244,23 +246,9 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 "(atom_site_moment_Fourier) are not supported in 2D powder experiments yet; the "
                 "magnetic satellites would be missing. Use the 1D powder (pd) or "
                 "single-crystal (diffrn_refln) experiments.")
-        dict_in_out_keys = dict_in_out.keys()
-        if f"dict_in_out_{p_name:}" in dict_in_out_keys:
-            dict_in_out_phase = dict_in_out[f"dict_in_out_{p_name:}"]
-        else:
-            dict_in_out_phase = {}
-            dict_in_out[f"dict_in_out_{p_name:}"] = dict_in_out_phase
-
+        dict_in_out_phase = dict_in_out.setdefault(f"dict_in_out_{p_name:}", {})
         dict_in_out_phase_keys = dict_in_out_phase.keys()
-
-        unit_cell_parameters = dict_crystal["unit_cell_parameters"]
-        flags_unit_cell_parameters = dict_crystal["flags_unit_cell_parameters"]
-        flag_unit_cell_parameters = numpy.any(flags_unit_cell_parameters)
-
-        if flag_unit_cell_parameters:
-            sc_uc = dict_crystal["sc_uc"]
-            v_uc = dict_crystal["v_uc"]
-            unit_cell_parameters = numpy.dot(sc_uc, unit_cell_parameters) + v_uc
+        unit_cell_parameters, flag_unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)
 
         # the range of sin(theta)/lambda follows the wavelength (or the conversion of time)
         index_hkl, multiplicity_hkl, flag_use_precalculated_data = take_reflections_of_phase(
@@ -279,69 +267,11 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_crystal, dict_in_out_phase, index_hkl, unit_cell_parameters,
             flag_unit_cell_parameters=flag_unit_cell_parameters,
             flag_use_precalculated_data=flag_use_precalculated_data)
-        f_nucl, flag_f_nucl = d_factor["f_nucl"], d_factor["flag_f_nucl"]
-        flag_para, flag_ordered = d_factor["flag_para"], d_factor["flag_ordered"]
-        if flag_para:
-            tensor_sigma, flag_tensor_sigma = d_factor["tensor_sigma"], d_factor["flag_tensor_sigma"]
-        if flag_ordered:
-            f_m_perp_o, flag_f_m_perp_o = d_factor["f_m_perp_o"], d_factor["flag_f_m_perp_o"]
-
-        if flag_para and not(flag_ordered):
-            flag_iint_plus_minus = (
-                flag_f_nucl or flag_tensor_sigma or flags_beam_polarization or flags_flipper_efficiency
-            )
-            if (("iint_plus" in dict_in_out_phase_keys) and ("iint_minus" in dict_in_out_phase_keys) and
-                    flag_use_precalculated_data and not(flag_iint_plus_minus)):
-                iint_plus, iint_minus = dict_in_out_phase["iint_plus"], dict_in_out_phase["iint_minus"]
-            else:
-                iint_plus, iint_minus, dder_plus, dder_minus = calc_powder_iint_2d_para(
-                    f_nucl, tensor_sigma, beam_polarization, flipper_efficiency, magnetic_field,
-                    alpha_det, dict_in_out_phase,
-                    flag_f_nucl=flag_f_nucl and flag_calc_analytical_derivatives,
-                    flag_tensor_sigma=flag_tensor_sigma and flag_calc_analytical_derivatives,
-                    flag_polarization=flags_beam_polarization and flag_calc_analytical_derivatives,
-                    flag_flipper=flags_flipper_efficiency and flag_calc_analytical_derivatives)
-
-        elif not(flag_para) and flag_ordered:
-            flag_iint_plus_minus = flag_f_nucl or flag_f_m_perp_o or flags_beam_polarization or flags_flipper_efficiency
-            if (("iint_plus" in dict_in_out_phase_keys) and ("iint_minus" in dict_in_out_phase_keys) and
-                    flag_use_precalculated_data and not(flag_iint_plus_minus)):
-                iint_plus, iint_minus = dict_in_out_phase["iint_plus"], dict_in_out_phase["iint_minus"]
-            else:
-                iint_plus, iint_minus, dder_plus, dder_minus = calc_powder_iint_2d_ordered(
-                    f_nucl, f_m_perp_o, beam_polarization, flipper_efficiency,
-                    alpha_det, dict_in_out_phase,
-                    flag_f_nucl=flag_f_nucl and flag_calc_analytical_derivatives,
-                    flag_f_m_perp=flag_f_m_perp_o and flag_calc_analytical_derivatives,
-                    flag_polarization=flags_beam_polarization and flag_calc_analytical_derivatives,
-                    flag_flipper=flags_flipper_efficiency and flag_calc_analytical_derivatives)
-
-        elif flag_para and flag_ordered:
-            flag_iint_plus_minus = (
-                flag_f_nucl
-                or flag_tensor_sigma
-                or flag_f_m_perp_o
-                or flags_beam_polarization
-                or flags_flipper_efficiency
-            )
-            if (("iint_plus" in dict_in_out_phase_keys) and ("iint_minus" in dict_in_out_phase_keys) and
-                    flag_use_precalculated_data and not(flag_iint_plus_minus)):
-                iint_plus, iint_minus = dict_in_out_phase["iint_plus"], dict_in_out_phase["iint_minus"]
-            else:
-                iint_plus, iint_minus, dder_plus, dder_minus = calc_powder_iint_2d_mix(
-                    f_nucl, tensor_sigma, f_m_perp_o, beam_polarization, flipper_efficiency, magnetic_field,
-                    alpha_det, dict_in_out_phase,
-                    flag_f_nucl=flag_f_nucl and flag_calc_analytical_derivatives,
-                    flag_tensor_sigma=flag_tensor_sigma and flag_calc_analytical_derivatives,
-                    flag_f_m_perp_ordered=flag_f_m_perp_o and flag_calc_analytical_derivatives,
-                    flag_polarization=flags_beam_polarization and flag_calc_analytical_derivatives,
-                    flag_flipper=flags_flipper_efficiency and flag_calc_analytical_derivatives)
-        else:
-            iint_plus = numpy.square(numpy.abs(f_nucl))
-            iint_minus = numpy.square(numpy.abs(f_nucl))
-
-        dict_in_out_phase["iint_plus"] = iint_plus
-        dict_in_out_phase["iint_minus"] = iint_minus
+        iint_plus, iint_minus = calc_powder_iint_2d_of_phase(
+            d_factor, beam_polarization, flipper_efficiency, magnetic_field, alpha_det, dict_in_out_phase,
+            flag_use_precalculated_data=flag_use_precalculated_data,
+            flags_beam_polarization=flags_beam_polarization, flags_flipper_efficiency=flags_flipper_efficiency,
+            flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
 
         if flag_phase_texture:
             flag_texture_g1 = numpy.any(flags_texture_g1)
@@ -384,15 +314,8 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_pd, dict_crystal, dict_in_out_phase, p_name, index_hkl,
             unit_cell_parameters, 0.5 * ttheta_hkl[na, na, :], phi_zs[:, :, na],
             flag_use_precalculated_data=flag_use_precalculated_data)
-        intensity_texture = None
-        if flag_phase_texture:
-            intensity_texture = preferred_orientation
-        if texture_sh_correction is not None:
-            if flag_phase_texture:
-                raise ValueError(
-                    f"Phase '{p_name:}' has both the March-Dollase texture and "
-                    "the spherical harmonics texture (texture_sh): keep one.")
-            intensity_texture = texture_sh_correction
+        intensity_texture = choose_texture_correction(
+            p_name, preferred_orientation if flag_phase_texture else None, texture_sh_correction)
 
         flag_rp = numpy.any(flags_p_resolution) or numpy.any(flags_resolution_parameters)
 

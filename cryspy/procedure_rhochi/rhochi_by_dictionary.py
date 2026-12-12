@@ -24,6 +24,7 @@ from cryspy.exceptions import RefinementError
 from .rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
 from .rhochi_pd import calc_chi_sq_for_pd_by_dictionary
 from .rhochi_pd2d import calc_chi_sq_for_pd2d_by_dictionary
+from .rhochi_powder_phase import take_unit_cell_of_phase
 from .rhochi_tof import calc_chi_sq_for_tof_by_dictionary
 
 logger = logging.getLogger(__name__)
@@ -63,10 +64,7 @@ def calc_restraints_chi_sq(dict_obj) -> float:
     for (block_name, l_atom, l_rotation, l_offset, target, sigma, factor,
          flag_scale) in dict_obj.get("restraints", []):
         dict_crystal = dict_obj[block_name]
-        unit_cell_parameters = dict_crystal["unit_cell_parameters"]
-        if numpy.any(dict_crystal.get("flags_unit_cell_parameters", False)):
-            unit_cell_parameters = (numpy.dot(dict_crystal["sc_uc"], unit_cell_parameters)
-                                    + dict_crystal["v_uc"])
+        unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)[0]
         atom_fract_xyz = calc_m_v(
             dict_crystal["atom_site_sc_fract"], numpy.mod(dict_crystal["atom_fract_xyz"], 1),
             flag_m=False, flag_v=False)[0] + dict_crystal["atom_site_sc_b"]

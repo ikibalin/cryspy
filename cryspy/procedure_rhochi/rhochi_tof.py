@@ -10,7 +10,6 @@ from cryspy.A_functions_base.powder_diffraction_tof import (
 from cryspy.A_functions_base.powder_diffraction_tof_zcode import (
     calc_profile_by_zcode_parameters,
 )
-from cryspy.A_functions_base.preferred_orientation import calc_preferred_orientation_pd
 from cryspy.A_functions_base.unit_cell import (
     calc_sthovl_by_unit_cell_parameters,
 )
@@ -21,10 +20,11 @@ from .rhochi_pd import calc_background
 from .rhochi_powder_phase import (
     calc_phase_structure_factors,
     calc_powder_iint_1d_of_phase,
+    calc_texture_correction_of_phase,
     take_reflections_of_phase,
     take_texture_of_phase,
+    take_unit_cell_of_phase,
 )
-from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
 
@@ -160,44 +160,6 @@ def calc_tof_profile(dict_tof: dict, d, time_hkl, d_hkl):
         gammas=gammas, **d_option)
 
 
-def calc_texture_correction_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: dict, p_name: str,
-                                     index_hkl, unit_cell_parameters, flag_use_precalculated_data: bool,
-                                     flag_calc_analytical_derivatives: bool):
-    """Correction of the intensities (n_hkl,) of a phase for its texture:
-    March-Dollase (texture_*) or spherical harmonics (texture_sh); None
-    without texture."""
-    texture_of_phase = take_texture_of_phase(dict_tof, p_name)
-    preferred_orientation = None
-    if texture_of_phase is not None:
-        (texture_g1, texture_g2, texture_axis,
-         flags_texture_g1, flags_texture_g2, flags_texture_axis) = texture_of_phase
-        flag_texture_g1 = numpy.any(flags_texture_g1)
-        flag_texture_g2 = numpy.any(flags_texture_g2)
-        flag_texture_axis = numpy.any(flags_texture_axis)
-        if (flag_use_precalculated_data and ("preferred_orientation" in dict_in_out_phase.keys()) and
-                not (flag_texture_g1 or flag_texture_g2 or flag_texture_axis)):
-            preferred_orientation = dict_in_out_phase["preferred_orientation"]
-        else:
-            preferred_orientation = calc_preferred_orientation_pd(
-                index_hkl, texture_g1, texture_g2, texture_axis, unit_cell_parameters,
-                flag_texture_g1=flag_texture_g1 and flag_calc_analytical_derivatives,
-                flag_texture_g2=flag_texture_g2 and flag_calc_analytical_derivatives,
-                flag_texture_axis=flag_texture_axis and flag_calc_analytical_derivatives)[0]
-            dict_in_out_phase["preferred_orientation"] = preferred_orientation
-
-    texture_sh_correction = calc_texture_sh_for_phase(
-        dict_tof, dict_crystal, dict_in_out_phase, p_name, index_hkl,
-        unit_cell_parameters, 0.5 * dict_tof["ttheta_bank"], 0.,
-        flag_use_precalculated_data=flag_use_precalculated_data)
-    if texture_sh_correction is None:
-        return preferred_orientation
-    if preferred_orientation is not None:
-        raise ValueError(
-            f"Phase '{p_name:}' has both the March-Dollase texture and "
-            "the spherical harmonics texture (texture_sh): keep one.")
-    return texture_sh_correction
-
-
 def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: dict, p_name: str,  # noqa: PLR0913
                          p_scale: float, d_range: tuple, flag_use_precalculated_data: bool = False,
                          flag_calc_analytical_derivatives: bool = False) -> tuple:
@@ -210,10 +172,7 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
             "magnetic satellites would be missing. Use the 1D powder (pd) or "
             "single-crystal (diffrn_refln) experiments.")
     d, sthovl_min, sthovl_max, flag_time = d_range
-    unit_cell_parameters = dict_crystal["unit_cell_parameters"]
-    flag_unit_cell_parameters = numpy.any(dict_crystal["flags_unit_cell_parameters"])
-    if flag_unit_cell_parameters:
-        unit_cell_parameters = numpy.dot(dict_crystal["sc_uc"], unit_cell_parameters) + dict_crystal["v_uc"]
+    unit_cell_parameters, flag_unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)
 
     # the range of d follows the conversion of time (zero, dtt1, ...)
     index_hkl, multiplicity_hkl, flag_use_precalculated_data = take_reflections_of_phase(
@@ -248,7 +207,7 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
 
     intensity_texture = calc_texture_correction_of_phase(
         dict_tof, dict_crystal, dict_in_out_phase, p_name, index_hkl, unit_cell_parameters,
-        flag_use_precalculated_data, flag_calc_analytical_derivatives)
+        0.5 * dict_tof["ttheta_bank"], flag_use_precalculated_data, flag_calc_analytical_derivatives)
 
     flag_profile_shape = any(numpy.any(value) for key, value in dict_tof.items() if key.startswith("flags_profile_"))
     if (("profile_tof" in dict_in_out_phase.keys()) and flag_use_precalculated_data and

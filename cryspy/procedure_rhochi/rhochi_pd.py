@@ -10,9 +10,6 @@ from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_sthovl_by_ttheta,
     calc_ttheta_by_sthovl,
 )
-from cryspy.A_functions_base.preferred_orientation import (
-    calc_preferred_orientation_pd,
-)
 from cryspy.A_functions_base.structure_factor import (
     calc_f_charge_by_dictionary,
 )
@@ -35,15 +32,16 @@ from .rhochi_powder_phase import (
     calc_index_hkl_multiplicity_for_phase,
     calc_phase_structure_factors,
     calc_powder_iint_1d_of_phase,
+    calc_texture_correction_of_phase,
     take_reflections_of_phase,
     take_texture_of_phase,
+    take_unit_cell_of_phase,
 )
 from .rhochi_stacking_fault import (
     calc_stacking_fault_profile,
     calc_stacking_fault_scale,
     take_stacking_fault_of_phase,
 )
-from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
 
@@ -161,10 +159,8 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     if dict_in_out is None:
         flag_dict = False
         flag_use_precalculated_data = False
-        dict_in_out_keys = []
     else:
         flag_dict = True
-        dict_in_out_keys = dict_in_out.keys()
     dict_pd_keys = dict_pd.keys()
 
     phase_name = [hh["name"].lower() for hh in dict_crystals]
@@ -300,34 +296,13 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         flags_pd_phase_ig,
     ):
         p_name = p_name.lower()
-        texture_of_phase = take_texture_of_phase(dict_pd, p_name)
-        flag_phase_texture = texture_of_phase is not None
-        if flag_phase_texture:
-            (texture_g1, texture_g2, texture_axis,
-             flags_texture_g1, flags_texture_g2, flags_texture_axis) = texture_of_phase
+        flag_phase_texture = take_texture_of_phase(dict_pd, p_name) is not None
 
         ind_phase = phase_name.index(p_name)
         dict_crystal = dict_crystals[ind_phase]
-        dict_in_out_keys = dict_in_out.keys()
-        if f"dict_in_out_{p_name:}" in dict_in_out_keys:
-            dict_in_out_phase = dict_in_out[f"dict_in_out_{p_name:}"]
-        else:
-            dict_in_out_phase = {}
-            dict_in_out[f"dict_in_out_{p_name:}"] = dict_in_out_phase
-
-        dict_in_out_phase_keys = dict_in_out_phase.keys()
+        dict_in_out_phase = dict_in_out.setdefault(f"dict_in_out_{p_name:}", {})
         dict_crystal_keys = dict_crystal.keys()
-
-        unit_cell_parameters = dict_crystal["unit_cell_parameters"]
-        flags_unit_cell_parameters = dict_crystal["flags_unit_cell_parameters"]
-        flag_unit_cell_parameters = numpy.any(flags_unit_cell_parameters)
-
-        if flag_unit_cell_parameters:
-            sc_uc = dict_crystal["sc_uc"]
-            v_uc = dict_crystal["v_uc"]
-            unit_cell_parameters = (
-                numpy.dot(sc_uc, unit_cell_parameters) + v_uc
-            )
+        unit_cell_parameters, flag_unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)
 
         if matching_mode != "off":
             # matching mode: free (or fixed) integrated intensities instead
@@ -406,52 +381,9 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_in_out_phase["iint_plus"] = iint_plus
             dict_in_out_phase["iint_minus"] = iint_minus
 
-        if flag_phase_texture:
-            flag_texture_g1 = numpy.any(flags_texture_g1)
-            flag_texture_g2 = numpy.any(flags_texture_g2)
-            flag_texture_axis = numpy.any(flags_texture_axis)
-            flag_hh = numpy.any(
-                [flag_texture_g1, flag_texture_g2, flag_texture_axis]
-            )
-            if (
-                flag_use_precalculated_data
-                and ("preferred_orientation" in dict_in_out_phase_keys)
-                and not (flag_hh)
-            ):
-                preferred_orientation = dict_in_out_phase[
-                    "preferred_orientation"
-                ]
-            else:
-                preferred_orientation, dder_po = calc_preferred_orientation_pd(
-                    index_hkl,
-                    texture_g1,
-                    texture_g2,
-                    texture_axis,
-                    unit_cell_parameters,
-                    flag_texture_g1=flag_texture_g1
-                    and flag_calc_analytical_derivatives,
-                    flag_texture_g2=flag_texture_g2
-                    and flag_calc_analytical_derivatives,
-                    flag_texture_axis=flag_texture_axis
-                    and flag_calc_analytical_derivatives,
-                )
-                dict_in_out_phase["preferred_orientation"] = (
-                    preferred_orientation
-                )
-
-        texture_sh_correction = calc_texture_sh_for_phase(
-            dict_pd, dict_crystal, dict_in_out_phase, p_name, index_hkl,
-            unit_cell_parameters, 0.5 * ttheta_hkl, 0.,
-            flag_use_precalculated_data=flag_use_precalculated_data)
-        intensity_texture = None
-        if flag_phase_texture:
-            intensity_texture = preferred_orientation
-        if texture_sh_correction is not None:
-            if flag_phase_texture:
-                raise ValueError(
-                    f"Phase '{p_name:}' has both the March-Dollase texture and "
-                    "the spherical harmonics texture (texture_sh): keep one.")
-            intensity_texture = texture_sh_correction
+        intensity_texture = calc_texture_correction_of_phase(
+            dict_pd, dict_crystal, dict_in_out_phase, p_name, index_hkl, unit_cell_parameters, 0.5 * ttheta_hkl,
+            flag_use_precalculated_data, flag_calc_analytical_derivatives)
 
         flag_rp = numpy.any(flags_p_resolution) or numpy.any(
             flags_resolution_parameters

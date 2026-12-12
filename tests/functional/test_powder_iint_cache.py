@@ -19,7 +19,7 @@ CASES = [
      "pd_", rhochi_powder_phase, "calc_powder_iint_1d_para",
      rhochi_pd.calc_chi_sq_for_pd_by_dictionary),
     (os.path.join(DIR, "Fe3O4_150K_6T_powder_2d_test", "Fe3O4_150K_6.0T.rcif"),
-     "pd2d_", rhochi_pd2d, "calc_powder_iint_2d_para",
+     "pd2d_", rhochi_powder_phase, "calc_powder_iint_2d_para",
      rhochi_pd2d.calc_chi_sq_for_pd2d_by_dictionary),
     (os.path.join(DIR, "test_tof", "model_pV.rcif"),
      "tof_", rhochi_powder_phase, "calc_powder_iint_1d_para",
