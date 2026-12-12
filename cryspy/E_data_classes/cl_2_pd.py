@@ -249,11 +249,13 @@ class Pd(DataN):
         if pd_meas is not None:
             ttheta_deg = numpy.array(pd_meas.ttheta, dtype=float)
 
-            ttheta_min_deg = range_.ttheta_min
-            ttheta_max_deg = range_.ttheta_max
-            flag_in = numpy.logical_and(
-                ttheta_deg >= ttheta_min_deg, ttheta_deg <= ttheta_max_deg
-            )
+            # range is optional: without it the whole measured pattern
+            if range_ is None:
+                flag_in = numpy.ones(ttheta_deg.shape, dtype=bool)
+            else:
+                flag_in = numpy.logical_and(
+                    ttheta_deg >= range_.ttheta_min, ttheta_deg <= range_.ttheta_max
+                )
 
             ddict["ttheta"] = ttheta_deg[flag_in] * numpy.pi / 180.0
             if pd_meas.is_attribute("intensity_plus"):
