@@ -163,3 +163,19 @@ def take_item_classes() -> list[type]:
                if isinstance(getattr(item_class, "PREFIX", None), str)
                and not item_class.__dict__.get("IS_GENERIC", False)]
     return sorted(l_class, key=lambda item_class: item_class.PREFIX)
+
+
+def is_hidden_from_assistant(obj) -> bool:
+    """Whether AI assistants do not see the item or loop (object or
+    class): FLAG_HIDDEN_FROM_ASSISTANT of its item class (ReportMd, the
+    report of the analysis). Data blocks, unknown categories and other
+    objects are seen."""
+    item_class = take_item_class(obj)
+    return item_class is not None and bool(
+        getattr(item_class, "FLAG_HIDDEN_FROM_ASSISTANT", False))
+
+
+def take_visible_items(container) -> list:
+    """Items of a global or data block container that AI assistants see
+    (is_hidden_from_assistant)."""
+    return [obj for obj in container.items if not is_hidden_from_assistant(obj)]

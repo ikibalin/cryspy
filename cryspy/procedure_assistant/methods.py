@@ -28,6 +28,7 @@ import math
 import re
 from collections.abc import Callable, Iterator
 
+from cryspy.B_parent_classes.attributes import is_hidden_from_assistant, take_visible_items
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
@@ -48,7 +49,7 @@ SKIP_PREFIXES = ("_", "get_", "set_", "take_", "form_", "plot", "view", "is_", "
 
 def take_classes_with_methods() -> list[type]:
     """All classes derived from DataN, LoopN and ItemN (also the classes
-    of the loops)."""
+    of the loops), except those hidden from AI assistants."""
     l_class, l_todo = [], list(BASE_CLASSES[:3])
     while l_todo:
         for sub_class in l_todo.pop(0).__subclasses__():
@@ -56,7 +57,7 @@ def take_classes_with_methods() -> list[type]:
             if sub_class not in l_class and not sub_class.__dict__.get("IS_GENERIC", False):
                 l_class.append(sub_class)
                 l_todo.append(sub_class)
-    return l_class
+    return [klass for klass in l_class if not is_hidden_from_assistant(klass)]
 
 
 def take_method_parameters(function: Callable) -> list[tuple] | None:
@@ -150,12 +151,15 @@ def format_method(d_method: dict) -> str:
 
 def iterate_method_blocks(cryspy_object) -> Iterator[tuple[str, object]]:
     """(path, object) of the data blocks, loops and single items of the
-    object (not the items of the loops)."""
-    l_obj = cryspy_object.items if isinstance(cryspy_object, GlobalN) else [cryspy_object]
+    object (not the items of the loops) seen by AI assistants."""
+    if isinstance(cryspy_object, GlobalN):
+        l_obj = take_visible_items(cryspy_object)
+    else:
+        l_obj = [] if is_hidden_from_assistant(cryspy_object) else [cryspy_object]
     for obj in l_obj:
         if isinstance(obj, DataN):
             yield obj.get_name(), obj
-            for block in obj.items:
+            for block in take_visible_items(obj):
                 if isinstance(block, (ItemN, LoopN)):
                     yield f"{obj.get_name():}.{block.get_name():}", block
         elif isinstance(obj, (ItemN, LoopN)):
@@ -299,9 +303,10 @@ def take_category_text(item_class: type) -> str:
 
 
 def take_category_classes() -> list[type]:
-    """Classes of the categories (items and rows of loops) of CrysPy."""
-    from cryspy.B_parent_classes.attributes import take_item_classes
-    return take_item_classes()
+    """Classes of the categories (items and rows of loops) of CrysPy seen
+    by AI assistants."""
+    from cryspy.procedure_assistant.attributes import take_assistant_item_classes
+    return take_assistant_item_classes()
 
 
 _FREQUENCY_CACHE = {}
@@ -544,7 +549,7 @@ def iterate_data_blocks(cryspy_object) -> Iterator[DataN]:
 
 def take_block_categories(data) -> list[type]:
     """Item classes of the items and of the rows of the loops that a data
-    block may have.
+    block may have, except those hidden from AI assistants.
 
     Parameters
     ----------
@@ -559,6 +564,7 @@ def take_block_categories(data) -> list[type]:
             block_class = getattr(block_class, "ITEM_CLASS", None)
         if (isinstance(block_class, type) and issubclass(block_class, ItemN)
                 and isinstance(getattr(block_class, "PREFIX", None), str)
+                and not is_hidden_from_assistant(block_class)
                 and block_class not in l_class):
             l_class.append(block_class)
     return l_class

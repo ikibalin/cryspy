@@ -41,13 +41,14 @@ from fractions import Fraction
 
 import numpy
 
+from cryspy.B_parent_classes.attributes import is_hidden_from_assistant, take_visible_items
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.exceptions import CrysPyError
 from cryspy.procedure_assistant import experiments, recipes
-from cryspy.procedure_assistant.attributes import explain_allowed_value
+from cryspy.procedure_assistant.attributes import explain_allowed_value, take_visible_view
 from cryspy.procedure_assistant.constraints import (
     add_constraint,
     take_constraints,
@@ -359,14 +360,15 @@ def describe_crystal_symmetry(crystal) -> str:
 def tool_summarize_object(cryspy_object) -> str:
     ls_out = []
     if isinstance(cryspy_object, GlobalN):
-        l_item = cryspy_object.items
+        l_item = take_visible_items(cryspy_object)
     else:
         l_item = [cryspy_object]
     d_kind = experiments.take_object_kinds(cryspy_object) if isinstance(cryspy_object, GlobalN) else {}
     for item in l_item:
         if isinstance(item, DataN):
             ls_out.append(f"data block '{item.data_name:}' ({type(item).__name__:}):")
-            ls_out.extend(f"  {line:}" for line in map(describe_category_values, item.items))
+            ls_out.extend(f"  {line:}" for line in map(describe_category_values,
+                                                       take_visible_items(item)))
             if isinstance(item, Crystal) and describe_crystal_symmetry(item):
                 ls_out.append(f"  {describe_crystal_symmetry(item):}")
             l_kind = d_kind.get(str(item.data_name), [])
@@ -1255,13 +1257,15 @@ def form_procedure_result(name: str, result, cryspy_object) -> str:
     if isinstance(result, dict) and "chi_sq" in result:
         return f"{name:} finished.\n" + format_rhochi_result(
             result, cryspy_object)
-    if result is None:
+    if isinstance(result, (list, tuple)) and len(result) > 0 and all(
+            isinstance(item, (ItemN, LoopN, DataN)) for item in result):
+        result = [item for item in result if not is_hidden_from_assistant(item)] or None
+    if result is None or is_hidden_from_assistant(result):
         return f"{name:} finished."
     if isinstance(result, (ItemN, LoopN, DataN, GlobalN)):
-        text = result.to_cif()
-    elif isinstance(result, (list, tuple)) and len(result) > 0 and all(
-            isinstance(item, (ItemN, LoopN, DataN)) for item in result):
-        text = "\n\n".join(item.to_cif() for item in result)
+        text = take_visible_view(result).to_cif()
+    elif isinstance(result, list):
+        text = "\n\n".join(take_visible_view(item).to_cif() for item in result)
     else:
         text = str(result)
     if len(text) > 4000:

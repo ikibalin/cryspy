@@ -122,6 +122,13 @@ class ItemN:
     REQUIRED_CATEGORIES = ()
     D_PROPOSALS = {}
 
+    # True for a category that records the analysis (the report of the
+    # AI assistant) and describes neither the experiment nor the model:
+    # AI assistants do not see it (B_parent_classes/attributes.py,
+    # is_hidden_from_assistant); its loops follow ITEM_CLASS. Such a
+    # category has no refinable parameters (they belong to the model).
+    FLAG_HIDDEN_FROM_ASSISTANT = False
+
     @classmethod
     def propose_values(cls, data, d_value: dict) -> dict:
         """Values of attributes found from the data block and the values
