@@ -259,6 +259,52 @@ def calc_m_reciprocal_g_by_unit_cell_parameters(
     return m_reciprocal_g_ij, dder
 
 
+def calc_unit_cell_parameters_by_m_reciprocal_g(m_reciprocal_g_ij):
+    """Unit cell parameters of the metric of the reciprocal cell, the
+    inverse of calc_m_reciprocal_g_by_unit_cell_parameters.
+
+    Parameters
+    ----------
+    m_reciprocal_g_ij : array-like
+        (6,) components G*_11, G*_22, G*_33, G*_12, G*_13, G*_23 of the
+        metric of the reciprocal cell, Å^-2.
+
+    Returns
+    -------
+    numpy.ndarray
+        (6,) a, b, c (Å), alpha, beta, gamma (radians).
+    """
+    g_11, g_22, g_33, g_12, g_13, g_23 = (float(value) for value in m_reciprocal_g_ij)
+    m_g = numpy.linalg.inv(numpy.array([[g_11, g_12, g_13], [g_12, g_22, g_23], [g_13, g_23, g_33]]))
+    length = numpy.sqrt(numpy.diag(m_g))
+    cos_angle = [m_g[1, 2] / (length[1] * length[2]), m_g[0, 2] / (length[0] * length[2]),
+                 m_g[0, 1] / (length[0] * length[1])]
+    return numpy.concatenate([length, numpy.arccos(numpy.clip(cos_angle, -1., 1.))])
+
+
+def calc_index_hkl_in_box(length_abc, sthovl_max: float):
+    """Integer indices of the box that holds every reflection up to
+    sin(theta)/lambda = sthovl_max: |h| <= 2 a sthovl_max, |k| <= 2 b
+    sthovl_max, |l| <= 2 c sthovl_max, since h = H·a <= |H| a and
+    |H| = 2 sin(theta)/lambda.
+
+    Parameters
+    ----------
+    length_abc : array-like
+        (3,) a, b, c, Å.
+    sthovl_max : float
+        sin(theta)/lambda, Å^-1.
+
+    Returns
+    -------
+    numpy.ndarray
+        (3, n) int indices of the box, H = 0 included; the reflections
+        beyond sthovl_max (in its corners) are left for the caller.
+    """
+    l_max = [int(numpy.ceil(2. * float(length) * sthovl_max)) for length in length_abc]
+    return numpy.array(numpy.meshgrid(*[numpy.arange(-n, n + 1) for n in l_max], indexing="ij")).reshape(3, -1)
+
+
 def calc_m_reciprocal_g_norm_by_unit_cell_parameters(
         unit_cell_parameters, flag_unit_cell_parameters: bool = False):
     a = unit_cell_parameters[0]
