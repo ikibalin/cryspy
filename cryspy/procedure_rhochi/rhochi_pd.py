@@ -1,6 +1,5 @@
 import numpy
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
 from cryspy.A_functions_base.powder_diffraction_axial_divergence import (
     take_axial_divergence_by_dictionary,
 )
@@ -25,7 +24,7 @@ from cryspy.A_functions_base.unit_cell import (
 )
 
 from .rhochi_magnetic_broadening import form_y_mag_by_hkl
-from .rhochi_parameters import calc_chi_sq_of_difference, take_parameter_names
+from .rhochi_parameters import calc_chi_sq_of_pattern, take_measured_signal, take_parameter_names
 from .rhochi_pd_matching import (
     calc_matching_phase,
     calc_matching_signal,
@@ -594,44 +593,17 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         total_signal_plus += signal_plus
         total_signal_minus += signal_minus
 
-    if ("signal_exp_plus" in dict_pd_keys) and (
-        "signal_exp_minus" in dict_pd_keys
-    ):
-        signal_exp_plus = dict_pd["signal_exp_plus"]
-        signal_exp_minus = dict_pd["signal_exp_minus"]
-        if flag_dict:
-            dict_in_out["signal_exp_plus"] = signal_exp_plus
-            dict_in_out["signal_exp_minus"] = signal_exp_minus
-        flag_chi_sq_sum, flag_chi_sq_difference = True, True
-
-        if "flag_chi_sq_sum" in dict_pd_keys:
-            flag_chi_sq_sum = dict_pd["flag_chi_sq_sum"]
-
-        if "flag_chi_sq_difference" in dict_pd_keys:
-            flag_chi_sq_difference = dict_pd["flag_chi_sq_difference"]
-
-        if flag_chi_sq_sum:
-            signal_exp = signal_exp_plus[0, :] + signal_exp_minus[0, :]
-            signal_sigma = numpy.sqrt(
-                numpy.square(signal_exp_plus[1, :])
-                + numpy.square(signal_exp_minus[1, :])
-            )
-
-    else:
-        signal_exp = dict_pd["signal_exp"][0, :]
-        signal_sigma = dict_pd["signal_exp"][1, :]
-        if flag_dict:
-            dict_in_out["signal_exp"] = dict_pd["signal_exp"]
-        flag_chi_sq_sum = True
-        flag_chi_sq_difference = False
+    measured = take_measured_signal(dict_pd, dict_in_out if flag_dict else None)
+    flag_chi_sq_sum, flag_chi_sq_difference = measured["flag_chi_sq_sum"], measured["flag_chi_sq_difference"]
 
     in_points = numpy.logical_not(excluded_points)
     if matching_mode == "refine_intensities":
         signal_net_sum, sigma_sum, signal_diff, sigma_diff = None, None, None, None
         if flag_chi_sq_sum:
-            signal_net_sum = signal_exp - signal_background
-            sigma_sum = signal_sigma
+            signal_net_sum = measured["signal_exp"] - signal_background
+            sigma_sum = measured["signal_sigma"]
         if flag_chi_sq_difference:
+            signal_exp_plus, signal_exp_minus = measured["signal_exp_plus"], measured["signal_exp_minus"]
             signal_diff = signal_exp_plus[0, :] - signal_exp_minus[0, :]
             sigma_diff = numpy.sqrt(numpy.square(signal_exp_plus[1, :])
                                     + numpy.square(signal_exp_minus[1, :]))
@@ -647,24 +619,8 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_in_out["signal_plus"] = total_signal_plus
         dict_in_out["signal_minus"] = total_signal_minus
 
-    chi_sq = 0.0
-    n_point = 0
-    if flag_chi_sq_sum:
-        total_signal_sum = (
-            total_signal_plus + total_signal_minus + signal_background
-        )
-        chi_sq_sum = calc_chi_sq_by_signal(
-            signal_exp, signal_sigma, total_signal_sum, included_points=in_points)[0]
-        chi_sq += chi_sq_sum
-        n_point += numpy.sum(in_points)
-
-    if flag_chi_sq_difference:
-        chi_sq_diff, n_point_diff = calc_chi_sq_of_difference(
-            signal_exp_plus, signal_exp_minus, total_signal_plus, total_signal_minus)
-        chi_sq += chi_sq_diff
-        n_point += n_point_diff
-    if numpy.isnan(chi_sq):
-        chi_sq = 1e30
+    chi_sq, n_point, _ = calc_chi_sq_of_pattern(
+        measured, total_signal_plus, total_signal_minus, signal_background, excluded_points)
 
     l_parameter_name = take_parameter_names(dict_pd)
     for dict_crystal in dict_crystals:

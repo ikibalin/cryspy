@@ -1,6 +1,5 @@
 import numpy
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
 from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
     calc_powder_iint_2d_mix,
     calc_powder_iint_2d_ordered,
@@ -23,7 +22,13 @@ from cryspy.A_functions_base.unit_cell import (
 )
 from cryspy.exceptions import CrysPyError
 
-from .rhochi_parameters import calc_chi_sq_of_difference, get_flags, take_parameter_names, take_way_names
+from .rhochi_parameters import (
+    calc_chi_sq_of_pattern,
+    get_flags,
+    take_measured_signal,
+    take_parameter_names,
+    take_way_names,
+)
 from .rhochi_powder_phase import calc_phase_structure_factors, take_reflections_of_phase, take_texture_of_phase
 from .rhochi_texture import calc_texture_sh_for_phase
 
@@ -445,49 +450,11 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     dict_in_out["signal_plus"] = total_signal_plus
     dict_in_out["signal_minus"] = total_signal_minus
 
-    if flag_polarized:
-        signal_exp_plus = dict_pd["signal_exp_plus"]
-        signal_exp_minus = dict_pd["signal_exp_minus"]
-
-        dict_in_out["signal_exp_plus"] = signal_exp_plus
-        dict_in_out["signal_exp_minus"] = signal_exp_minus
-        flag_chi_sq_sum = dict_pd["flag_chi_sq_sum"]
-        flag_chi_sq_difference = dict_pd["flag_chi_sq_difference"]
-
-    elif flag_unpolarized:
-        signal_exp = dict_pd["signal_exp"]
-        dict_in_out["signal_exp"] = signal_exp
-        flag_chi_sq_sum = True
-        flag_chi_sq_difference = False
-
-    chi_sq = 0.
-    n_point = 0
-    if flag_chi_sq_sum:
-        in_points = numpy.logical_not(excluded_points)
-        if flag_polarized:
-            signal_exp_sum = signal_exp_plus[0, :] + signal_exp_minus[0, :]
-            signal_sigma_sum = numpy.sqrt(numpy.square(signal_exp_plus[1, :]) + numpy.square(signal_exp_minus[1, :]))
-        elif flag_unpolarized:
-            signal_exp_sum = signal_exp[0, :]
-            signal_sigma_sum = signal_exp[1, :]
-        nan_points_sum = numpy.logical_not(numpy.isnan(signal_exp_sum))
-        in_points = numpy.logical_and(in_points, nan_points_sum)
-
-        total_signal_sum = (total_signal_plus + total_signal_minus)
-        chi_sq_sum, dder_chi_sq_sum = calc_chi_sq_by_signal(
-            signal_exp_sum, signal_sigma_sum, total_signal_sum + signal_background,
-            included_points=in_points, flag_signal_model=flag_calc_analytical_derivatives)
-        chi_sq += chi_sq_sum
-        n_point += numpy.sum(in_points)
-
-    if flag_chi_sq_difference:
-        chi_sq_diff, n_point_diff = calc_chi_sq_of_difference(
-            signal_exp_plus, signal_exp_minus, total_signal_plus, total_signal_minus, flag_skip_nan=True)
-        chi_sq += chi_sq_diff
-        n_point += n_point_diff
-
-    if numpy.isnan(chi_sq):
-        chi_sq = 1e30
+    measured = take_measured_signal(dict_pd, dict_in_out)
+    flag_chi_sq_sum = measured["flag_chi_sq_sum"]
+    chi_sq, n_point, dder_chi_sq_sum = calc_chi_sq_of_pattern(
+        measured, total_signal_plus, total_signal_minus, signal_background, excluded_points,
+        flag_skip_nan=True, flag_signal_model=flag_calc_analytical_derivatives)
 
     flags_pd2d = get_flags(dict_pd)
 

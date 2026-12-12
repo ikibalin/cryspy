@@ -1,6 +1,7 @@
 """Parts of chi_sq shared by every kind of experiment: the refined
 parameters of a dictionary (data block) with their names, and chi_sq of the
-difference of the signals for the two polarizations of the beam.
+difference of the signals for the two polarizations of the beam, chi_sq
+of a powder pattern.
 
 A parameter is named by a "way" into the dictionaries of the refinement:
 (type name of the block, key, ..., index in the array), e.g.
@@ -80,3 +81,91 @@ def calc_chi_sq_of_difference(signal_exp_plus, signal_exp_minus, signal_plus, si
     in_points = numpy.logical_not(numpy.isnan(signal_exp_diff))
     chi_sq = calc_chi_sq_by_signal(signal_exp_diff, signal_sigma_diff, signal_diff, included_points=in_points)[0]
     return chi_sq, numpy.sum(in_points)
+
+
+def take_measured_signal(dict_exp: dict, dict_in_out: dict = None) -> dict:
+    """Measured signal of a powder pattern (pd, pd2d, tof) and which parts
+    of chi_sq it gives: the sum of the two polarizations (or the
+    unpolarized signal) and their difference.
+
+    Parameters
+    ----------
+    dict_exp : dict
+        Dictionary of the experiment: ``signal_exp`` (2, ...) or
+        ``signal_exp_plus`` and ``signal_exp_minus`` (2, ...), the signal
+        and its sigma; optional ``flag_chi_sq_sum`` and
+        ``flag_chi_sq_difference`` (True by default) for polarized data.
+    dict_in_out : dict, optional
+        The measured signals are written into it.
+
+    Returns
+    -------
+    dict
+        "flag_chi_sq_sum", "flag_chi_sq_difference"; "signal_exp" and
+        "signal_sigma" (...) of the sum (or of the unpolarized signal);
+        "signal_exp_plus", "signal_exp_minus" (2, ...) or None.
+    """
+    if ("signal_exp_plus" in dict_exp) and ("signal_exp_minus" in dict_exp):
+        signal_exp_plus, signal_exp_minus = dict_exp["signal_exp_plus"], dict_exp["signal_exp_minus"]
+        if dict_in_out is not None:
+            dict_in_out["signal_exp_plus"] = signal_exp_plus
+            dict_in_out["signal_exp_minus"] = signal_exp_minus
+        return {
+            "flag_chi_sq_sum": dict_exp.get("flag_chi_sq_sum", True),
+            "flag_chi_sq_difference": dict_exp.get("flag_chi_sq_difference", True),
+            "signal_exp": signal_exp_plus[0] + signal_exp_minus[0],
+            "signal_sigma": numpy.sqrt(numpy.square(signal_exp_plus[1]) + numpy.square(signal_exp_minus[1])),
+            "signal_exp_plus": signal_exp_plus, "signal_exp_minus": signal_exp_minus}
+    if dict_in_out is not None:
+        dict_in_out["signal_exp"] = dict_exp["signal_exp"]
+    return {
+        "flag_chi_sq_sum": True, "flag_chi_sq_difference": False,
+        "signal_exp": dict_exp["signal_exp"][0], "signal_sigma": dict_exp["signal_exp"][1],
+        "signal_exp_plus": None, "signal_exp_minus": None}
+
+
+def calc_chi_sq_of_pattern(measured: dict, signal_plus, signal_minus, signal_background, excluded_points,
+                           flag_skip_nan: bool = False, flag_signal_model: bool = False) -> tuple:
+    """chi_sq of a powder pattern (pd, pd2d, tof): of the sum of the two
+    polarizations (or of the unpolarized signal) without the excluded
+    points, and of their difference (all points).
+
+    Parameters
+    ----------
+    measured : dict
+        Measured signal (take_measured_signal).
+    signal_plus, signal_minus, signal_background : numpy.ndarray
+        (...) calculated signals of the two polarizations (halves of the
+        unpolarized one) and the background.
+    excluded_points : numpy.ndarray
+        (...) True for the points left out of the sum.
+    flag_skip_nan : bool
+        Leave out the points without data (NaN; 2D patterns).
+    flag_signal_model : bool
+        Give the derivatives of chi_sq of the sum over its model.
+
+    Returns
+    -------
+    (float, int, dict)
+        chi_sq (1e30 for NaN), the number of points, and the derivatives of
+        chi_sq of the sum (calc_chi_sq_by_signal; empty without the sum).
+    """
+    chi_sq, n_point, dder_sum = 0., 0, {}
+    if measured["flag_chi_sq_sum"]:
+        in_points = numpy.logical_not(excluded_points)
+        if flag_skip_nan:
+            in_points = numpy.logical_and(in_points, numpy.logical_not(numpy.isnan(measured["signal_exp"])))
+        chi_sq_sum, dder_sum = calc_chi_sq_by_signal(
+            measured["signal_exp"], measured["signal_sigma"], signal_plus + signal_minus + signal_background,
+            included_points=in_points, flag_signal_model=flag_signal_model)
+        chi_sq += chi_sq_sum
+        n_point += numpy.sum(in_points)
+    if measured["flag_chi_sq_difference"]:
+        chi_sq_diff, n_point_diff = calc_chi_sq_of_difference(
+            measured["signal_exp_plus"], measured["signal_exp_minus"], signal_plus, signal_minus,
+            flag_skip_nan=flag_skip_nan)
+        chi_sq += chi_sq_diff
+        n_point += n_point_diff
+    if numpy.isnan(chi_sq):
+        chi_sq = 1e30
+    return chi_sq, n_point, dder_sum

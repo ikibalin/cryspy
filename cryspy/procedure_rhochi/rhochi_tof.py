@@ -1,6 +1,5 @@
 import numpy
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
 from cryspy.A_functions_base.powder_diffraction_tof import (
     calc_d_by_time_for_thermal_neutrons,
     calc_d_min_max_by_time_thermal_neutrons,
@@ -17,7 +16,7 @@ from cryspy.A_functions_base.unit_cell import (
 )
 from cryspy.exceptions import CrysPyError
 
-from .rhochi_parameters import calc_chi_sq_of_difference, take_parameter_names
+from .rhochi_parameters import calc_chi_sq_of_pattern, take_measured_signal, take_parameter_names
 from .rhochi_pd import calc_background
 from .rhochi_powder_phase import (
     calc_phase_structure_factors,
@@ -280,42 +279,6 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
     return signal_plus, signal_minus
 
 
-def calc_chi_sq_of_pattern(dict_tof: dict, dict_in_out: dict, signal_plus, signal_minus, signal_background) -> tuple:
-    """chi_sq and the number of points of the sum of the polarized signals
-    (or of the unpolarized one) without the excluded points, and of their
-    difference."""
-    dict_tof_keys = dict_tof.keys()
-    if ("signal_exp_plus" in dict_tof_keys) and ("signal_exp_minus" in dict_tof_keys):
-        signal_exp_plus = dict_tof["signal_exp_plus"]
-        signal_exp_minus = dict_tof["signal_exp_minus"]
-        dict_in_out["signal_exp_plus"] = signal_exp_plus
-        dict_in_out["signal_exp_minus"] = signal_exp_minus
-        flag_chi_sq_sum = dict_tof.get("flag_chi_sq_sum", True)
-        flag_chi_sq_difference = dict_tof.get("flag_chi_sq_difference", True)
-        signal_exp = signal_exp_plus[0, :] + signal_exp_minus[0, :]
-        signal_sigma = numpy.sqrt(numpy.square(signal_exp_plus[1, :]) + numpy.square(signal_exp_minus[1, :]))
-    else:
-        signal_exp = dict_tof["signal_exp"][0, :]
-        signal_sigma = dict_tof["signal_exp"][1, :]
-        dict_in_out["signal_exp"] = dict_tof["signal_exp"]
-        flag_chi_sq_sum, flag_chi_sq_difference = True, False
-
-    chi_sq, n_point = 0., 0
-    if flag_chi_sq_sum:
-        in_points = numpy.logical_not(dict_tof["excluded_points"])
-        chi_sq += calc_chi_sq_by_signal(
-            signal_exp, signal_sigma, signal_plus + signal_minus + signal_background, included_points=in_points)[0]
-        n_point += numpy.sum(in_points)
-    if flag_chi_sq_difference:
-        chi_sq_diff, n_point_diff = calc_chi_sq_of_difference(
-            signal_exp_plus, signal_exp_minus, signal_plus, signal_minus)
-        chi_sq += chi_sq_diff
-        n_point += n_point_diff
-    if numpy.isnan(chi_sq):
-        chi_sq = 1e30
-    return chi_sq, n_point
-
-
 def calc_chi_sq_for_tof_by_dictionary(
         dict_tof, dict_crystals, dict_in_out: dict = None, flag_use_precalculated_data: bool = False,
         flag_calc_analytical_derivatives: bool = False):
@@ -358,8 +321,9 @@ def calc_chi_sq_for_tof_by_dictionary(
     total_signal_minus *= spectrum_incident
     dict_in_out["signal_plus"] = total_signal_plus
     dict_in_out["signal_minus"] = total_signal_minus
-    chi_sq, n_point = calc_chi_sq_of_pattern(
-        dict_tof, dict_in_out, total_signal_plus, total_signal_minus, signal_background)
+    chi_sq, n_point, _ = calc_chi_sq_of_pattern(
+        take_measured_signal(dict_tof, dict_in_out), total_signal_plus, total_signal_minus, signal_background,
+        dict_tof["excluded_points"])
 
     l_parameter_name = take_parameter_names(dict_tof)
     for dict_crystal in dict_crystals:
