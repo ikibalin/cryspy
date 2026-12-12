@@ -4,6 +4,7 @@ import os
 import warnings
 
 import numpy
+import pytest
 
 import cryspy
 from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
@@ -172,3 +173,65 @@ def test_polarized_pattern_without_a_crystal_is_indexed():
     assert abs(float(row.split("|")[4].split(",")[0]) - 10.26) < 0.02
     result = cryspy.add_indexed_phase(obj, 1)
     assert "F m -3 m" in result
+
+
+def form_measured_pattern_alone(flag_polarized: bool) -> str:
+    """The rcif text of the measured pattern of PbSO4 alone (a data block
+    with pd_meas only, as a file of measured data); polarized: the
+    intensity split into equal up and down."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        meas = cryspy.load_file(FILE_PBSO4).pd_pd.pd_meas
+    ttheta = numpy.array(meas.ttheta, dtype=float)
+    y_obs = numpy.array(meas.intensity, dtype=float)
+    sigma = numpy.array(meas.intensity_sigma, dtype=float)
+    if flag_polarized:
+        ls_row = [f"{x:.3f} {0.5 * y:.3f} {s / numpy.sqrt(2.):.3f} {0.5 * y:.3f} {s / numpy.sqrt(2.):.3f}"
+                  for x, y, s in zip(ttheta, y_obs, sigma)]
+        s_head = ("_pd_meas_2theta\n_pd_meas_intensity_plus\n_pd_meas_intensity_plus_sigma\n"
+                  "_pd_meas_intensity_minus\n_pd_meas_intensity_minus_sigma")
+    else:
+        ls_row = [f"{x:.3f} {y:.3f} {s:.3f}" for x, y, s in zip(ttheta, y_obs, sigma)]
+        s_head = "_pd_meas_2theta\n_pd_meas_intensity\n_pd_meas_intensity_sigma"
+    return "global_\n\ndata_meas\nloop_\n" + s_head + "\n" + "\n".join(ls_row) + "\n"
+
+
+def test_measured_pattern_alone_is_indexed_and_becomes_an_experiment():
+    """A measured pattern without setup: its wavelength is asked for the
+    indexing, its radiation for the new powder experiment of the phase;
+    then the profile matching describes it."""
+    obj = cryspy.str_to_globaln(form_measured_pattern_alone(False))
+    assert type(obj.items[0]).__name__ == "DataN"
+    with pytest.raises(cryspy.ArgumentsNeeded) as error:
+        cryspy.index_powder_pattern(obj)
+    assert error.value.l_missing[0]["name"] == "wavelength"
+    text = cryspy.index_powder_pattern(obj, wavelength=1.912)
+    row = next(line for line in text.splitlines() if line.startswith("| 1 |"))
+    assert "| orthorhombic | P |" in row
+    with pytest.raises(cryspy.ArgumentsNeeded) as error:
+        cryspy.add_indexed_phase(obj, 1)
+    assert error.value.l_missing[0]["name"] == "radiation"
+    result = cryspy.add_indexed_phase(obj, 1, radiation="neutrons")
+    assert "is now a powder experiment (pd_meas" in result
+    experiment = obj.pd_meas
+    assert float(experiment.setup.wavelength) == pytest.approx(1.912)
+    # the zero shift of PbSO4 (-0.138 degrees), refined with the cell
+    assert float(experiment.setup.offset_ttheta) == pytest.approx(-0.138, abs=0.05)
+    assert len(experiment.pd_background.items) >= 2 and len(experiment.phase.items) == 1
+    cell = obj.crystal_phase_1.cell
+    assert numpy.allclose(sorted([cell.length_a, cell.length_b, cell.length_c]), [5.40, 6.96, 8.48], rtol=5e-3)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cryspy.rhochi_no_refinement(obj)
+    assert len(experiment.pd_proc.items) == len(experiment.pd_meas.items)
+
+
+def test_polarized_pattern_alone_becomes_a_neutron_experiment():
+    """A polarized measured pattern alone is of neutrons: no question; the
+    magnetic field, polarization and flipping efficiency are named to give
+    before a refinement of the magnetic structure."""
+    obj = cryspy.str_to_globaln(form_measured_pattern_alone(True))
+    cryspy.index_powder_pattern(obj, wavelength=1.912)
+    result = cryspy.add_indexed_phase(obj, 1)
+    assert "neutrons" in result and "setup.field" in result
+    assert obj.pd_meas.setup.radiation == "neutrons"

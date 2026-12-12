@@ -7,6 +7,11 @@ explain otherwise: an impurity phase) and the unit cells that index them
 the chosen cell to the object and to the phases of the experiment, for the
 profile matching (rhochi_profile_matching) that refines the cell, the zero
 shift, the background and the peak shape without a structure.
+
+The pattern is that of a powder experiment (Pd) or a measured pattern
+alone: a data block with pd_meas only (unpolarized or polarized), as a
+file of measured data is read. The wavelength of the latter is asked;
+add_indexed_phase makes it a powder experiment.
 """
 import weakref
 
@@ -16,15 +21,20 @@ from cryspy.A_functions_base.powder_indexing import index_powder_lines
 from cryspy.A_functions_base.powder_peaks import (
     MAX_WIDTH_RATIO,
     calc_peak_widths,
+    estimate_single_peak_widths,
     find_pattern_peaks,
     flag_single_peaks,
 )
+from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.C_item_loop_classes.cl_1_pd_background import estimate_background
-from cryspy.C_item_loop_classes.cl_1_phase import Phase
+from cryspy.C_item_loop_classes.cl_1_pd_instr_resolution import PdInstrResolution
+from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeasL
+from cryspy.C_item_loop_classes.cl_1_phase import Phase, PhaseL
+from cryspy.C_item_loop_classes.cl_1_setup import Setup
 from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.E_data_classes.cl_2_pd import Pd
-from cryspy.exceptions import CrysPyError
+from cryspy.exceptions import ArgumentsNeeded, CrysPyError
 from cryspy.H_functions_global.function_1_cryspy_objects import str_to_globaln
 from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
 
@@ -44,17 +54,29 @@ D_SPACE_GROUP = {("cubic", "P"): "P m -3 m", ("cubic", "I"): "I m -3 m", ("cubic
                  ("monoclinic", "A"): "A 1 2/m 1", ("monoclinic", "I"): "I 1 2/m 1"}
 
 
-def take_phase_crystals(rcif_object: GlobalN, experiment: Pd) -> list:
+def take_powder_patterns(rcif_object: GlobalN) -> list[DataN]:
+    """The powder experiments (Pd), then the data blocks with a measured 1D
+    powder pattern alone (pd_meas without the other categories of Pd)."""
+    l_pd = [item for item in rcif_object.items if isinstance(item, Pd)]
+    return l_pd + [item for item in rcif_object.items if isinstance(item, DataN) and not isinstance(item, Pd)
+                   and any(isinstance(block, PdMeasL) for block in item.items)]
+
+
+def is_polarized(experiment: DataN) -> bool:
+    return not experiment.pd_meas.is_attribute("intensity")
+
+
+def take_phase_crystals(rcif_object: GlobalN, experiment: DataN) -> list:
     l_name = [str(item.label).lower() for item in experiment.phase.items] if experiment.is_attribute("phase") else []
     return [item for item in rcif_object.items if isinstance(item, Crystal) and item.data_name.lower() in l_name]
 
 
-def take_measured_pattern(experiment: Pd) -> tuple:
+def take_measured_pattern(experiment: DataN) -> tuple:
     """(2theta, intensity, its sigma, background) of the measured pattern;
     polarized data give the sum of up and down (the unpolarized pattern)."""
     meas = experiment.pd_meas
     ttheta = numpy.array(meas.ttheta, dtype=float)
-    if meas.is_attribute("intensity"):
+    if not is_polarized(experiment):
         y_obs, sigma = numpy.array(meas.intensity, dtype=float), numpy.array(meas.intensity_sigma, dtype=float)
     else:
         y_obs = numpy.array(meas.intensity_plus, dtype=float) + numpy.array(meas.intensity_minus, dtype=float)
@@ -68,41 +90,56 @@ def take_measured_pattern(experiment: Pd) -> tuple:
     return ttheta, y_obs, sigma, y_bkg
 
 
-def take_lines(rcif_object: GlobalN, experiment: Pd) -> tuple:
-    """(2theta of the lines corrected for the zero shift, their tolerance in
-    degrees, "all" or "unexplained", 2theta of the blends left out).
+def take_lines(rcif_object: GlobalN, experiment: DataN) -> dict:
+    """The lines of the pattern: "position" (2theta corrected for the zero
+    shift, degrees), "tolerance" (degrees), "kind" ("all" or
+    "unexplained"), "blend" (2theta of the blends left out) and "width"
+    (FWHM of a single peak at the lowest line, degrees; None when not
+    measured).
 
     Without a crystal the lines are the single peaks of the pattern: a peak
     much wider than the others at its 2theta is a blend of reflections
     (the overlapping lines at high angles of broad peaks), its position is
-    no reflection and spoils the indexing."""
-    offset = float(experiment.setup.offset_ttheta) if experiment.setup.is_attribute("offset_ttheta") else 0.
+    no reflection and spoils the indexing. A measured pattern alone has no
+    zero shift and no resolution: the tolerance comes from the widths of
+    its single peaks."""
+    flag_pd = isinstance(experiment, Pd)
+    offset = float(experiment.setup.offset_ttheta) \
+        if flag_pd and experiment.setup.is_attribute("offset_ttheta") else 0.
     ttheta = numpy.array(experiment.pd_meas.ttheta, dtype=float)
     step = float(numpy.median(numpy.diff(ttheta)))
-    blend = numpy.zeros(0)
-    if take_phase_crystals(rcif_object, experiment):
+    blend, single_width = numpy.zeros(0), numpy.zeros(0)
+    if flag_pd and take_phase_crystals(rcif_object, experiment):
         rhochi_no_refinement(rcif_object)
-        position = numpy.array(sorted(position for position, _, _ in experiment.take_unexplained_peaks()))
-        kind = "unexplained"
+        peak = numpy.array(sorted(position for position, _, _ in experiment.take_unexplained_peaks()))
+        position, kind = peak, "unexplained"
     else:
         ttheta, y_obs, sigma, y_bkg = take_measured_pattern(experiment)
         peak = numpy.array([position for position, _ in
                             find_pattern_peaks(ttheta, y_obs, sigma, y_bkg, min_sigma=MIN_LINE_SIGMA)])
-        flag = flag_single_peaks(peak, calc_peak_widths(ttheta, y_obs, y_bkg, peak)) if peak.size \
-            else numpy.zeros(0, dtype=bool)
-        position, blend = peak[flag] - offset, peak[~flag] - offset
-        kind = "all"
+        width = calc_peak_widths(ttheta, y_obs, y_bkg, peak)
+        flag = flag_single_peaks(peak, width) if peak.size else numpy.zeros(0, dtype=bool)
+        single_width = estimate_single_peak_widths(peak[flag], width[flag])[:N_MAX_LINES] if flag.any() \
+            else numpy.zeros(0)
+        position, blend, kind = peak[flag] - offset, peak[~flag] - offset, "all"
     position = position[:N_MAX_LINES]
-    tolerance = numpy.maximum(0.25 * experiment.take_peak_width(position + offset), 0.5 * step) \
-        if position.size else numpy.zeros(0)
-    return position, tolerance, kind, blend[blend <= position.max()] if position.size else blend
+    if position.size == 0:
+        tolerance = numpy.zeros(0)
+    elif flag_pd:
+        tolerance = numpy.maximum(0.25 * experiment.take_peak_width(position + offset), 0.5 * step)
+    else:
+        tolerance = numpy.maximum(0.25 * single_width, 0.5 * step)
+    return {"position": position, "tolerance": tolerance, "kind": kind,
+            "blend": blend[blend <= position.max()] if position.size else blend,
+            "width": float(single_width[0]) if single_width.size else None}
 
 
-def index_powder_pattern(rcif_object: GlobalN) -> str:
+def index_powder_pattern(rcif_object: GlobalN, wavelength: float = 0.) -> str:
     """Find the unit cell from the peaks of a powder pattern (indexing).
 
-    The peaks of the first 1D powder experiment (unpolarized or polarized:
-    the sum of up and down) are indexed: its single peaks (above the
+    The peaks of the first 1D powder experiment, or of a measured powder
+    pattern alone (a data block with pd_meas only), unpolarized or
+    polarized (the sum of up and down), are indexed: its single peaks (above the
     background by 10 sigma; broad blends of reflections left out) when it
     has no crystal, otherwise the peaks its model does not explain (an
     impurity phase). The lattice systems from cubic to monoclinic are tried
@@ -118,24 +155,39 @@ def index_powder_pattern(rcif_object: GlobalN) -> str:
     ----------
     rcif_object : GlobalN
         The object with the powder experiment.
+    wavelength : float
+        Wavelength of the measured pattern, Å. Needed only for a pattern
+        without setup (a data block with pd_meas only); 0 takes the one of
+        the experiment.
 
     Returns
     -------
     str
         Markdown table of the cells.
     """
-    l_pd = [item for item in rcif_object.items if isinstance(item, Pd)]
-    if not l_pd:
-        raise CrysPyError("Indexing needs a 1D powder experiment (pd).")
-    experiment = l_pd[0]
-    position, tolerance, kind, blend = take_lines(rcif_object, experiment)
+    l_pattern = take_powder_patterns(rcif_object)
+    if not l_pattern:
+        raise CrysPyError("Indexing needs a measured 1D powder pattern (pd_meas): the object has none.")
+    experiment = l_pattern[0]
+    if isinstance(experiment, Pd):
+        wavelength = float(experiment.setup.wavelength)
+    elif not float(wavelength) > 0.:
+        raise ArgumentsNeeded(
+            [{"name": "wavelength", "question": f"the wavelength of the measured pattern {experiment.data_name} (Å)",
+              "type": "number"}],
+            f"{experiment.data_name} is a measured pattern without setup: its wavelength is needed.")
+    d_line = take_lines(rcif_object, experiment)
+    position, kind, blend = d_line["position"], d_line["kind"], d_line["blend"]
     s_lines = "the peaks its model does not explain" if kind == "unexplained" else "its single peaks"
     if position.size < 4:
         return (f"# Indexing of {experiment.data_name}\n\nOnly {position.size} lines in {s_lines}: at least 4 "
                 "are needed (measure a wider range or find the peaks of the impurity by eye).")
-    l_cell = index_powder_lines(position, float(experiment.setup.wavelength), tolerance)
+    # a measured pattern alone has no known zero shift: it is refined with the cells
+    flag_zero_shift = not isinstance(experiment, Pd)
+    l_cell = index_powder_lines(position, float(wavelength), d_line["tolerance"], flag_zero_shift=flag_zero_shift)
     D_LAST_INDEXING[id(rcif_object)] = {"object": weakref.ref(rcif_object), "cells": l_cell,
-                                        "experiment": experiment.data_name}
+                                        "experiment": experiment.data_name, "wavelength": float(wavelength),
+                                        "width": d_line["width"]}
     ls_out = [f"# Indexing of {experiment.data_name}", "",
               f"{position.size} lines of {s_lines} (2theta corrected for the zero shift): "
               + ", ".join(f"{value:.3f}" for value in position) + "."]
@@ -147,21 +199,39 @@ def index_powder_pattern(rcif_object: GlobalN) -> str:
         ls_out.append("No cell indexes them (cubic to monoclinic): a triclinic cell, several phases, or a "
                       "zero shift to correct first.")
         return "\n".join(ls_out)
-    ls_out += ["", "| Rank | System | Lattice | a, b, c (Å) | alpha, beta, gamma (°) | Volume (Å^3) | M20 | "
-               "Lines indexed |", "|---|---|---|---|---|---|---|---|"]
+    s_zero_head, s_zero_line = (" Zero shift (°) |", "---|") if flag_zero_shift else ("", "")
+    ls_out += ["", "| Rank | System | Lattice | a, b, c (Å) | alpha, beta, gamma (°) | Volume (Å^3) |"
+               f"{s_zero_head} M20 | Lines indexed |", f"|---|---|---|---|---|---|{s_zero_line}---|---|"]
     for rank, d_cell in enumerate(l_cell, start=1):
         cell = d_cell["cell"]
+        s_zero = f" {d_cell['zero']:+.3f} |" if flag_zero_shift else ""
         ls_out.append(f"| {rank} | {d_cell['system']} | {d_cell['centring']} | "
                       f"{cell[0]:.4f}, {cell[1]:.4f}, {cell[2]:.4f} | "
-                      f"{cell[3]:.2f}, {cell[4]:.2f}, {cell[5]:.2f} | {d_cell['volume']:.1f} | "
+                      f"{cell[3]:.2f}, {cell[4]:.2f}, {cell[5]:.2f} | {d_cell['volume']:.1f} |{s_zero} "
                       f"{d_cell['m20']:.1f} | {d_cell['n_indexed']} of {d_cell['n_line']} |")
     ls_out += ["", "M20 above 10 with all lines indexed: usually the right cell; a cell of the same lines with "
-               "a much larger volume is a super-cell. Add one with add_indexed_phase (rank), then refine it by "
-               "profile matching."]
+               "a much larger volume is a super-cell." + (" The zero shift of the pattern, not known, is refined "
+               "with each cell." if flag_zero_shift else "") + " Add one with add_indexed_phase (rank), then refine "
+               "it by profile matching."]
     return "\n".join(ls_out)
 
 
-def add_indexed_phase(rcif_object: GlobalN, rank: int = 1) -> str:
+def form_powder_experiment(data: DataN, wavelength: float, radiation: str, width: float | None) -> Pd:
+    """A powder experiment (Pd) of a measured pattern alone: its categories,
+    a setup of the wavelength (Å) and the radiation without zero shift, the
+    resolution of a Gaussian peak of the FWHM width (degrees; W only), an
+    empty list of phases and background points found from the pattern."""
+    width = 0.5 if width is None else float(width)
+    experiment = Pd(data_name=data.data_name)
+    l_item = [Setup(wavelength=float(wavelength), offset_ttheta=0., radiation=radiation),
+              PdInstrResolution(u=0., v=0., w=width ** 2, x=0., y=0.), PhaseL()]
+    experiment.add_items(l_item + [item for item in data.items if type(item) in Pd.CLASSES])
+    # the window of the smoothing wider than the peaks
+    experiment.define_background_points(step_ttheta=3. * width)
+    return experiment
+
+
+def add_indexed_phase(rcif_object: GlobalN, rank: int = 1, radiation: str = "") -> str:
     """Add the phase of a cell of the last indexing to the powder experiment.
 
     A new crystal with the cell of the row of index_powder_pattern and the
@@ -174,12 +244,22 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1) -> str:
     profile matching does not use and which scatters nothing. The space
     group and the atoms are found later.
 
+    A measured pattern alone (a data block with pd_meas only) becomes a
+    powder experiment first: the wavelength and the zero shift of the indexing,
+    the resolution of the width of its single peaks and background points
+    found from the pattern; a polarized pattern gets no magnetic field,
+    polarization or flipping efficiency (to give before a refinement of the
+    magnetic structure; profile matching needs none).
+
     Parameters
     ----------
     rcif_object : GlobalN
         The object with the powder experiment.
     rank : int
         Rank of the chosen cell of the table (1 is the best M20).
+    radiation : str
+        Radiation of a measured pattern alone that becomes a powder
+        experiment: neutrons or X-rays (polarized data: neutrons).
 
     Returns
     -------
@@ -194,6 +274,31 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1) -> str:
     if not 1 <= rank <= len(l_cell):
         raise CrysPyError(f"rank must be from 1 to {len(l_cell)} (the rows of the last indexing).")
     d_cell = l_cell[rank - 1]
+    data = next(item for item in rcif_object.items
+                if isinstance(item, DataN) and item.data_name == d_indexing["experiment"])
+    s_new = ""
+    if not isinstance(data, Pd):
+        if is_polarized(data):
+            radiation = "neutrons"
+        elif radiation not in ("neutrons", "X-rays"):
+            raise ArgumentsNeeded(
+                [{"name": "radiation", "question": f"the radiation of the measured pattern {data.data_name}",
+                  "type": "string", "enum": ["neutrons", "X-rays"], "options": ["neutrons", "X-rays"],
+                  "proposal": "neutrons"}],
+                f"{data.data_name} becomes a powder experiment: its radiation is needed.")
+        experiment = form_powder_experiment(data, d_indexing["wavelength"], radiation, d_indexing["width"])
+        experiment.setup.offset_ttheta = float(d_cell["zero"])
+        rcif_object.items[rcif_object.items.index(data)] = experiment
+        s_new = (f"The measured pattern {data.data_name} is now a powder experiment ({experiment.get_name()}: "
+                 f"wavelength {d_indexing['wavelength']:.4f} Å, {radiation}, zero shift {d_cell['zero']:+.3f}° "
+                 "of the indexing, resolution W "
+                 f"{float(experiment.pd_instr_resolution.w):.4f} from the width of its peaks, "
+                 f"{len(experiment.pd_background.items)} background points)"
+                 + (": give its magnetic field (setup.field), polarization and flipping efficiency "
+                    "(diffrn_radiation) before a refinement of the magnetic structure. " if is_polarized(data)
+                    else ". "))
+    else:
+        experiment = data
     l_name = [item.data_name.lower() for item in rcif_object.items if isinstance(item, Crystal)]
     name = next(f"phase_{number}" for number in range(1, 1000) if f"phase_{number}" not in l_name)
     a, b, c, alpha, beta, gamma = (float(value) for value in d_cell["cell"])
@@ -206,11 +311,9 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1) -> str:
             "X1 H 0 0 0 0 Biso 0\n")
     crystal = str_to_globaln(text).items[0]
     rcif_object.add_items([crystal])
-    experiment = next(item for item in rcif_object.items
-                      if isinstance(item, Pd) and item.data_name == d_indexing["experiment"])
     experiment.phase.items.append(Phase(label=name, scale=1., igsize=0.))
     del D_LAST_INDEXING[id(rcif_object)]
-    return (f"The phase {name} ({d_cell['system']}, {space_group}, a = {a:.4f}, b = {b:.4f}, "
+    return s_new + (f"The phase {name} ({d_cell['system']}, {space_group}, a = {a:.4f}, b = {b:.4f}, "
             f"c = {c:.4f} Å, alpha = {alpha:.2f}, beta = {beta:.2f}, gamma = {gamma:.2f}°) is added to "
             f"{experiment.data_name}. Refine it by profile matching (rhochi_profile_matching): the zero shift, "
             "the cell, the background and the peak shape.")

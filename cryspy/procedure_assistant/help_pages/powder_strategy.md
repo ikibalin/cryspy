@@ -17,7 +17,11 @@ building blocks: the recipes `profile_matching`, `refine_powder` and
 ## 1. A pattern without a crystal
 
 When the experiment has no crystal (no phase, or phases without crystals),
-its cell is found from the peaks:
+its cell is found from the peaks. A measured pattern alone (a data block
+with `pd_meas` only, as a file of measured data, unpolarized or polarized)
+is indexed too: its wavelength is asked and its zero shift, not known, is
+refined with each cell; `add_indexed_phase` makes it a powder experiment
+(setup, resolution from the widths of its peaks, background points).
 
 1. `index_powder_pattern`: the single peaks of the pattern above the
    background (polarized data: the sum of up and down; broad blends of

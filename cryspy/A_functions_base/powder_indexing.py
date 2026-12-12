@@ -33,6 +33,13 @@ cubic cell of a pyrochlore) has a quarter of the M20 of its lines and
 loses to the cells of a lower symmetry that index the same lines by
 chance. No other extinction of a space group is taken.
 
+When the zero shift z of 2theta is not known (a measured pattern alone),
+it is refined with the parameters of every cell (as in ITO and TREOR): Q
+of a line corrected for it is Q(2theta - z) ≈ Q - z dQ/d(2theta), linear
+in z; |z| is at most MAX_ZERO_SHIFT, and the figures of merit are those
+of the corrected lines. A known zero shift is kept: refined again it
+takes up a part of the cell.
+
 2theta and its tolerance in degrees, the wavelength in Å, the cell in Å
 and degrees.
 """
@@ -44,6 +51,7 @@ N_BASE_LINES = 6  # the first lines that get the trial indices
 N_CHECK_LINES = 10  # the first lines a trial cell must index (all but one)
 N_FIGURE_LINES = 20  # lines of the figure of merit
 CHUNK = 4000  # trial cells checked at once
+MAX_ZERO_SHIFT = 0.5  # degrees: the largest zero shift of 2theta refined with a cell
 L_SYSTEM = ("cubic", "hexagonal", "tetragonal", "orthorhombic", "monoclinic")
 D_RANK = {"cubic": 0, "hexagonal": 1, "tetragonal": 1, "orthorhombic": 2, "monoclinic": 3}
 # the lattice centrings of a system tried on its cells (P first)
@@ -52,6 +60,7 @@ D_CENTRINGS = {"cubic": ("P", "I", "F"), "hexagonal": ("P", "R"), "tetragonal": 
 # the axes of an orthorhombic cell centred on the face bc (A) or ac (B) taken in
 # the order that centres the face ab (the standard setting C): the new a, b, c
 D_TO_C_SETTING = {"A": (1, 2, 0), "B": (2, 0, 1)}
+MAX_GRID_POINTS = 2_000_000  # reflections of a cell checked at most: a larger cell indexes nothing
 # lattice points in the cell of a centring: its volume over that of the primitive cell
 D_CENTRING_MULTIPLICITY = {"P": 1, "I": 2, "C": 2, "A": 2, "B": 2, "F": 4, "R": 3}
 
@@ -153,13 +162,21 @@ def form_check_grid(system: str, n_max: int = 5) -> numpy.ndarray:
     return numpy.unique(form_terms(system, index), axis=1)
 
 
+def form_index_grid(g_recip, q_max: float) -> numpy.ndarray:
+    """Indices (3, n) of the box of the reflections up to q_max; empty when
+    it has more than MAX_GRID_POINTS (an absurd trial cell)."""
+    cell = calc_cell_by_reciprocal_metric(g_recip)
+    l_max = [int(numpy.ceil(length * numpy.sqrt(q_max))) if numpy.isfinite(length) else -1 for length in cell[:3]]
+    if min(l_max) < 0 or numpy.prod([2. * n + 1. for n in l_max]) > MAX_GRID_POINTS:
+        return numpy.zeros((3, 0))
+    return numpy.array(numpy.meshgrid(*[numpy.arange(-n, n + 1) for n in l_max], indexing="ij"),
+                       dtype=float).reshape(3, -1)
+
+
 def calc_lattice_q(g_recip, q_max: float, centring: str = "P") -> numpy.ndarray:
     """Sorted distinct Q (0, q_max] of the reflections of the lattice
     allowed by its centring."""
-    cell = calc_cell_by_reciprocal_metric(g_recip)
-    l_max = [int(numpy.ceil(length * numpy.sqrt(q_max))) for length in cell[:3]]
-    grid = numpy.array(numpy.meshgrid(*[numpy.arange(-n, n + 1) for n in l_max], indexing="ij"),
-                       dtype=float).reshape(3, -1)
+    grid = form_index_grid(g_recip, q_max)
     grid = grid[:, calc_centring_flags(centring, grid)]
     q_value = numpy.einsum("in,ij,jn->n", grid, g_recip, grid)
     q_value = q_value[(q_value > 1e-12) & (q_value <= q_max * (1. + 1e-9))]
@@ -170,32 +187,46 @@ def index_lines(system: str, param, q_obs, q_tolerance, centring: str = "P") -> 
     """(hkl (3, n_line) of the nearest reflection allowed by the centring,
     flag of the lines within the tolerance, |ΔQ| (n_line,))."""
     g_recip = form_reciprocal_metric(system, param)
-    cell = calc_cell_by_reciprocal_metric(g_recip)
     q_max = float(q_obs.max()) * 1.01
-    l_max = [int(numpy.ceil(length * numpy.sqrt(q_max))) for length in cell[:3]]
-    grid = numpy.array(numpy.meshgrid(*[numpy.arange(-n, n + 1) for n in l_max], indexing="ij"),
-                       dtype=float).reshape(3, -1)
+    grid = form_index_grid(g_recip, q_max)
     q_value = numpy.einsum("in,ij,jn->n", grid, g_recip, grid)
     flag = (q_value > 1e-12) & (q_value <= q_max) & calc_centring_flags(centring, grid)
     grid, q_value = grid[:, flag], q_value[flag]
+    if q_value.size == 0:
+        return numpy.zeros((3, q_obs.size)), numpy.zeros(q_obs.shape, dtype=bool), numpy.full(q_obs.shape, numpy.inf)
     i_near = numpy.argmin(numpy.abs(q_obs[:, numpy.newaxis] - q_value[numpy.newaxis, :]), axis=1)
     delta = numpy.abs(q_obs - q_value[i_near])
     return grid[:, i_near], delta <= q_tolerance, delta
 
 
-def refine_parameters(system: str, param, q_obs, q_tolerance, n_cycle: int = 3) -> numpy.ndarray:
-    """Least squares of the parameters on the lines they index."""
+def refine_parameters(system: str, param, q_obs, q_tolerance, q_derivative, n_cycle: int = 3) -> tuple:
+    """(parameters, zero shift of 2theta in degrees): least squares on the
+    lines they index. q_derivative (n_line,) is dQ/d(2theta) of the lines
+    (Å^-2 per degree), None for a known zero shift; the zero shift is
+    refined when there are lines enough and it stays within
+    MAX_ZERO_SHIFT, otherwise it is 0."""
+    param, zero = numpy.asarray(param, dtype=float), 0.
+    flag_zero = q_derivative is not None
     for _ in range(n_cycle):
-        index_hkl, flag, _ = index_lines(system, param, q_obs, q_tolerance)
-        if numpy.count_nonzero(flag) < len(param) + 1:
+        q_corrected = q_obs - zero * q_derivative if flag_zero else q_obs
+        index_hkl, flag, _ = index_lines(system, param, q_corrected, q_tolerance)
+        n_flag = numpy.count_nonzero(flag)
+        if n_flag < len(param) + 1:
             break
         terms = form_terms(system, index_hkl[:, flag]).transpose()
         weight = 1. / q_tolerance[flag]
-        param_new = numpy.linalg.lstsq(terms * weight[:, numpy.newaxis], q_obs[flag] * weight, rcond=None)[0]
+        param_new, zero_new = None, 0.
+        if flag_zero and n_flag >= len(param) + 3:  # Q(2theta - z) = terms . p -> terms . p + z dQ = Q(2theta)
+            matrix = numpy.column_stack([terms, q_derivative[flag]])
+            solution = numpy.linalg.lstsq(matrix * weight[:, numpy.newaxis], q_obs[flag] * weight, rcond=None)[0]
+            if abs(solution[-1]) <= MAX_ZERO_SHIFT:
+                param_new, zero_new = solution[:-1], float(solution[-1])
+        if param_new is None:
+            param_new = numpy.linalg.lstsq(terms * weight[:, numpy.newaxis], q_obs[flag] * weight, rcond=None)[0]
         if not is_positive_metric(system, param_new):
             break
-        param = param_new
-    return numpy.asarray(param, dtype=float)
+        param, zero = param_new, zero_new
+    return numpy.asarray(param, dtype=float), zero
 
 
 def reduce_monoclinic(param) -> numpy.ndarray:
@@ -234,11 +265,8 @@ def calc_figures_of_merit(system: str, param, q_obs, q_tolerance, l_centring) ->
     q_first, tolerance = q_obs[:n_line], q_tolerance[:n_line]
     q_last = float(q_first[-1])
     g_recip = form_reciprocal_metric(system, param)
-    cell = calc_cell_by_reciprocal_metric(g_recip)
     q_max = float(q_first.max()) * 1.01
-    l_max = [int(numpy.ceil(length * numpy.sqrt(q_max))) for length in cell[:3]]
-    grid = numpy.array(numpy.meshgrid(*[numpy.arange(-n, n + 1) for n in l_max], indexing="ij"),
-                       dtype=float).reshape(3, -1)
+    grid = form_index_grid(g_recip, q_max)
     q_value = numpy.einsum("in,ij,jn->n", grid, g_recip, grid)
     flag_range = (q_value > 1e-12) & (q_value <= q_max)
     grid, q_value = grid[:, flag_range], q_value[flag_range]
@@ -275,9 +303,10 @@ def choose_centring(system: str, param, q_obs, q_tolerance) -> tuple:
     return centring, m20, n_indexed
 
 
-def search_system(system: str, q_obs, q_tolerance, max_out: int = 5) -> list:
+def search_system(system: str, q_obs, q_tolerance, q_derivative, max_out: int = 5) -> list:
     """Trial cells of one lattice system: [{"system", "param", "centring",
-    "m20", "n_indexed"}]."""
+    "zero", "m20", "n_indexed"}]; q_derivative: dQ/d(2theta) of the lines,
+    Å^-2 per degree, to refine the zero shift (None: kept)."""
     basis = form_trial_basis(system)
     n_param = basis.shape[1]
     n_check = min(N_CHECK_LINES, q_obs.size)
@@ -310,22 +339,23 @@ def search_system(system: str, q_obs, q_tolerance, max_out: int = 5) -> list:
         if key in l_key:
             continue
         l_key.add(key)
-        param = refine_parameters(system, param, q_obs, q_tolerance)
+        param, zero = refine_parameters(system, param, q_obs, q_tolerance, q_derivative)
         if not is_positive_metric(system, param):
             continue
         if system == "monoclinic":
             param = reduce_monoclinic(param)
-        centring, m20, n_indexed = choose_centring(system, param, q_obs, q_tolerance)
+        q_corrected = q_obs - zero * q_derivative if q_derivative is not None else q_obs
+        centring, m20, n_indexed = choose_centring(system, param, q_corrected, q_tolerance)
         if system == "orthorhombic" and centring in D_TO_C_SETTING:
             param, centring = param[list(D_TO_C_SETTING[centring])], "C"
-        l_out.append({"system": system, "param": param, "centring": centring, "m20": m20,
+        l_out.append({"system": system, "param": param, "centring": centring, "zero": zero, "m20": m20,
                       "n_indexed": n_indexed})
     l_out.sort(key=lambda d_cell: -d_cell["m20"])
     return l_out[:max_out]
 
 
 def index_powder_lines(ttheta, wavelength: float, tolerance_ttheta=0.03, l_system=L_SYSTEM,
-                       min_m20_to_stop: float = 10., max_out: int = 5) -> list:
+                       min_m20_to_stop: float = 10., max_out: int = 5, flag_zero_shift: bool = False) -> list:
     """The unit cells that index the lines of a powder pattern.
 
     Parameters
@@ -344,26 +374,30 @@ def index_powder_lines(ttheta, wavelength: float, tolerance_ttheta=0.03, l_syste
         has a figure of merit above it; the cells that index all lines
         with a figure of merit above it come first, the highest symmetry
         first.
+    flag_zero_shift : bool
+        Refine the zero shift of 2theta with every cell: for a pattern
+        whose zero shift is not known.
 
     Returns
     -------
     list of dict
         {"system", "centring" (P, I, F, C, A, B, R), "cell" (a, b, c in Å,
-        alpha, beta, gamma in degrees), "volume" (Å^3), "m20", "n_indexed",
-        "n_line"}: the good cells (all lines indexed, M20 above
+        alpha, beta, gamma in degrees), "volume" (Å^3), "zero" (zero shift
+        of 2theta found with the cell, degrees: the true 2theta of a line
+        is its 2theta minus zero), "m20", "n_indexed", "n_line"}: the good cells (all lines indexed, M20 above
         min_m20_to_stop) from the highest symmetry, then the others by M20;
         a lattice found in several systems is given once, in the highest.
     """
     ttheta = numpy.sort(numpy.asarray(ttheta, dtype=float))[:N_FIGURE_LINES]
     if ttheta.size < 4:
         return []
+    tolerance_ttheta = numpy.broadcast_to(numpy.asarray(tolerance_ttheta, dtype=float), ttheta.shape)
     q_obs = calc_q_by_ttheta(ttheta, wavelength)
-    q_tolerance = calc_q_tolerance(ttheta, wavelength, numpy.broadcast_to(tolerance_ttheta, ttheta.shape))
+    q_tolerance = calc_q_tolerance(ttheta, wavelength, tolerance_ttheta)
     l_cell = []
-    for system in l_system:
-        if system == "monoclinic" and any(d_cell["m20"] > min_m20_to_stop for d_cell in l_cell):
-            continue
-        l_cell.extend(search_system(system, q_obs, q_tolerance))
+    for zero_start in take_zero_starts(tolerance_ttheta, flag_zero_shift):
+        l_cell.extend(search_systems(ttheta - zero_start, wavelength, tolerance_ttheta, l_system, min_m20_to_stop,
+                                     flag_zero_shift, zero_start))
     relative_tolerance = 2. * float(numpy.median(q_tolerance / q_obs))
     l_kept = []
     # the highest symmetry first: the same lattice found in a lower symmetry
@@ -385,6 +419,36 @@ def index_powder_lines(ttheta, wavelength: float, tolerance_ttheta=0.03, l_syste
     return l_out[:max_out]
 
 
+def take_zero_starts(tolerance_ttheta, flag_zero_shift: bool) -> numpy.ndarray:
+    """Starting zero shifts (degrees) of the search: 0 for a known zero
+    shift; otherwise from -MAX_ZERO_SHIFT to MAX_ZERO_SHIFT two tolerances
+    apart (the trial cells are checked within one tolerance of a start,
+    the least squares find the zero shift near it)."""
+    if not flag_zero_shift:
+        return numpy.zeros(1)
+    step = 2. * max(float(numpy.min(tolerance_ttheta)), 0.01)
+    n_step = int(MAX_ZERO_SHIFT / step)
+    return step * numpy.arange(-n_step, n_step + 1)
+
+
+def search_systems(ttheta, wavelength: float, tolerance_ttheta, l_system, min_m20_to_stop: float,
+                   flag_zero_shift: bool, zero_start: float) -> list:
+    """Trial cells of the lattice systems for lines shifted by zero_start;
+    the zero shift of a cell is zero_start and that refined with it."""
+    q_obs = calc_q_by_ttheta(ttheta, wavelength)
+    q_tolerance = calc_q_tolerance(ttheta, wavelength, tolerance_ttheta)
+    # dQ/d(2theta), Å^-2 per degree: the zero shift is refined
+    q_derivative = calc_q_tolerance(ttheta, wavelength, 1.) if flag_zero_shift else None
+    l_cell = []
+    for system in l_system:
+        if system == "monoclinic" and any(d_cell["m20"] > min_m20_to_stop for d_cell in l_cell):
+            continue
+        l_cell.extend(search_system(system, q_obs, q_tolerance, q_derivative))
+    for d_cell in l_cell:
+        d_cell["zero"] += zero_start
+    return l_cell
+
+
 def is_good_cell(d_cell: dict, min_m20: float) -> bool:
     """The cell indexes all lines with the figure of merit above min_m20."""
     return d_cell["n_indexed"] == d_cell["n_line"] and d_cell["m20"] > min_m20
@@ -397,7 +461,7 @@ def form_cell_description(d_cell: dict, q_max: float, relative_tolerance: float)
     descriptions of the lattice too)."""
     g_recip = form_reciprocal_metric(d_cell["system"], d_cell["param"])
     volume = float(numpy.sqrt(numpy.linalg.det(numpy.linalg.inv(g_recip))))
-    return {"system": d_cell["system"], "centring": d_cell["centring"],
+    return {"system": d_cell["system"], "centring": d_cell["centring"], "zero": d_cell["zero"],
             "cell": calc_cell_by_reciprocal_metric(g_recip), "volume": volume,
             "volume_primitive": volume / D_CENTRING_MULTIPLICITY[d_cell["centring"]],
             "q_calc": calc_lattice_q(g_recip, q_max * (1. + 2. * relative_tolerance), d_cell["centring"]),

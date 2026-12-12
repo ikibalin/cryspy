@@ -83,3 +83,24 @@ def test_centring_conditions():
     # R obverse, hexagonal axes: -h + k + l = 3n
     assert list(calc_centring_flags("R", numpy.array([[1, 0, 1], [0, 1, 2], [0, 0, 3], [0, 0, 1]]).transpose())) \
         == [True, True, True, False]
+
+
+def test_zero_shift_is_refined_with_the_cell():
+    """Lines shifted by a zero shift of 0.2 degrees (a measured pattern of an
+    unknown zero shift) give the cell and the zero shift when it is
+    refined (Q(2theta - z) = Q - z dQ/d(2theta), as ITO and TREOR); the
+    systems of one or two parameters keep the test fast."""
+    cell = (4.0, 4.0, 6.5, 90., 90., 90.)
+    l_system = ("cubic", "hexagonal", "tetragonal")
+    rng = numpy.random.default_rng(3)
+    q_value = calc_lattice_q(take_reciprocal_metric(cell), (2. * numpy.sin(numpy.radians(80.)) / WAVELENGTH) ** 2)
+    ttheta = numpy.degrees(2. * numpy.arcsin(WAVELENGTH * numpy.sqrt(q_value[:20]) / 2.))
+    ttheta += 0.2 + rng.normal(0., 0.005, ttheta.size)
+    best = index_powder_lines(ttheta, WAVELENGTH, 0.05, l_system=l_system, flag_zero_shift=True)[0]
+    assert best["system"] == "tetragonal" and best["n_indexed"] == 20 and best["m20"] > 30.
+    assert best["zero"] == pytest.approx(0.2, abs=0.01)
+    assert numpy.allclose(sorted(best["cell"][:3]), sorted(cell[:3]), rtol=2e-3)
+    # a known zero shift is kept: the cell of the shifted lines fits worse
+    kept = index_powder_lines(ttheta, WAVELENGTH, 0.05, l_system=l_system)
+    assert all(d_cell["zero"] == 0. for d_cell in kept)
+    assert not kept or kept[0]["m20"] < best["m20"]
