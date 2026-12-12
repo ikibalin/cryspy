@@ -79,7 +79,10 @@ def find_pattern_peaks(x, y, sigma, y_bkg, min_sigma: float = PEAK_SIGMA, max_pe
         if index == 0 or index == x.size - 1:
             continue
         lo, hi = max(index - 2, 0), min(index + 3, x.size)
-        if y[index] < y[lo:hi].max() or smooth[index] < smooth[lo:hi].max():
+        # the top of the intensity only: on a top of two points of coarse
+        # steps the highest significance may be the next point (sigma
+        # differs point by point), and both points were lost
+        if y[index] < y[lo:hi].max():
             continue
         y_0, y_1, y_2 = y[index - 1], y[index], y[index + 1]
         denominator = y_0 - 2. * y_1 + y_2

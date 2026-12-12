@@ -57,3 +57,20 @@ def test_background_points_of_a_measured_pattern():
     far_from_peaks = numpy.min(numpy.abs(ttheta[:, numpy.newaxis] - numpy.array(L_PEAK)), axis=1) > 2.
     # within a few percent of the true background away from the peaks
     assert numpy.median(numpy.abs(interpolated - background)[far_from_peaks] / background[far_from_peaks]) < 0.05
+
+
+def test_peak_with_a_flat_top_is_found():
+    # a measured peak of polarized data (sum of up and down, Ho2Ti2O7, 0.2
+    # degree steps): its top lies on two points, the highest intensity at
+    # 7.6 and the highest significance at 7.8 (sigma differs point by point)
+    top = numpy.array([2475., 5218., 7691., 7546., 5053., 2627.])
+    top_sigma = numpy.array([119.2, 140.8, 162.5, 154., 111.7, 94.])
+    ttheta = numpy.round(numpy.arange(5., 10.01, 0.2), 6)
+    intensity = numpy.full(ttheta.size, 1500.)
+    sigma = numpy.full(ttheta.size, 40.)
+    index_top = int(numpy.argmin(numpy.abs(ttheta - 7.2)))
+    intensity[index_top:index_top + top.size] = top
+    sigma[index_top:index_top + top.size] = top_sigma
+    l_peak = find_pattern_peaks(ttheta, intensity, sigma, numpy.full(ttheta.size, 1500.))
+    assert len(l_peak) == 1
+    assert abs(l_peak[0][0] - 7.69) < 0.05  # parabola through 7.4, 7.6, 7.8
