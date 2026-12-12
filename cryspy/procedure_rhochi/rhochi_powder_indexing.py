@@ -76,12 +76,7 @@ def take_measured_pattern(experiment: DataN) -> tuple:
     polarized data give the sum of up and down (the unpolarized pattern)."""
     meas = experiment.pd_meas
     ttheta = numpy.array(meas.ttheta, dtype=float)
-    if not is_polarized(experiment):
-        y_obs, sigma = numpy.array(meas.intensity, dtype=float), numpy.array(meas.intensity_sigma, dtype=float)
-    else:
-        y_obs = numpy.array(meas.intensity_plus, dtype=float) + numpy.array(meas.intensity_minus, dtype=float)
-        sigma = numpy.hypot(numpy.array(meas.intensity_plus_sigma, dtype=float),
-                            numpy.array(meas.intensity_minus_sigma, dtype=float))
+    y_obs, sigma = meas.take_intensity_sum()
     if experiment.is_attribute("pd_background") and len(experiment.pd_background.items) >= 2:
         y_bkg = experiment.pd_background.interpolate_by_points(ttheta)
     else:

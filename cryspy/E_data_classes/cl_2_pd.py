@@ -659,13 +659,7 @@ class Pd(DataN):
         proc = self.pd_proc
         ttheta = numpy.array(proc.ttheta_corrected if proc.is_attribute("ttheta_corrected") else proc.ttheta,
                              dtype=float)
-        if proc.is_attribute("intensity"):
-            y_obs = numpy.array(proc.intensity, dtype=float)
-            sigma = numpy.array(proc.intensity_sigma, dtype=float)
-        else:
-            y_obs = numpy.array(proc.intensity_plus, dtype=float) + numpy.array(proc.intensity_minus, dtype=float)
-            sigma = numpy.hypot(numpy.array(proc.intensity_plus_sigma, dtype=float),
-                                numpy.array(proc.intensity_minus_sigma, dtype=float))
+        y_obs, sigma = proc.take_intensity_sum()
         net = numpy.array(proc.intensity_plus_net, dtype=float) + numpy.array(proc.intensity_minus_net, dtype=float)
         y_calc = net + numpy.array(proc.intensity_bkg_calc, dtype=float)
         flag = numpy.isfinite(y_obs) & numpy.isfinite(y_calc)

@@ -94,16 +94,7 @@ class PdBackgroundL(BackgroundPointsLoop, LoopN):
             the peaks, narrower than the changes of the background.
         """
         ttheta = numpy.array(pd_meas.ttheta, dtype=float)
-        if pd_meas.items[0].is_attribute("intensity_plus"):
-            intensity = (
-                numpy.array(pd_meas.intensity_plus, dtype=float) +
-                numpy.array(pd_meas.intensity_minus, dtype=float))
-            intensity_sigma = numpy.sqrt(
-                numpy.square(numpy.array(pd_meas.intensity_plus_sigma, dtype=float)) +
-                numpy.square(numpy.array(pd_meas.intensity_minus_sigma, dtype=float)))
-        else:
-            intensity = numpy.array(pd_meas.intensity, dtype=float)
-            intensity_sigma = numpy.array(pd_meas.intensity_sigma, dtype=float)
+        intensity, intensity_sigma = pd_meas.take_intensity_sum()
 
         step_n = int(step_ttheta/(ttheta[1]-ttheta[0]))
         if step_n == 0:
