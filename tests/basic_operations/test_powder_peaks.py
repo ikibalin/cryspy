@@ -1,7 +1,10 @@
 """Background with the fewest points and the peaks of a measured powder
 pattern (A_functions_base.powder_peaks)."""
+import os
+
 import numpy
 
+import cryspy
 from cryspy.A_functions_base.powder_peaks import (
     MIN_DISTANCE_BACKGROUND,
     calc_background_point_indices,
@@ -93,3 +96,15 @@ def test_widths_of_single_peaks_and_blends():
     assert numpy.allclose(widths[~flag_blend], fwhm, atol=0.01)
     assert widths[flag_blend][0] > 2. * fwhm
     assert list(flag_single_peaks(position, widths)) == list(~flag_blend)
+
+
+def test_background_points_of_an_experiment_without_background():
+    # Pd.define_background_points makes pd_background when there is none
+    file_name = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "examples",
+                             "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T",
+                             "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T.rcif")
+    experiment = cryspy.load_file(file_name).pd_powder1
+    experiment.items.remove(experiment.pd_background)
+    experiment.define_background_points(step_ttheta=2.)
+    assert experiment.is_attribute("pd_background")
+    assert len(experiment.pd_background.items) >= 2

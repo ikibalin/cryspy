@@ -625,7 +625,7 @@ class Pd(DataN):
             pd_background = self.pd_background
         else:
             pd_background = PdBackgroundL()
-            self.add_items(pd_background)
+            self.add_items([pd_background])
         pd_meas = self.pd_meas
         pd_background.define_points(pd_meas, step_ttheta)
         return
