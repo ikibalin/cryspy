@@ -3,6 +3,7 @@ import os
 import numpy
 
 from cryspy.A_functions_base.magnetic_k_symmetry import snap_k_vector
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta
 from cryspy.A_functions_base.structure_factor import (
     calc_index_hkl_multiplicity_in_range,
 )
@@ -292,8 +293,8 @@ def simulation_single_crystal(  # noqa: PLR0912, PLR0915
             reduced_symm_elems = d_crystal.get("reduced_symm_elems", numpy.array([0,0,0,1,1,0,0,0,1,0,0,0,1],dtype=int))
             translation_elems = d_crystal.get("translation_elems", numpy.array([0,0,0,1],dtype=int))
             centrosymmetry = d_crystal.get("centrosymmetry", True)
-            sthovl_min = numpy.sin(numpy.radians(0.5 * ttheta_min)) / wavelength
-            sthovl_max = numpy.sin(numpy.radians(0.5 * ttheta_max)) / wavelength
+            sthovl_min = calc_sthovl_by_ttheta(numpy.radians(ttheta_min), wavelength)
+            sthovl_max = calc_sthovl_by_ttheta(numpy.radians(ttheta_max), wavelength)
             flag_k = "magnetic_k_vector" in d_crystal
             flag_extra = k_extra is not None and not has_k_vector(d_crystal, k_extra)
             if satellites_only and not (flag_k or flag_extra):

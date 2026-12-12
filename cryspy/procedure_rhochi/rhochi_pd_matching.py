@@ -41,6 +41,7 @@ from cryspy.A_functions_base.powder_diffraction_axial_divergence import (
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_lorentz_factor,
     calc_profile_pseudo_voight,
+    calc_ttheta_by_sthovl,
 )
 from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
 
@@ -141,7 +142,7 @@ def calc_matching_phase(  # noqa: PLR0913
         iint_minus = dict_peaks["intensity_minus"]
 
     sthovl_hkl = calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters)[0]
-    ttheta_hkl = 2 * numpy.arcsin(numpy.clip(sthovl_hkl * wavelength, 0., 1.))
+    ttheta_hkl = calc_ttheta_by_sthovl(sthovl_hkl, wavelength)
     offset_ttheta = dict_pd["offset_ttheta"]
     offset_sycos = dict_pd.get("offset_sycos", 0.0)
     offset_sysin = dict_pd.get("offset_sysin", 0.0)

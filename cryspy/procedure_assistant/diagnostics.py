@@ -13,6 +13,7 @@ from cryspy.A_functions_base.fit_diagnostics import (
     diagnose_powder_profile,
     diagnose_single_crystal,
 )
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta
 from cryspy.procedure_assistant import experiments
 
 
@@ -58,7 +59,7 @@ def diagnose_profile(block) -> list[tuple]:
     else:
         x = columns["ttheta"]
         ttheta = columns.get("ttheta_corrected", x)
-        sthovl = numpy.sin(numpy.radians(ttheta) / 2.) / float(block.setup.wavelength)
+        sthovl = calc_sthovl_by_ttheta(numpy.radians(ttheta), float(block.setup.wavelength))
         sthovl = sthovl[flag]
     return diagnose_powder_profile(x[flag], y_obs[flag], sigma[flag], y_calc[flag], net[flag],
                                    sthovl=sthovl, flag_time=flag_time)

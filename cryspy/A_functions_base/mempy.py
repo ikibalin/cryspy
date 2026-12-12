@@ -19,6 +19,7 @@ from .matrix_operations import (
     calc_vector_product_v1_v2_v1,
     calc_vv_as_v1_v2_v1,
 )
+from .powder_diffraction_const_wavelength import calc_ttheta_by_sthovl
 from .symmetry_constraints import calc_sc_chi_full, calc_sc_ordered
 from .symmetry_elements import (
     apply_symm_elems_to_index_xyz,
@@ -1093,7 +1094,7 @@ def calc_model_value_by_precalculated_data(
         sthovl = calc_sthovl_by_unit_cell_parameters(
             index_hkl, unit_cell_parameters, flag_unit_cell_parameters=False
         )[0]
-        cos_2theta = numpy.cos(2 * numpy.arcsin(sthovl * wavelength))
+        cos_2theta = numpy.cos(calc_ttheta_by_sthovl(sthovl, wavelength))
 
         extinction_model = dict_diffrn["extinction_model"]
         extinction_radius = dict_diffrn["extinction_radius"]

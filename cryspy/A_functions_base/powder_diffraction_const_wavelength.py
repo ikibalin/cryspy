@@ -6,6 +6,44 @@ from .powder_diffraction_cutoff import cutoff_place, cutoff_select
 na = numpy.newaxis
 
 
+def calc_sthovl_by_ttheta(ttheta, wavelength):
+    """sin(theta)/lambda of the scattering angle (Bragg's law).
+
+    Parameters
+    ----------
+    ttheta : float or numpy.ndarray
+        Scattering angle 2theta, radians.
+    wavelength : float or numpy.ndarray
+        Wavelength, Å.
+
+    Returns
+    -------
+    numpy.ndarray
+        sin(theta)/lambda, Å^-1.
+    """
+    return numpy.sin(0.5 * numpy.asarray(ttheta, dtype=float)) / wavelength
+
+
+def calc_ttheta_by_sthovl(sthovl, wavelength):
+    """Scattering angle of sin(theta)/lambda (Bragg's law), the inverse of
+    calc_sthovl_by_ttheta.
+
+    Parameters
+    ----------
+    sthovl : float or numpy.ndarray
+        sin(theta)/lambda, Å^-1.
+    wavelength : float or numpy.ndarray
+        Wavelength, Å.
+
+    Returns
+    -------
+    numpy.ndarray
+        2theta, radians; pi for a reflection beyond the limit of the
+        wavelength (wavelength sin(theta)/lambda > 1).
+    """
+    return 2. * numpy.arcsin(numpy.clip(numpy.asarray(sthovl, dtype=float) * wavelength, 0., 1.))
+
+
 def calc_lorentz_factor(ttheta, k:float=0.0, cthm:float = 0.91, flag_ttheta: bool=False):
     """Lorentz factor for 1D powder diffraction profile.
 

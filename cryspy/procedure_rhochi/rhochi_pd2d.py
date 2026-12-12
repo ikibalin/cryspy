@@ -9,6 +9,8 @@ from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_lorentz_factor,
     calc_profile_pseudo_voight_2d,
+    calc_sthovl_by_ttheta,
+    calc_ttheta_by_sthovl,
     calc_ttheta_phi_by_gamma_nu,
 )
 from cryspy.A_functions_base.preferred_orientation import (
@@ -164,10 +166,11 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     ttheta_min = calc_ttheta_phi_by_gamma_nu(gamma_zs.min(), 0., flag_gamma=False, flag_nu=False)[0]
     ttheta_max = calc_ttheta_phi_by_gamma_nu(gamma_zs.max(), nu_zs.max(), flag_gamma=False, flag_nu=False)[0]
 
-    sthovl_min = numpy.sin(0.5*ttheta_min - numpy.pi/90.)/numpy.max(wavelength)
+    # a margin of 2 degrees of 2theta
+    sthovl_min = calc_sthovl_by_ttheta(ttheta_min - numpy.pi/45., numpy.max(wavelength))
     if sthovl_min < 0:
         sthovl_min = 0.00001
-    sthovl_max = numpy.sin(0.5*ttheta_max + numpy.pi/90.)/numpy.min(wavelength)
+    sthovl_max = calc_sthovl_by_ttheta(ttheta_max + numpy.pi/45., numpy.min(wavelength))
 
     background_gamma = dict_pd["background_gamma"]
     background_nu = dict_pd["background_nu"]
@@ -264,7 +267,7 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters)
 
         flag_ttheta_hkl = flag_sthovl_hkl or flags_wavelength
-        ttheta_hkl = 2*numpy.arcsin(wavelength * sthovl_hkl)
+        ttheta_hkl = calc_ttheta_by_sthovl(sthovl_hkl, wavelength)
         dict_in_out_phase["ttheta_hkl"] = ttheta_hkl
 
         d_factor = calc_phase_structure_factors(

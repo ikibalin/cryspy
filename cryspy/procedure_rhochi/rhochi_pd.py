@@ -8,6 +8,8 @@ from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_lorentz_factor,
     calc_profile_pseudo_voight,
     calc_profile_pseudo_voight_extra_lorentz,
+    calc_sthovl_by_ttheta,
+    calc_ttheta_by_sthovl,
 )
 from cryspy.A_functions_base.preferred_orientation import (
     calc_preferred_orientation_pd,
@@ -109,7 +111,7 @@ def calc_signal_magnetic_k(  # noqa: PLR0913
         dict_crystal, sthovl_min, sthovl_max, unit_cell_parameters)
     sthovl_hkl = calc_sthovl_by_unit_cell_parameters(
         index_hkl, unit_cell_parameters)[0]
-    ttheta_hkl = 2 * numpy.arcsin(sthovl_hkl * wavelength)
+    ttheta_hkl = calc_ttheta_by_sthovl(sthovl_hkl, wavelength)
     ttheta_hkl_shift = (
         offset_ttheta
         + numpy.radians(offset_sycos) * numpy.cos(ttheta_hkl)
@@ -203,14 +205,11 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         beam_polarization, flipper_efficiency, magnetic_field = 0.0, 0.0, 0.0
         flags_beam_polarization, flags_flipper_efficiency = False, False
 
-    sthovl_min = numpy.sin(
-        0.5 * ttheta_zs.min() - numpy.pi / 90.0
-    ) / numpy.max(wavelength)
+    # a margin of 2 degrees of 2theta
+    sthovl_min = calc_sthovl_by_ttheta(ttheta_zs.min() - numpy.pi / 45.0, numpy.max(wavelength))
     if sthovl_min <= 0:
         sthovl_min = 0.0001
-    sthovl_max = numpy.sin(
-        0.5 * ttheta_zs.max() + numpy.pi / 90.0
-    ) / numpy.min(wavelength)
+    sthovl_max = calc_sthovl_by_ttheta(ttheta_zs.max() + numpy.pi / 45.0, numpy.min(wavelength))
     if sthovl_max <= sthovl_min:
         sthovl_max = sthovl_min + 0.01
         if sthovl_max >= 1.0:
@@ -375,7 +374,7 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         )
 
         flag_ttheta_hkl = flag_sthovl_hkl or flags_wavelength
-        ttheta_hkl = 2 * numpy.arcsin(sthovl_hkl * wavelength)
+        ttheta_hkl = calc_ttheta_by_sthovl(sthovl_hkl, wavelength)
         ttheta_hkl_shift = (
             offset_ttheta
             + numpy.radians(offset_sycos) * numpy.cos(ttheta_hkl)

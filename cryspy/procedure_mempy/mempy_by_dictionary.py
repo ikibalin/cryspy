@@ -42,6 +42,7 @@ from cryspy.A_functions_base.mempy import (
 )
 from cryspy.A_functions_base.multipoles import calc_multipole_density
 from cryspy.A_functions_base.orbital_functions import calc_density_spherical
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_ttheta_by_sthovl
 from cryspy.A_functions_base.progress import PROGRESS
 from cryspy.A_functions_base.structure_factor import calc_f_nucl_by_dictionary
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
@@ -883,7 +884,7 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 unit_cell_parameters,
                 flag_unit_cell_parameters=False,
             )[0]
-            cos_2theta = numpy.cos(2 * numpy.arcsin(sthovl * wavelength))
+            cos_2theta = numpy.cos(calc_ttheta_by_sthovl(sthovl, wavelength))
 
             if "extinction_model" in dict_diffrn.keys():
                 extinction_model = dict_diffrn["extinction_model"]
