@@ -41,7 +41,11 @@ from fractions import Fraction
 
 import numpy
 
-from cryspy.B_parent_classes.attributes import is_hidden_from_assistant, take_visible_items
+from cryspy.B_parent_classes.attributes import (
+    explain_unknown_data_block,
+    is_hidden_from_assistant,
+    take_visible_items,
+)
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
@@ -357,6 +361,24 @@ def describe_crystal_symmetry(crystal) -> str:
     return ""
 
 
+def take_data_classes() -> list[type]:
+    from cryspy.H_functions_global.function_1_cryspy_objects import L_DATA_CLASS
+    return list(L_DATA_CLASS)
+
+
+def form_unknown_blocks_note(cryspy_object) -> str:
+    """Why the data blocks of no known type of the object are none of the
+    data classes (explain_unknown_data_block); "" when there are none."""
+    if not isinstance(cryspy_object, GlobalN):
+        return ""
+    l_data_class = take_data_classes()
+    ls_out = [f"'{item.get_name():}': {s_reason:}" for item in take_visible_items(cryspy_object)
+              if isinstance(item, DataN) and (s_reason := explain_unknown_data_block(item, l_data_class))]
+    if not ls_out:
+        return ""
+    return "Data blocks of no known type (the procedures of a type do not see them): " + "; ".join(ls_out) + "."
+
+
 def tool_summarize_object(cryspy_object) -> str:
     ls_out = []
     if isinstance(cryspy_object, GlobalN):
@@ -367,6 +389,10 @@ def tool_summarize_object(cryspy_object) -> str:
     for item in l_item:
         if isinstance(item, DataN):
             ls_out.append(f"data block '{item.data_name:}' ({type(item).__name__:}):")
+            s_unknown = explain_unknown_data_block(item, take_data_classes())
+            if s_unknown:
+                ls_out.append(f"  not a known type of data block, the procedures of its type do not see it: "
+                              f"{s_unknown:}")
             ls_out.extend(f"  {line:}" for line in map(describe_category_values,
                                                        take_visible_items(item)))
             if isinstance(item, Crystal) and describe_crystal_symmetry(item):
@@ -2404,6 +2430,11 @@ def call_assistant_tool(cryspy_object, name: str,
     result = run_assistant_tool(cryspy_object, name, arguments, ask_required=ask_required,
                                 progress=progress)
     result["flag_error"] = str(result["text"]).startswith("Error")
+    if result["flag_error"]:
+        # a block of no known type is often why a procedure finds no experiment
+        s_note = form_unknown_blocks_note(cryspy_object)
+        if s_note and s_note not in result["text"]:
+            result["text"] = f"{result['text']}\n{s_note}"
     result.setdefault("missing", [])
     result.setdefault("metrics", {})
     return result

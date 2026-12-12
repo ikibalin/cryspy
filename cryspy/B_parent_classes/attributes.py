@@ -179,3 +179,52 @@ def take_visible_items(container) -> list:
     """Items of a global or data block container that AI assistants see
     (is_hidden_from_assistant)."""
     return [obj for obj in container.items if not is_hidden_from_assistant(obj)]
+
+
+def take_class_category(obj_class: type) -> str:
+    """Name of the category of an ItemN or LoopN class (its PREFIX)."""
+    item_class = take_item_class(obj_class)
+    prefix = getattr(item_class if item_class is not None else obj_class, "PREFIX", None)
+    return prefix if isinstance(prefix, str) else obj_class.__name__
+
+
+def explain_unknown_data_block(data, l_data_class) -> str:
+    """Why a data block of no known type (read as a plain DataN) is none of
+    the data classes: the closest class (the fewest categories it does not
+    allow, then the fewest it lacks), the mandatory categories it lacks
+    and those of the block it does not allow. "" for a block of a known
+    class or one that shares no category with any class.
+
+    Parameters
+    ----------
+    data : DataN
+        The data block.
+    l_data_class : sequence of type
+        The data classes to compare with (cryspy.L_DATA_CLASS).
+
+    Returns
+    -------
+    str
+        "as Pd it lacks setup, phase" ("; Pd has no category X"), or "".
+    """
+    if type(data).__name__ != "DataN":
+        return ""
+    s_present = {type(item) for item in data.items}
+    l_candidate = []
+    for data_class in l_data_class:
+        l_lack = [take_class_category(item_class) for item_class in data_class.CLASSES_MANDATORY
+                  if item_class not in s_present]
+        l_extra = sorted(take_class_category(item_class) for item_class in s_present
+                         if item_class not in data_class.CLASSES)
+        n_common = len(s_present & set(data_class.CLASSES))
+        if n_common > 0:
+            l_candidate.append((len(l_extra), len(l_lack), -n_common, data_class.__name__, l_lack, l_extra))
+    if not l_candidate:
+        return ""
+    *_, name, l_lack, l_extra = min(l_candidate)
+    ls_out = []
+    if l_lack:
+        ls_out.append(f"as {name} it lacks {', '.join(l_lack)}")
+    if l_extra:
+        ls_out.append(f"{name} has no category {', '.join(l_extra)}")
+    return "; ".join(ls_out)
