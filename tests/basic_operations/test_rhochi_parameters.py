@@ -137,10 +137,27 @@ def test_gauss_newton_derivatives_of_chi_sq():
     assert numpy.allclose(dder_nan[numpy.ix_([0, 2], [0, 2])], dder_chi_sq[numpy.ix_([0, 2], [0, 2])])
 
 
-def test_registry_of_the_powder_experiments():
-    """The kinds of powder experiments are one registry, in the order in
-    which their chi_sq and parameters are summed (pd, pd2d, tof)."""
-    from cryspy.procedure_rhochi.rhochi_by_dictionary import POWDER_EXPERIMENTS
+def test_registry_of_the_experiments(monkeypatch):
+    """The kinds of experiments are one registry, in the order in which their
+    chi_sq and parameters are summed; the single crystal finds the crystal
+    of its phase."""
+    from cryspy.exceptions import RefinementError
+    from cryspy.procedure_rhochi import rhochi_by_dictionary
     from cryspy.procedure_rhochi.rhochi_pd import calc_chi_sq_for_pd_by_dictionary
-    assert [prefix for prefix, _ in POWDER_EXPERIMENTS] == ["pd_", "pd2d_", "tof_"]
-    assert POWDER_EXPERIMENTS[0][1] is calc_chi_sq_for_pd_by_dictionary
+    assert [prefix for prefix, _ in rhochi_by_dictionary.EXPERIMENTS] == ["diffrn_", "pd_", "pd2d_", "tof_"]
+    assert rhochi_by_dictionary.EXPERIMENTS[1][1] is calc_chi_sq_for_pd_by_dictionary
+
+    l_crystal = []
+
+    def fake_diffrn(dict_diffrn, dict_crystal, **kwargs):
+        l_crystal.append(dict_crystal)
+        return 0., 0, numpy.zeros(0), numpy.zeros((0, 0)), []
+
+    d_fe, d_co = {"name": "Fe"}, {"name": "co"}
+    monkeypatch.setattr(rhochi_by_dictionary, "calc_chi_sq_for_diffrn_by_dictionary", fake_diffrn)
+    calc = rhochi_by_dictionary.calc_chi_sq_for_diffrn_by_crystals
+    calc({"phase_name": numpy.array(["CO"])}, [d_fe, d_co])
+    calc({"phase_name": numpy.array([""])}, [d_fe, d_co])
+    assert l_crystal == [d_co, d_fe]
+    with pytest.raises(RefinementError, match="ni is not found"):
+        calc({"phase_name": numpy.array(["Ni"])}, [d_fe, d_co])
