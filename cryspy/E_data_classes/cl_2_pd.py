@@ -7,13 +7,13 @@ from typing import NoReturn
 
 import numpy
 
+from cryspy.A_functions_base.fit_diagnostics import find_unexplained_peaks
 from cryspy.A_functions_base.plot_peak_labels import (
     add_interactive_peak_labels,
     form_fractional_hkl_labels,
     form_hkl_labels,
 )
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_h_g, calc_h_l, calc_h_pv
-from cryspy.A_functions_base.powder_peaks import find_pattern_peaks
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
     merge_equivalent_satellites,
 )
@@ -672,12 +672,8 @@ class Pd(DataN):
         if proc.is_attribute("excluded"):
             flag &= ~numpy.array([bool(value) for value in proc.excluded], dtype=bool)
         ttheta, y_obs, sigma, y_calc, net = (array[flag] for array in (ttheta, y_obs, sigma, y_calc, net))
-        l_out = []
-        for position, height in find_pattern_peaks(ttheta, y_obs, sigma, y_calc):
-            index = int(numpy.argmin(numpy.abs(ttheta - position)))
-            if net[index] < 3. * sigma[index]:
-                l_out.append((position, height, float(self.take_peak_width(position)[0])))
-        return l_out
+        return [(position, height, float(self.take_peak_width(position)[0])) for position, height in
+                sorted(find_unexplained_peaks(ttheta, y_obs, sigma, y_calc, net, max_peaks=None))]
 
     def exclude_unexplained_peaks(self, width_fwhm: float = 3.) -> str:
         """Exclude the peaks the model does not explain from chi_sq.

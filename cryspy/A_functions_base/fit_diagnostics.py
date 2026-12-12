@@ -32,6 +32,7 @@ import numpy
 from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
 from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden, flag_fractional_indices
 from cryspy.A_functions_base.plot_peak_labels import form_fractional_hkl_labels
+from cryspy.A_functions_base.powder_peaks import find_pattern_peaks
 
 na = numpy.newaxis
 
@@ -178,36 +179,38 @@ def _weighted_line(x, y, weight):
     return coefficient[1], coefficient[0], float(numpy.sqrt(max(covariance[1, 1], 0.)))
 
 
-def find_unexplained_peaks(x, residual, sigma, net, max_peaks: int = 3,
+def find_unexplained_peaks(x, y_obs, sigma, y_calc, net, max_peaks: int = 3,
                            limit: float = UNEXPLAINED_SIGMA):
-    """Peaks of the residual where the model has no peak.
+    """Peaks of the measured pattern that the model does not explain.
 
-    The residual in sigma is smoothed over 5 points; its maxima above
-    ``limit`` at points where the calculated net intensity is below 3
-    sigma are returned, the strongest first.
+    The peaks above the calculated pattern by more than ``limit`` sigma
+    (powder_peaks.find_pattern_peaks) where the calculated net intensity
+    is below 3 sigma.
+
+    Parameters
+    ----------
+    x, y_obs, sigma, y_calc, net : numpy.ndarray
+        (n,) position (sorted; 2theta in degrees or time of flight in μs),
+        measured intensity, its sigma, calculated intensity with the
+        background, calculated net intensity.
+    max_peaks : int or None
+        The strongest peaks kept; None for all.
+    limit : float
+        Least height above the calculated pattern, in sigma.
 
     Returns
     -------
     list of (float, float)
-        (position, height in sigma).
+        (position, height in sigma), the strongest first.
     """
-    z_value = residual / sigma
-    kernel = numpy.ones(5) / 5.
-    smooth = numpy.convolve(z_value, kernel, mode="same") * numpy.sqrt(5.)
-    flag = (smooth > limit) & (net < 3. * sigma)
+    x, sigma, net = (numpy.asarray(value, dtype=float) for value in (x, sigma, net))
     l_peak = []
-    for index in numpy.flatnonzero(flag):
-        lo, hi = max(index - 3, 0), min(index + 4, smooth.size)
-        if smooth[index] == smooth[lo:hi].max():
-            l_peak.append((float(x[index]), float(smooth[index])))
+    for position, height in find_pattern_peaks(x, y_obs, sigma, y_calc, min_sigma=limit, max_peaks=x.size):
+        index = int(numpy.argmin(numpy.abs(x - position)))
+        if net[index] < 3. * sigma[index]:
+            l_peak.append((position, height))
     l_peak.sort(key=lambda peak: -peak[1])
-    out = []
-    for position, height in l_peak:
-        if all(abs(position - other) > 3. * abs(x[1] - x[0]) for other, _ in out):
-            out.append((position, height))
-        if len(out) == max_peaks:
-            break
-    return out
+    return l_peak if max_peaks is None else l_peak[:max_peaks]
 
 
 def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: C901, PLR0912, PLR0915
@@ -330,7 +333,7 @@ def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: 
         if l_text:
             l_out.append(("BACKGROUND", "the calculated background is " + "; ".join(l_text)
                           + ": background points or coefficients."))
-    l_peak = find_unexplained_peaks(x, residual, sigma, net)
+    l_peak = find_unexplained_peaks(x, y_obs, sigma, y_calc, net)
     if l_peak:
         s_peak = ", ".join(f"{position:.4g}{unit:} ({height:.0f} sigma)" for position, height in l_peak)
         l_out.append(("UNEXPLAINED_PEAK", f"measured peaks without calculated ones at {s_peak:}: "

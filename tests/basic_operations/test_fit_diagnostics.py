@@ -7,7 +7,9 @@ from cryspy.A_functions_base.fit_diagnostics import (
     diagnose_flip_ratios,
     diagnose_powder_profile,
     diagnose_single_crystal,
+    find_unexplained_peaks,
 )
+from cryspy.A_functions_base.powder_peaks import find_pattern_peaks
 
 TTHETA = numpy.linspace(10., 120., 5501)
 PEAKS = numpy.linspace(15., 115., 21)
@@ -63,6 +65,23 @@ def test_scale_and_background():
 def test_missing_peak():
     _, y_obs = pattern(extra=62.3)
     assert "62.3" in diagnose(y_obs)["UNEXPLAINED_PEAK"]
+
+
+def test_unexplained_peaks_are_the_peaks_of_the_shared_finder():
+    """Only the peaks where the model has no intensity are unexplained, and
+    they are found by powder_peaks.find_pattern_peaks (one peak finder for the
+    indexing, the k search and the diagnosis)."""
+    net, y_calc = pattern()
+    # 62.3: no calculated peak there; PEAKS[5] + 0.1 = 40.1: on a calculated peak
+    y_obs = y_calc + 3000. * (numpy.exp(-0.5 * ((TTHETA - 62.3) / 0.15) ** 2)
+                              + numpy.exp(-0.5 * ((TTHETA - PEAKS[5] - 0.1) / 0.15) ** 2))
+    sigma = numpy.sqrt(numpy.maximum(y_obs, 1.))
+    l_peak = find_unexplained_peaks(TTHETA, y_obs, sigma, y_calc, net, max_peaks=None)
+    l_shared = find_pattern_peaks(TTHETA, y_obs, sigma, y_calc, min_sigma=5.)
+    assert len(l_peak) == 1
+    assert l_peak[0] in l_shared
+    assert abs(l_peak[0][0] - 62.3) < 0.005
+    assert find_unexplained_peaks(TTHETA, y_calc, sigma, y_calc, net) == []
 
 
 def test_intensity_trend_points_to_displacement_parameters():
