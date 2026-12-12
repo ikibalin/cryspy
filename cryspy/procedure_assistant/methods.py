@@ -166,12 +166,14 @@ def iterate_method_blocks(cryspy_object) -> Iterator[tuple[str, object]]:
             yield obj.get_name(), obj
 
 
-def find_method_blocks(cryspy_object, path: str = "", method: str = "") -> list[tuple[str, object]]:
+def find_method_blocks(cryspy_object, path: str = "", method: str = "",
+                       class_name: str = "") -> list[tuple[str, object]]:
     """(path, object) of the blocks given by the path that have the
     method (any method when it is ""). The path is that of a data block,
     loop or item ('pnd', 'pnd.pd_background'; the data block may be given
-    by its data name), or a class or category for all such blocks ('Pd',
-    'pd_background'); empty for all blocks."""
+    by its data name), or a category for all such blocks ('pd_background');
+    empty for all blocks. A class name is never a path: the blocks of a
+    class are given by class_name ('Pd', 'PdBackgroundL')."""
     from cryspy.procedure_assistant.attributes import take_block
     l_block = list(iterate_method_blocks(cryspy_object))
     path_sh = path.strip()
@@ -182,8 +184,10 @@ def find_method_blocks(cryspy_object, path: str = "", method: str = "") -> list[
             l_block = [(block_path, obj) for block_path, obj in l_block if obj is block]
         else:
             l_block = [(block_path, obj) for block_path, obj in l_block
-                       if word in (type(obj).__name__.lower(), block_path.split(".")[-1].lower(),
-                                   getattr(obj, "PREFIX", "").lower())]
+                       if word in (block_path.split(".")[-1].lower(), getattr(obj, "PREFIX", "").lower())]
+    if class_name.strip() != "":
+        l_block = [(block_path, obj) for block_path, obj in l_block
+                   if type(obj).__name__ == class_name.strip()]
     if method != "":
         l_block = [(block_path, obj) for block_path, obj in l_block if method in take_methods(type(obj))]
     return l_block

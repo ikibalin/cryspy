@@ -144,7 +144,7 @@ def choose_data_block(cryspy_object, item_class: type, block: str = "") -> DataN
         if not isinstance(data, DataN):
             raise ValueError(f"there is no data block '{block:}'.")
         if data not in l_data:
-            raise ValueError(f"the data block {data.get_name():} ({type(data).__name__:}) cannot have "
+            raise ValueError(f"the data block {data.get_name():} (class {type(data).__name__:}) cannot have "
                              f"{item_class.PREFIX:}.")
     elif len(l_data) == 1:
         data = l_data[0]

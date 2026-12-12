@@ -192,6 +192,41 @@ def take_block(cryspy_object, path: str):
     return None
 
 
+PATH_RULE = ("A path is lower-case words joined by '_', its parts joined by '.' and the labels "
+             "of loop items in []: 'crystal_fe', 'crystal_fe.cell.length_a', "
+             "'crystal_fe.atom_site[Fe1].fract_x'. A class name (Crystal, Pd, AtomSiteL) is "
+             "never a path.")
+
+
+def take_assistant_class_names() -> dict[str, type]:
+    """{class name: class} of the data blocks, loops and items that AI
+    assistants see (all classes derived from DataN, LoopN, ItemN)."""
+    d_class, l_new = {}, [DataN, LoopN, ItemN]
+    while l_new:
+        for sub_class in l_new.pop().__subclasses__():
+            if sub_class.__name__ not in d_class and not is_hidden_from_assistant(sub_class):
+                d_class[sub_class.__name__] = sub_class
+                l_new.append(sub_class)
+    return d_class
+
+
+def explain_class_name(cryspy_object, name: str) -> str:
+    """Why a class name ('AtomSiteL', 'Pd') is not taken as a path, with
+    the paths of the blocks of this class in the object; empty when the
+    name is no class name. A class name is never a path: a path may be
+    unique only when one kind of name is a path."""
+    name_sh = name.strip()
+    # a lower-case name is a path even if a class were named so
+    if name_sh == name_sh.lower() or name_sh not in take_assistant_class_names():
+        return ""
+    l_path = [block_path for block_path, block in iterate_blocks(cryspy_object)
+              if type(block).__name__ == name_sh]
+    if l_path:
+        s_paths = ", ".join(dict.fromkeys(l_path[:10]))
+        return f"'{name_sh:}' is a class name, not a path; the paths of its blocks: {s_paths:}."
+    return f"'{name_sh:}' is a class name, not a path; the object has no block of this class."
+
+
 def take_assistant_item_classes() -> list[type]:
     """Classes of the categories that AI assistants see (take_item_classes
     without those hidden from them)."""
@@ -254,7 +289,7 @@ def describe_item_class(item_class: type) -> str:
     attributes with types and allowed values."""
     s_doc = (item_class.__doc__ or "").strip()
     s_doc = s_doc.split("\n\n")[0].replace("\n", " ").strip()
-    ls_out = [f"{item_class.PREFIX:} ({item_class.__name__:}): {s_doc:}".rstrip(": ")]
+    ls_out = [f"category {item_class.PREFIX:} (class {item_class.__name__:}): {s_doc:}".rstrip(": ")]
     for d_attribute in describe_attributes(item_class):
         l_flag = [d_attribute["type"]]
         if d_attribute["mandatory"]:
