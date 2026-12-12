@@ -96,6 +96,14 @@ Public API is re-exported from `cryspy/__init__.py`.
   the missing rows of the required categories, the known values, and one
   round of questions with options for the values in doubt. Give a new
   category these definitions instead of writing a method to add it.
+- A category that records the analysis (the report `_report_md` of R@R)
+  and describes neither the experiment nor the model sets
+  `FLAG_HIDDEN_FROM_ASSISTANT = True` (default `False`, also for unknown
+  categories): the tools of AI assistants don't show, change or add it
+  (`B_parent_classes/attributes.py`, `is_hidden_from_assistant`,
+  `take_visible_items`); CrysPy Editor and the file keep it. Code of
+  `procedure_assistant` that walks the object takes its items through
+  these functions, not `.items`.
 - A procedure or a method is still written when it computes rows a user
   would have to type (dummy atoms of local axes, the allowed texture
   coefficients). It names the categories it adds in the docstring section

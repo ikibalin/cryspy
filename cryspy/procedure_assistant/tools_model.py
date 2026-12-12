@@ -19,6 +19,7 @@ from cryspy.procedure_assistant.attributes import (
     take_attribute_record,
     take_block,
     take_object_item_classes,
+    take_visible_view,
 )
 from cryspy.procedure_assistant.procedures import D_BASIC_TYPE
 from cryspy.procedure_assistant.tool_base import (
@@ -40,12 +41,12 @@ def take_data_block(cryspy_object, name: str):
 def tool_show_model(cryspy_object, block: str = "",
                     max_length: int = 8000) -> str:
     if block.strip() == "":
-        text = cryspy_object.to_cif()
+        text = take_visible_view(cryspy_object).to_cif()
     else:
         data = take_data_block(cryspy_object, block)
         if data is None:
             return f"Error: data block '{block:}' is not found."
-        text = data.to_cif()
+        text = take_visible_view(data).to_cif()
     if len(text) > max_length:
         text = text[:max_length] + "\n[... the rest is cut ...]"
     return text
@@ -104,7 +105,8 @@ def tool_show_item(cryspy_object, path: str, max_length: int = 8000) -> str:
             l_record = find_attribute_records(cryspy_object, path)
             record = l_record[0] if len(l_record) == 1 else None
         if record is None:
-            l_name = [str(data.get_name()) for data in getattr(cryspy_object, "items", [])]
+            l_name = [str(data.get_name()) for data in
+                      getattr(take_visible_view(cryspy_object), "items", [])]
             return (f"Error: '{path:}' is not found. Give a data block, a category, an item of a "
                     "loop or an attribute: 'crystal_fe', 'crystal_fe.cell', "
                     "'crystal_fe.atom_site[Fe]', 'diffrn_exp1.setup.field'. The object has: "

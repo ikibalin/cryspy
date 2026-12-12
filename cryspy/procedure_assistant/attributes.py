@@ -16,9 +16,11 @@ from collections.abc import Iterator
 
 from cryspy.B_parent_classes.attributes import (
     describe_attributes,
+    is_hidden_from_assistant,
     take_allowed_values,
     take_item_class,
     take_item_classes,
+    take_visible_items,
 )
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
@@ -93,7 +95,10 @@ class AttributeRecord:
 
 def iterate_items(cryspy_object) -> Iterator[tuple[str, ItemN]]:
     """(path, item) of every ItemN of the object, also of the loops:
-    'crystal.cell', 'crystal.atom_site[Fe]', ..."""
+    'crystal.cell', 'crystal.atom_site[Fe]', ...; not those hidden from
+    AI assistants (report_md)."""
+    if is_hidden_from_assistant(cryspy_object):
+        return
     if isinstance(cryspy_object, GlobalN):
         for obj in cryspy_object.items:
             yield from iterate_items(obj)
@@ -111,16 +116,17 @@ def iterate_items(cryspy_object) -> Iterator[tuple[str, ItemN]]:
 
 
 def iterate_blocks(cryspy_object) -> Iterator[tuple[str, object]]:
-    """(path, object) of the data blocks, loops and items of the object."""
+    """(path, object) of the data blocks, loops and items of the object
+    seen by AI assistants."""
     yield from iterate_items(cryspy_object)
     if isinstance(cryspy_object, GlobalN):
-        l_obj = cryspy_object.items
+        l_obj = take_visible_items(cryspy_object)
     else:
-        l_obj = [cryspy_object]
+        l_obj = [] if is_hidden_from_assistant(cryspy_object) else [cryspy_object]
     for obj in l_obj:
         if isinstance(obj, DataN):
             yield obj.get_name(), obj
-            for block in obj.items:
+            for block in take_visible_items(obj):
                 if isinstance(block, LoopN):
                     yield f"{obj.get_name():}.{block.get_name():}", block
         elif isinstance(obj, LoopN):
@@ -186,11 +192,32 @@ def take_block(cryspy_object, path: str):
     return None
 
 
+def take_assistant_item_classes() -> list[type]:
+    """Classes of the categories that AI assistants see (take_item_classes
+    without those hidden from them)."""
+    return [item_class for item_class in take_item_classes()
+            if not is_hidden_from_assistant(item_class)]
+
+
+def take_visible_view(cryspy_object):
+    """The object as AI assistants see it, to read or print (to_cif):
+    a global or data block container without the items hidden from them.
+    The view shares the items with the object; changes go to the object
+    itself, never through the view (its lists of items are copies)."""
+    if not isinstance(cryspy_object, (GlobalN, DataN)):
+        return cryspy_object
+    # no copy.copy: __getattr__ of the containers is called on an empty object
+    view = object.__new__(type(cryspy_object))
+    view.__dict__.update(cryspy_object.__dict__)
+    view.__dict__["items"] = [take_visible_view(obj) for obj in take_visible_items(cryspy_object)]
+    return view
+
+
 def find_item_classes(name: str) -> list[type]:
     """ItemN classes (also of loops) whose PREFIX or class name is the
     name, or contains it when no name is equal."""
     name_sh = re.sub(r"[\s\-\.]+", "_", name.strip().lower()).strip("_")
-    l_class = take_item_classes()
+    l_class = take_assistant_item_classes()
     l_equal = [item_class for item_class in l_class
                if name_sh in (item_class.PREFIX.lower(), item_class.__name__.lower())]
     if len(l_equal) > 0:
@@ -206,7 +233,7 @@ def explain_allowed_value(word: str) -> str:
     if word_sh == "":
         return ""
     l_place = []
-    for item_class in take_item_classes():
+    for item_class in take_assistant_item_classes():
         for d_attribute in describe_attributes(item_class):
             allowed = d_attribute["allowed_values"]
             if allowed is None or len(allowed) > 30:

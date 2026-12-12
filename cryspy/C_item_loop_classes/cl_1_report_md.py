@@ -62,6 +62,10 @@ class ReportMd(ItemN):
 
     PREFIX = "report"
 
+    # notes of the analysis, not the experiment or the model: the AI
+    # assistant does not read its old conclusions as facts of the data
+    FLAG_HIDDEN_FROM_ASSISTANT = True
+
     def __init__(self, **kwargs) -> NoReturn:
         super().__init__()
         self.__dict__["D_MIN"] = {}
