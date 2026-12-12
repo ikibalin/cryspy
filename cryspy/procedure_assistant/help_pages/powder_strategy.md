@@ -19,14 +19,17 @@ building blocks: the recipes `profile_matching`, `refine_powder` and
 When the experiment has no crystal (no phase, or phases without crystals),
 its cell is found from the peaks:
 
-1. `index_powder_pattern`: the peaks of the pattern above the background
-   and the unit cells that index them, cubic to monoclinic, ranked by the
-   figure of merit M20 of de Wolff (above 10 with all lines indexed:
-   usually right; a cell with the same lines and a much larger volume is a
-   super-cell). The lattice is primitive: the space group comes later.
+1. `index_powder_pattern`: the single peaks of the pattern above the
+   background (polarized data: the sum of up and down; broad blends of
+   reflections left out) and the unit cells that index them, cubic to
+   monoclinic with their lattice centrings (P, I, F, C, R), ranked by the
+   figure of merit M20 of de Wolff: the highest symmetry that indexes all
+   lines with M20 above 10 first (usually right; a cell with the same
+   lines and a much larger volume is a super-cell). The space group comes
+   later.
 2. `add_indexed_phase` (rank): the cell becomes a new crystal and a phase
-   of the experiment, with a primitive space group without extinctions,
-   for the profile matching.
+   of the experiment, with the space group of its lattice without other
+   extinctions (F m -3 m for an F cubic one), for the profile matching.
 3. Step 2 (the profile).
 
 ## 2. The profile, without the structure (profile matching)

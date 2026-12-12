@@ -148,3 +148,27 @@ def test_diagnosis_names_the_next_step_of_the_route():
         obj.items.remove(obj.crystal_pbso4)
         obj.pd_pd.phase.items.clear()
         assert "NEXT: no crystal describes the pattern" in tool_diagnose_fit(obj)
+
+
+FILE_HO2TI2O7_POLARIZED = os.path.join(os.path.dirname(FILE_PBSO4), "..", "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T",
+                                       "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T.rcif")
+
+
+def test_polarized_pattern_without_a_crystal_is_indexed():
+    """Polarized Ho2Ti2O7 (5 K, 1 T; 0.2 degree steps, broad peaks) without
+    its crystal: the sum of up and down gives the F cubic cell of the
+    pyrochlore (a = 10.27 Å at room temperature, Fd-3m). The peaks of two
+    points at the top are found, the blends of the high angles are left
+    out, and the F cubic lattice is not given as I tetragonal, R hexagonal
+    or a sub-cell of a lower symmetry."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = cryspy.load_file(FILE_HO2TI2O7_POLARIZED)
+        obj.items.remove(obj.crystal_phase1)
+        text = cryspy.index_powder_pattern(obj)
+    assert "Left out:" in text
+    row = next(line for line in text.splitlines() if line.startswith("| 1 |"))
+    assert "| cubic | F |" in row
+    assert abs(float(row.split("|")[4].split(",")[0]) - 10.26) < 0.02
+    result = cryspy.add_indexed_phase(obj, 1)
+    assert "F m -3 m" in result

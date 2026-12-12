@@ -3,7 +3,12 @@ the cells of every lattice system are found from their lines."""
 import numpy
 import pytest
 
-from cryspy.A_functions_base.powder_indexing import calc_lattice_q, index_powder_lines
+from cryspy.A_functions_base.powder_indexing import (
+    D_CENTRING_MULTIPLICITY,
+    calc_centring_flags,
+    calc_lattice_q,
+    index_powder_lines,
+)
 
 WAVELENGTH = 1.54
 
@@ -39,3 +44,42 @@ def test_cell_of_every_system_is_found(system, cell):
 
 def test_too_few_lines():
     assert index_powder_lines([20., 30., 40.], WAVELENGTH) == []
+
+
+@pytest.mark.parametrize("system, centring, cell", [
+    ("cubic", "F", (10.27, 10.27, 10.27, 90., 90., 90.)),
+    ("cubic", "I", (8.0, 8.0, 8.0, 90., 90., 90.)),
+    ("tetragonal", "I", (4.0, 4.0, 9.5, 90., 90., 90.)),
+    ("hexagonal", "R", (4.9, 4.9, 13.8, 90., 90., 120.)),
+    ("orthorhombic", "C", (5.0, 7.7, 6.1, 90., 90., 90.))])
+def test_centred_cell_is_found(system, centring, cell):
+    """The lines allowed by a lattice centring give the conventional cell
+    with that centring, in the highest symmetry of the lattice: the F cubic
+    lattice is not given as the I tetragonal or R hexagonal one."""
+    rng = numpy.random.default_rng(2)
+    q_max = (2. * numpy.sin(numpy.radians(70.)) / WAVELENGTH) ** 2
+    q_value = calc_lattice_q(take_reciprocal_metric(cell), q_max, centring)
+    ttheta = numpy.degrees(2. * numpy.arcsin(WAVELENGTH * numpy.sqrt(q_value[:20]) / 2.))
+    ttheta += rng.normal(0., 0.005, ttheta.size)
+    l_cell = index_powder_lines(ttheta, WAVELENGTH, 0.02)
+    best = l_cell[0]
+    assert (best["system"], best["centring"]) == (system, centring)
+    assert best["n_indexed"] == best["n_line"] and best["m20"] > 20.
+    assert numpy.allclose(sorted(best["cell"][:3]), sorted(cell[:3]), rtol=2e-3)
+    # the same lattice in a lower symmetry is not given again
+    volume_primitive = best["volume"] / D_CENTRING_MULTIPLICITY[centring]
+    for d_cell in l_cell[1:]:
+        if d_cell["n_indexed"] == d_cell["n_line"]:
+            volume = d_cell["volume"] / D_CENTRING_MULTIPLICITY[d_cell["centring"]]
+            assert abs(volume - volume_primitive) > 1e-2 * volume_primitive
+
+
+def test_centring_conditions():
+    """Integral reflection conditions (International Tables A, Table 2.2.13.1)."""
+    index_hkl = numpy.array([[1, 1, 1], [2, 0, 0], [1, 1, 0], [1, 0, 0], [1, 0, 1]]).transpose()
+    assert list(calc_centring_flags("F", index_hkl)) == [True, True, False, False, False]
+    assert list(calc_centring_flags("I", index_hkl)) == [False, True, True, False, True]
+    assert list(calc_centring_flags("C", index_hkl)) == [True, True, True, False, False]
+    # R obverse, hexagonal axes: -h + k + l = 3n
+    assert list(calc_centring_flags("R", numpy.array([[1, 0, 1], [0, 1, 2], [0, 0, 3], [0, 0, 1]]).transpose())) \
+        == [True, True, True, False]

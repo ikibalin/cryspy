@@ -5,7 +5,9 @@ import numpy
 from cryspy.A_functions_base.powder_peaks import (
     MIN_DISTANCE_BACKGROUND,
     calc_background_point_indices,
+    calc_peak_widths,
     find_pattern_peaks,
+    flag_single_peaks,
 )
 from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackgroundL
 from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
@@ -74,3 +76,20 @@ def test_peak_with_a_flat_top_is_found():
     l_peak = find_pattern_peaks(ttheta, intensity, sigma, numpy.full(ttheta.size, 1500.))
     assert len(l_peak) == 1
     assert abs(l_peak[0][0] - 7.69) < 0.05  # parabola through 7.4, 7.6, 7.8
+
+
+def test_widths_of_single_peaks_and_blends():
+    # Gaussian peaks of FWHM 0.3 degrees and a blend of two of them 0.35
+    # degrees apart: its width is that of the group
+    ttheta = numpy.arange(10., 80., 0.02)
+    fwhm = 0.3
+    gauss_sigma = fwhm / (2. * numpy.sqrt(2. * numpy.log(2.)))
+    l_single = (15., 22., 31., 38., 47., 55., 64., 71.)
+    intensity = 100. + sum(1000. * numpy.exp(-0.5 * numpy.square((ttheta - position) / gauss_sigma))
+                           for position in l_single + (42., 42.35))
+    position = numpy.array(sorted(l_single + (42.175, )))
+    widths = calc_peak_widths(ttheta, intensity, numpy.full(ttheta.size, 100.), position)
+    flag_blend = position == 42.175
+    assert numpy.allclose(widths[~flag_blend], fwhm, atol=0.01)
+    assert widths[flag_blend][0] > 2. * fwhm
+    assert list(flag_single_peaks(position, widths)) == list(~flag_blend)

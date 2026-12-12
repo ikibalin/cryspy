@@ -13,7 +13,12 @@ import weakref
 import numpy
 
 from cryspy.A_functions_base.powder_indexing import index_powder_lines
-from cryspy.A_functions_base.powder_peaks import find_pattern_peaks
+from cryspy.A_functions_base.powder_peaks import (
+    MAX_WIDTH_RATIO,
+    calc_peak_widths,
+    find_pattern_peaks,
+    flag_single_peaks,
+)
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.C_item_loop_classes.cl_1_pd_background import estimate_background
 from cryspy.C_item_loop_classes.cl_1_phase import Phase
@@ -28,9 +33,15 @@ D_LAST_INDEXING = {}
 N_MAX_LINES = 20  # the lines of the lowest 2theta taken
 MIN_LINE_SIGMA = 10.  # a line is a peak of at least this height in sigma
 BACKGROUND_WINDOW = 2.  # degrees: the smoothing of the background without background points
-# the space group of a new phase: primitive and without extinctions, for the profile matching
-D_SPACE_GROUP = {"cubic": "P m -3 m", "hexagonal": "P 6/m m m", "tetragonal": "P 4/m m m",
-                 "orthorhombic": "P m m m", "monoclinic": "P 1 2/m 1"}
+# the space group of a new phase: of the highest point group of the lattice and its centring,
+# without other extinctions, for the profile matching
+D_SPACE_GROUP = {("cubic", "P"): "P m -3 m", ("cubic", "I"): "I m -3 m", ("cubic", "F"): "F m -3 m",
+                 ("hexagonal", "P"): "P 6/m m m", ("hexagonal", "R"): "R -3 m",
+                 ("tetragonal", "P"): "P 4/m m m", ("tetragonal", "I"): "I 4/m m m",
+                 ("orthorhombic", "P"): "P m m m", ("orthorhombic", "C"): "C m m m",
+                 ("orthorhombic", "I"): "I m m m", ("orthorhombic", "F"): "F m m m",
+                 ("monoclinic", "P"): "P 1 2/m 1", ("monoclinic", "C"): "C 1 2/m 1",
+                 ("monoclinic", "A"): "A 1 2/m 1", ("monoclinic", "I"): "I 1 2/m 1"}
 
 
 def take_phase_crystals(rcif_object: GlobalN, experiment: Pd) -> list:
@@ -38,47 +49,68 @@ def take_phase_crystals(rcif_object: GlobalN, experiment: Pd) -> list:
     return [item for item in rcif_object.items if isinstance(item, Crystal) and item.data_name.lower() in l_name]
 
 
-def take_lines(rcif_object: GlobalN, experiment: Pd) -> tuple:
-    """(2theta of the lines corrected for the zero shift, their tolerance in
-    degrees, "all" or "unexplained")."""
-    offset = float(experiment.setup.offset_ttheta) if experiment.setup.is_attribute("offset_ttheta") else 0.
+def take_measured_pattern(experiment: Pd) -> tuple:
+    """(2theta, intensity, its sigma, background) of the measured pattern;
+    polarized data give the sum of up and down (the unpolarized pattern)."""
     meas = experiment.pd_meas
     ttheta = numpy.array(meas.ttheta, dtype=float)
+    if meas.is_attribute("intensity"):
+        y_obs, sigma = numpy.array(meas.intensity, dtype=float), numpy.array(meas.intensity_sigma, dtype=float)
+    else:
+        y_obs = numpy.array(meas.intensity_plus, dtype=float) + numpy.array(meas.intensity_minus, dtype=float)
+        sigma = numpy.hypot(numpy.array(meas.intensity_plus_sigma, dtype=float),
+                            numpy.array(meas.intensity_minus_sigma, dtype=float))
+    if experiment.is_attribute("pd_background") and len(experiment.pd_background.items) >= 2:
+        y_bkg = experiment.pd_background.interpolate_by_points(ttheta)
+    else:
+        step = float(numpy.median(numpy.diff(ttheta)))
+        y_bkg = estimate_background(y_obs, step_n=max(int(BACKGROUND_WINDOW / step), 1))
+    return ttheta, y_obs, sigma, y_bkg
+
+
+def take_lines(rcif_object: GlobalN, experiment: Pd) -> tuple:
+    """(2theta of the lines corrected for the zero shift, their tolerance in
+    degrees, "all" or "unexplained", 2theta of the blends left out).
+
+    Without a crystal the lines are the single peaks of the pattern: a peak
+    much wider than the others at its 2theta is a blend of reflections
+    (the overlapping lines at high angles of broad peaks), its position is
+    no reflection and spoils the indexing."""
+    offset = float(experiment.setup.offset_ttheta) if experiment.setup.is_attribute("offset_ttheta") else 0.
+    ttheta = numpy.array(experiment.pd_meas.ttheta, dtype=float)
     step = float(numpy.median(numpy.diff(ttheta)))
+    blend = numpy.zeros(0)
     if take_phase_crystals(rcif_object, experiment):
         rhochi_no_refinement(rcif_object)
-        l_peak = [(position, height) for position, height, _ in experiment.take_unexplained_peaks()]
+        position = numpy.array(sorted(position for position, _, _ in experiment.take_unexplained_peaks()))
         kind = "unexplained"
     else:
-        if meas.is_attribute("intensity"):
-            y_obs, sigma = numpy.array(meas.intensity, dtype=float), numpy.array(meas.intensity_sigma, dtype=float)
-        else:
-            y_obs = numpy.array(meas.intensity_plus, dtype=float) + numpy.array(meas.intensity_minus, dtype=float)
-            sigma = numpy.hypot(numpy.array(meas.intensity_plus_sigma, dtype=float),
-                                numpy.array(meas.intensity_minus_sigma, dtype=float))
-        if experiment.is_attribute("pd_background") and len(experiment.pd_background.items) >= 2:
-            y_bkg = experiment.pd_background.interpolate_by_points(ttheta)
-        else:
-            y_bkg = estimate_background(y_obs, step_n=max(int(BACKGROUND_WINDOW / step), 1))
-        l_peak = [(position - offset, height) for position, height in
-                  find_pattern_peaks(ttheta, y_obs, sigma, y_bkg, min_sigma=MIN_LINE_SIGMA)]
+        ttheta, y_obs, sigma, y_bkg = take_measured_pattern(experiment)
+        peak = numpy.array([position for position, _ in
+                            find_pattern_peaks(ttheta, y_obs, sigma, y_bkg, min_sigma=MIN_LINE_SIGMA)])
+        flag = flag_single_peaks(peak, calc_peak_widths(ttheta, y_obs, y_bkg, peak)) if peak.size \
+            else numpy.zeros(0, dtype=bool)
+        position, blend = peak[flag] - offset, peak[~flag] - offset
         kind = "all"
-    position = numpy.array(sorted(position for position, _ in l_peak))[:N_MAX_LINES]
+    position = position[:N_MAX_LINES]
     tolerance = numpy.maximum(0.25 * experiment.take_peak_width(position + offset), 0.5 * step) \
         if position.size else numpy.zeros(0)
-    return position, tolerance, kind
+    return position, tolerance, kind, blend[blend <= position.max()] if position.size else blend
 
 
 def index_powder_pattern(rcif_object: GlobalN) -> str:
     """Find the unit cell from the peaks of a powder pattern (indexing).
 
-    The peaks of the first 1D powder experiment are indexed: all its peaks
-    (above the background by 10 sigma) when it has no crystal, otherwise the
-    peaks its model does not explain (an impurity phase). The lattice
-    systems from cubic to monoclinic are tried (trial indices of the first
-    lines, least squares) and the cells are ranked by the figure of merit of
-    de Wolff M20 (above 10: usually right); the lattice is primitive, the
-    space group is found later. Add the cell of a row with
+    The peaks of the first 1D powder experiment (unpolarized or polarized:
+    the sum of up and down) are indexed: its single peaks (above the
+    background by 10 sigma; broad blends of reflections left out) when it
+    has no crystal, otherwise the peaks its model does not explain (an
+    impurity phase). The lattice systems from cubic to monoclinic are tried
+    (trial indices of the first lines, least squares) with their lattice
+    centrings (P, I, F, C, A, B, R), and the cells are ranked by the figure
+    of merit of de Wolff M20 (above 10: usually right); a lattice found in
+    several systems is given in the highest one. The space group is found
+    later. Add the cell of a row with
     add_indexed_phase and refine it by profile matching. Nothing in the
     object is changed.
 
@@ -96,8 +128,8 @@ def index_powder_pattern(rcif_object: GlobalN) -> str:
     if not l_pd:
         raise CrysPyError("Indexing needs a 1D powder experiment (pd).")
     experiment = l_pd[0]
-    position, tolerance, kind = take_lines(rcif_object, experiment)
-    s_lines = "the peaks its model does not explain" if kind == "unexplained" else "its peaks"
+    position, tolerance, kind, blend = take_lines(rcif_object, experiment)
+    s_lines = "the peaks its model does not explain" if kind == "unexplained" else "its single peaks"
     if position.size < 4:
         return (f"# Indexing of {experiment.data_name}\n\nOnly {position.size} lines in {s_lines}: at least 4 "
                 "are needed (measure a wider range or find the peaks of the impurity by eye).")
@@ -107,15 +139,20 @@ def index_powder_pattern(rcif_object: GlobalN) -> str:
     ls_out = [f"# Indexing of {experiment.data_name}", "",
               f"{position.size} lines of {s_lines} (2theta corrected for the zero shift): "
               + ", ".join(f"{value:.3f}" for value in position) + "."]
+    if blend.size:
+        s_blend = ", ".join(f"{value:.3f}" for value in blend)
+        ls_out.append(f"Left out: {blend.size} broad peaks, blends of reflections (wider than "
+                      f"{MAX_WIDTH_RATIO} times a single peak), at {s_blend}.")
     if not l_cell:
         ls_out.append("No cell indexes them (cubic to monoclinic): a triclinic cell, several phases, or a "
                       "zero shift to correct first.")
         return "\n".join(ls_out)
-    ls_out += ["", "| Rank | System | a, b, c (Å) | alpha, beta, gamma (°) | Volume (Å^3) | M20 | Lines indexed |",
-               "|---|---|---|---|---|---|---|"]
+    ls_out += ["", "| Rank | System | Lattice | a, b, c (Å) | alpha, beta, gamma (°) | Volume (Å^3) | M20 | "
+               "Lines indexed |", "|---|---|---|---|---|---|---|---|"]
     for rank, d_cell in enumerate(l_cell, start=1):
         cell = d_cell["cell"]
-        ls_out.append(f"| {rank} | {d_cell['system']} | {cell[0]:.4f}, {cell[1]:.4f}, {cell[2]:.4f} | "
+        ls_out.append(f"| {rank} | {d_cell['system']} | {d_cell['centring']} | "
+                      f"{cell[0]:.4f}, {cell[1]:.4f}, {cell[2]:.4f} | "
                       f"{cell[3]:.2f}, {cell[4]:.2f}, {cell[5]:.2f} | {d_cell['volume']:.1f} | "
                       f"{d_cell['m20']:.1f} | {d_cell['n_indexed']} of {d_cell['n_line']} |")
     ls_out += ["", "M20 above 10 with all lines indexed: usually the right cell; a cell of the same lines with "
@@ -128,8 +165,8 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1) -> str:
     """Add the phase of a cell of the last indexing to the powder experiment.
 
     A new crystal with the cell of the row of index_powder_pattern and the
-    primitive space group of its lattice system without extinctions (P m -3 m,
-    P 6/m m m, P 4/m m m, P m m m, P 1 2/m 1) is added to the object and to
+    space group of its lattice without other extinctions (P m -3 m, F m -3 m,
+    I 4/m m m, R -3 m, C m m m, P 1 2/m 1, ...) is added to the object and to
     the phases of the experiment, for the profile matching
     (rhochi_profile_matching): it refines the cell, the zero shift, the
     background and the peak shape with free intensities. A crystal needs an
@@ -160,7 +197,8 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1) -> str:
     l_name = [item.data_name.lower() for item in rcif_object.items if isinstance(item, Crystal)]
     name = next(f"phase_{number}" for number in range(1, 1000) if f"phase_{number}" not in l_name)
     a, b, c, alpha, beta, gamma = (float(value) for value in d_cell["cell"])
-    text = (f"global_\n\ndata_{name}\n_space_group_name_H-M_alt '{D_SPACE_GROUP[d_cell['system']]}'\n"
+    space_group = D_SPACE_GROUP[d_cell["system"], d_cell["centring"]]
+    text = (f"global_\n\ndata_{name}\n_space_group_name_H-M_alt '{space_group}'\n"
             f"_cell_length_a {a:.5f}\n_cell_length_b {b:.5f}\n_cell_length_c {c:.5f}\n"
             f"_cell_angle_alpha {alpha:.3f}\n_cell_angle_beta {beta:.3f}\n_cell_angle_gamma {gamma:.3f}\n"
             "loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n"
@@ -172,7 +210,7 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1) -> str:
                       if isinstance(item, Pd) and item.data_name == d_indexing["experiment"])
     experiment.phase.items.append(Phase(label=name, scale=1., igsize=0.))
     del D_LAST_INDEXING[id(rcif_object)]
-    return (f"The phase {name} ({d_cell['system']}, {D_SPACE_GROUP[d_cell['system']]}, a = {a:.4f}, b = {b:.4f}, "
+    return (f"The phase {name} ({d_cell['system']}, {space_group}, a = {a:.4f}, b = {b:.4f}, "
             f"c = {c:.4f} Å, alpha = {alpha:.2f}, beta = {beta:.2f}, gamma = {gamma:.2f}°) is added to "
             f"{experiment.data_name}. Refine it by profile matching (rhochi_profile_matching): the zero shift, "
             "the cell, the background and the peak shape.")
