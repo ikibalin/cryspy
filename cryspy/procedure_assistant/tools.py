@@ -41,14 +41,24 @@ from fractions import Fraction
 
 import numpy
 
-from cryspy.B_parent_classes.attributes import is_hidden_from_assistant, take_visible_items
+from cryspy.B_parent_classes.attributes import (
+    explain_unknown_data_block,
+    is_hidden_from_assistant,
+    take_visible_items,
+)
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.exceptions import CrysPyError
 from cryspy.procedure_assistant import experiments, recipes
-from cryspy.procedure_assistant.attributes import explain_allowed_value, take_visible_view
+from cryspy.procedure_assistant.attributes import (
+    PATH_RULE,
+    explain_allowed_value,
+    explain_class_name,
+    take_assistant_class_names,
+    take_visible_view,
+)
 from cryspy.procedure_assistant.constraints import (
     add_constraint,
     take_constraints,
@@ -357,6 +367,24 @@ def describe_crystal_symmetry(crystal) -> str:
     return ""
 
 
+def take_data_classes() -> list[type]:
+    from cryspy.H_functions_global.function_1_cryspy_objects import L_DATA_CLASS
+    return list(L_DATA_CLASS)
+
+
+def form_unknown_blocks_note(cryspy_object) -> str:
+    """Why the data blocks of no known type of the object are none of the
+    data classes (explain_unknown_data_block); "" when there are none."""
+    if not isinstance(cryspy_object, GlobalN):
+        return ""
+    l_data_class = take_data_classes()
+    ls_out = [f"'{item.get_name():}': {s_reason:}" for item in take_visible_items(cryspy_object)
+              if isinstance(item, DataN) and (s_reason := explain_unknown_data_block(item, l_data_class))]
+    if not ls_out:
+        return ""
+    return "Data blocks of no known type (the procedures of a type do not see them): " + "; ".join(ls_out) + "."
+
+
 def tool_summarize_object(cryspy_object) -> str:
     ls_out = []
     if isinstance(cryspy_object, GlobalN):
@@ -366,7 +394,12 @@ def tool_summarize_object(cryspy_object) -> str:
     d_kind = experiments.take_object_kinds(cryspy_object) if isinstance(cryspy_object, GlobalN) else {}
     for item in l_item:
         if isinstance(item, DataN):
-            ls_out.append(f"data block '{item.data_name:}' ({type(item).__name__:}):")
+            ls_out.append(f"data block, path '{item.get_name():}' (class {type(item).__name__:}, "
+                          f"data name '{item.data_name:}'):")
+            s_unknown = explain_unknown_data_block(item, take_data_classes())
+            if s_unknown:
+                ls_out.append(f"  not a known type of data block, the procedures of its type do not see it: "
+                              f"{s_unknown:}")
             ls_out.extend(f"  {line:}" for line in map(describe_category_values,
                                                        take_visible_items(item)))
             if isinstance(item, Crystal) and describe_crystal_symmetry(item):
@@ -386,6 +419,7 @@ def tool_summarize_object(cryspy_object) -> str:
     n_refined = sum(1 for record in l_record if record.flag_refinement)
     ls_out.append(f"Refinable parameters: {len(l_record):}, "
                   f"marked for refinement: {n_refined:}.")
+    ls_out.append(PATH_RULE)
     return "\n".join(ls_out)
 
 
@@ -1391,22 +1425,33 @@ def format_method_line(function) -> str:
     return f"{function.__name__:}: {sentence:}"
 
 
-def tool_list_methods(cryspy_object, path: str = "", pattern: str = "") -> str:  # noqa: C901, PLR0912, PLR0915
+def form_block_not_found_error(cryspy_object, path: str, class_name: str = "") -> str:
+    """Error for a path (or a class name) that gives no data block, loop or
+    item."""
+    if class_name.strip() != "" and class_name.strip() not in take_assistant_class_names():
+        return f"Error: '{class_name:}' is not a class of a data block, loop or item."
+    if class_name.strip() != "" and path.strip() == "":
+        return f"Error: the object has no block of class {class_name.strip():}."
+    return (f"Error: '{path:}' is not the path of a data block, loop or item of the object "
+            f"(summarize_object gives them). {PATH_RULE:}")
+
+
+def tool_list_methods(cryspy_object, path: str = "", pattern: str = "", class_name: str = "") -> str:  # noqa: C901, PLR0912, PLR0915
     """The methods of the data blocks, loops and items (methods.py), the
     same methods of blocks of one class listed once. The methods matching
     the pattern best come first with their arguments and descriptions;
     all other methods follow in one line each ('name: summary', names only
     when the object has too many), so the model always chooses by meaning
     from the whole list."""
-    l_block = find_method_blocks(cryspy_object, path)
+    l_block = find_method_blocks(cryspy_object, path, class_name=class_name)
     if len(l_block) == 0:
-        return (f"Error: '{path:}' is not a data block, loop or item of the object; "
-                "summarize_object gives them.")
+        return form_block_not_found_error(cryspy_object, path, class_name)
     word = pattern.strip().lower()
     d_class = {}
     for block_path, block in l_block:
         d_class.setdefault(type(block), []).append(block_path)
-    d_path = {cls: ", ".join(l_path[:5]) + (f", ... ({len(l_path):})" if len(l_path) > 5 else "")
+    d_path = {cls: ("paths " if len(l_path) > 1 else "path ") + ", ".join(l_path[:5])
+              + (f", ... ({len(l_path):})" if len(l_path) > 5 else "") + f" (class {cls.__name__:})"
               for cls, l_path in d_class.items()}
     # a pattern of several words (a request) is matched word by word against
     # the names and the whole docstrings (methods.score_method)
@@ -1423,7 +1468,7 @@ def tool_list_methods(cryspy_object, path: str = "", pattern: str = "") -> str: 
                 score = score_method(function, l_word)
             l_scored.append((score, cls, name, function))
     if len(l_scored) == 0:
-        return f"Error: no methods in {path or 'the object':}."
+        return f"Error: no methods in {path or class_name or 'the object':}."
     # menus of the methods as in CrysPy Editor (Calculate, Report, ...): a
     # long list is shown by menus, a menu name as pattern opens that menu
     d_menu = {cls: {name: menu for menu, l_name in group_methods_for_menu(take_methods(cls))
@@ -1438,7 +1483,7 @@ def tool_list_methods(cryspy_object, path: str = "", pattern: str = "") -> str: 
             l_line = [format_method_line(function) for _, cls_menu, _, function in l_menu_scored
                       if cls_menu is cls]
             if l_line:
-                ls_out.append(f"{d_path[cls]:} ({cls.__name__:}):")
+                ls_out.append(f"{d_path[cls]:}:")
                 ls_out.extend(f"  {line:}" for line in l_line)
         ls_out.append("list_methods with the method name as pattern gives its arguments.")
         ls_out.append("Call one with call_method {\"path\": <block>, \"method\": <name>, <its arguments>}.")
@@ -1450,7 +1495,7 @@ def tool_list_methods(cryspy_object, path: str = "", pattern: str = "") -> str: 
         score_min = score_best - 1 if len(l_word) > 2 else score_best
         l_best = sorted((item for item in l_scored if item[0] >= max(score_min, 1)),
                         key=lambda item: -item[0])[:N_METHOD_BEST]
-    elif path.strip() != "":
+    elif path.strip() != "" or class_name.strip() != "":
         l_best = l_scored[:N_METHOD_BEST]
     ls_out = []
     if l_best:
@@ -1464,7 +1509,7 @@ def tool_list_methods(cryspy_object, path: str = "", pattern: str = "") -> str: 
         for cls in d_class:
             l_function = [function for _, cls_best, _, function in l_best if cls_best is cls]
             if l_function:
-                ls_out.append(f"{d_path[cls]:} ({cls.__name__:}):")
+                ls_out.append(f"{d_path[cls]:}:")
                 ls_out.extend(f"  {format_method(describe_method(function)):}" for function in l_function)
         l_top = [item[0] for item in l_best]
         if word and len(l_top) > 1 and l_top[0] == l_top[1] <= len(l_word):
@@ -1486,12 +1531,12 @@ def tool_list_methods(cryspy_object, path: str = "", pattern: str = "") -> str: 
         flag_menus = False
         for cls, l_line in ls_rest:
             if n_char <= N_CHAR_METHOD_LINES:
-                ls_out.append(f"{d_path[cls]:} ({cls.__name__:}):")
+                ls_out.append(f"{d_path[cls]:}:")
                 ls_out.extend(f"  {line:}" for line in l_line)
                 continue
             # too many for a small model: the menus with the names of their
             # methods, the methods out of menus with their summaries
-            ls_out.append(f"{d_path[cls]:} ({cls.__name__:}):")
+            ls_out.append(f"{d_path[cls]:}:")
             d_in_menu = {}
             for line in l_line:
                 name = line.split(":")[0]
@@ -1521,28 +1566,32 @@ def add_new_data_block(cryspy_object, block) -> str:
     return f"The new data block {name:} is added to the object."
 
 
-def answer_method_not_found(cryspy_object, method: str, path: str, arguments: dict):
+def answer_method_not_found(cryspy_object, method: str, path: str, arguments: dict, class_name: str = ""):
     """A procedure named as a method (a model mixes up call_method and
     run_procedure) is run as the procedure it is; otherwise the error says
-    where the method is."""
+    where the method is, or that the path (class_name) gives no block."""
+    if (path.strip() or class_name.strip()) and not find_method_blocks(cryspy_object, path,
+                                                                       class_name=class_name):
+        return form_block_not_found_error(cryspy_object, path, class_name)
     l_all = find_method_blocks(cryspy_object, "", method)
     if not l_all and method in take_procedures():
         return tool_run_procedure(cryspy_object, method, **arguments)
     s_where = (f"; it is a method of {', '.join(block_path for block_path, _ in l_all[:5]):}"
                if l_all else "; list_methods gives the methods")
-    return f"Error: {path or 'the object':} has no method '{method:}'{s_where:}."
+    return f"Error: {path or class_name or 'the object':} has no method '{method:}'{s_where:}."
 
 
-def tool_call_method(cryspy_object, method: str, path: str = "", **arguments) -> str:  # noqa: PLR0912
+def tool_call_method(cryspy_object, method: str, path: str = "", class_name: str = "",  # noqa: PLR0912
+                     **arguments) -> str:
     """Call a method of the blocks given by the path (every block that has
-    it when the path is a class, a category or empty); items of the object
+    it when the path is a category or empty, or of the class class_name); items of the object
     for its parameters are found by their classes, the other values
     without a default are asked from the user (ArgumentsNeeded)."""
     if isinstance(arguments.get("arguments"), dict):  # {"arguments": {...}} of a model
         arguments.update(arguments.pop("arguments"))
-    l_block = find_method_blocks(cryspy_object, path, method)
+    l_block = find_method_blocks(cryspy_object, path, method, class_name)
     if len(l_block) == 0:
-        return answer_method_not_found(cryspy_object, method, path, arguments)
+        return answer_method_not_found(cryspy_object, method, path, arguments, class_name)
     l_text = []
     for block_path, block in l_block[:MAX_METHOD_BLOCKS]:
         function = take_methods(type(block))[method]
@@ -1762,8 +1811,9 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         "for the path of an attribute its value and its item.",
         tool_show_item,
         {"path": {"type": "string", "description": (
-            "'crystal_fe', 'crystal_fe.cell', 'crystal_fe.atom_site[Fe]' or an attribute "
-            "'diffrn_exp1.setup.field'; the data block may be given by its data name ('exp1').")}},
+            "Path: 'crystal_fe', 'crystal_fe.cell', 'crystal_fe.atom_site[Fe]' or an attribute "
+            "'diffrn_exp1.setup.field'; the data block may be given by its data name ('exp1'). "
+            "Never a class name.")}},
         required=("path", )),
     AssistantTool(
         "describe_category",
@@ -2115,8 +2165,10 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         "with their arguments; call one with call_method.",
         tool_list_methods,
         {"path": {"type": "string", "description": (
-            "Data block, loop or item: 'pnd', 'pnd.pd_background'; or a class or "
-            "category for all of them: 'Pd', 'pd_background'; empty for all.")},
+            "Path of a data block, loop or item: 'pd_pnd', 'pd_pnd.pd_background'; or a "
+            "category for all of them: 'pd_background'; empty for all. Never a class name.")},
+         "class_name": {"type": "string", "description": (
+             "Class of the blocks, for all blocks of this class: 'Pd', 'PdBackgroundL'.")},
          "pattern": {"type": "string",
                      "description": ("A word of the name or the description of the method, "
                                      "or of the block, e.g. 'background'.")}}),
@@ -2128,8 +2180,11 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         tool_call_method,
         {"method": {"type": "string", "description": "Name of the method."},
          "path": {"type": "string", "description": (
-             "Data block, loop or item: 'pnd', 'pnd.pd_background'; or a class or category "
-             "('Pd', 'pd_background') or empty to call it for every block that has it.")}},
+             "Path of a data block, loop or item: 'pd_pnd', 'pd_pnd.pd_background'; or a "
+             "category ('pd_background') or empty to call it for every block that has it. "
+             "Never a class name.")},
+         "class_name": {"type": "string", "description": (
+             "Class of the blocks, to call it for every block of this class: 'Pd'.")}},
         required=("method", ), flag_object_changed=True, flag_extra_arguments=True),
     AssistantTool(
         "check_requirements",
@@ -2404,6 +2459,11 @@ def call_assistant_tool(cryspy_object, name: str,
     result = run_assistant_tool(cryspy_object, name, arguments, ask_required=ask_required,
                                 progress=progress)
     result["flag_error"] = str(result["text"]).startswith("Error")
+    if result["flag_error"]:
+        # a block of no known type is often why a procedure finds no experiment
+        s_note = form_unknown_blocks_note(cryspy_object)
+        if s_note and s_note not in result["text"]:
+            result["text"] = f"{result['text']}\n{s_note}"
     result.setdefault("missing", [])
     result.setdefault("metrics", {})
     return result
@@ -2430,6 +2490,12 @@ def run_assistant_tool(cryspy_object, name: str, arguments: dict | None = None, 
                 kwargs[key] = value
     except (TypeError, ValueError) as error:
         return {"text": f"Error in arguments of {name:}: {error:}",
+                "flag_object_changed": False}
+    # a class name is never taken as a path ('Cell' is not 'cell'): one kind
+    # of name for one block, otherwise a path is not unique
+    s_class = explain_class_name(cryspy_object, str(kwargs.get("path", "")))
+    if s_class:
+        return {"text": f"Error in arguments of {name:}: {s_class:} {PATH_RULE:}",
                 "flag_object_changed": False}
     l_missing = [key for key in tool.required if key not in kwargs]
     l_ask = [key for key in l_missing if ask_required or "question" in tool.parameters[key]]

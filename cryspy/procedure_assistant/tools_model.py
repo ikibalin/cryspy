@@ -12,6 +12,7 @@ from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSite
 from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.procedure_assistant import dependencies, items
 from cryspy.procedure_assistant.attributes import (
+    PATH_RULE,
     describe_item_class,
     explain_allowed_value,
     find_attribute_records,
@@ -107,10 +108,11 @@ def tool_show_item(cryspy_object, path: str, max_length: int = 8000) -> str:
         if record is None:
             l_name = [str(data.get_name()) for data in
                       getattr(take_visible_view(cryspy_object), "items", [])]
-            return (f"Error: '{path:}' is not found. Give a data block, a category, an item of a "
-                    "loop or an attribute: 'crystal_fe', 'crystal_fe.cell', "
-                    "'crystal_fe.atom_site[Fe]', 'diffrn_exp1.setup.field'. The object has: "
-                    f"{', '.join(l_name):}. list_attributes finds the paths of attributes.")
+            return (f"Error: '{path:}' is not found. Give the path of a data block, a category, "
+                    "an item of a loop or an attribute: 'crystal_fe', 'crystal_fe.cell', "
+                    "'crystal_fe.atom_site[Fe]', 'diffrn_exp1.setup.field'. The paths of the data "
+                    f"blocks of the object: {', '.join(l_name):}. list_attributes finds the paths "
+                    f"of attributes. {PATH_RULE:}")
         block = record.item
         s_value = f"{record.path:} = {format_value(record.value):}\n\n"
     text = s_value + block.to_cif()

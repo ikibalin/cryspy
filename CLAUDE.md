@@ -134,7 +134,12 @@ Public API is re-exported from `cryspy/__init__.py`.
   description (`find_matching_tools`). Give a new special tool a specific
   name with the words users type (`estimate_absorption`,
   `add_crystal_from_cod`); add a tool to `CORE_TOOLS` only when almost any
-  analysis needs it.
+  analysis needs it. An argument `path` takes only paths (lower-case words
+  joined by `_` and `.`: `crystal_fe.atom_site[Fe1].fract_x`), never a class
+  name, so that a path stays unique: `run_assistant_tool` refuses a class
+  name with the paths of its blocks (`explain_class_name`, `PATH_RULE`).
+  A tool that selects blocks by class takes `class_name`; outputs label a
+  class as `(class Cell)` next to its path.
 - Physical data that people should read and correct (magnetic ions:
   usual valences, Lande factors, free-ion moments; usual ionic charges) live
   as Markdown tables in the knowledge base `cryspy/knowledge/*.md`, read by
