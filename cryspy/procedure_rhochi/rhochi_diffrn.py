@@ -16,7 +16,10 @@ from cryspy.A_functions_base.flip_ratio import (
     calc_flip_ratio_by_iint,
     calc_intensities_by_structure_factors,
 )
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
+from cryspy.A_functions_base.function_1_agreement_factors import (
+    calc_chi_sq_by_signal,
+    calc_chi_sq_derivatives_by_model_derivatives,
+)
 from cryspy.A_functions_base.matrix_operations import calc_m_v
 from cryspy.A_functions_base.structure_factor import (
     calc_f_m_perp_by_sft,
@@ -40,7 +43,7 @@ from cryspy.A_functions_base.unit_cell import (
     calc_volume_uc_by_unit_cell_parameters,
 )
 from cryspy.exceptions import CrysPyWarning
-from cryspy.procedure_rhochi.rhochi_parameters import get_flags, take_way_names
+from cryspy.procedure_rhochi.rhochi_parameters import collect_parameter_derivatives
 
 na = numpy.newaxis
 
@@ -687,96 +690,47 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 dder_plus_diffrn[name] = zeros
                 dder_minus_diffrn[name] = zeros
 
-    dder_plus_diffrn_keys = dder_plus_diffrn.keys()
-    dder_minus_diffrn_keys = dder_minus_diffrn.keys()
-    dder_plus_crystal_keys = dder_plus_crystal.keys()
-    dder_minus_crystal_keys = dder_minus_crystal.keys()
-    l_dder_plus_p = []
-    l_dder_minus_p = []
-    l_parameter_name = []
+    # the parameters of the domains and the scale, when no derivative of the
+    # intensities is given for them above
+    n_point = index_true.size
+    for name in ("phase_scale", "twin_fraction", "magnetic_domain_fraction"):
+        if (name in dder_plus_diffrn) or (name in dder_minus_diffrn) or not numpy.any(
+                dict_diffrn.get(f"flags_{name:}", False)):
+            continue
+        if name == "phase_scale":
+            # the scale cancels in flip ratios and asymmetries; unpolarized
+            # intensities are scale (I+ + I-): d model / d scale = I+ + I-
+            dder_plus_p = numpy.zeros(shape=(n_point, 1), dtype=float)
+            dder_minus_p = numpy.zeros(shape=(n_point, 1), dtype=float)
+            if flag_unpolarized:
+                dder_plus_p[:, 0] = numpy.divide(
+                    iint_plus, der_model_int_plus, out=numpy.zeros_like(iint_plus, dtype=float),
+                    where=der_model_int_plus != 0.)
+                dder_minus_p[:, 0] = numpy.divide(
+                    iint_minus, der_model_int_minus, out=numpy.zeros_like(iint_minus, dtype=float),
+                    where=der_model_int_minus != 0.)
+        else:
+            i_set = 0 if name == "twin_fraction" else 1
+            dder_plus_p = calc_dder_domain_fractions(
+                iint_plus_twin, d_domain["fraction_twin"], d_domain["fraction_magnetic"])[i_set]
+            dder_minus_p = calc_dder_domain_fractions(
+                iint_minus_twin, d_domain["fraction_twin"], d_domain["fraction_magnetic"])[i_set]
+        dder_plus_diffrn[name], dder_minus_diffrn[name] = dder_plus_p, dder_minus_p
+
+    # the parameters without analytical derivatives (wavelength, offsets,
+    # resolution, ...) get NaN (unknown)
+    (dder_plus_p, dder_minus_p), l_parameter_name = collect_parameter_derivatives(
+        dict_diffrn, [dder_plus_diffrn, dder_minus_diffrn], (n_point, ))
+    (dder_plus_p_crystal, dder_minus_p_crystal), l_parameter_name_crystal = collect_parameter_derivatives(
+        dict_crystal, [dder_plus_crystal, dder_minus_crystal], (n_point, ))
+    l_parameter_name.extend(l_parameter_name_crystal)
     der_chi_sq, dder_chi_sq = numpy.array([], dtype=float), numpy.array([[]], dtype=float)
-    # len(dder_plus_diffrn_keys) + len(dder_minus_diffrn_keys) + len(dder_plus_crystal_keys) +
-    # len(dder_minus_crystal_keys) > 0
-    if True:
-        # Cacluation first and second derivatives over refinement parameters
-        diffrn_type_name = dict_diffrn["type_name"]
-        crystal_type_name = dict_crystal["type_name"]
-        flags_diffrn = get_flags(dict_diffrn)
-        flags_crystal = get_flags(dict_crystal)
-
-        for way, flags in flags_diffrn.items():
-            ind_1d = numpy.atleast_1d(numpy.argwhere(flags)) #.flatten()
-            name = way[0]
-            if ((name in dder_plus_diffrn_keys) and (name in dder_minus_diffrn_keys)):
-                dder_plus_p = dder_plus_diffrn[name][:, flags] # numpy.take(dder_plus_diffrn[name], ind_1d, axis=1)
-                dder_minus_p = dder_minus_diffrn[name][:, flags]
-            elif name in dder_plus_diffrn_keys:
-                dder_plus_p = dder_plus_diffrn[name][:, flags]
-                dder_minus_p = numpy.zeros_like(dder_plus_p)
-            elif name in dder_minus_diffrn_keys:
-                dder_minus_p = dder_minus_diffrn[name][:, flags]
-                dder_plus_p = numpy.zeros_like(dder_minus_p)
-            elif name == "phase_scale":
-                # the scale cancels in flip ratios and asymmetries; unpolarized
-                # intensities are scale (I+ + I-): d model / d scale = I+ + I-
-                dder_plus_p = numpy.zeros(shape=(index_true.size, 1), dtype=float)
-                dder_minus_p = numpy.zeros(shape=(index_true.size, 1), dtype=float)
-                if flag_unpolarized:
-                    dder_plus_p[:, 0] = numpy.divide(
-                        iint_plus, der_model_int_plus, out=numpy.zeros_like(iint_plus, dtype=float),
-                        where=der_model_int_plus != 0.)
-                    dder_minus_p[:, 0] = numpy.divide(
-                        iint_minus, der_model_int_minus, out=numpy.zeros_like(iint_minus, dtype=float),
-                        where=der_model_int_minus != 0.)
-            elif name in ("twin_fraction", "magnetic_domain_fraction"):
-                i_set = 0 if name == "twin_fraction" else 1
-                dder_plus_p = calc_dder_domain_fractions(
-                    iint_plus_twin, d_domain["fraction_twin"], d_domain["fraction_magnetic"])[i_set][:, flags]
-                dder_minus_p = calc_dder_domain_fractions(
-                    iint_minus_twin, d_domain["fraction_twin"], d_domain["fraction_magnetic"])[i_set][:, flags]
-            else:
-                # no analytical derivative of this parameter (wavelength,
-                # offsets, resolution, ...): NaN (unknown), as for the crystal
-                dder_plus_p = numpy.full((index_true.size, ind_1d.shape[0]), numpy.nan, dtype=float)
-                dder_minus_p = dder_plus_p
-            parameter_name = take_way_names(diffrn_type_name, way, flags)
-            l_dder_plus_p.append(dder_plus_p)
-            l_dder_minus_p.append(dder_minus_p)
-            l_parameter_name.extend(parameter_name)
-
-        for way, flags in flags_crystal.items():
-            ind_1d = numpy.atleast_1d(numpy.argwhere(flags)) #.flatten()
-            name = way[0]
-            if ((name in dder_plus_crystal_keys) and (name in dder_minus_crystal_keys)):
-                dder_plus_p = dder_plus_crystal[name][:, flags]
-                dder_minus_p = dder_minus_crystal[name][:, flags]
-            elif name in dder_plus_crystal_keys:
-                dder_plus_p = dder_plus_crystal[name][:, flags]
-                dder_minus_p = numpy.zeros_like(dder_plus_p)
-            elif name in dder_minus_crystal_keys:
-                dder_minus_p = dder_minus_crystal[name][:, flags]
-                dder_plus_p = numpy.zeros_like(dder_minus_p)
-            else:
-                # no analytical derivative of this parameter: NaN (unknown), so that
-                # the columns stay aligned with the names
-                dder_plus_p = numpy.full((index_true.size, ind_1d.shape[0]), numpy.nan, dtype=float)
-                dder_minus_p = dder_plus_p
-
-            parameter_name = take_way_names(crystal_type_name, way, flags)
-            l_parameter_name.extend(parameter_name)
-            l_dder_plus_p.append(dder_plus_p)
-            l_dder_minus_p.append(dder_minus_p)
-
-        if len(l_dder_plus_p) > 0:
-            dder_plus_p = numpy.concatenate(l_dder_plus_p, axis=1)
-            dder_minus_p = numpy.concatenate(l_dder_minus_p, axis=1)
-
-            der_model_p = der_model_int_plus[:, na]*dder_plus_p + der_model_int_minus[:, na]*dder_minus_p
-            # chi_sq is summed over the reflections that are not excluded only
-            der_model_p = der_model_p[index_true]
-            der_chi_sq = (der_chi_sq_model[:, na] * der_model_p).sum(axis=0)
-            # Gauss-Newton: the term with the second derivative of the model is left out
-            dder_chi_sq = (dder_chi_sq_model_model[:, na, na]*(der_model_p[:, na, :]*der_model_p[:, :, na])).sum(axis=0)
-
+    if len(l_parameter_name) > 0:
+        dder_plus_p = numpy.concatenate([dder_plus_p, dder_plus_p_crystal], axis=1)
+        dder_minus_p = numpy.concatenate([dder_minus_p, dder_minus_p_crystal], axis=1)
+        der_model_p = der_model_int_plus[:, na]*dder_plus_p + der_model_int_minus[:, na]*dder_minus_p
+        # chi_sq is summed over the reflections that are not excluded only
+        der_chi_sq, dder_chi_sq = calc_chi_sq_derivatives_by_model_derivatives(
+            der_chi_sq_model, dder_chi_sq_model_model, der_model_p[index_true])
 
     return chi_sq, n_hkl, der_chi_sq, dder_chi_sq, l_parameter_name

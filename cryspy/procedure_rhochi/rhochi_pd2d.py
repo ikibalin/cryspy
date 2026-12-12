@@ -1,5 +1,6 @@
 import numpy
 
+from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_derivatives_by_model_derivatives
 from cryspy.A_functions_base.integrated_intensity_powder_diffraction import (
     calc_powder_iint_2d_mix,
     calc_powder_iint_2d_ordered,
@@ -24,10 +25,9 @@ from cryspy.exceptions import CrysPyError
 
 from .rhochi_parameters import (
     calc_chi_sq_of_pattern,
-    get_flags,
+    collect_parameter_derivatives,
+    form_unknown_derivatives,
     take_measured_signal,
-    take_parameter_names,
-    take_way_names,
 )
 from .rhochi_powder_phase import calc_phase_structure_factors, take_reflections_of_phase, take_texture_of_phase
 from .rhochi_texture import calc_texture_sh_for_phase
@@ -456,42 +456,18 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         measured, total_signal_plus, total_signal_minus, signal_background, excluded_points,
         flag_skip_nan=True, flag_signal_model=flag_calc_analytical_derivatives)
 
-    flags_pd2d = get_flags(dict_pd)
-
-    dder_signal_pd2d_sum = {}
-
-    if flag_calc_analytical_derivatives:
-        if flag_background_intensity:
-            dder_signal_pd2d_sum['background_intensity'] = dder_s_bkgr['background_intensity']
-
-    dder_signal_pd2d_sum_keys = dder_signal_pd2d_sum.keys()
-
-    l_dder_plus_p = []
-    l_parameter_name = []
-    l_index_known = []  # indices of the parameters with an analytical derivative
-    for way, flags in flags_pd2d.items():
-        parameter_name = take_way_names(dict_pd["type_name"], way, flags)
-        if flag_calc_analytical_derivatives and way[0] in dder_signal_pd2d_sum_keys:
-            l_dder_plus_p.append(dder_signal_pd2d_sum[way[0]][:, :, flags])
-            l_index_known.extend(range(len(l_parameter_name), len(l_parameter_name) + len(parameter_name)))
-        l_parameter_name.extend(parameter_name)
-
-    for dict_crystal in dict_crystals:
-        l_parameter_name.extend(take_parameter_names(dict_crystal))
-
-
     # only the background has analytical derivatives: the others are unknown (NaN)
-    fill = numpy.nan if flag_calc_analytical_derivatives else 0.
-    der_chi_sq = numpy.full((len(l_parameter_name), ), fill, dtype=float)
-    dder_chi_sq = numpy.full((len(l_parameter_name), len(l_parameter_name)), fill, dtype=float)
-    if flag_calc_analytical_derivatives:
-        if len(l_dder_plus_p) > 0 and flag_chi_sq_sum:
-            dder_plus_p = numpy.concatenate(l_dder_plus_p, axis=2)
-            index_known = numpy.array(l_index_known, dtype=int)
-            # Gauss-Newton: the second derivatives of the signal are neglected
-            der_chi_sq[index_known] = (dder_chi_sq_sum["signal_model"][:, :, na] * dder_plus_p).sum(axis=(0, 1))
-            dder_chi_sq[numpy.ix_(index_known, index_known)] = (
-                dder_chi_sq_sum["signal_model_signal_model"][:, :, na, na]
-                * dder_plus_p[:, :, :, na] * dder_plus_p[:, :, na, :]).sum(axis=(0, 1))
+    der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(
+        [dict_pd, *dict_crystals], flag_calc_analytical_derivatives)
+    if flag_calc_analytical_derivatives and flag_chi_sq_sum:
+        dder_signal = {}
+        if flag_background_intensity:
+            dder_signal["background_intensity"] = dder_s_bkgr["background_intensity"]
+        (dder_signal_p, ), l_parameter_name_pd = collect_parameter_derivatives(
+            dict_pd, [dder_signal], total_signal_plus.shape)
+        n_parameter_pd = len(l_parameter_name_pd)
+        der_chi_sq[:n_parameter_pd], dder_chi_sq[:n_parameter_pd, :n_parameter_pd] = (
+            calc_chi_sq_derivatives_by_model_derivatives(
+                dder_chi_sq_sum["signal_model"], dder_chi_sq_sum["signal_model_signal_model"], dder_signal_p))
 
     return chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name

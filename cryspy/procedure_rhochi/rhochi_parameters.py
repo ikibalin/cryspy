@@ -169,3 +169,68 @@ def calc_chi_sq_of_pattern(measured: dict, signal_plus, signal_minus, signal_bac
     if numpy.isnan(chi_sq):
         chi_sq = 1e30
     return chi_sq, n_point, dder_sum
+
+
+def collect_parameter_derivatives(obj_dict: dict, l_dder_signal: list, shape_point: tuple) -> tuple:
+    """Derivatives of one or more calculated signals over the refined
+    parameters of a dictionary (data block), in the order of
+    take_parameter_names: the elements of every array with true
+    ``flags_<name>``.
+
+    Parameters
+    ----------
+    obj_dict : dict
+        Dictionary with the arrays and their ``flags_<name>`` (get_flags).
+    l_dder_signal : list of dict
+        For every signal {name of an array: (*shape_point, *shape of the
+        array) derivative of the signal over every element of the array}.
+        An array in some of the dictionaries only has zero derivatives of
+        the other signals; an array in none of them has NaN (no analytical
+        derivative).
+    shape_point : tuple
+        Shape of the signals.
+
+    Returns
+    -------
+    l_dder : list of numpy.ndarray
+        (*shape_point, n_parameter) for every signal.
+    l_parameter_name : list
+        Names of the parameters (take_way_names).
+    """
+    index_point = (slice(None), ) * len(shape_point)
+    l_parameter_name, l_l_part = [], [[] for _ in l_dder_signal]
+    for way, flags in get_flags(obj_dict).items():
+        way_name = take_way_names(obj_dict["type_name"], way, flags)
+        l_parameter_name.extend(way_name)
+        l_known = [dder[way[0]][index_point + (flags, )] if way[0] in dder else None for dder in l_dder_signal]
+        known = next((part for part in l_known if part is not None), None)
+        if known is None:
+            unknown = numpy.full(shape_point + (len(way_name), ), numpy.nan, dtype=float)
+        for l_part, part in zip(l_l_part, l_known):
+            if part is None:
+                part = unknown if known is None else numpy.zeros_like(known)
+            l_part.append(part)
+    l_dder = [numpy.concatenate(l_part, axis=-1) if l_part else numpy.zeros(shape_point + (0, ), dtype=float)
+              for l_part in l_l_part]
+    return l_dder, l_parameter_name
+
+
+def form_unknown_derivatives(l_obj_dict: list, flag_calc_analytical_derivatives: bool) -> tuple:
+    """Derivatives of chi_sq over the refined parameters of the dictionaries
+    (an experiment and its crystals) when they are not calculated: NaN
+    (unknown, not zero, so that nothing takes chi_sq for independent of
+    them) with flag_calc_analytical_derivatives, else zero.
+
+    Returns
+    -------
+    (numpy.ndarray, numpy.ndarray, list)
+        (n_parameter, ), (n_parameter, n_parameter) and the names of the
+        parameters (take_parameter_names of every dictionary in turn).
+    """
+    l_parameter_name = []
+    for obj_dict in l_obj_dict:
+        l_parameter_name.extend(take_parameter_names(obj_dict))
+    fill = numpy.nan if flag_calc_analytical_derivatives else 0.
+    n_parameter = len(l_parameter_name)
+    return (numpy.full((n_parameter, ), fill, dtype=float),
+            numpy.full((n_parameter, n_parameter), fill, dtype=float), l_parameter_name)

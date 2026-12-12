@@ -16,7 +16,7 @@ from cryspy.A_functions_base.unit_cell import (
 )
 from cryspy.exceptions import CrysPyError
 
-from .rhochi_parameters import calc_chi_sq_of_pattern, take_measured_signal, take_parameter_names
+from .rhochi_parameters import calc_chi_sq_of_pattern, form_unknown_derivatives, take_measured_signal
 from .rhochi_pd import calc_background
 from .rhochi_powder_phase import (
     calc_phase_structure_factors,
@@ -325,12 +325,7 @@ def calc_chi_sq_for_tof_by_dictionary(
         take_measured_signal(dict_tof, dict_in_out), total_signal_plus, total_signal_minus, signal_background,
         dict_tof["excluded_points"])
 
-    l_parameter_name = take_parameter_names(dict_tof)
-    for dict_crystal in dict_crystals:
-        l_parameter_name.extend(take_parameter_names(dict_crystal))
-    # no analytical derivatives of a powder pattern yet: unknown (NaN), not
-    # zero, so that nothing takes chi_sq for independent of the parameters
-    fill = numpy.nan if flag_calc_analytical_derivatives else 0.
-    der_chi_sq = numpy.full((len(l_parameter_name), ), fill, dtype=float)
-    dder_chi_sq = numpy.full((len(l_parameter_name), len(l_parameter_name)), fill, dtype=float)
+    # no analytical derivatives of a powder pattern yet
+    der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(
+        [dict_tof, *dict_crystals], flag_calc_analytical_derivatives)
     return chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name

@@ -24,7 +24,7 @@ from cryspy.A_functions_base.unit_cell import (
 )
 
 from .rhochi_magnetic_broadening import form_y_mag_by_hkl
-from .rhochi_parameters import calc_chi_sq_of_pattern, take_measured_signal, take_parameter_names
+from .rhochi_parameters import calc_chi_sq_of_pattern, form_unknown_derivatives, take_measured_signal
 from .rhochi_pd_matching import (
     calc_matching_phase,
     calc_matching_signal,
@@ -622,16 +622,8 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     chi_sq, n_point, _ = calc_chi_sq_of_pattern(
         measured, total_signal_plus, total_signal_minus, signal_background, excluded_points)
 
-    l_parameter_name = take_parameter_names(dict_pd)
-    for dict_crystal in dict_crystals:
-        l_parameter_name.extend(take_parameter_names(dict_crystal))
-
-    # no analytical derivatives of a powder pattern yet: unknown (NaN), not
-    # zero, so that nothing takes chi_sq for independent of the parameters
-    fill = numpy.nan if flag_calc_analytical_derivatives else 0.
-    der_chi_sq = numpy.full((len(l_parameter_name),), fill, dtype=float)
-    dder_chi_sq = numpy.full(
-        (len(l_parameter_name), len(l_parameter_name)), fill, dtype=float
-    )
+    # no analytical derivatives of a powder pattern yet
+    der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(
+        [dict_pd, *dict_crystals], flag_calc_analytical_derivatives)
 
     return chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name
