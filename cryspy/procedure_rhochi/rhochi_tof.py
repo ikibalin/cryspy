@@ -4,11 +4,7 @@ from cryspy.A_functions_base.powder_diffraction_tof import (
     calc_d_by_time_for_thermal_neutrons,
     calc_d_min_max_by_time_thermal_neutrons,
     calc_lorentz_factor,
-    calc_peak_shape_function,
     calc_time_for_thermal_neutrons_by_d,
-)
-from cryspy.A_functions_base.powder_diffraction_tof_zcode import (
-    calc_profile_by_zcode_parameters,
 )
 from cryspy.A_functions_base.unit_cell import (
     calc_sthovl_by_unit_cell_parameters,
@@ -25,6 +21,7 @@ from .rhochi_powder_phase import (
     take_texture_of_phase,
     take_unit_cell_of_phase,
 )
+from .rhochi_powder_profile import calc_tof_profile
 
 na = numpy.newaxis
 
@@ -125,39 +122,6 @@ def calc_tof_spectrum_incident(dict_tof: dict, dict_in_out: dict, flag_use_preca
             time, dict_tof["spectrum_incident_coefficients"], type=dict_tof["spectrum_incident_type"])[0]
     dict_in_out["spectrum_incident"] = spectrum_incident
     return spectrum_incident
-
-
-def calc_tof_profile(dict_tof: dict, d, time_hkl, d_hkl):
-    """Profile of the peaks (n_point, n_hkl) of the reflections at time_hkl
-    (microseconds, d-spacing d_hkl in Å) at the points of the pattern (time
-    and d), by the peak shape of the experiment."""
-    time = dict_tof["time"]
-    peak_shape = dict_tof["profile_peak_shape"]
-    if peak_shape == "type0m":
-        delta_t_2d = numpy.expand_dims(time, axis=1) - numpy.expand_dims(time_hkl, axis=0)
-        sigmas_sq = numpy.square(dict_tof["profile_sigmas"])
-        gammas, rs = dict_tof["profile_gammas"], dict_tof["profile_rs"]
-        alphas, betas = dict_tof["profile_alphas"], dict_tof["profile_betas"]
-        return calc_profile_by_zcode_parameters(
-            delta_t_2d, numpy.expand_dims(d_hkl, axis=0),
-            sigmas_sq[0], sigmas_sq[1], sigmas_sq[2], gammas[0], gammas[1], gammas[2], rs[0], rs[1], rs[2],
-            alphas[0], alphas[1], betas[0], betas[1], betas[2])
-    d_option = {"peak_shape": peak_shape, "cutoff_fwhm": dict_tof.get("profile_cutoff_fwhm", 0.)}
-    if peak_shape == "non-conv-pseudo-Voigt":
-        return calc_peak_shape_function(
-            None, None, dict_tof["profile_sigmas"], d, time, time_hkl, gammas=dict_tof["profile_gammas"],
-            **d_option)
-    if peak_shape not in ("pseudo-Voigt", "Gauss", "Ikeda-Carpenter"):
-        raise ValueError(f"Unknown peak shape of a time-of-flight pattern: '{peak_shape:}'.")
-    for name in ("size_g", "size_l", "strain_g", "strain_l"):
-        d_option[name] = dict_tof.get(f"profile_{name:}", 0.)
-    if peak_shape == "Ikeda-Carpenter":
-        d_option["kappa"] = float(dict_tof["profile_kappa"][0])
-        d_option["ttheta_bank"] = dict_tof["ttheta_bank"]
-    gammas = None if peak_shape == "Gauss" else dict_tof["profile_gammas"]
-    return calc_peak_shape_function(
-        dict_tof["profile_alphas"], dict_tof["profile_betas"], dict_tof["profile_sigmas"], d, time, time_hkl,
-        gammas=gammas, **d_option)
 
 
 def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: dict, p_name: str,  # noqa: PLR0913

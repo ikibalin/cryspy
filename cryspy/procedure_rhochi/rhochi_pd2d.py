@@ -32,6 +32,7 @@ from .rhochi_powder_phase import (
     take_texture_of_phase,
     take_unit_cell_of_phase,
 )
+from .rhochi_powder_profile import form_cw_profile_parameters, take_cw_profile
 from .rhochi_texture import calc_texture_sh_for_phase
 
 na = numpy.newaxis
@@ -210,8 +211,6 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     ]  # U_phase, V_phase, W_phase, X_phase, Y_phase
     flags_pd_phase_ig = dict_pd["flags_phase_ig"] # IG_phase
 
-    resolution_parameters = dict_pd["resolution_parameters"] # U, V, W, X, Y
-    asymmetry_parameters = dict_pd["asymmetry_parameters"] # p1, p2, p3, p4
 
     p_phi = dict_pd["resolution_phi_parameter"]
     flag_p_phi = dict_pd["flags_resolution_phi_parameter"]
@@ -319,14 +318,8 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
         flag_rp = numpy.any(flags_p_resolution) or numpy.any(flags_resolution_parameters)
 
-        hh = resolution_parameters + p_resolution
-        u, v, w, x, y = hh[0], hh[1], hh[2], hh[3], hh[4]
-        p_1, p_2, p_3, p_4 = (
-            asymmetry_parameters[0],
-            asymmetry_parameters[1],
-            asymmetry_parameters[2],
-            asymmetry_parameters[3],
-        )
+        u, v, w, p_ig, x, y, p_1, p_2, p_3, p_4 = form_cw_profile_parameters(
+            take_cw_profile(dict_pd, p_resolution, p_ig))
 
         flag_profile_pv = flag_rp or flag_asymmetry_parameters or flag_p_phi
         if flag_use_precalculated_data and ("profile_pv" in dict_in_out_keys) and not(flag_profile_pv):

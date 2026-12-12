@@ -35,15 +35,12 @@ from dataclasses import dataclass
 import numpy
 import scipy.optimize
 
-from cryspy.A_functions_base.powder_diffraction_axial_divergence import (
-    take_axial_divergence_by_dictionary,
-)
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_lorentz_factor,
-    calc_profile_pseudo_voight,
     calc_ttheta_by_sthovl,
 )
 from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
+from cryspy.procedure_rhochi.rhochi_powder_profile import calc_cw_profile, calc_ttheta_shift
 
 na = numpy.newaxis
 
@@ -103,8 +100,7 @@ def calc_matching_phase(  # noqa: PLR0913
         index_hkl: numpy.ndarray, multiplicity_hkl: numpy.ndarray,
         unit_cell_parameters: numpy.ndarray, wavelength: float,
         ttheta_zs: numpy.ndarray, lorentz_factor: numpy.ndarray,
-        resolution_parameters: numpy.ndarray, p_ig: float,
-        asymmetry_parameters: tuple, k: float, cthm: float) -> MatchingPhase:
+        profile: dict, k: float, cthm: float) -> MatchingPhase:
     """Peaks of one phase in the matching mode.
 
     Parameters
@@ -120,10 +116,8 @@ def calc_matching_phase(  # noqa: PLR0913
         2θ of the points corrected for the offsets (radians), shape (n_point,).
     lorentz_factor : numpy.ndarray
         Lorentz factor at ttheta_zs, shape (n_point,).
-    resolution_parameters : numpy.ndarray
-        U, V, W, X, Y of the phase (instrument + phase), shape (5,).
-    asymmetry_parameters : tuple
-        p1, p2, p3, p4.
+    profile : dict
+        Parameters of the profile of the phase (take_cw_profile).
 
     Returns
     -------
@@ -143,20 +137,7 @@ def calc_matching_phase(  # noqa: PLR0913
 
     sthovl_hkl = calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters)[0]
     ttheta_hkl = calc_ttheta_by_sthovl(sthovl_hkl, wavelength)
-    offset_ttheta = dict_pd["offset_ttheta"]
-    offset_sycos = dict_pd.get("offset_sycos", 0.0)
-    offset_sysin = dict_pd.get("offset_sysin", 0.0)
-    ttheta_hkl_shift = (
-        offset_ttheta
-        + numpy.radians(offset_sycos) * numpy.cos(ttheta_hkl)
-        + numpy.radians(offset_sysin) * numpy.sin(ttheta_hkl))
-
-    u, v, w, x, y = resolution_parameters
-    p_1, p_2, p_3, p_4 = asymmetry_parameters
-    profile_pv = calc_profile_pseudo_voight(
-        ttheta_zs, ttheta_hkl, u, v, w, p_ig, x, y, p_1, p_2, p_3, p_4,
-        cutoff_fwhm=dict_pd.get("profile_cutoff_fwhm", 0.),
-        axial_divergence=take_axial_divergence_by_dictionary(dict_pd))[0]
+    profile_pv = calc_cw_profile(profile, ttheta_zs, ttheta_hkl)
     lf_hkl = calc_lorentz_factor(ttheta_hkl, k=k, cthm=cthm, flag_ttheta=None)[0]
     # 2θ beyond the reflection limit (sinθ/λ > 1/λ) has no peak
     flag_reached = sthovl_hkl * wavelength < 1.
@@ -167,7 +148,7 @@ def calc_matching_phase(  # noqa: PLR0913
 
     dict_in_out_phase["index_hkl"] = index_hkl
     dict_in_out_phase["multiplicity_hkl"] = multiplicity_hkl
-    dict_in_out_phase["ttheta_hkl"] = ttheta_hkl + ttheta_hkl_shift
+    dict_in_out_phase["ttheta_hkl"] = ttheta_hkl + calc_ttheta_shift(dict_pd, ttheta_hkl)
     dict_in_out_phase["profile_pv"] = profile_pv
     return MatchingPhase(
         column=column, multiplicity=multiplicity_hkl, ttheta_hkl=ttheta_hkl,
