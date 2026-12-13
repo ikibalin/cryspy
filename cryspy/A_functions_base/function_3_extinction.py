@@ -50,7 +50,7 @@ def calc_extinction(radius:float, mosaicity:float, model:str,  # noqa: PLR0913
 
 
 def calc_extinction_2(radius:float, mosaicity:float, model:str,  # noqa: PLR0915
-                    f_sq:float, volume_unit_cell:float, sthovl:float,
+                    f_sq:float, volume_unit_cell:float, sthovl,
                     wavelength:float):
     """
     radius in micro meters

@@ -511,7 +511,7 @@ def calc_f_by_scattering_length(  # noqa: C901, PLR0912, PLR0913, PLR0915
     atom_beta,
     calc_scattering_length,
     f_name: str,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_unit_cell_parameters: bool = False,
     flag_atom_fract_xyz: bool = False,
     flag_atom_occupancy: bool = False,
@@ -547,16 +547,14 @@ def calc_f_by_scattering_length(  # noqa: C901, PLR0912, PLR0913, PLR0915
         The structure factor (n_hkl,) complex and the refined parameters it
         depends on (dict keys, values None: no analytical derivatives).
     """
+    flag_dict = dict_in_out is not None
     if dict_in_out is None:
-        flag_dict = False
-        dict_in_out_keys = []
-    else:
-        flag_dict = True
-        dict_in_out_keys = dict_in_out.keys()
-        if flag_use_precalculated_data and ("index_hkl" in dict_in_out_keys):
-            if numpy.any(dict_in_out["index_hkl"] != index_hkl):
-                dict_in_out.clear()
-                dict_in_out["index_hkl"] = index_hkl
+        dict_in_out = {}
+    dict_in_out_keys = dict_in_out.keys()
+    if flag_use_precalculated_data and ("index_hkl" in dict_in_out_keys):
+        if numpy.any(dict_in_out["index_hkl"] != index_hkl):
+            dict_in_out.clear()
+            dict_in_out["index_hkl"] = index_hkl
 
     if flag_use_precalculated_data and (
         "atom_multiplicity" in dict_in_out_keys
@@ -694,7 +692,7 @@ def calc_f_by_scattering_length(  # noqa: C901, PLR0912, PLR0913, PLR0915
         if flag_dict:
             dict_in_out[f_name] = f_value
 
-    dder = {}
+    dder: dict = {}
     for name, flag in (("unit_cell_parameters", flag_unit_cell_parameters), ("atom_fract_xyz", flag_atom_fract_xyz),
                        ("atom_occupancy", flag_atom_occupancy), ("atom_b_iso", flag_atom_b_iso),
                        ("atom_beta", flag_atom_beta)):
@@ -715,7 +713,7 @@ def calc_f_nucl(  # noqa: PLR0913
     scat_length_neutron,
     atom_b_iso,
     atom_beta,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_unit_cell_parameters: bool = False,
     flag_atom_fract_xyz: bool = False,
     flag_atom_occupancy: bool = False,
@@ -737,7 +735,7 @@ def calc_f_nucl(  # noqa: PLR0913
 
 def calc_f_charge_by_dictionary(
     dict_crystal,
-    wavelength: float,
+    wavelength: numpy.ndarray,
     dict_in_out,
     flag_use_precalculated_data: bool = False,
 ):
@@ -782,7 +780,7 @@ def calc_f_charge(  # noqa: PLR0913
     atom_dispersion,
     atom_b_iso,
     atom_beta,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_unit_cell_parameters: bool = False,
     flag_atom_fract_xyz: bool = False,
     flag_atom_occupancy: bool = False,
@@ -861,13 +859,13 @@ def calc_index_hkl_multiplicity_in_range(
     index_k = numpy.arange(-k_max, k_max + 1, 1, dtype=int)
     index_l = numpy.arange(-l_max, l_max + 1, 1, dtype=int)
 
-    index_h, index_k, index_l = numpy.meshgrid(
+    index_h_3d, index_k_3d, index_l_3d = numpy.meshgrid(
         index_h, index_k, index_l, indexing="ij"
     )
     index_h, index_k, index_l = (
-        index_h.flatten(),
-        index_k.flatten(),
-        index_l.flatten(),
+        index_h_3d.flatten(),
+        index_k_3d.flatten(),
+        index_l_3d.flatten(),
     )
     index_hkl_full = numpy.stack([index_h, index_k, index_l], axis=0)
     index_hkl_equivalent = calc_equivalent_reflections(

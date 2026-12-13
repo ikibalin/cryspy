@@ -309,7 +309,7 @@ def calc_profile_pseudo_voight(ttheta, ttheta_hkl, u, v, w, i_g, x, y,  # noqa: 
 
     res = (numpy.expand_dims(eta, axis=1) * profile_l + numpy.expand_dims((1.-eta), axis=1)*profile_g)*af
     res = cutoff_place(keep, res)
-    dder = {}
+    dder: dict = {}
     return res, dder
 
 
@@ -407,8 +407,8 @@ def calc_gamma_nu_by_ttheta_phi(ttheta, phi, flag_ttheta: bool = False, flag_phi
     gamma = numpy.arctan2(s_tth*c_phi, c_tth)
     nu = numpy.arcsin(s_tth*s_phi)
 
-    dder_gamma = {}
-    dder_nu = {}
+    dder_gamma: dict = {}
+    dder_nu: dict = {}
     return gamma, nu, dder_gamma, dder_nu
 
 
@@ -421,8 +421,8 @@ def calc_ttheta_phi_by_gamma_nu(gamma, nu, flag_gamma: bool = False, flag_nu: bo
     ttheta = numpy.arccos(c_nu*c_ga)
     phi = numpy.arctan2(s_nu, s_ga*c_nu)
 
-    dder_ttheta = {}
-    dder_phi = {}
+    dder_ttheta: dict = {}
+    dder_phi: dict = {}
     return ttheta, phi, dder_ttheta, dder_phi
 
 
@@ -462,7 +462,7 @@ def calc_profile_pseudo_voight_2d(ttheta, phi,  # noqa: PLR0913
     profile_g = func_gauss_by_h_pv(delta_ttheta, h_pv_phi)[0]
 
     res = (numpy.expand_dims(eta, axis=-1) * profile_l + numpy.expand_dims((1.-eta), axis=-1)*profile_g)*af
-    dder = {}
+    dder: dict = {}
     return res, dder
 
 

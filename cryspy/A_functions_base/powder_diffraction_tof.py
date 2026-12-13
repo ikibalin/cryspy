@@ -334,7 +334,7 @@ def calc_y_z_u_v(alpha, beta, sigma, delta_2d):
 def calc_peak_shape_function(alphas, betas, sigmas,  # noqa: PLR0913
         d, time, time_hkl, gammas = None, size_g: float = 0., strain_g: float = 0.,
         size_l: float = 0., strain_l: float = 0., peak_shape: str = "pseudo-Voigt", cutoff_fwhm: float = 0.,
-        kappa: float = 0., ttheta_bank: float = None):
+        kappa: float = 0., ttheta_bank: float | None = None):
     """Calculate peak-shape function F(DELTA)
 
     For peak_shape "Ikeda-Carpenter" (FullProf Npr=13, Mantid
@@ -382,6 +382,8 @@ def calc_peak_shape_function(alphas, betas, sigmas,  # noqa: PLR0913
                 alpha, beta, sigma, gamma, time, time_hkl, cutoff_fwhm=cutoff_fwhm)
 
     elif peak_shape == "Ikeda-Carpenter":
+        if ttheta_bank is None:
+            raise ValueError("The Ikeda-Carpenter peak shape needs ttheta_bank.")
         wavelength = 2. * d * numpy.sin(0.5 * ttheta_bank)
         alpha, beta, r = calc_ikeda_carpenter_alpha_beta_r(
             wavelength, alphas[0], alphas[1], betas[0], kappa)

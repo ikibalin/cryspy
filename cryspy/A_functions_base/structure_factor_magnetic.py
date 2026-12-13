@@ -123,7 +123,7 @@ def calc_sft_ccs_by_dictionary(  # noqa: PLR0915
 
     if len(diff_set_crystal) != 0:
         sft_ccs = numpy.zeros((9, index_hkl.shape[-1]), dtype=complex)
-        dder = {}
+        dder: dict = {}
         return sft_ccs, dder
 
     if "flag_only_orbital" in dict_in_out_keys:
@@ -194,30 +194,30 @@ def calc_sft_ccs_by_dictionary(  # noqa: PLR0915
 
     atom_para_susceptibility = dict_crystal["atom_para_susceptibility"]
     atom_para_sc_chi = dict_crystal["atom_para_sc_chi"]
-    flag_unit_cell_parameters = numpy.any(
+    flag_unit_cell_parameters = bool(numpy.any(
         dict_crystal["flags_unit_cell_parameters"]
-    )
-    flag_atom_para_fract_xyz = numpy.any(
+    ))
+    flag_atom_para_fract_xyz = bool(numpy.any(
         dict_crystal["flags_atom_fract_xyz"][:, atom_para_index]
-    )
-    flag_atom_para_occupancy = numpy.any(
+    ))
+    flag_atom_para_occupancy = bool(numpy.any(
         dict_crystal["flags_atom_occupancy"][atom_para_index]
-    )
-    flag_atom_para_b_iso = numpy.any(
+    ))
+    flag_atom_para_b_iso = bool(numpy.any(
         dict_crystal["flags_atom_b_iso"][atom_para_index]
-    )
-    flag_atom_para_beta = numpy.any(
+    ))
+    flag_atom_para_beta = bool(numpy.any(
         dict_crystal["flags_atom_beta"][:, atom_para_index]
-    )
-    flag_atom_para_susceptibility = numpy.any(
+    ))
+    flag_atom_para_susceptibility = bool(numpy.any(
         dict_crystal["flags_atom_para_susceptibility"]
-    )
-    flag_atom_para_lande_factor = numpy.any(
+    ))
+    flag_atom_para_lande_factor = bool(numpy.any(
         dict_crystal["flags_mag_atom_lande_factor"][mag_atom_para_index]
-    )
-    flag_atom_para_kappa = numpy.any(
+    ))
+    flag_atom_para_kappa = bool(numpy.any(
         dict_crystal["flags_mag_atom_kappa"][mag_atom_para_index]
-    )
+    ))
 
     sft_ccs, dder = calc_sft_ccs(
         index_hkl,
@@ -268,7 +268,7 @@ def calc_sft_ccs(  # noqa: C901, PLR0912, PLR0913, PLR0915
     atom_para_j0_parameters,
     atom_para_j2_parameters,
     atom_para_sc_chi,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_only_orbital: bool = False,
     flag_unit_cell_parameters: bool = False,
     flag_atom_para_fract_xyz: bool = False,
@@ -284,16 +284,14 @@ def calc_sft_ccs(  # noqa: C901, PLR0912, PLR0913, PLR0915
     Note, that the susceptibility parameters are given in mu_B.
     """
 
+    flag_dict = dict_in_out is not None
     if dict_in_out is None:
-        flag_dict = False
-        dict_in_out_keys = []
-    else:
-        flag_dict = True
-        dict_in_out_keys = dict_in_out.keys()
-        if "index_hkl" in dict_in_out_keys:
-            if numpy.any(dict_in_out["index_hkl"] != index_hkl):
-                dict_in_out.clear()
-                dict_in_out["index_hkl"] = index_hkl
+        dict_in_out = {}
+    dict_in_out_keys = dict_in_out.keys()
+    if "index_hkl" in dict_in_out_keys:
+        if numpy.any(dict_in_out["index_hkl"] != index_hkl):
+            dict_in_out.clear()
+            dict_in_out["index_hkl"] = index_hkl
 
     if flag_use_precalculated_data and (
         "atom_para_multiplicity" in dict_in_out_keys
@@ -499,7 +497,7 @@ def calc_sft_ccs(  # noqa: C901, PLR0912, PLR0913, PLR0915
         if flag_dict:
             dict_in_out["sft_ccs"] = sft_ccs
 
-    dder = {}
+    dder: dict = {}
     if flag_unit_cell_parameters:
         dder["unit_cell_parameters"] = None
 
@@ -569,7 +567,7 @@ def calc_f_m_perp_ordered_by_dictionary(  # noqa: PLR0915
 
     if len(diff_set_crystal) != 0:
         sft_ccs = numpy.zeros((3, index_hkl.shape[-1]), dtype=complex)
-        dder = {}
+        dder: dict = {}
         return sft_ccs, dder
 
     if "flag_only_orbital" in dict_in_out_keys:
@@ -629,27 +627,27 @@ def calc_f_m_perp_ordered_by_dictionary(  # noqa: PLR0915
     flags_atom_ordered_moment_crystalaxis_dn = dict_crystal[
         "flags_atom_ordered_moment_crystalaxis_dn"
     ]
-    flag_unit_cell_parameters = numpy.any(
+    flag_unit_cell_parameters = bool(numpy.any(
         dict_crystal["flags_unit_cell_parameters"]
-    )
-    flag_atom_ordered_fract_xyz = numpy.any(
+    ))
+    flag_atom_ordered_fract_xyz = bool(numpy.any(
         dict_crystal["flags_atom_fract_xyz"][:, atom_ordered_index]
-    )
-    flag_atom_ordered_occupancy = numpy.any(
+    ))
+    flag_atom_ordered_occupancy = bool(numpy.any(
         dict_crystal["flags_atom_occupancy"][atom_ordered_index]
-    )
-    flag_atom_ordered_b_iso = numpy.any(
+    ))
+    flag_atom_ordered_b_iso = bool(numpy.any(
         dict_crystal["flags_atom_b_iso"][atom_ordered_index]
-    )
-    flag_atom_ordered_beta = numpy.any(
+    ))
+    flag_atom_ordered_beta = bool(numpy.any(
         dict_crystal["flags_atom_beta"][:, atom_ordered_index]
-    )
-    flag_atom_ordered_lande_factor = numpy.any(
+    ))
+    flag_atom_ordered_lande_factor = bool(numpy.any(
         dict_crystal["flags_mag_atom_lande_factor"][mag_atom_ordered_index]
-    )
-    flag_atom_ordered_kappa = numpy.any(
+    ))
+    flag_atom_ordered_kappa = bool(numpy.any(
         dict_crystal["flags_mag_atom_kappa"][mag_atom_ordered_index]
-    )
+    ))
 
     flag_sthovl = flag_unit_cell_parameters
     if (
@@ -687,9 +685,9 @@ def calc_f_m_perp_ordered_by_dictionary(  # noqa: PLR0915
         atom_ordered_form_factor,
     )
 
-    flag_atom_ordered_moment_crystalaxis_dn = numpy.any(
+    flag_atom_ordered_moment_crystalaxis_dn = bool(numpy.any(
         flags_atom_ordered_moment_crystalaxis_dn
-    )
+    ))
     f_m_perp_o, dder = calc_f_m_perp_ordered(
         index_hkl,
         full_mcif_elems,
@@ -733,7 +731,7 @@ def calc_f_m_perp_ordered(  # noqa: C901, PLR0912, PLR0913, PLR0915
     atom_ordered_j0_parameters,
     atom_ordered_j2_parameters,
     magnetic_form_factor,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_only_orbital: bool = False,
     flag_unit_cell_parameters: bool = False,
     flag_atom_ordered_fract_xyz: bool = False,
@@ -746,16 +744,14 @@ def calc_f_m_perp_ordered(  # noqa: C901, PLR0912, PLR0913, PLR0915
     flag_use_precalculated_data: bool = False,
 ):
 
+    flag_dict = dict_in_out is not None
     if dict_in_out is None:
-        flag_dict = False
-        dict_in_out_keys = []
-    else:
-        flag_dict = True
-        dict_in_out_keys = dict_in_out.keys()
-        if "index_hkl" in dict_in_out_keys:
-            if numpy.any(dict_in_out["index_hkl"] != index_hkl):
-                dict_in_out.clear()
-                dict_in_out["index_hkl"] = index_hkl
+        dict_in_out = {}
+    dict_in_out_keys = dict_in_out.keys()
+    if "index_hkl" in dict_in_out_keys:
+        if numpy.any(dict_in_out["index_hkl"] != index_hkl):
+            dict_in_out.clear()
+            dict_in_out["index_hkl"] = index_hkl
 
     if flag_use_precalculated_data and (
         "atom_ordered_multiplicity" in dict_in_out_keys
@@ -1034,18 +1030,18 @@ def calc_bulk_susceptibility_by_dictionary(
     atom_para_sc_chi = dict_crystal[
         "atom_para_sc_chi"
     ]  # FIXME not sure that it should be in crystal dictionary but not dict_in_out
-    flag_unit_cell_parameters = numpy.any(
+    flag_unit_cell_parameters = bool(numpy.any(
         dict_crystal["flags_unit_cell_parameters"]
-    )
-    flag_atom_para_fract_xyz = numpy.any(
+    ))
+    flag_atom_para_fract_xyz = bool(numpy.any(
         dict_crystal["flags_atom_fract_xyz"][:, atom_para_index]
-    )
-    flag_atom_para_occupancy = numpy.any(
+    ))
+    flag_atom_para_occupancy = bool(numpy.any(
         dict_crystal["flags_atom_occupancy"][atom_para_index]
-    )
-    flag_atom_para_susceptibility = numpy.any(
+    ))
+    flag_atom_para_susceptibility = bool(numpy.any(
         dict_crystal["flags_atom_para_susceptibility"]
-    )
+    ))
 
     bulk_susceptibility, dder = calc_bulk_susceptibility(
         reduced_symm_elems,
@@ -1085,7 +1081,7 @@ def calc_bulk_susceptibility(  # noqa: PLR0913
     atom_para_occupancy,
     atom_para_susceptibility,
     atom_para_sc_chi,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_unit_cell_parameters: bool = False,
     flag_atom_para_fract_xyz: bool = False,
     flag_atom_para_occupancy: bool = False,
@@ -1156,5 +1152,5 @@ def calc_bulk_susceptibility(  # noqa: PLR0913
             axis=2
         )
     ).sum(axis=1) / pr_5.shape[-1]
-    dder = {}
+    dder: dict = {}
     return chi_bulk, dder

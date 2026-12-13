@@ -121,7 +121,7 @@ def calc_flip_ratio(  # noqa: PLR0913, PLR0915
 
     flip_ratio = int_up / int_down
 
-    dder = {}
+    dder: dict = {}
     if not flag_derivatives:
         return flip_ratio, dder
 

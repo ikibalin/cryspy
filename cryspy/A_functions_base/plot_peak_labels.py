@@ -68,7 +68,7 @@ def group_peak_labels(positions, labels, colors=None, decimals: int = 2) -> list
     if colors is None:
         colors = [None] * len(labels)
     np_x = numpy.asarray(positions, dtype=float)
-    groups = {}
+    groups: dict = {}
     for key, position, label, color in zip(numpy.round(np_x, decimals), np_x, labels, colors):
         group = groups.setdefault(float(key), (float(position), [], color))
         if label not in group[1]:
@@ -113,7 +113,9 @@ def add_interactive_peak_labels(
         The update function, called once here; call it again after
         changing the limits without emitting events.
     """
-    positions, labels, colors = [], [], []
+    positions: list = []
+    labels: list = []
+    colors: list = []
     for np_x, l_label, color in l_peaks:
         positions.extend(numpy.asarray(np_x, dtype=float))
         labels.extend(l_label)
@@ -133,7 +135,7 @@ def add_interactive_peak_labels(
     else:
         flag_curve = False
 
-    active_texts = []
+    active_texts: list = []
 
     def update_labels(ax_changed=None):
         """Recreate labels for the current limits.

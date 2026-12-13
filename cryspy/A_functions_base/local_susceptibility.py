@@ -142,5 +142,5 @@ def calc_m_r_inv_m(unit_cell_parameters, symm_elems, flag_unit_cell_parameters: 
         unit_cell_parameters, flag_unit_cell_parameters=flag_unit_cell_parameters
     )
     res, dder_res = calc_m1_m2_inv_m1(m_r, symm_elems[4:, :], flag_m1 = flag_unit_cell_parameters, flag_m2 = False)
-    dder = {}
+    dder: dict = {}
     return res, dder

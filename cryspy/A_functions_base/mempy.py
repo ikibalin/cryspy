@@ -156,7 +156,7 @@ def calc_mem_col(  # noqa: PLR0912, PLR0913
     number_unit_cell,
     full_symm_theta=None,
     point_multiplicity=None,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_use_precalculated_data: bool = False,
 ):
     eq_ccs, point_multiplicity = take_eq_ccs_and_point_multiplicity(
@@ -173,6 +173,7 @@ def calc_mem_col(  # noqa: PLR0912, PLR0913
     r_ccs = calc_m1_m2_inv_m1(m_m, r_direct)[0]
 
     det_r = calc_det_m(r_ccs)[0]
+    coeff: float | numpy.ndarray
     if full_symm_theta is None:
         coeff = 1.0
     else:
@@ -236,7 +237,7 @@ def calc_mem_m(
     volume_unit_cell,
     number_unit_cell,
     point_multiplicity=None,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_use_precalculated_data: bool = False,
 ):
     """
@@ -323,7 +324,7 @@ def calc_mem_chi(  # noqa: PLR0913
     volume_unit_cell,
     number_unit_cell,
     point_multiplicity=None,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_use_precalculated_data: bool = False,
 ):
     """
@@ -412,7 +413,7 @@ def calc_mem_nucl(
     number_unit_cell,
     scattering_amplitude,
     point_multiplicity=None,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_use_precalculated_data: bool = False,
 ):
     eq_ccs, point_multiplicity = take_eq_ccs_and_point_multiplicity(

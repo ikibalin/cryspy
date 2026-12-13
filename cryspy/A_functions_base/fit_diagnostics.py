@@ -303,7 +303,7 @@ def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: 
             variable = 1. / position if flag_time else position
             s_variable = "1/time" if flag_time else "2theta"
         slope, _, slope_sigma = _weighted_line(variable, log_ratio, weight)
-        span = float(variable.max() - variable.min())
+        span = float(numpy.max(variable) - numpy.min(variable))
         if slope_sigma > 0. and abs(slope) > 3. * slope_sigma and abs(slope * span) > 0.1:
             direction = "falls" if slope < 0 else "grows"
             hint = ("calculated intensities fall off too slowly: larger displacement parameters"

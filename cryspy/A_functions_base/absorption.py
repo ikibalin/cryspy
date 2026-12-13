@@ -120,7 +120,7 @@ def calc_absorption_coefficients_by_composition(
     return mu_abs, n_sigma_scat
 
 
-def calc_absorption_coefficients_by_dictionary(dict_crystal: dict, wavelength: float):
+def calc_absorption_coefficients_by_dictionary(dict_crystal: dict | None, wavelength: float):
     """mu of the crystal at the wavelength and at half of it from the
     composition of a crystal dictionary (Crystal.get_dictionary).
 
@@ -389,8 +389,8 @@ def calc_transmission_sphere_zero_angle(mu_radius):
 
 def calc_transmission_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_diffrn: dict, index_hkl, unit_cell_parameters, wavelength,
-        flag_half_wavelength: bool = False, d_parameter: dict = None,
-        flag_warn: bool = True, dict_crystal: dict = None):
+        flag_half_wavelength: bool = False, d_parameter: dict | None = None,
+        flag_warn: bool = True, dict_crystal: dict | None = None):
     """Transmission factor of the measured reflections of a diffrn
     dictionary, or None when absorption is not corrected.
 
@@ -443,7 +443,7 @@ def calc_transmission_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         # the minimizer of the refinement may try negative values: the
         # transmission depends on |mu| and on the lengths of the axes only
         mu = abs(float(numpy.atleast_1d(d_value["absorption_mu"])[0]))
-    elif mu_composition is not None:
+    elif mu_composition is not None and dict_crystal is not None:
         mu = mu_composition[0]
         if flag_warn:
             l_resonant = take_resonant_elements(dict_crystal["atom_type_symbol"])
@@ -534,7 +534,7 @@ L_ABSORPTION_PARAMETERS = ("absorption_mu", "absorption_radius", "absorption_siz
 def calc_transmission_derivatives_by_dictionary(
         dict_diffrn: dict, index_hkl, unit_cell_parameters, wavelength,
         flag_half_wavelength: bool = False, step_relative: float = 1e-4,
-        dict_crystal: dict = None) -> dict:
+        dict_crystal: dict | None = None) -> dict:
     """Numerical derivatives of the transmission over the refined
     parameters of the absorption correction: {name: (der, der_half)},
     arrays (n, n_component), for the names of L_ABSORPTION_PARAMETERS with
@@ -563,7 +563,7 @@ def calc_transmission_derivatives_by_dictionary(
                     d_parameter={name: value_shift}, flag_warn=False,
                     dict_crystal=dict_crystal))
             der[:, i_comp] = (l_res[0][0] - l_res[1][0]) / (2. * step)
-            if flag_half_wavelength:
+            if der_half is not None:
                 der_half[:, i_comp] = (l_res[0][1] - l_res[1][1]) / (2. * step)
         d_der[name] = (der, der_half)
     return d_der

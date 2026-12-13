@@ -12,6 +12,7 @@ rotated to every symmetry-equivalent atom and drawn as an ellipsoid.
 """
 import itertools
 import math
+from collections.abc import Iterable
 
 import numpy
 
@@ -69,7 +70,7 @@ def calc_atoms_in_unit_cell(
     l_xyz, l_index, l_moment, l_symm = [], [], [], []
     for i_atom in range(fract.shape[1]):
         xyz_a = xyz[:, :, i_atom]
-        kept = []
+        kept: list = []
         for i_s in range(xyz_a.shape[1]):
             diff = xyz_a[:, kept] - xyz_a[:, i_s:i_s+1]
             diff = diff - numpy.round(diff)
@@ -144,6 +145,8 @@ def calc_cell_edges(n_cells=(1, 1, 1), flag_inner: bool = False):
     l_start, l_end = [], []
     for axis in range(3):
         other = [i for i in range(3) if i != axis]
+        l_1: Iterable[int]
+        l_2: Iterable[int]
         if flag_inner:
             l_1, l_2 = range(n_cells[other[0]] + 1), range(n_cells[other[1]] + 1)
         else:

@@ -226,7 +226,7 @@ def calc_dwf(index_hkl, sthovl, b_iso, beta, symm_elems_r,
 
     power_3d = power_iso_2d + power_aniso_3d
     dwf = numpy.exp(-power_3d)
-    dder = {}
+    dder: dict = {}
     if flag_sthovl:
         dder["sthovl"] = None
     if flag_b_iso:

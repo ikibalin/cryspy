@@ -8,12 +8,12 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
         flipper_efficiency: float,
         f_nucl, f_m_perp,
         axis_z,
-        func_extinction: Callable = None,
+        func_extinction: Callable | None = None,
         flag_beam_polarization: bool = False,
         flag_flipper_efficiency: bool = False,
         flag_f_nucl: bool = False,
         flag_f_m_perp: bool = False,
-        dict_in_out: dict = None):
+        dict_in_out: dict | None = None):
     """Calculate integrated intensities.
     Sizes:
         beam_polarization = float or [n_hkl] / the last option is for TOF
@@ -26,10 +26,9 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
     for single crystal measurements:
     axis_Zlab_XYZ = [U_31, U_32, U_33]
     """
+    flag_dict = dict_in_out is not None
     if dict_in_out is None:
-        flag_dict = False
-    else:
-        flag_dict = True
+        dict_in_out = {}
 
     p_u = numpy.atleast_1d(beam_polarization)
     p_d = numpy.atleast_1d(beam_polarization * (2 * flipper_efficiency - 1))
@@ -338,7 +337,7 @@ def calc_iint(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
 
 def calc_flip_ratio_by_iint(
-        iint_plus, iint_minus, c_lambda2: float = None, iint_2hkl = None,
+        iint_plus, iint_minus, c_lambda2=None, iint_2hkl = None,
         flag_iint_plus: bool = False, flag_iint_minus: bool = False,
         flag_c_lambda2: bool = False, flag_iint_2hkl: bool = False):
     """Calculate flip ratio by given integrated intensities.
@@ -368,7 +367,7 @@ def calc_flip_ratio_by_iint(
 
 
 def calc_asymmetry_by_iint(
-        iint_plus, iint_minus, c_lambda2: float = None, iint_2hkl = None,
+        iint_plus, iint_minus, c_lambda2=None, iint_2hkl = None,
         flag_iint_plus: bool = False, flag_iint_minus: bool = False,
         flag_c_lambda2: bool = False, flag_iint_2hkl: bool = False):
     """Calculate asymmetry (I^+ - I^-)/(I^+ + I^-).
@@ -400,13 +399,13 @@ def calc_asymmetry_by_iint(
 
 def calc_intensities_by_structure_factors(  # noqa: C901, PLR0912, PLR0913, PLR0915
         beam_polarization: float, flipper_efficiency: float, f_nucl, f_m_perp,
-        axis_z, func_extinction: Callable = None,
-        c_lambda2: float=None, f_nucl_2hkl=None, f_m_perp_2hkl=None,
+        axis_z, func_extinction: Callable | None = None,
+        c_lambda2=None, f_nucl_2hkl=None, f_m_perp_2hkl=None,
         flag_beam_polarization: bool = False, flag_flipper_efficiency: bool = False,
         flag_f_nucl: bool = False, flag_f_m_perp: bool = False,
         flag_c_lambda2: bool = False,
         flag_f_nucl_2hkl: bool = False, flag_f_m_perp_2hkl: bool = False,
-        dict_in_out: dict = None):
+        dict_in_out: dict | None = None):
     """Calculate flip ratio by given structure factors
     """
     iint_plus, iint_minus, dder_plus_hkl, dder_minus_hkl = calc_iint(
@@ -418,7 +417,7 @@ def calc_intensities_by_structure_factors(  # noqa: C901, PLR0912, PLR0913, PLR0
 
     cond = (c_lambda2 is None) or (f_nucl_2hkl is None) or (f_m_perp_2hkl is None)
     if isinstance(c_lambda2, numpy.ndarray) and not(cond):
-        cond = numpy.any(numpy.isnan(c_lambda2))
+        cond = bool(numpy.any(numpy.isnan(c_lambda2)))
     if cond:
         c_lambda2 = None
         iint_2hkl = None
@@ -482,14 +481,14 @@ def calc_intensities_by_structure_factors(  # noqa: C901, PLR0912, PLR0913, PLR0
 
 def calc_flip_ratio_by_structure_factors(  # noqa: PLR0913
         beam_polarization: float, flipper_efficiency: float, f_nucl, f_m_perp,
-        axis_z, func_extinction: Callable = None,
-        c_lambda2: float=None, f_nucl_2hkl=None, f_m_perp_2hkl=None,
+        axis_z, func_extinction: Callable | None = None,
+        c_lambda2=None, f_nucl_2hkl=None, f_m_perp_2hkl=None,
         flag_beam_polarization: bool = False,
         flag_flipper_efficiency: bool = False,
         flag_f_nucl: bool = False, flag_f_m_perp: bool = False,
         flag_c_lambda2: bool = False,
         flag_f_nucl_2hkl: bool = False, flag_f_m_perp_2hkl: bool = False,
-        dict_in_out: dict = None, flag_use_precalculated_data: bool = False):
+        dict_in_out: dict | None = None, flag_use_precalculated_data: bool = False):
     """Calculate flip ratio by given structure factors
     """
     iint_plus, iint_minus, dder_plus, dder_minus = \

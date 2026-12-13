@@ -130,8 +130,9 @@ def md_to_html(s_content: str) -> str:  # noqa: C901, PLR0912, PLR0915
     if s_content.strip() == "":
         return ""
     l_html = []
-    l_table, l_paragraph = [], []
-    l_code = None
+    l_table: list = []
+    l_paragraph: list = []
+    l_code: list | None = None
     s_list = None
 
     def close_blocks():

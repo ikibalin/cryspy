@@ -136,7 +136,7 @@ def read_wyckoff():  # noqa: PLR0912
 WYCKOFF = read_wyckoff()
 
 
-def get_crystal_system_by_it_number(it_number: int) -> str:
+def get_crystal_system_by_it_number(it_number: int) -> str | None:
     """Crystal system ("triclinic", ..., "cubic") of the space group with this
     number of International Tables (1-230); None for None.
     """
@@ -184,7 +184,7 @@ ACCESIBLE_IT_NUMBER = (ACCESIBLE_IT_NUMBER_TRICLINIC_SYSTEM +
                        ACCESIBLE_IT_NUMBER_CUBIC_SYSTEM)
 
 
-def get_default_it_coordinate_system_code_by_it_number(it_number: int) -> str:  # noqa: PLR0912
+def get_default_it_coordinate_system_code_by_it_number(it_number: int) -> str | None:  # noqa: PLR0912
     crystal_system = get_crystal_system_by_it_number(it_number)
     if crystal_system == "triclinic":
         it_coordinate_system_code = None
@@ -217,8 +217,9 @@ def get_default_it_coordinate_system_code_by_it_number(it_number: int) -> str:  
     return it_coordinate_system_code
 
 
-def get_it_coordinate_system_codes_by_it_number(it_number: int) -> str:  # noqa: PLR0912
+def get_it_coordinate_system_codes_by_it_number(it_number: int) -> tuple[str, ...]:  # noqa: PLR0912
     crystal_system = get_crystal_system_by_it_number(it_number)
+    it_coordinate_system_codes: tuple[str, ...]
     if crystal_system == "triclinic":
         it_coordinate_system_codes = ()
     elif crystal_system == "monoclinic":
@@ -259,12 +260,8 @@ ACCESIBLE_IT_COORDINATE_SYSTEM_CODE = ("b1", "b2", "b3", "-b1", "-b2", "-b3", "c
                                        "1bca", "1a-cb", "2abc", "2ba-c", "2cab", "2-cba", "2bca", "2a-cb", "1", "2",
                                        "h", "r")
 
-ACCESIBLE_CRYSTAL_SYSTEM = ("triclinic", "monoclinic", "orthorhombic", "tetragonal", "trigonal", "hexagonal", "cubic")
-
 
 ACCESIBLE_LAUE_CLASS = ("-1", "2/m", "mmm", "4/m", "4/mmm", "-3", "-3m", "6/m", "6/mmm", "m-3", "m-3m")
-
-ACCESIBLE_CENTRING_TYPE = ("P", "A", "B", "C", "F", "I", "R", "Rrev", "H")
 
 ACCESIBLE_NAME_HM_SHORT = ("P 1", "P -1", "P 2", "P 21", "C 2", "P m", "P c", "C m", "C c", "P 2/m", "P 21/m", "C 2/m",
                            "P 2/c", "P 21/c", "C 2/c", "P 2 2 2", "P 2 2 21", "P 21 21 2", "P 21 21 21", "C 2 2 21",
@@ -303,44 +300,6 @@ ACCESIBLE_NAME_HM_SHORT = ("P 1", "P -1", "P 2", "P 21", "C 2", "P m", "P c", "C
                            "I -4 3 m", "P -4 3 n", "F -4 3 c", "I -4 3 d", "P m -3 m",
                            "P n -3 n", "P m -3 n", "P n -3 m", "F m -3 m", "F m -3 c", "F d -3 m", "F d -3 c",
                            "I m -3 m", "I a -3 d")
-
-ACCESIBLE_NAME_HM_FULL = ("P 1", "P -1", "P 2", "P 21", "C 2", "P m", "P c", "C m", "C c", "P 2/m", "P 21/m", "C 2/m",
-                          "P 2/c", "P 21/c", "C 2/c", "P 2 2 2", "P 2 2 21", "P 21 21 2", "P 21 21 21", "C 2 2 21",
-                          "C 2 2 2", "F 2 2 2", "I 2 2 2",
-                          "I 21 21 21", "P m m 2", "P m c 21", "P c c 2", "P m a 2", "P c a 21", "P n c 2", "P m n 21",
-                          "P b a 2", "P n a 21", "P n n 2",
-                          "C m m 2", "C m c 21", "C c c 2", "A m m 2", "A e m 2", "A m a 2", "A e a 2", "F m m 2",
-                          "F d d 2", "I m m 2", "I b a 2", "I m a 2",
-                          "P m m m", "P n n n", "P c c m", "P b a n", "P m m a", "P n n a", "P m n a", "P c c a",
-                          "P b a m", "P c c n", "P b c m", "P n n m",
-                          "P m m n", "P b c n", "P b c a", "P n m a", "C m c m", "C m c e", "C m m m", "C c c m",
-                          "C m m e", "C c c e", "F m m m", "F d d d",
-                          "I m m m", "I b a m", "I b c a", "I m m a", "P 4", "P 41", "P 42", "P 43", "I 4", "I 41",
-                          "P -4", "I -4", "P 4/m", "P 42/m", "P 4/n",
-                          "P 42/n", "I 4/m", "I 41/a", "P 4 2 2", "P 4 21 2", "P 41 2 2", "P 41 21 2", "P 42 2 2",
-                          "P 42 21 2", "P 43 2 2", "P 43 21 2", "I 4 2 2",
-                          "I 41 2 2", "P 4 m m", "P 4 b m", "P 42 c m", "P 42 n m", "P 4 c c", "P 4 n c", "P 42 m c",
-                          "P 42 b c", "I 4 m m", "I 4 c m", "I 41 m d",
-                          "I 41 c d", "P -4 2 m", "P -4 2 c", "P -4 21 m", "P -4 21 c", "P -4 m 2", "P -4 c 2",
-                          "P -4 b 2", "P -4 n 2", "I -4 m 2", "I -4 c 2",
-                          "I -4 2 m", "I -4 2 d", "P 4/m m m", "P 4/m c c", "P 4/n b m", "P 4/n n c", "P 4/m b m",
-                          "P 4/m n c", "P 4/n m m", "P 4/n c c", "P 42/m m c",
-                          "P 42/m c m", "P 42/n b c", "P 42/n n m", "P 42/m b c", "P 42/m n m", "P 42/n m c",
-                          "P 42/n c m", "I 4/m m m", "I 4/m c m", "I 41/a m d",
-                          "I 41/a c d", "P 3", "P 31", "P 32", "R 3", "P -3", "R -3", "P 3 1 2", "P 3 2 1", "P 31 1 2",
-                          "P 31 2 1", "P 32 1 2", "P 32 2 1", "R 3 2",
-                          "P 3 m 1", "P 3 1 m", "P 3 c 1", "P 3 1 c", "R 3 m", "R 3 c", "P -3 1 m", "P -3 1 c",
-                          "P -3 m 1", "P -3 c 1", "R -3 m", "R -3 c", "P 6", "P 61",
-                          "P 65", "P 62", "P 64", "P 63", "P -6", "P 6/m ", "P 63/m", "P 6 2 2", "P 61 2 2", "P 65 2 2",
-                          "P 62 2 2", "P 64 2 2", "P 63 2 2", "P 6 m m",
-                          "P 6 c c", "P 63 c m", "P 63 m c", "P -6 m 2", "P -6 c 2", "P -6 2 m", "P -6 2 c",
-                          "P 6/m m m", "P 6/m c c", "P 63/m c m", "P 63/m m c", "P 2 3",
-                          "F 2 3", "I 2 3", "P 21 3", "I 21 3", "P m -3", "P n -3", "F m -3", "F d -3", "I m -3",
-                          "P a -3", "I a -3", "P 4 3 2", "P 42 3 2", "F 4 3 2",
-                          "F 41 3 2", "I 4 3 2", "P 43 3 2", "P 41 3 2", "I 41 3 2", "P -4 3 m", "F -4 3 m", "I -4 3 m",
-                          "P -4 3 n", "F -4 3 c", "I -4 3 d", "P m -3 m",
-                          "P n -3 n", "P m -3 n", "P n -3 m", "F m -3 m", "F m -3 c", "F d -3 m", "F d -3 c",
-                          "I m -3 m", "I a -3 d")
 
 ACCESIBLE_NAME_SCHOENFLIES = (
 "C1.1", "Ci.1", "C2.1", "C2.2", "C2.3", "Cs.1", "Cs.2", "Cs.3", "Cs.4", "C2h.1", "C2h.2", "C2h.3", "C2h.4",
@@ -426,7 +385,7 @@ DEFAULT_REFERENCE_TABLE_IT_NUMBER_NAME_HALL_NAME_SCHOENFLIES_NAME_HM_SHORT_REFER
 )
 
 
-def get_it_number_by_name_hm_short(name: str) -> int:
+def get_it_number_by_name_hm_short(name: str) -> int | None:
     if name in ACCESIBLE_NAME_HM_SHORT:
         it_number = ACCESIBLE_NAME_HM_SHORT.index(name) + 1
     else:
@@ -434,7 +393,7 @@ def get_it_number_by_name_hm_short(name: str) -> int:
     return it_number
 
 
-def get_it_number_by_name_schoenflies(name: str) -> int:
+def get_it_number_by_name_schoenflies(name: str) -> int | None:
     if (name in ACCESIBLE_NAME_SCHOENFLIES):
         it_number = ACCESIBLE_NAME_SCHOENFLIES.index(name) + 1
     else:
@@ -442,7 +401,7 @@ def get_it_number_by_name_schoenflies(name: str) -> int:
     return it_number
 
 
-def get_it_number_by_name_hall(name: str) -> int:
+def get_it_number_by_name_hall(name: str) -> int | None:
     if (name in ACCESIBLE_NAME_HALL_SHORT):
         it_number = ACCESIBLE_NAME_HALL_SHORT.index(name) + 1
     else:
@@ -450,7 +409,7 @@ def get_it_number_by_name_hall(name: str) -> int:
     return it_number
 
 
-def get_name_hm_short_by_it_number(it_number: int) -> str:
+def get_name_hm_short_by_it_number(it_number: int) -> str | None:
     """Short Hermann-Mauguin symbol of the space group with this number of
     International Tables; None for a number out of 1-230.
     """
@@ -461,7 +420,7 @@ def get_name_hm_short_by_it_number(it_number: int) -> str:
     return name
 
 
-def get_name_schoenflies_by_it_number(it_number: int) -> str:
+def get_name_schoenflies_by_it_number(it_number: int) -> str | None:
     """Schoenflies symbol of the space group with this number of
     International Tables; None for a number out of 1-230.
     """
@@ -472,7 +431,7 @@ def get_name_schoenflies_by_it_number(it_number: int) -> str:
     return name
 
 
-def get_name_hall_by_it_number(it_number: int) -> str:
+def get_name_hall_by_it_number(it_number: int) -> str | None:
     """Hall symbol of the space group with this number of International Tables
     (standard setting); None for a number out of 1-230.
     """
@@ -757,7 +716,8 @@ REFERENCE_TABLE_IT_COORDINATE_SYSTEM_CODE_NAME_HM_EXTENDED = (
 ACCESIBLE_NAME_HM_EXTENDED = frozenset([_[2] for _ in REFERENCE_TABLE_IT_COORDINATE_SYSTEM_CODE_NAME_HM_EXTENDED])
 
 
-def get_it_number_it_coordinate_system_codes_by_name_hm_extended(name: str) -> int:
+def get_it_number_it_coordinate_system_codes_by_name_hm_extended(
+        name: str) -> tuple[int | None, tuple[str | None, ...]]:
     flag = True
     it_number = None
     it_coordinate_system_codes = []
@@ -772,7 +732,8 @@ def get_it_number_it_coordinate_system_codes_by_name_hm_extended(name: str) -> i
     return it_number, tuple(it_coordinate_system_codes)
 
 
-def get_name_hm_extended_by_it_number_it_coordinate_system_code(it_number: int, it_coordinate_system_code) -> str:
+def get_name_hm_extended_by_it_number_it_coordinate_system_code(
+        it_number: int, it_coordinate_system_code) -> str | None:
     """Extended Hermann-Mauguin symbol of the space group with this number of
     International Tables in the setting it_coordinate_system_code ("1",
     "2", "h", "r", "abc", ...); None when there is no such setting.
@@ -1035,7 +996,7 @@ def _form_d_name_hm_key_settings() -> dict:
     "P 1 21/n 1"). The settings for every symbol keep the order of the Hall
     table, so the default setting of a space group comes first.
     """
-    d_key_settings = {}
+    d_key_settings: dict = {}
 
     def add(name, it_number, code):
         if name is None:
@@ -1045,7 +1006,7 @@ def _form_d_name_hm_key_settings() -> dict:
         if (it_number, code) not in l_settings:
             l_settings.append((it_number, code))
 
-    d_old = {(_1, _2): _3 for _1, _2, _3 in
+    d_old: dict = {(_1, _2): _3 for _1, _2, _3 in
              REFERENCE_TABLE_IT_NUMBER_IT_COORDINATE_SYSTEM_CODE_NAME_HM_OLD}
     for _it_number, _code, _hall in \
             REFERENCE_TABLE_IT_NUMBER_IT_COORDINATE_SYSTEM_CODE_NAME_HALL:
@@ -1218,7 +1179,7 @@ REFERENCE_TABLE_IT_NUMBER_NAME_HM_FULL = (REFERENCE_TABLE_TRICLINIC_IT_NUMBER_NA
 ACCESIBLE_NAME_HM_FULL = frozenset([_[1] for _ in REFERENCE_TABLE_IT_NUMBER_NAME_HM_FULL])
 
 
-def get_it_number_by_name_hm_full(name: str) -> int:
+def get_it_number_by_name_hm_full(name: str) -> int | None:
     _l = [_it_number for _it_number, _name in REFERENCE_TABLE_IT_NUMBER_NAME_HM_FULL if (name == _name)]
     if len(_l) == 0:
         it_number = None
@@ -1227,7 +1188,7 @@ def get_it_number_by_name_hm_full(name: str) -> int:
     return it_number
 
 
-def get_name_hm_full_by_it_number(it_number: int) -> str:
+def get_name_hm_full_by_it_number(it_number: int) -> str | None:
     """Full Hermann-Mauguin symbol of the space group with this number of
     International Tables; None for a number out of 1-230.
     """
@@ -1268,7 +1229,7 @@ ACCESIBLE_CENTRING_TYPE = frozenset([_[0] for _ in REFERENCE_TABLE_CENTRING_TYPE
 
 
 def get_shift_by_centring_type(centring_type: str):
-    shift = ()
+    shift: tuple = ()
     for _1, _2 in REFERENCE_TABLE_CENTRING_TYPE_SHIFT:
         if _1 == centring_type:
             shift = _2
@@ -1276,8 +1237,8 @@ def get_shift_by_centring_type(centring_type: str):
     return shift
 
 
-def get_centring_type_by_name_hm_extended(hm_extended: str) -> str:
-    centring_type = hm_extended[0]  # it is not correct for Rrev
+def get_centring_type_by_name_hm_extended(hm_extended: str) -> str | None:
+    centring_type: str | None = hm_extended[0]  # it is not correct for Rrev
     if centring_type not in ACCESIBLE_CENTRING_TYPE:
         centring_type = None
     return centring_type
@@ -1286,8 +1247,8 @@ def get_centring_type_by_name_hm_extended(hm_extended: str) -> str:
 ACCESIBLE_LATTICE_TYPE = ("P", "C", "I", "F", "R")
 
 
-def get_lattice_type_by_name_hm_short(hm_short: str) -> str:
-    lattice_type = hm_short[0]
+def get_lattice_type_by_name_hm_short(hm_short: str) -> str | None:
+    lattice_type: str | None = hm_short[0]
     if lattice_type not in ACCESIBLE_LATTICE_TYPE:
         lattice_type = None
     return lattice_type
@@ -1307,7 +1268,7 @@ REFERENCE_TABLE_PATTERSON_NAME_HM_LATTICE_TYPE_LAUE_CLASS = (
 ACCESIBLE_PATTERSON_NAME_HM = frozenset([_[0] for _ in REFERENCE_TABLE_PATTERSON_NAME_HM_LATTICE_TYPE_LAUE_CLASS])
 
 
-def get_patterson_name_hm_by_lattice_type_laue_class(lattice_type: str, laue_class: str) -> str:
+def get_patterson_name_hm_by_lattice_type_laue_class(lattice_type: str, laue_class: str) -> str | None:
     patterson_name_hm = None
     for _1, _2, _3 in REFERENCE_TABLE_PATTERSON_NAME_HM_LATTICE_TYPE_LAUE_CLASS:
         if ((_2 == lattice_type) & (_3 == laue_class)):
@@ -1345,7 +1306,7 @@ ACCESIBLE_BRAVAIS_TYPE = frozenset([_[0] for _ in REFERENCE_TABLE_BRAVAIS_TYPE_C
 ACCESIBLE_CRYSTAL_SYSTEM = frozenset([_[2] for _ in REFERENCE_TABLE_BRAVAIS_TYPE_CENTRING_TYPE_CRYSTAL_SYSTEM])
 
 
-def get_bravais_type_by_centring_type_crystal_system(centring_type: str, crystal_system: str) -> str:
+def get_bravais_type_by_centring_type_crystal_system(centring_type: str, crystal_system: str) -> str | None:
     bravais_type = None
     for _bravais_type, _centring_type, _crystal_system in REFERENCE_TABLE_BRAVAIS_TYPE_CENTRING_TYPE_CRYSTAL_SYSTEM:
         if ((_centring_type == centring_type) & (_crystal_system == crystal_system)):
@@ -1353,7 +1314,7 @@ def get_bravais_type_by_centring_type_crystal_system(centring_type: str, crystal
     return bravais_type
 
 
-def get_type_hm(_name: str) -> str:
+def get_type_hm(_name: str) -> tuple[str, ...]:
     l_res = []
     if _name in ACCESIBLE_NAME_HM_SHORT:
         l_res.append("short")
@@ -1364,7 +1325,7 @@ def get_type_hm(_name: str) -> str:
     return tuple(l_res)
 
 
-def get_notation(_name: str) -> str:
+def get_notation(_name: str) -> str | None:
     res = None
     if len(get_type_hm(_name)) != 0:
         res = "Hermann-Mauguin"
@@ -1415,8 +1376,8 @@ REFERENCE_TABLE_POINT_GROUP_HM_SYMBOL_GENERATORS = (
 )
 
 
-def get_generators_by_point_group_hm(name: str) -> tuple[str]:
-    generators = ()
+def get_generators_by_point_group_hm(name: str) -> tuple:
+    generators: tuple = ()
     for _1, _2 in REFERENCE_TABLE_POINT_GROUP_HM_SYMBOL_GENERATORS:
         if _1 == name:
             generators = _2
@@ -1468,7 +1429,7 @@ ACCESIBLE_POINT_GROUP_SYMBOL_FULL = frozenset(
     [_[3] for _ in REFERENCE_TABLE_LAUE_CLASS_SHORT_FULL_POINT_GROUP_HM_SYMBOL_SHORT_FULL_SCHOENFLIES])
 
 
-def get_laue_class_by_name_schoenflies(name: str) -> str:
+def get_laue_class_by_name_schoenflies(name: str) -> str | None:
     laue_class = None
     symb = name.split(".")[0]
     for _1, _2, _3, _4, _5 in REFERENCE_TABLE_LAUE_CLASS_SHORT_FULL_POINT_GROUP_HM_SYMBOL_SHORT_FULL_SCHOENFLIES:
@@ -1478,7 +1439,7 @@ def get_laue_class_by_name_schoenflies(name: str) -> str:
     return laue_class
 
 
-def get_point_group_hm_short_by_name_schoenflies(name: str) -> str:
+def get_point_group_hm_short_by_name_schoenflies(name: str) -> str | None:
     point_group_hm_short = None
     symb = name.split(".")[0]
     for _1, _2, _3, _4, _5 in REFERENCE_TABLE_LAUE_CLASS_SHORT_FULL_POINT_GROUP_HM_SYMBOL_SHORT_FULL_SCHOENFLIES:
@@ -1488,8 +1449,8 @@ def get_point_group_hm_short_by_name_schoenflies(name: str) -> str:
     return point_group_hm_short
 
 
-def get_centrosymmetry_by_name_hall(name: str) -> str:
-    centrosymmetry = name.startswith("-")
+def get_centrosymmetry_by_name_hall(name: str) -> bool | None:
+    centrosymmetry: bool | None = name.startswith("-")
     if name not in ACCESIBLE_NAME_HALL_SHORT:
         centrosymmetry = None
     return centrosymmetry
@@ -1543,6 +1504,10 @@ def calc_setting_tables(it_number: int, it_coordinate_system_code: str):
         if ((_el_card["it_number"] == it_number) & (_el_card["choice"] == int(choice))):
             wyckoff = _el_card["wyckoff"]
             break
+    if wyckoff is None:
+        raise ValueError(
+            f"No Wyckoff positions for the space group {it_number} "
+            f"(choice '{choice}').")
     l_multiplicity = [_h["multiplicity"] for _h in wyckoff]
     l_letter = [_h["letter"] for _h in wyckoff]
     l_site_symmetry = [_h["site_symmetry"] for _h in wyckoff]
@@ -1616,7 +1581,7 @@ def mult_matrixes(a, b):
 
 
 
-def auto_choose_it_coordinate_system_code(it_number:int, it_coordinate_system_codes:list)->str:
+def auto_choose_it_coordinate_system_code(it_number:int, it_coordinate_system_codes:list)->str | None:
     if len(it_coordinate_system_codes) == 0:
         it_coordinate_system_code = None
     elif len(it_coordinate_system_codes) > 1:

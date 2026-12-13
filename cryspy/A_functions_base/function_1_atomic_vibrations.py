@@ -303,10 +303,10 @@ def vibration_constraints(numb, param_i, sigma_i, ref_i):  # noqa: C901, PLR0912
 
 
 def apply_constraint_on_cell_by_type_cell(  # noqa: PLR0915
-        cell_param: tuple[float], cell_sigma: tuple[float],
-        cell_ref: tuple[bool], type_cell: str,
-        it_coordinate_system_code: str) -> (tuple[float], tuple[float],
-                                            tuple[bool], tuple[bool]):
+        cell_param: tuple[float, ...], cell_sigma: tuple[float, ...],
+        cell_ref: tuple[bool, ...], type_cell: str,
+        it_coordinate_system_code: str) -> tuple[tuple[float, ...], tuple[float, ...],
+                                                 tuple[bool, ...], tuple[bool, ...]]:
     """
        Apply constraints.
 

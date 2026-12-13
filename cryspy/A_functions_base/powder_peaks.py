@@ -97,7 +97,7 @@ def find_pattern_peaks(x, y, sigma, y_bkg, min_sigma: float = PEAK_SIGMA, max_pe
         step = 0.5 * (x[index + 1] - x[index - 1])
         l_peak.append((float(x[index] + numpy.clip(delta, -0.5, 0.5) * step), float(smooth[index])))
     l_peak.sort(key=lambda peak: -peak[1])
-    l_out = []
+    l_out: list = []
     for position, height in l_peak:  # one peak in a window of 3 steps
         step = float(numpy.median(numpy.diff(x))) if x.size > 1 else 0.
         if all(abs(position - other) > 3. * step for other, _ in l_out):

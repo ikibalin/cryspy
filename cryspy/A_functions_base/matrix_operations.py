@@ -149,7 +149,7 @@ def calc_vector_product_v1_v2(v1, v2, flag_v1: bool=False, flag_v2: bool=False):
     o_2 = v1_3*v2_1 - v1_1*v2_3
     o_3 = v1_1*v2_2 - v1_2*v2_1
     res = numpy.stack([o_1, o_2, o_3], axis=0)
-    dder = {}
+    dder: dict = {}
     if flag_v1:
         if v1.dtype == complex:
             dder["v1_real"] = None
@@ -653,6 +653,7 @@ def calc_inv_m(m_ij, flag_m: bool = False):  # noqa: PLR0915
     eps = 1.0e-12
     det, dder_det = calc_det_m(m_ij, flag_m=flag_m)
 
+    inv_det: float | numpy.ndarray
     if numpy.all(det==1):
         inv_det = 1
     else:
@@ -792,7 +793,7 @@ def calc_mm_as_m_q_inv_m(m, flag_m: bool = False):
         [r_31*(r_12*r_23 - r_13*r_22), r_32*(-r_11*r_23 + r_13*r_21), r_33*(r_11*r_22 - r_12*r_21), r_31*(-r_11*r_23 + r_13*r_21) + r_32*(r_12*r_23 - r_13*r_22), r_31*(r_11*r_22 - r_12*r_21) + r_33*(r_12*r_23 - r_13*r_22), r_32*(r_11*r_22 - r_12*r_21) + r_33*(-r_11*r_23 + r_13*r_21)]],
         dtype=m.dtype)
     mm /= det_r
-    dder_mm = {}
+    dder_mm: dict = {}
     return mm, dder_mm
 
 
@@ -817,5 +818,5 @@ def calc_mm_as_m1_m2_inv_m1(m1, flag_m1: bool = False):
         [r_31*(r_12*r_23 - r_13*r_22), r_31*(-r_11*r_23 + r_13*r_21), r_31*(r_11*r_22 - r_12*r_21), r_32*(r_12*r_23 - r_13*r_22), r_32*(-r_11*r_23 + r_13*r_21), r_32*(r_11*r_22 - r_12*r_21), r_33*(r_12*r_23 - r_13*r_22), r_33*(-r_11*r_23 + r_13*r_21), r_33*(r_11*r_22 - r_12*r_21)]],
         dtype=m1.dtype)
     mm /= det_r
-    dder_mm = {}
+    dder_mm: dict = {}
     return mm, dder_mm

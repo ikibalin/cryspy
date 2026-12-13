@@ -149,7 +149,7 @@ SPECIAL_K_POINT_FILE = "special_k_points.md"
 def take_special_k_points() -> dict[str, list[tuple]]:
     """{lattice ('orthorhombic C'): [(label, k (3,) tuple of floats)]} of
     special_k_points.md (conventional reciprocal basis)."""
-    d_point = {}
+    d_point: dict = {}
     for l_row in read_markdown_tables(os.path.join(DIR_KNOWLEDGE, SPECIAL_K_POINT_FILE)):
         for row in l_row:
             if not {"Lattice", "Point", "k"} <= set(row):

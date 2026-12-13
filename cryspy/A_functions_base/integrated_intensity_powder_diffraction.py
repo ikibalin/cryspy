@@ -640,6 +640,6 @@ def calc_powder_iint_2d_mix(  # noqa: PLR0913
         + (-p_d * o_1 - p_d * o_2 + magnetic_field * m_1)[na, na, :] * c_a
     )
 
-    dder_plus = {}
-    dder_minus = {}
+    dder_plus: dict = {}
+    dder_minus: dict = {}
     return iint_plus, iint_minus, dder_plus, dder_minus
