@@ -801,7 +801,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     # **Input information about experiments**
     flag_use_precalculated_data = False
     l_exp_value_sigma, l_included = [], []
-    l_mem_col, l_mem_ani, l_mem_nucl = [], [], []
     logger.info(f"Number of experiments is {len(l_dict_diffrn):}.")
     for dict_diffrn in l_dict_diffrn:
         if "dict_in_out_" + dict_diffrn["type_name"] in dict_in_out_keys:
@@ -874,7 +873,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             )
 
             diffrn_dict_in_out["mem_col"] = mem_col
-            l_mem_col.append(mem_col)
 
         if channel_ani:
             if "dict_in_out_chi" in diffrn_dict_in_out_keys:
@@ -945,7 +943,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                     numpy.newaxis, :, numpy.newaxis, numpy.newaxis]
             # mem_ani is [3, Nhkl, Npoint, Natom]
             diffrn_dict_in_out["mem_ani"] = mem_ani
-            l_mem_ani.append(mem_ani)
 
         if channel_nucl:
             if "dict_in_out_nucl" in diffrn_dict_in_out_keys:
@@ -968,7 +965,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             )
 
             diffrn_dict_in_out["mem_nucl"] = mem_nucl
-            l_mem_nucl.append(mem_nucl)
 
         f_nucl, dder = calc_f_nucl_by_dictionary(
             dict_crystal,
@@ -986,12 +982,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     exp_value_sigma, flag_included = form_exp_value_sigma(l_exp_value_sigma, l_included)
     dict_in_out["exp_value_sigma"] = exp_value_sigma
     dict_in_out["flag_included"] = flag_included
-    if channel_col:
-        mem_col = numpy.concatenate(l_mem_col, axis=1)
-    if channel_ani:
-        mem_ani = numpy.concatenate(l_mem_ani, axis=1)
-    if channel_nucl:
-        mem_nucl = numpy.concatenate(l_mem_nucl, axis=1)
 
     logger.info(f"Total number of reflections is {int(flag_included.sum()): }"
                 f" ({int(flag_included.size - flag_included.sum()):} excluded).")
