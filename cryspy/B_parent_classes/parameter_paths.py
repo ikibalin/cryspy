@@ -75,6 +75,9 @@ class ParameterRecord:
     def set_value(self, value: float):
         setattr(self.item, self.attribute, float(value))
 
+    def set_sigma(self, sigma: float):
+        setattr(self.item, f"{self.attribute:}_sigma", float(sigma))
+
 
 class DictEntry(NamedTuple):
     """Place of a parameter in the dictionary of the object."""
@@ -232,6 +235,54 @@ def find_record_entry(data: DataN, dict_global: dict, record: ParameterRecord,
         data, data_name, dict_global[data_name], record.set_value, record.value,
         flag_only_refined=flag_only_refined)
     return None if entry is None else DictEntry(*entry)
+
+
+def take_block_parameters_by_paths(data: DataN, ddict: dict, l_parameter_name=None,
+                                   l_sigma=None) -> None:
+    """Write the refined parameters of a data block back from its dictionary.
+
+    Every refined parameter goes back by its path: its entry in the
+    dictionary and the linear map of the units (find_record_entry) give
+    ``value = (value_dict - offset) / slope`` and ``sigma = sigma_dict / |slope|``.
+    The arrays the data block keeps reduced by symmetry
+    (``KEYS_NOT_BY_PATHS``) are left to the block
+    (``take_values_not_by_paths``). A dictionary without flags of refinement
+    (the calculated data, dict_in_out) has no parameters to write.
+
+    Parameters
+    ----------
+    data : DataN
+        The data block, with the values from which ddict was formed.
+    ddict : dict
+        The dictionary of the data block after the refinement.
+    l_parameter_name : list, optional
+        Refined entries of the dictionary, (key, index), in the order of l_sigma.
+    l_sigma : list, optional
+        Their sigmas in the units of the dictionary.
+    """
+    if not any(key.startswith("flags_") for key in ddict):
+        return
+    data_name = data.get_name()
+    d_start = {data_name: data.get_dictionary()}
+    d_sigma = {}
+    for name, sigma in zip(l_parameter_name or [], l_sigma if l_sigma is not None else []):
+        d_sigma[(name[0], tuple(int(hh) for hh in numpy.atleast_1d(name[1])))] = float(sigma)
+    # all entries are found before a value changes: the object keeps the
+    # values of the dictionary d_start while they are looked for
+    l_write = []
+    for block in data.items:
+        for record in form_block_records(block, data_name):
+            if not record.flag_refinement or record.flag_constraint:
+                continue
+            entry = find_record_entry(data, d_start, record)
+            if entry is None or entry.way[1] in data.KEYS_NOT_BY_PATHS or entry.way[1] not in ddict:
+                continue
+            l_write.append((record, entry))
+    for record, entry in l_write:
+        _, key, index = entry.way
+        record.set_value((float(numpy.asarray(ddict[key], dtype=float)[index]) - entry.offset) / entry.slope)
+        if (key, index) in d_sigma:
+            record.set_sigma(d_sigma[(key, index)] / abs(entry.slope))
 
 
 def take_dict_paths(cryspy_object, dict_global: dict) -> dict:

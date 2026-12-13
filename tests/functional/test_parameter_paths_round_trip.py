@@ -4,8 +4,9 @@ A refined parameter has a path in the object
 (``crystal_fe.atom_site[Fe1].fract_x``) and a place in the dictionary of the
 refinement (``("crystal_fe", "atom_fract_xyz", (0, 0))``) with a linear map
 between their values (take_parameter_entries). The refinement changes the
-dictionary and writes it back to the object (take_parameters_from_dictionary,
-written by hand for every kind of data block). For every refined parameter of
+dictionary and writes it back to the object (take_parameters_from_dictionary:
+by these paths, and by hand for the arrays a data block reduces by symmetry,
+KEYS_NOT_BY_PATHS). For every refined parameter of
 the example files the tests check that the two agree: a change of the value
 in the dictionary comes back to the parameter of the path, and only to the
 data block of this parameter.

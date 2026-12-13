@@ -154,15 +154,17 @@ def test_define_magnetic_domains_k0_mnf2():
 
 
 def test_fractions_written_back_without_sigmas():
-    """The twin and magnetic domain fractions of the dictionary come back to
-    the object also without the names and sigmas of the refined parameters,
-    as after a refinement stopped by the user."""
+    """The refined twin and magnetic domain fractions of the dictionary come
+    back to the object also without the names and sigmas of the refined
+    parameters, as after a refinement stopped by the user."""
     crystal = form_crystal_ordered(MOMENT)
     text = "\n".join([
         form_experiment("exp", matrix_ub_first_domain(), INDEX_HKL),
         form_jana_twin([(STRUCTURAL_LAW, 0.2, 1)]),
         form_magnetic_domain(f"{OPERATION_ROTATION},-1", 0.3)])
     global_object = cryspy.str_to_globaln(crystal + "\n" + text)
+    global_object.diffrn_exp.jana_twin.items[0].fraction_refinement = True
+    global_object.diffrn_exp.magnetic_domain.items[0].fraction_refinement = True
     d_global = global_object.get_dictionary()
     d_global["diffrn_exp"]["twin_fraction"] = numpy.array([0.25])
     d_global["diffrn_exp"]["magnetic_domain_fraction"] = numpy.array([0.35])
