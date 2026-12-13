@@ -107,7 +107,7 @@ def take_procedures() -> dict[str, Callable]:
     return {name: d_procedure[name] for name in sorted(d_procedure)}
 
 
-def parse_docstring(doc: str) -> dict:
+def parse_docstring(doc: str | None) -> dict:
     """Summary, description, parameters and returns of a docstring in the
     numpydoc format (sections "Parameters" and "Returns" underlined with
     "-"); a docstring without sections is the summary and description.
@@ -120,7 +120,7 @@ def parse_docstring(doc: str) -> dict:
     categories of the sections "Needs" and "Adds" (parse_requirement_lines)."""
     doc, menu = split_menu_line(doc)
     l_line = inspect.cleandoc(doc or "").splitlines()
-    d_section = {"": []}
+    d_section: dict[str, list[str]] = {"": []}
     section = ""
     i_line = 0
     while i_line < len(l_line):
@@ -160,8 +160,8 @@ def parse_docstring(doc: str) -> dict:
             text = d_parameter[name]["description"]
             d_parameter[name]["description"] = f"{text:} {line.strip():}".strip()
     returns = "\n".join(next((d_section[key] for key in RETURN_HEADERS if key in d_section), [])).strip()
-    d_out = {"summary": summary, "description": description,
-             "parameters": d_parameter, "returns": returns, "menu": menu}
+    d_out: dict[str, typing.Any] = {"summary": summary, "description": description,
+                                    "parameters": d_parameter, "returns": returns, "menu": menu}
     for key in REQUIREMENT_HEADERS:
         d_out[key] = parse_requirement_lines(d_section.get(key, []))
     return d_out
@@ -260,13 +260,14 @@ def describe_procedure(function: Callable) -> dict | None:
 def describe_procedures() -> list[dict]:
     """Descriptions of all procedures (describe_procedure), e.g. to build
     the menus of a program."""
-    return [describe_procedure(function) for function in take_procedures().values()]
+    l_description = [describe_procedure(function) for function in take_procedures().values()]
+    return [d_description for d_description in l_description if d_description is not None]
 
 
 def find_cif_objects(cryspy_object, types: tuple) -> dict[str, object]:
     """{label: object} of the items, loops and data blocks of the object
     of the given classes; labels as 'crystal_name.cell'."""
-    d_found = {}
+    d_found: dict = {}
     if cryspy_object is None:
         return d_found
     for item in cryspy_object.items:

@@ -38,6 +38,7 @@ import os
 import re
 from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 
 import numpy
 
@@ -744,7 +745,7 @@ def form_step_lines(l_step: list[dict]) -> list[str]:
                 f"{d_step['reason']:}" for d_step in l_step]
     ls_out = [f"{d_step['path']:}: kept = {format_step_value(d_step):}, p = {d_step.get('p_value', 0.):.2g}"
               for d_step in l_step if d_step["decision"] == "kept"]
-    d_group = {}
+    d_group: dict = {}
     for d_step in l_step:
         if d_step["decision"] != "kept":
             reason = d_step["reason"].split(" (")[0]
@@ -910,7 +911,7 @@ def tool_use_recipe(cryspy_object, name: str) -> str:
 
 def take_suggested_recipes(cryspy_object) -> dict[str, list[str]]:
     """{name of the best recipe: names of the experiments it is for}."""
-    d_name = {}
+    d_name: dict = {}
     for name, l_kind in experiments.take_object_kinds(cryspy_object).items():
         l_recipe = suggest_recipes(l_kind)
         if l_recipe:
@@ -1035,8 +1036,8 @@ def tool_ask_user(cryspy_object, question: str = "", questions: list[str] | None
     if not all(name in answers for name in l_name):
         l_missing = []
         for name, text in zip(l_name, l_question):
-            d_missing = {"name": name, "type": "string",
-                         "question": text if text.endswith("?") else f"{text:}?"}
+            d_missing: dict[str, Any] = {"name": name, "type": "string",
+                                         "question": text if text.endswith("?") else f"{text:}?"}
             if l_option:
                 # shown as buttons by the programs; the hint for older ones
                 d_missing["options"] = l_option[:MAX_USER_OPTIONS]
@@ -1074,7 +1075,7 @@ def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C9
                     if label in l_label:
                         ls_change.append(experiments.add_susceptibility(
                             crystal, label, 2. if lande is None else lande))
-    l_missing = []
+    l_missing: list[dict[str, Any]] = []
     for diffrn in l_experiment:
         if experiments.take_field(diffrn) == 0.:
             l_missing.append({
@@ -1317,8 +1318,9 @@ def tool_run_procedure(cryspy_object, name: str, **arguments) -> str:
         return (f"Error: procedure '{name:}' is not known. Available:\n"
                 + tool_list_procedures(cryspy_object))
     function = d_function[name]
-    d_param_type = {param: types for param, _, types, _ in take_procedure_parameters(function)}
-    l_described = describe_procedure(function)["parameters"]
+    # a function of take_procedures has its parameters and its description
+    d_param_type = {param: types for param, _, types, _ in take_procedure_parameters(function) or []}
+    l_described = (describe_procedure(function) or {"parameters": []})["parameters"]
     l_param = [d_param["name"] for d_param in l_described]
     arguments = expand_k_argument(arguments, l_param)
     kwargs, l_missing = {}, []
@@ -1447,7 +1449,7 @@ def tool_list_methods(cryspy_object, path: str = "", pattern: str = "", class_na
     if len(l_block) == 0:
         return form_block_not_found_error(cryspy_object, path, class_name)
     word = pattern.strip().lower()
-    d_class = {}
+    d_class: dict = {}
     for block_path, block in l_block:
         d_class.setdefault(type(block), []).append(block_path)
     d_path = {cls: ("paths " if len(l_path) > 1 else "path ") + ", ".join(l_path[:5])
@@ -1537,14 +1539,14 @@ def tool_list_methods(cryspy_object, path: str = "", pattern: str = "", class_na
             # too many for a small model: the menus with the names of their
             # methods, the methods out of menus with their summaries
             ls_out.append(f"{d_path[cls]:}:")
-            d_in_menu = {}
+            d_in_menu: dict = {}
             for line in l_line:
                 name = line.split(":")[0]
-                menu = d_menu[cls].get(name)
-                if menu is None:
+                menu_of_method = d_menu[cls].get(name)
+                if menu_of_method is None:
                     ls_out.append(f"  {line:}")
                 else:
-                    d_in_menu.setdefault(menu, []).append(name)
+                    d_in_menu.setdefault(menu_of_method, []).append(name)
             for menu, l_name in sorted(d_in_menu.items()):
                 flag_menus = True
                 ls_out.append(f"  menu {menu:}: {', '.join(l_name):}")
@@ -1595,7 +1597,7 @@ def tool_call_method(cryspy_object, method: str, path: str = "", class_name: str
     l_text = []
     for block_path, block in l_block[:MAX_METHOD_BLOCKS]:
         function = take_methods(type(block))[method]
-        d_param_type = {param: types for param, _, types, _ in take_method_parameters(function)}
+        d_param_type = {param: types for param, _, types, _ in take_method_parameters(function) or []}
         l_described = describe_method(function)["parameters"]
         l_param = [d_param["name"] for d_param in l_described]
         arguments_block = expand_k_argument(arguments, l_param)
@@ -2368,7 +2370,7 @@ def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
             if len(l_number) == 1:
                 value = l_number[0]
         try:
-            out = float(value) if s_type == "number" else int(value)
+            out: Any = float(value) if s_type == "number" else int(value)
         except ValueError:
             raise ValueError(f"'{value:}' is not {s_kind:}.") from None
         if "minimum" in d_param and out < d_param["minimum"]:

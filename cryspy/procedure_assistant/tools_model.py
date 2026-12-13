@@ -234,7 +234,7 @@ def take_hkl(h, k, l, hkl: str):
 
 
 def tool_calculate_structure_factor(
-        cryspy_object, h: float = None, k: float = None, l: float = None,
+        cryspy_object, h: float | None = None, k: float | None = None, l: float | None = None,
         hkl: str = "", crystal: str = "") -> str:
     try:
         index_hkl = take_hkl(h, k, l, hkl)

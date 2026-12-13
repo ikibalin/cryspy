@@ -55,6 +55,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from cryspy.procedure_assistant.experiments import KINDS
 
@@ -94,7 +95,7 @@ RE_TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 USE_RECIPE = "use_recipe"  # the action of a step that does the steps of another recipe
 MAX_RECIPE_DEPTH = 5  # recipes used inside recipes inside ...
 
-D_USER_FOLDER = {"path": None}
+D_USER_FOLDER: dict[str, str | None] = {"path": None}
 
 
 @dataclass
@@ -187,7 +188,7 @@ def parse_actions(text: str) -> tuple[tuple[str, dict], ...]:
         position = match.end()
         while position < len(text) and text[position] in " \t":
             position += 1
-        arguments = {}
+        arguments: dict = {}
         if position < len(text) and text[position] == "{":
             try:
                 arguments, position = decoder.raw_decode(text, position)
@@ -209,11 +210,14 @@ def form_name(words: str) -> str:
     return re.sub(r"[\s\-]+", "_", words).strip("_").lower()
 
 
-def parse_recipe(text: str, path: str = "") -> Recipe:  # noqa: PLR0912
+def parse_recipe(text: str, path: str = "") -> Recipe:  # noqa: PLR0912, PLR0915
     """The recipe of the text (the format is in the module docstring);
     raises ValueError with the number of the wrong line."""
-    recipe, d_step, s_field, d_field = None, None, "", None
-    l_step = []
+    recipe: dict[str, Any] | None = None
+    d_step: dict[str, Any] | None = None
+    d_field: dict[str, Any] = {}  # the recipe or the step of the field read last
+    s_field = ""
+    l_step: list[dict[str, Any]] = []
     for number, line in enumerate(text.splitlines(), start=1):
         if line.strip() == "" or line.strip().startswith("#"):
             continue
@@ -363,7 +367,7 @@ def take_method_names() -> dict:
         take_classes_with_methods,
         take_methods,
     )
-    d_name = {}
+    d_name: dict = {}
     for cls in take_classes_with_methods():
         for name in take_methods(cls):
             d_name.setdefault(name, []).append(cls.__name__)
@@ -391,7 +395,7 @@ def take_user_recipe_folder() -> str | None:
 
 def take_recipe_paths() -> list[str]:
     """Files of the recipes: those of CrysPy, then those of the user."""
-    l_path = []
+    l_path: list = []
     for folder in (DIR_RECIPE_FILES, D_USER_FOLDER["path"]):
         if folder is None or not os.path.isdir(folder):
             continue
@@ -734,7 +738,8 @@ def run_recipe(cryspy_object, name: str, *, callback=None) -> dict:
     if recipe is None:
         raise ValueError(f"Recipe '{name:}' is not known; known: "
                          + ", ".join(recipe.name for recipe in take_recipes()))
-    l_step, l_metrics = [], []
+    l_step: list = []
+    l_metrics: list = []
     run_recipe_steps(cryspy_object, recipe, l_step, l_metrics, callback)
     ls_out = [f"Recipe {recipe.name:}:"]
     ls_out.extend(f"- {name:}: {status:}" for name, status, _ in l_step)

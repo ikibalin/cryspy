@@ -186,7 +186,7 @@ def take_dict_paths(cryspy_object, dict_global: dict) -> dict:
         Way (block name, key, index) -> path
         ('crystal_fe.atom_site[Fe1].occupancy'), for the refinement log.
     """
-    d_path = {}
+    d_path: dict = {}
     if not isinstance(cryspy_object, GlobalN):
         return d_path
     for data in cryspy_object.items:

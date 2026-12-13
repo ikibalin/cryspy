@@ -36,6 +36,7 @@ import logging
 import os
 import re
 from collections.abc import Callable
+from typing import Any
 
 import numpy
 
@@ -138,7 +139,7 @@ def read_pdf_pages(path: str) -> list[str]:
 def read_document_chunks(path: str, file_name: str) -> list[DocumentChunk]:
     """Fragments of one document; file_name is kept in them."""
     if path.lower().endswith(SUFFIX_PDF):
-        l_chunk = []
+        l_chunk: list = []
         for ind_page, text in enumerate(read_pdf_pages(path)):
             l_chunk.extend(DocumentChunk(file_name, ind_page + 1, 0, chunk)
                            for _, chunk in split_text_chunks(text))
@@ -188,11 +189,11 @@ class Bm25Index:
     is in and how many times (sorted by word, as a sparse matrix)."""
 
     def __init__(self, l_text: list[str]):
-        d_word = {}
+        d_word: dict = {}
         l_word_id, l_chunk_id, l_count = [], [], []
         length = numpy.zeros(len(l_text), dtype=float)
         for ind_chunk, text in enumerate(l_text):
-            d_count = {}
+            d_count: dict = {}
             l_word = split_index_words(text)
             length[ind_chunk] = len(l_word)
             for word in l_word:
@@ -243,7 +244,7 @@ class DocumentIndex:
         self.d_vector: dict[str, numpy.ndarray] = {}  # {hash of the text: vector}
         self.embedding_name = ""
         self.flag_vectors_changed = False
-        self.vector_matrix = (None, [], None)
+        self.vector_matrix: tuple = (None, [], None)
         self.load()
 
     # files on disk
@@ -429,8 +430,8 @@ def take_unit_vectors(vectors) -> numpy.ndarray:
     return matrix / numpy.where(norm > 0, norm, 1.)
 
 
-D_DOCUMENTS = {"folder": None, "cache_folder": None, "index": None,
-               "embed": None, "embed_query": None, "embedding_name": ""}
+D_DOCUMENTS: dict[str, Any] = {"folder": None, "cache_folder": None, "index": None,
+                               "embed": None, "embed_query": None, "embedding_name": ""}
 
 
 def set_document_folder(folder: str | None, cache_folder: str | None = None):
@@ -466,7 +467,7 @@ def set_document_embedding(embed: Callable | None, name: str = "",
     D_DOCUMENTS["embedding_name"] = name if embed is not None else ""
 
 
-def take_document_embedding_name() -> str:
+def take_document_embedding_name() -> str | None:
     return D_DOCUMENTS["embedding_name"]
 
 

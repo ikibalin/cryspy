@@ -14,7 +14,7 @@ D_FOLDER_QUESTION = {
     "hint": "a path such as ~/papers; the subfolders are read too"}
 
 
-def take_folder(folder: str = "") -> str:
+def take_folder(folder: str = "") -> str | None:
     """Set the folder if it is given; ask it when none is known."""
     if folder.strip() != "":
         documents.set_document_folder(folder.strip())

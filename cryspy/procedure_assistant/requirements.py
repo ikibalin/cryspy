@@ -30,6 +30,7 @@ user only when it is not clear which one is meant:
     ...                            {"name": "add_multipole_form_factor"})
 """
 from collections.abc import Callable
+from typing import Any
 
 from cryspy.A_functions_base.function_1_strings import split_list_text as split_values
 from cryspy.B_parent_classes.cl_2_loop import LoopN
@@ -133,7 +134,7 @@ def take_column_values(cif_object, column: str) -> list[str]:
     return l_value
 
 
-def find_category(l_data: list[DataN], d_requirement: dict) -> dict[str, list[str] | None]:
+def find_category(l_data: list[DataN], d_requirement: dict) -> dict[str, list[str]]:
     """{data block name: values of the column (or [] without a column)} of
     the data blocks that have the category."""
     d_found = {}
@@ -181,7 +182,7 @@ def check_requirements(cryspy_object, function: Callable, block=None,
     l_data = take_data_blocks(cryspy_object, block)
     d_requirement = take_requirements(function)
     d_doc_param = parse_docstring(getattr(function, "__doc__", "") or "")["parameters"]
-    d_out = {"needs": [], "adds": [], "choices": {}, "errors": []}
+    d_out: dict[str, Any] = {"needs": [], "adds": [], "choices": {}, "errors": []}
     for key in ("needs", "adds"):
         for d_item in d_requirement[key]:
             d_out[key].append(dict(d_item, blocks=find_category(l_data, d_item)))
@@ -203,10 +204,11 @@ def take_choices(d_check: dict, param: str, several: bool) -> dict:
     """Possible values of a keyed parameter (check_requirements)."""
     l_need = [d_item for d_item in d_check["needs"] if d_item["parameter"] == param]
     l_add = [d_item for d_item in d_check["adds"] if d_item["parameter"] == param]
-    l_value = []
+    l_value: list = []
     for values in (l_need[0]["blocks"].values() if l_need else []):
         l_value.extend(value for value in values if not contains_value(l_value, value))
-    d_lacking, d_done = {}, {}
+    d_lacking: dict = {}
+    d_done: dict = {}
     for value in l_value:
         for d_item in l_need[1:]:
             if not any(contains_value(values, value) for values in d_item["blocks"].values()):
@@ -288,7 +290,7 @@ def form_choice_text(d_check: dict, param: str) -> str:
     d_choice = d_check["choices"][param]
     ls_out = [f"{format_values(d_choice['eligible'])} "
               + ("(one or several)" if d_choice["several"] else "(one of them)")]
-    d_group = {}
+    d_group: dict = {}
     for value, categories in d_choice["lacking"].items():
         d_group.setdefault(f"lack {', '.join(categories)}", []).append(value)
     for value, categories in d_choice["done"].items():

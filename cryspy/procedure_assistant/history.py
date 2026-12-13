@@ -28,7 +28,7 @@ CORRELATION_WARNING = 0.95
 OCCUPANCY_MAX = 1.05  # partial occupancies may slightly exceed 1 within sigma
 KAPPA_RANGE = (0.5, 2.)  # the magnetic form factor is rarely expanded or contracted more
 
-D_HISTORY = weakref.WeakKeyDictionary()
+D_HISTORY: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
 class History:
@@ -151,7 +151,7 @@ def form_metrics(result: dict, cryspy_object, n_point: int | None = None,
     model was changed on purpose (e.g. the type of a tensor), so a worse
     chi_sq/n is not a warning. d_value_before: {path: value} of the
     refined parameters before a refinement (see find_warnings)."""
-    d_metrics = {}
+    d_metrics: dict = {}
     d_previous = d_previous or {}
     chi_sq = float(result["chi_sq"]) if "chi_sq" in result else None
     if chi_sq is not None:
