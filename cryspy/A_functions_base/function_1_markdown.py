@@ -126,6 +126,16 @@ def md_to_html(s_content: str) -> str:  # noqa: C901, PLR0912, PLR0915
     numbered lists, paragraphs (lines are kept), code blocks (```),
     images, horizontal rules and inline ``**bold**``, ``*italic*``,
     ```code```. Every opened tag is closed.
+
+    Parameters
+    ----------
+    s_content : str
+        The markdown text.
+
+    Returns
+    -------
+    str
+        The html text; "" for an empty text.
     """
     if s_content.strip() == "":
         return ""

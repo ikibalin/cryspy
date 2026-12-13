@@ -702,8 +702,17 @@ def warn_repeated_keys(loop: LoopN) -> None:
 
 
 def get_prefix_of_loop(item: LoopN):
-    """PREFIX of the items of the loop (the CIF category, e.g. "atom_site");
-    "" when item is not a loop.
+    """CIF category (PREFIX) of the items of a loop, such as "atom_site".
+
+    Parameters
+    ----------
+    item : LoopN
+        The loop; any other object gives "".
+
+    Returns
+    -------
+    str
+        The prefix.
     """
     if not(isinstance(item, LoopN)):
         return ""

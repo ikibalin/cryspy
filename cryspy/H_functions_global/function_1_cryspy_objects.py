@@ -382,7 +382,17 @@ does not contains in 'init.py' parameter 'L_FUNCTION'.", stacklevel=2)
 
 
 def add_package(f_name: str):
-    """Add packages to cryspy library."""
+    """Add a package of classes and procedures to CrysPy.
+
+    The folder is saved in the list of packages, which CrysPy loads when it is
+    imported: the module of the folder gives its classes in CRYSPY_CLASSES and
+    its procedures in L_FUNCTION.
+
+    Parameters
+    ----------
+    f_name : str
+        Folder of the package (a Python module).
+    """
     l_line = [hh.strip() for hh in read_package_lines() if hh.strip() != ""]
     if f_name.strip() not in l_line:
         l_line.append(f_name.strip())
@@ -395,7 +405,13 @@ def packages():
 
 
 def delete_package(f_name: str):
-    """Delete from the list of installed packages."""
+    """Remove a folder from the list of packages that CrysPy loads.
+
+    Parameters
+    ----------
+    f_name : str
+        Folder of the package, as it was added (add_package).
+    """
     f_name_sh = f_name.strip()
     l_line = [hh.strip() for hh in read_package_lines() if hh.strip() != ""]
     if f_name_sh in l_line:
@@ -404,7 +420,37 @@ def delete_package(f_name: str):
 
 def file_to_globaln(file_name: str, item_classes=(), loop_classes=(),
                     data_classes=(), global_classes=()) -> GlobalN:
-    """Transfer file content of cif format to cryspy objects."""
+    """Read a .rcif (CIF) file into a CrysPy object.
+
+    Data blocks are recognised by the classes of CrysPy and the given ones; a
+    block that fits none of them becomes a DataN with the items it has. The
+    files included by _add_url are read from the folder of the file.
+
+    Parameters
+    ----------
+    file_name : str
+        Name of the file.
+    item_classes : sequence of type
+        Classes of items (ItemN) to know besides those of CrysPy.
+    loop_classes : sequence of type
+        Classes of loops (LoopN) to know besides those of CrysPy.
+    data_classes : sequence of type
+        Classes of data blocks (DataN) to know besides those of CrysPy.
+    global_classes : sequence of type
+        Classes of global objects (GlobalN) to know besides those of CrysPy.
+
+    Returns
+    -------
+    GlobalN
+        The object.
+
+    Raises
+    ------
+    RcifFileNotFoundError
+        There is no such file.
+    RcifFormatError
+        The text is not a CIF text.
+    """
     if not(os.path.isfile(file_name)):
         raise RcifFileNotFoundError(f"File '{file_name:}' is not found")
     try:
@@ -421,7 +467,27 @@ def file_to_globaln(file_name: str, item_classes=(), loop_classes=(),
 
 
 def str_to_items(s_cont: str, item_classes=(), loop_classes=()) -> list:
-    """Transfer string of cif format to cryspy objects."""
+    """Items and loops of a CIF text without data blocks.
+
+    Parameters
+    ----------
+    s_cont : str
+        The CIF text.
+    item_classes : sequence of type
+        Classes of items (ItemN) to know besides those of CrysPy.
+    loop_classes : sequence of type
+        Classes of loops (LoopN) to know besides those of CrysPy.
+
+    Returns
+    -------
+    list
+        The items (ItemN) and loops (LoopN).
+
+    Raises
+    ------
+    RcifFormatError
+        The text is not a CIF text.
+    """
     data_cif = Data()
     try:
         data_cif.take_from_string(take_modern_space_group_tags(s_cont))
@@ -484,7 +550,35 @@ def take_modern_space_group_tags(cif_text: str) -> str:
 
 def str_to_globaln(s_cont: str, item_classes=(), loop_classes=(),  # noqa: C901, PLR0912, PLR0915
                    data_classes=(), global_classes=()) -> GlobalN:
-    """Transfer string of cif format to cryspy objects."""
+    """CrysPy object of a CIF text.
+
+    Data blocks are recognised by the classes of CrysPy and the given ones; a
+    block that fits none of them becomes a DataN with the items it has. Old
+    CIF 1.0 tags of the space group are read too.
+
+    Parameters
+    ----------
+    s_cont : str
+        The CIF text.
+    item_classes : sequence of type
+        Classes of items (ItemN) to know besides those of CrysPy.
+    loop_classes : sequence of type
+        Classes of loops (LoopN) to know besides those of CrysPy.
+    data_classes : sequence of type
+        Classes of data blocks (DataN) to know besides those of CrysPy.
+    global_classes : sequence of type
+        Classes of global objects (GlobalN) to know besides those of CrysPy.
+
+    Returns
+    -------
+    GlobalN
+        The object.
+
+    Raises
+    ------
+    RcifFormatError
+        The text is not a CIF text.
+    """
     global_cif = Global()
     try:
         global_cif.take_from_string(take_modern_space_group_tags(s_cont))

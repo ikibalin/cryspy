@@ -11,8 +11,23 @@ from cryspy.B_parent_classes.cl_2_loop import LoopN
 
 
 def calc_d_sthovl_for_hkl(cell:ItemN, obj_hkl:LoopN | ItemN):
-    """The object cell should have method 'get_unit_cell_parameters' and the object obj_hkl should have attributes
-    'index_h', 'index_k', 'index_l'
+    """Write d and sin(theta)/lambda of reflections into their item or loop.
+
+    The attributes d_spacing (Å) and sintlambda (Å^-1) are set from the
+    Miller indices index_h, index_k, index_l and the unit cell; nothing is
+    done for objects without them.
+
+    Parameters
+    ----------
+    cell : ItemN
+        The unit cell, with the method get_unit_cell_parameters (Cell).
+    obj_hkl : LoopN or ItemN
+        Reflections with the attributes index_h, index_k, index_l, changed in
+        place.
+
+    Returns
+    -------
+    None
     """
     try:
         index_hkl = numpy.array([obj_hkl.index_h,obj_hkl.index_k,obj_hkl.index_l], dtype=float)

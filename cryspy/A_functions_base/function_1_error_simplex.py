@@ -9,16 +9,35 @@ import numpy
 
 
 def error_estimation_simplex(vertex_vector_h, vertex_chi_sq_h, func):
-    """
-    Error estimation.
+    """Covariance matrix of the parameters at the end of a simplex minimization.
 
-    Calculations according to
-    ANALYTICAL CHEMISTRY, VOL. 60, NO. 8, APRIL 15, 1988
+    The quadratic approximation of chi^2 around the best vertex is built from
+    the values of chi^2 at the vertices and at the middles of the edges
+    (Analytical Chemistry, vol. 60, no. 8, April 15, 1988). The vertices are moved on
+    the axes of the parameters at the largest distance found in the simplex, and
+    all values of chi^2 are calculated again with func.
 
-    notations
-    ---------
-        theta_i = vertex_vector[i, :]
-        chi_sq_i = vertex_chi_sq[i]
+    Parameters
+    ----------
+    vertex_vector_h : numpy.ndarray
+        Vertices of the final simplex, shape (n_parameter + 1, n_parameter);
+        the first row is the best vertex.
+    vertex_chi_sq_h : numpy.ndarray
+        Values of chi^2 at the vertices, shape (n_parameter + 1,); not used,
+        the values are recalculated.
+    func : callable
+        chi^2 as a function of the parameters (a numpy array of length
+        n_parameter).
+
+    Returns
+    -------
+    m_error : numpy.ndarray
+        Covariance matrix 2 chi^2_0 Q B^-1 Q^T of the parameters, shape
+        (n_parameter, n_parameter); the sigmas are the square roots of its
+        diagonal.
+    shift : numpy.ndarray
+        Absolute values of Q B^-1 a, the distance from the best vertex to the
+        minimum of the quadratic approximation, shape (n_parameter,).
     """
 
     # temporary solution

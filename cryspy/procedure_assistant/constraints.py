@@ -48,8 +48,18 @@ def take_constraint_loop(cryspy_object: GlobalN) -> ConstraintL | None:
 
 
 def take_constraints(cryspy_object) -> list[str]:
-    """Expressions of the constraints of the object; a soft one ends with
-    its sigma: 'x+y=1 (sigma 0.01)'."""
+    """Expressions of the constraints of the object; a soft one ends with its sigma: "x+y=1 (sigma 0.01)".
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals and the experiments.
+
+    Returns
+    -------
+    list of str
+        The expressions; empty for an object without constraints.
+    """
     if not isinstance(cryspy_object, GlobalN):
         return []
     loop = take_constraint_loop(cryspy_object)
@@ -61,6 +71,11 @@ def take_constraints(cryspy_object) -> list[str]:
 
 def take_marked_parameters(cryspy_object) -> list[dict]:
     """Refinable parameters with their marks, for a dialog or a model.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals and the experiments.
 
     Returns
     -------
@@ -77,8 +92,22 @@ def take_marked_parameters(cryspy_object) -> list[dict]:
 
 
 def propose_mark(cryspy_object, path: str = "") -> str:
-    """Mark not used in the object yet, made from the attribute name of
-    the path ('fract_y' -> 'y1', 'occupancy' -> 'occ1') or 'p1', 'p2', ..."""
+    """Mark not used in the object yet, made from the attribute name of the path.
+
+    "fract_y" gives "y1", "occupancy" gives "occ1", otherwise "p1", "p2", ...
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals and the experiments.
+    path : str
+        Path of the parameter ("crystal_fe.atom_site[Fe1].occupancy").
+
+    Returns
+    -------
+    str
+        The mark.
+    """
     l_used = {take_mark(record).rstrip("-+") for record in take_parameter_records(cryspy_object)}
     l_word = [word for word in re.split(r"[^A-Za-z0-9]+", path.split(".")[-1]) if word != ""]
     if len(l_word) == 0:
@@ -109,14 +138,21 @@ def set_parameter_marks(cryspy_object, d_mark_path: dict[str, str]) -> list[Para
 
     Parameters
     ----------
+    cryspy_object : GlobalN
+        Object with the crystals and the experiments.
     d_mark_path : dict
-        Mark -> path of the parameter ('x' -> 'tbte3.atom_site[Te1].fract_y').
+        Mark -> path of the parameter ("x" -> "tbte3.atom_site[Te1].fract_y").
+
+    Returns
+    -------
+    list of ParameterRecord
+        The parameters marked.
 
     Raises
     ------
     RcifFormatError
-        A path is unknown, a parameter is fixed by symmetry or a mark is
-        not a name.
+        A path is unknown, a parameter is fixed by symmetry, a mark is
+        not a name or is used by another parameter.
     """
     l_record = []
     for mark, path in d_mark_path.items():
@@ -207,7 +243,22 @@ def add_constraint(cryspy_object: GlobalN, expression: str,
 
 
 def remove_constraint(cryspy_object: GlobalN, index: str) -> bool:
-    """Remove the constraint with this id; True if it was found."""
+    """Remove the constraint with this id from the loop of constraints.
+
+    The loop is removed with its last constraint.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals and the experiments.
+    index : str
+        The id of the constraint.
+
+    Returns
+    -------
+    bool
+        True if the constraint was found.
+    """
     loop = take_constraint_loop(cryspy_object) if isinstance(cryspy_object, GlobalN) else None
     if loop is None:
         return False

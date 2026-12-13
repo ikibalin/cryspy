@@ -247,10 +247,20 @@ def help_topics() -> str:
 def get_help(query: str, max_length: int = 6000) -> str:
     """Help text for a topic name, a category or a free question.
 
-    Examples:
-        cryspy.get_help("multipoles")
-        cryspy.get_help("atom_site_aniso")
-        cryspy.get_help("how to describe thermal vibrations")
+    Examples: cryspy.get_help("multipoles"), cryspy.get_help("atom_site_aniso"),
+    cryspy.get_help("how to describe thermal vibrations").
+
+    Parameters
+    ----------
+    query : str
+        Topic, category or question to look for in the help of CrysPy.
+    max_length : int
+        Maximal length of the text, in characters; a longer text is cut.
+
+    Returns
+    -------
+    str
+        The help text, or the list of topics when nothing is found.
     """
     page = take_help_page(query)
     if page is not None:

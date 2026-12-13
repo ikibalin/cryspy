@@ -138,9 +138,22 @@ def group_methods_for_menu(
 ) -> list[tuple[str | None, list[str]]]:
     """Methods of a class (or an object, or {name: function}) for a menu.
 
-    Returns [(submenu, names), ...] in alphabetical order of the submenus,
-    then (None, names) of the methods directly in the menu. The methods
-    with "Menu: -" in the docstring are left out.
+    The methods with "Menu: -" in the docstring are left out.
+
+    Parameters
+    ----------
+    methods : type, object or dict
+        The class, an object of it, or {name: function}.
+    min_methods : int
+        Smallest number of methods that share the first word of their names
+        to make a submenu; fewer go directly to the menu (a submenu set by
+        "Menu:" in the docstring is always made).
+
+    Returns
+    -------
+    list of tuple
+        [(submenu, names), ...] in alphabetical order of the submenus, then
+        (None, names) of the methods directly in the menu.
     """
     if isinstance(methods, dict):
         d_function = methods
@@ -157,11 +170,26 @@ def group_procedures_for_menu(
         functions: list[Callable] | None = None,
         min_procedures: int = MIN_PROCEDURES_IN_MENU,
 ) -> dict[str, list[Callable]]:
-    """{menu: procedures} of the menus of CrysPy Editor: the procedures
-    (procedures.take_procedures, or the given functions, e.g. with the
-    functions of the user) by the first word of their names or by
-    "Menu:" in the docstring; single ones go to "Unsorted procedures";
-    "Menu: -" hides a procedure."""
+    """Procedures by the menus of CrysPy Editor.
+
+    The procedures go by the first word of their names or by "Menu:" in the
+    docstring; "Menu: -" hides a procedure.
+
+    Parameters
+    ----------
+    functions : list of callable, optional
+        The procedures, such as those of CrysPy with the functions of the user;
+        all procedures of CrysPy by default (procedures.take_procedures).
+    min_procedures : int
+        Smallest number of procedures that share the first word of their names
+        to make a menu; fewer go to "Unsorted procedures" (a menu set by
+        "Menu:" in the docstring is always made).
+
+    Returns
+    -------
+    dict
+        {menu: procedures}.
+    """
     if functions is None:
         from cryspy.procedure_assistant.procedures import take_procedures
         functions = list(take_procedures().values())

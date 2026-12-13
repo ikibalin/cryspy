@@ -14,30 +14,52 @@ def calc_extinction(radius:float, mosaicity:float, model:str,  # noqa: PLR0913
                     a:float, b:float, c:float, alpha:float, beta:float, gamma:float,
                     h:float, k:float, l:float,
                     f_sq:float, wavelength:float, flag_derivative_f_sq=False):
-    """
-    Isotropical extinction coorection y:
+    """Isotropic extinction correction y, |F|^2 corrected = y |F|^2, from the cell and Miller indices.
 
-    $$
-    |F|^2_{\text{corrected}} = y \\cdot |F|^2
-    $$
+    Becker-Coppens model (Acta Cryst. A30, 129 (1974)); see calc_extinction_2,
+    which takes the volume of the cell and sin(theta)/lambda instead.
 
-    radius primary extinction ???
-    mosaisity secondary extinction
-    model= "gauss" or "lorentz"
-    a,b,c,alpha,beta,gamma are unit cell parameters (in angstrem and radians)
-    h, k, l are Miller indices
-    f_sq is square of structure factor (in 10-12cm)
-    wavelength is neutron wavelength in angstrems
-    flag_derivative_radius
-    flag_derivative_mosaicity
-    flag_derivative_a
-    flag_derivative_b
-    flag_derivative_c
-    flag_derivative_alpha
-    flag_derivative_beta
-    flag_derivative_gamma
-    flag_derivative_f_sq
-    flag_derivative_wavelength
+    Parameters
+    ----------
+    radius : float
+        Radius of the mosaic blocks (primary extinction), in micrometers.
+    mosaicity : float
+        Width of the distribution of the mosaic blocks (secondary extinction),
+        in arc minutes.
+    model : str
+        Distribution of the mosaic blocks: "gauss" or "lorentz"; any other
+        value gives no secondary extinction.
+    a : float
+        Unit cell length a, in Å.
+    b : float
+        Unit cell length b, in Å.
+    c : float
+        Unit cell length c, in Å.
+    alpha : float
+        Cell angle alpha, in radians.
+    beta : float
+        Cell angle beta, in radians.
+    gamma : float
+        Cell angle gamma, in radians.
+    h : numpy.ndarray
+        Miller index h of the reflections, shape (n_hkl,).
+    k : numpy.ndarray
+        Miller index k.
+    l : numpy.ndarray
+        Miller index l.
+    f_sq : numpy.ndarray
+        Squared structure factor |F|^2 of the reflections, in (10^-12 cm)^2.
+    wavelength : float
+        Neutron wavelength, in Å.
+    flag_derivative_f_sq : bool
+        Not used: the derivative over f_sq is always returned.
+
+    Returns
+    -------
+    yext : numpy.ndarray
+        The correction y of every reflection.
+    dder : dict
+        "der_yext__f_sq": the derivative of y over f_sq.
     """
 
     unit_cell_parameters = (a, b, c, alpha, beta, gamma)
@@ -52,13 +74,37 @@ def calc_extinction(radius:float, mosaicity:float, model:str,  # noqa: PLR0913
 def calc_extinction_2(radius:float, mosaicity:float, model:str,  # noqa: PLR0915
                     f_sq:float, volume_unit_cell:float, sthovl,
                     wavelength:float):
-    """
-    radius in micro meters
-    g in minutes
-    f_sq in 10**-12cm
-    volume_unit_cell in angstrem**3
-    wavelength in angstrem
-    sthovl in angstrem**-1
+    """Isotropic extinction correction y, |F|^2 corrected = y |F|^2.
+
+    Becker-Coppens model (Acta Cryst. A30, 129 (1974)) of a mosaic crystal of
+    type I: y = y_p y_s, the primary extinction y_p by the radius of the
+    blocks and the secondary extinction y_s by the mosaicity.
+
+    Parameters
+    ----------
+    radius : float
+        Radius of the mosaic blocks (primary extinction), in micrometers.
+    mosaicity : float
+        Width of the distribution of the mosaic blocks (secondary extinction),
+        in arc minutes.
+    model : str
+        Distribution of the mosaic blocks: "gauss" or "lorentz"; any other
+        value gives no secondary extinction.
+    f_sq : numpy.ndarray
+        Squared structure factor |F|^2 of the reflections, in (10^-12 cm)^2.
+    volume_unit_cell : float
+        Volume of the unit cell, in Å^3.
+    sthovl : numpy.ndarray
+        sin(theta)/lambda of the reflections, in Å^-1, the shape of f_sq.
+    wavelength : float
+        Neutron wavelength, in Å.
+
+    Returns
+    -------
+    yext : numpy.ndarray
+        The correction y of every reflection.
+    dder : dict
+        "der_yext__f_sq": the derivative of y over f_sq.
     """
     r = radius
     g = mosaicity*numpy.pi/(180*60) #transfer minutes to radians

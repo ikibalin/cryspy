@@ -19,19 +19,34 @@ from cryspy.A_functions_base.function_2_sym_elems import (
 
 
 def read_den_file(file_name: str):  # noqa: PLR0915
-    """Read density file.
+    """Read a density file (.den) of the MEM.
 
-    Arguments
-    ---------
-        -   file_name is a file name str
+    Parameters
+    ----------
+    file_name : str
+        Name of the file.
 
-    points_abc: [3] int
-    cell_parameters: [6] float
-    sym_elems: [13, n_symm_elems]: int
-    indexes_xyz: [3, n_points] int
-    densities: [3, n_points] float
-    centrosymmetry: bool
-    np_shift: [4, n_symmelems]  int
+    Returns
+    -------
+    points_abc : numpy.ndarray
+        Numbers of points of the grid along a, b, c, shape (3,).
+    cell_parameters : numpy.ndarray
+        a, b, c in Å and alpha, beta, gamma in radians (degrees in the file),
+        shape (6,).
+    sym_elems : numpy.ndarray
+        Symmetry elements as integers, shape (13, n_symm): numerators of the
+        translation, their denominator, the rotation matrix r_11, ..., r_33.
+    indexes_xyz : numpy.ndarray
+        Indexes of the points on the grid, shape (3, n_point).
+    densities : numpy.ndarray
+        Densities of the points, shape (3, n_point): the total density and
+        its positive and negative channels (the sign of the total density for
+        a file with one column).
+    centrosymmetry : bool
+        True if the inversion through the origin is a symmetry element.
+    shift : numpy.ndarray
+        Centring shifts as integers, shape (4, n_shift): numerators along a,
+        b, c and their common denominator.
     """
     with open(file_name) as fid:
         l_content = fid.readlines()
@@ -114,15 +129,32 @@ def read_den_file(file_name: str):  # noqa: PLR0915
 def save_to_den_file(
         file_name: str, points_abc, cell_parameters, sym_elems, indexes_xyz,
         densities, centrosymmetry, shift):
-    """Save to file.
-    file_name is str
-    points_abc: [3] int
-    cell_parameters: [6] float
-    sym_elems: [13, n_symm_elems]: int
-    indexes_xyz: [3, n_points] int
-    densities: [3, n_points] float
-    centrosymmetry: bool
-    np_shift: [4, n_symmelems]  int
+    """Write a density file (.den) of the MEM.
+
+    The format is the one read_den_file reads.
+
+    Parameters
+    ----------
+    file_name : str
+        Name of the file, overwritten if it exists.
+    points_abc : sequence of int
+        Numbers of points of the grid along a, b, c.
+    cell_parameters : sequence of float
+        a, b, c in Å and alpha, beta, gamma in degrees, written as given.
+    sym_elems : numpy.ndarray
+        Symmetry elements as integers, shape (13, n_symm): numerators of the
+        translation, their denominator, the rotation matrix r_11, ..., r_33.
+    indexes_xyz : numpy.ndarray
+        Indexes of the points on the grid, shape (3, n_point).
+    densities : numpy.ndarray
+        Densities of the points: shape (3, n_point) with the total density and
+        its positive and negative channels, (2, n_point) with the two channels
+        only, or (n_point,) with the total density, split by its sign.
+    centrosymmetry : bool
+        True if the inversion through the origin is a symmetry element.
+    shift : numpy.ndarray
+        Centring shifts as integers, shape (4, n_shift): numerators along a,
+        b, c and their common denominator.
     """
 
     index_x = indexes_xyz[0, :]

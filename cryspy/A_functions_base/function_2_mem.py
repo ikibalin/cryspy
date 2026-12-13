@@ -11,22 +11,37 @@ from cryspy.A_functions_base.function_1_matrices import (
 
 def calc_index_atom_symmetry_closest_to_fract_xyz(
         fract_xyz, fract_atom_xyz, r_ij, b_i, cell):
-    """
-    Calculate index of atoms and applied symmetry to have closest atoms.
+    """Atom and symmetry element whose image is the closest to every point.
 
-    Basins are defined as closest points to atom
+    The basin of an atom is the set of points closer to it than to any other
+    atom of the unit cell; distances are taken over the nearest periodic image.
 
-    fract_xyz = [n_points, 3]
-    fract_atom_xyz = [n_atoms, 3]
-    r_ij = (r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33)
-    b_i = (b_1, b_2, b_3)
-    cell = Cell(length_a, length_b, length_c, angle_alpha, angle_beta,
-                angle_gamma)
+    Parameters
+    ----------
+    fract_xyz : numpy.ndarray
+        Fractional coordinates of the points, shape (n_point, 3).
+    fract_atom_xyz : numpy.ndarray
+        Fractional coordinates of the atoms of the asymmetric unit, shape
+        (n_atom, 3).
+    r_ij : tuple
+        Components r_11, r_12, ..., r_33 of the rotation matrices of the
+        symmetry elements, each of shape (n_symm,).
+    b_i : tuple
+        Components b_1, b_2, b_3 of their translations (fractions of the cell),
+        each of shape (n_symm,).
+    cell : Cell
+        The unit cell, for the distances in Å.
 
-
-    Output:
-        - n_atom_index = [n_points]: integers from 0 until n_atoms
-        - n_symmetry = [n_points]: integers from 0 until n_symmetry
+    Returns
+    -------
+    index_atom : numpy.ndarray
+        Index of the closest atom, shape (n_point,), integers from 0 to
+        n_atom - 1.
+    index_symmetry : numpy.ndarray
+        Index of the symmetry element giving the closest image, shape
+        (n_point,).
+    distance : numpy.ndarray
+        Distance to the closest image, in Å, shape (n_point,).
     """
     r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33 = r_ij
     b_1, b_2, b_3 = b_i
@@ -87,31 +102,34 @@ def calc_index_atom_symmetry_closest_to_fract_xyz(
 
 def calc_factor_in_front_of_density_for_fm(mult_i, np, volume,
                                            moment_2d, phase_3d, axis=2):
-    r"""
-    Calculate factor in front of density for magnetic structure factor.
+    """Factor V_i in front of the density in the magnetic structure factor F_M = sum V_i den_i.
 
-    [hkl, points, symmetry]
+    V_i = V_uc / (N_s N_p) mult_i sum_s moment_2d[i, s] phase_3d[hkl, i, s],
+    where N_s is the number of symmetry elements and N_p the number of points
+    in the unit cell.
 
-    V_i = V_uc/(Ns * Np) * mult_i * moment_2d[i, s] * phase_3d[hkl, i, s]
+    Parameters
+    ----------
+    mult_i : numpy.ndarray
+        Multiplicity of the points of the asymmetric unit, shape (n_point,).
+    np : int
+        Number of points of the grid in the unit cell.
+    volume : float
+        Volume of the unit cell, in Å^3.
+    moment_2d : tuple
+        Three Cartesian components of the moment of a point for every symmetry
+        element, each of shape (n_point, n_symm) (calc_moment_2d_by_susceptibility).
+    phase_3d : numpy.ndarray
+        Phases of the reflections, shape (n_hkl, n_point, n_symm)
+        (calc_phase_3d).
+    axis : int
+        Axis summed over: 2 sums over the symmetry elements.
 
-    F_M = V_i * den_i
-
-    V_uc is volume of unit cell
-    Ns is the number of symmetry elements
-    Np is the number of points in unit cell
-    i is the points in assymetric unit cell
-    s is the elemnt of symmetries
-    mult_i is the multiplicity of i point
-    den_i is the density of i point
-    moment_2d[i, s] is the moment in assymetric point i at element symmetry s
-        in local coordinate system
-    phase_3d[hkl, i, s] is the phase for reflection hkl in the point i for
-        symmetry element s
-
-
-    Output data:
-        - v_i_1, v_i_2, v_i_3: [hkl, points]
-
+    Returns
+    -------
+    tuple
+        Three Cartesian components of V_i, complex, each of shape
+        (n_hkl, n_point) for axis = 2.
     """
     # number of symmetry elements
     ns = phase_3d.shape[2]
@@ -135,12 +153,22 @@ def calc_factor_in_front_of_density_for_fm(mult_i, np, volume,
 
 
 def calc_moment_perp(k_hkl, moment_2d):
-    """
-    Calculate perpendicular component to k_hkl.
+    """Component of vectors perpendicular to the scattering vector: k x (m x k).
 
-    k_hkl = (k_hkl_x, k_hkl_y, k_hkl_z)                   [hkl]
-    moment_2d = (moment_2d_x, moment_2d_y, moment_2d_z)   [hkl, points]
-    moment_perp_2d = k_hkl x moment_2d x k_hkl
+    Parameters
+    ----------
+    k_hkl : tuple
+        Cartesian components of the unit vector along the scattering vector of
+        every reflection; the products use it as given, so it must be of unit
+        length (Cell.calc_k_loc gives it).
+    moment_2d : tuple
+        Cartesian components of the vectors, each of a shape that broadcasts
+        with the components of k_hkl, such as (n_hkl, n_point).
+
+    Returns
+    -------
+    tuple
+        The three Cartesian components of the perpendicular part.
     """
     k_1, k_2, k_3 = k_hkl
     k_norm = numpy.sqrt(numpy.square(k_1) + numpy.square(k_2) +
@@ -153,12 +181,31 @@ def calc_moment_perp(k_hkl, moment_2d):
 
 
 def transfer_to_density_3d(np_indexes, density, n_xyz, r_ij, b_i):
-    """Give 3D array of density from asymetric cell.
+    """Density on the whole grid of the unit cell from the points of the asymmetric unit.
 
-    Arguments
-    ---------
-        - np_xyz is numpy array of integer numbers
-        - val_1, ... are numpy array of float numbers.
+    Every point is moved by every symmetry element onto the grid, and its
+    density is written at the new place.
+
+    Parameters
+    ----------
+    np_indexes : tuple
+        Indexes i_x, i_y, i_z of the points on the grid, integer arrays of shape
+        (n_point,).
+    density : numpy.ndarray
+        Density of the points, shape (n_point,).
+    n_xyz : tuple
+        Numbers of points of the grid along a, b, c.
+    r_ij : tuple
+        Components r_11, r_12, ..., r_33 of the rotation matrices of the
+        symmetry elements, each of shape (n_symm,).
+    b_i : tuple
+        Components b_1, b_2, b_3 of their translations (fractions of the cell),
+        each of shape (n_symm,).
+
+    Returns
+    -------
+    numpy.ndarray
+        Density on the grid, shape n_xyz; zero where no point arrives.
     """
     (n_x, n_y, n_z) = n_xyz
     (i_x, i_y, i_z) = np_indexes
@@ -180,12 +227,42 @@ def transfer_to_density_3d(np_indexes, density, n_xyz, r_ij, b_i):
 
 def transfer_to_chi_3d(np_indexes, chi_11, chi_22, chi_33, chi_12, chi_13,
                        chi_23, n_xyz, r_ij, b_i):
-    """
-    Give six 3D arrays of susceptibility.
+    """Susceptibility tensor on the whole grid of the unit cell from the asymmetric unit.
 
-    Input arguments:
-        - np_xyz is numpy array of integer numbers;
-        - val_1, ... are numpy array of float numbers.
+    Every point is moved by every symmetry element onto the grid, and its
+    tensor is turned there: chi' = R chi R^T.
+
+    Parameters
+    ----------
+    np_indexes : tuple
+        Indexes i_x, i_y, i_z of the points on the grid, integer arrays of shape
+        (n_point,).
+    chi_11 : numpy.ndarray
+        Component chi_11 of the susceptibility of the points, shape (n_point,).
+    chi_22 : numpy.ndarray
+        Component chi_22.
+    chi_33 : numpy.ndarray
+        Component chi_33.
+    chi_12 : numpy.ndarray
+        Component chi_12.
+    chi_13 : numpy.ndarray
+        Component chi_13.
+    chi_23 : numpy.ndarray
+        Component chi_23.
+    n_xyz : tuple
+        Numbers of points of the grid along a, b, c.
+    r_ij : tuple
+        Components r_11, r_12, ..., r_33 of the rotation matrices of the
+        symmetry elements, each of shape (n_symm,).
+    b_i : tuple
+        Components b_1, b_2, b_3 of their translations (fractions of the cell),
+        each of shape (n_symm,).
+
+    Returns
+    -------
+    tuple
+        Six arrays chi_11, chi_22, chi_33, chi_12, chi_13, chi_23 on the grid,
+        each of shape n_xyz.
     """
     (n_x, n_y, n_z) = n_xyz
     (i_x, i_y, i_z) = np_indexes

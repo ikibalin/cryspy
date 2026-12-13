@@ -9,7 +9,20 @@ import numpy
 
 
 def ciftext_to_html(text: str) -> str:
-    """Convert cif text to html format."""
+    """CIF text as HTML: comment lines become headings, lines are joined by <br>.
+
+    Lines starting with "#", "##" and "###" become <h1>, <h2> and <h3>.
+
+    Parameters
+    ----------
+    text : str
+        The CIF text.
+
+    Returns
+    -------
+    str
+        The HTML text.
+    """
     l_text_new = []
     for line in text.split("\n"):
         if line.strip().startswith("###"):
@@ -120,21 +133,26 @@ def string_to_value_error_mark(string: str) -> tuple[float | None, float | None,
     return value, error, mark
 
 def value_error_mark_to_string(value: float, error: float, mark: str) -> str:
-    """
-    Convert value and error to string
+    """Text of a value with its sigma in parentheses, as in CIF: 1.2346(23).
+
+    The sigma keeps two significant digits and the value is rounded to the
+    same decimal place; sigmas of 1 and more are written as integers, 123(12).
 
     Parameters
     ----------
     value : float
-        DESCRIPTION.
+        The value; None gives ".".
     error : float
-        DESCRIPTION.
+        Its sigma. 0 gives "1.2()" (a refined parameter without sigma), None
+        the value alone, NaN or infinite the value with "()".
+    mark : str
+        Mark of the parameter written after the parentheses, as read by
+        string_to_value_error_mark; empty for none.
 
     Returns
     -------
     str
-        DESCRIPTION.
-
+        The text.
     """
     if value is None:
         return "."
@@ -170,9 +188,25 @@ def value_error_mark_to_string(value: float, error: float, mark: str) -> str:
 
 
 def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> tuple:
-    """
-    transform string to rotation part and offset:
-    x,y,-z   ->   0.0 1 0 0  0.0 0 1 0  0.0 0 0 -1
+    """Rotation matrix and translation of a symmetry operation given as text.
+
+    "x,-y,z+1/2" gives r = [[1, 0, 0], [0, -1, 0], [0, 0, 1]] and
+    b = [0, 0, 1/2] as fractions (denominators up to 24).
+
+    Parameters
+    ----------
+    name : str
+        The operation, three expressions separated by commas, optionally in
+        parentheses.
+    labels : tuple of str
+        Names of the coordinates in the expressions.
+
+    Returns
+    -------
+    r : numpy.ndarray
+        Matrix of Fraction, shape (3, len(labels)).
+    b : numpy.ndarray
+        Translation as Fraction, shape (3,).
     """
     l_name = "".join(name.strip().split()).lstrip("(").rstrip(")").split(",")
     rij, bi = [], []
@@ -187,13 +221,25 @@ def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> tuple:
 
 
 def transform_string_to_digits(name: str, labels: tuple[str]):
-    """
-    Multiplication has to be implicit, division must be explicit.
-    White space within the string is optional
+    """Coefficients of the labels and the constant of a linear expression.
 
-    Example:
-    transform_string_to_digits('-a+2x/7-0.7t+4', ('a', 'x', 't')) =
-    = (Fraction(-1,1),fraction(2,7),Fraction(-7,10)), Fraction(4,1)
+    Multiplication is implicit, division explicit, spaces are optional:
+    transform_string_to_digits("-a+2x/7-0.7t+4", ("a", "x", "t")) gives
+    ([-1, 2/7, -7/10], 4) as fractions (denominators up to 24).
+
+    Parameters
+    ----------
+    name : str
+        The expression.
+    labels : tuple of str
+        Names of the variables.
+
+    Returns
+    -------
+    coefficients : list of Fraction
+        Coefficient of every label, in the order of labels.
+    offset : Fraction
+        The constant term.
     """
     coefficients = []
     offset = Fraction(0, 1).limit_denominator(24)
@@ -221,8 +267,22 @@ def transform_string_to_digits(name: str, labels: tuple[str]):
 
 
 def transform_fraction_with_label_to_string(number: Fraction, label: str) -> str:
-    """A coefficient times a label as text: (1/2, "x") gives "x/2",
-    (-2, "y") gives "-2y", 0 gives "" (denominators up to 24).
+    """A coefficient times a label as text.
+
+    (1/2, "x") gives "x/2", (-2, "y") gives "-2y", (1, "z") gives "z" and a
+    zero coefficient gives "" (denominators up to 24).
+
+    Parameters
+    ----------
+    number : Fraction or float
+        The coefficient.
+    label : str
+        Name of the variable.
+
+    Returns
+    -------
+    str
+        The text.
     """
     if isinstance(number, Fraction):
         val = number
@@ -244,20 +304,24 @@ def transform_fraction_with_label_to_string(number: Fraction, label: str) -> str
 
 
 def transform_digits_to_string(labels: tuple[str], coefficients, offset: Fraction) -> str:
-    """
-Form a string from digits.
+    """Linear expression as text from the coefficients of the labels and a constant.
 
-Keyword arguments:
+    transform_digits_to_string(("x", "y", "z"), (1.0, 0.5, 0.0), 0.6666667)
+    gives "x+y/2+2/3" (denominators up to 24).
 
-    labels: the tuple of lablels (ex.: ('x', 'y', 'z') or ('a', 'b', 'c')))
-    coefficients: the parameters in front of label (ex.: (1.0, 0.5, 0.0))
-    offset: the number (ex.: 2/3)
+    Parameters
+    ----------
+    labels : tuple of str
+        Names of the variables, such as ("x", "y", "z") or ("a", "b", "c").
+    coefficients : sequence of float or Fraction
+        Coefficients in front of the labels.
+    offset : float or Fraction
+        The constant term.
 
-Output arguments is string.
-
-Example:
->>> transform_digits_to_string(('x', 'y', 'z'), (1.0, 0.5, 0.0), 0.6666667)
-x+1/2y+2/3
+    Returns
+    -------
+    str
+        The expression; "0" when everything is zero.
     """
     l_res = []
     for _coefficient, _label in zip(coefficients, labels):
@@ -282,8 +346,21 @@ x+1/2y+2/3
 
 
 def transform_r_b_to_string(r, b, labels=("x", "y", "z")) -> str:
-    """Symmetry operation (rotation matrix r, translation b) as text,
-    e.g. "x,-y,z+1/2"; labels are the names of the coordinates.
+    """Symmetry operation (rotation matrix r, translation b) as text, such as "x,-y,z+1/2".
+
+    Parameters
+    ----------
+    r : sequence
+        Rotation matrix, rows of coefficients of the labels, shape (3, 3).
+    b : sequence
+        Translation, three numbers or fractions.
+    labels : tuple of str
+        Names of the coordinates.
+
+    Returns
+    -------
+    str
+        The three expressions joined by commas.
     """
     l_res = [transform_digits_to_string(labels, _ri, _bi) for _ri, _bi in zip(r, b)]
     return ",".join(l_res)

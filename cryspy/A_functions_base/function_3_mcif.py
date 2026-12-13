@@ -300,7 +300,23 @@ def read_magnetic_data():  # noqa: C901, PLR0912, PLR0915
 
 
 def calc_fract_by_sym_elem(sym_elems, fract):
-    """Calculate fraction of atom for given atom and symmetry element."""
+    """Fractional coordinates of points moved by symmetry elements, brought into the cell.
+
+    Parameters
+    ----------
+    sym_elems : numpy.ndarray
+        Symmetry elements as integers, shape (13, n_symm) or (14, n_symm): the
+        numerators b_1, b_2, b_3 of the translation and their common
+        denominator, the rotation matrix r_11, r_12, ..., r_33 and, in the
+        14th row of magnetic groups, the time reversal theta (+1 or -1).
+    fract : array_like
+        Fractional coordinates of the points, shape (3,) or (3, n_point).
+
+    Returns
+    -------
+    numpy.ndarray
+        New coordinates in [0, 1), shape (3, n_symm, n_point).
+    """
     fract_np = numpy.array(fract, dtype=float)
 
     if len(fract_np.shape) == 1:
@@ -328,7 +344,25 @@ def calc_fract_by_sym_elem(sym_elems, fract):
 
 
 def calc_moment_by_sym_elem(sym_elems, moment):
-    """Calculate fraction of atom for given atom and symmetry element."""
+    """Magnetic moments moved by magnetic symmetry elements: m' = det(R) theta R m.
+
+    The moment is an axial vector; R is written in the crystal axes and the
+    moments are given along the same axes.
+
+    Parameters
+    ----------
+    sym_elems : numpy.ndarray
+        Magnetic symmetry elements as integers, shape (14, n_symm): the
+        numerators of the translation, their denominator, the rotation matrix
+        r_11, ..., r_33 and the time reversal theta (+1 or -1).
+    moment : array_like
+        Moments along the crystal axes, in μB, shape (3,) or (3, n_atom).
+
+    Returns
+    -------
+    numpy.ndarray
+        New moments, shape (3, n_symm, n_atom).
+    """
     moment_np = numpy.array(moment, dtype=float)
 
     if len(moment_np.shape) == 1:

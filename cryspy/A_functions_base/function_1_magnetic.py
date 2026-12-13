@@ -11,7 +11,24 @@ from cryspy.A_functions_base.database import DATABASE
 
 
 def get_j0_j2_by_symbol(symbol: str):
-    """Get <j0>, <j2> parameters by symbol."""
+    """Coefficients of the radial integrals <j0> and <j2> of a magnetic ion.
+
+    <j0>(s) = A exp(-a s^2) + B exp(-b s^2) + C exp(-c s^2) + D and
+    <j2>(s) = s^2 (A exp(-a s^2) + B exp(-b s^2) + C exp(-c s^2) + D), with
+    s = sin(theta)/lambda in Å^-1, from the tables of the International Tables
+    for Crystallography, Vol. C, 4.4.5.
+
+    Parameters
+    ----------
+    symbol : str
+        Symbol of the ion, such as "Fe3+" or "Ho3".
+
+    Returns
+    -------
+    tuple
+        A, a, B, b, C, c, D of <j0>, then A, a, B, b, C, c, D of <j2>
+        (a, b, c in Å^2); zeros for an ion not in the tables.
+    """
 
     j0_a2, j0_A1, j0_B1, j0_b2 = 0., 0., 0., 0.
     j0_C1, j0_c2, j0_D = 0., 0., 0.

@@ -12,18 +12,26 @@ import math
 
 
 def gammanu_to_tthphi(gamma, nu):
-    """Transfer gamma-nu to ttheta-phi.
+    """Scattering angle 2theta and polar angle phi from the angles gamma and nu.
 
-    gamma
-        is the angle in the equatorial plane
+    The detector angles of a 2d (lifting counter) diffractometer:
+    cos(2theta) = cos(gamma) cos(nu), tan(phi) = sin(nu) / (cos(nu) sin(gamma)).
 
-    nu
-        is the angle between equatorial plane and scattering neutron
-        [-pi/2, pi/2]
+    Parameters
+    ----------
+    gamma : float
+        Angle in the equatorial plane, in radians.
+    nu : float
+        Angle between the equatorial plane and the scattered beam, in radians,
+        from -pi/2 to pi/2.
 
-    return
-        ttheta is diffraction angle
-        phi is polar angle
+    Returns
+    -------
+    ttheta : float
+        Scattering angle 2theta, in radians.
+    phi : float
+        Polar angle of the scattered beam around the incident beam, in
+        radians (0 in the equatorial plane).
     """
     ttheta = math.acos(math.cos(gamma)*math.cos(nu))
     phi = math.atan2(math.sin(nu), math.cos(nu)*math.sin(gamma))
@@ -31,7 +39,25 @@ def gammanu_to_tthphi(gamma, nu):
 
 
 def tthphi_to_gammanu(tth, phi):
-    """Transfer ttheta-phi to gamma-nu."""
+    """Angles gamma and nu from the scattering angle 2theta and polar angle phi.
+
+    The inverse of gammanu_to_tthphi.
+
+    Parameters
+    ----------
+    tth : float
+        Scattering angle 2theta, in radians.
+    phi : float
+        Polar angle of the scattered beam around the incident beam, in
+        radians (0 in the equatorial plane).
+
+    Returns
+    -------
+    gamma : float
+        Angle in the equatorial plane, in radians.
+    nu : float
+        Angle between the equatorial plane and the scattered beam, in radians.
+    """
     gamma = math.atan2(math.cos(phi)*math.sin(tth), math.cos(tth))
     nu = math.asin(math.sin(tth)*math.sin(phi))
     return gamma, nu
@@ -41,9 +67,29 @@ def recal_int_to_tthphi_grid(l_gamma_grid, l_nu_grid, ll_int_grid,
                              l_ttheta_grid, l_phi_grid):
     """Intensity on a (gamma, nu) grid interpolated onto a (2theta, phi) grid.
 
-    Angles are in radians; ll_int_grid[i_nu][i_gamma] is the intensity at
-    (l_gamma_grid[i_gamma], l_nu_grid[i_nu]). Returns the list
-    [i_phi][i_tth] of the bilinear interpolation, None outside the grid.
+    Every point of the (2theta, phi) grid is converted to (gamma, nu)
+    (tthphi_to_gammanu) and the intensity is interpolated bilinearly between
+    the four nodes of the (gamma, nu) grid around it.
+
+    Parameters
+    ----------
+    l_gamma_grid : list of float
+        Equidistant gamma values of the input grid, in radians, increasing.
+    l_nu_grid : list of float
+        Equidistant nu values of the input grid, in radians, increasing.
+    ll_int_grid : list of list
+        Intensity ll_int_grid[i_nu][i_gamma] at (l_gamma_grid[i_gamma],
+        l_nu_grid[i_nu]); None for a node without a value.
+    l_ttheta_grid : list of float
+        2theta values of the output grid, in radians.
+    l_phi_grid : list of float
+        phi values of the output grid, in radians.
+
+    Returns
+    -------
+    list of list
+        Intensity [i_phi][i_tth] on the output grid; None outside the input
+        grid or next to a node without a value.
     """
     l_point = []
     for phi in l_phi_grid:
@@ -64,9 +110,29 @@ def recal_int_to_gammanu_grid(ltth_grid, l_phi_grid, ll_int_grid,
                               l_gamma_grid, l_nu_grid):
     """Intensity on a (2theta, phi) grid interpolated onto a (gamma, nu) grid.
 
-    Angles are in radians; ll_int_grid[i_phi][i_tth] is the intensity at
-    (ltth_grid[i_tth], l_phi_grid[i_phi]). Returns the list
-    [i_nu][i_gamma] of the bilinear interpolation, None outside the grid.
+    Every point of the (gamma, nu) grid is converted to (2theta, phi)
+    (gammanu_to_tthphi) and the intensity is interpolated bilinearly between
+    the four nodes of the (2theta, phi) grid around it.
+
+    Parameters
+    ----------
+    ltth_grid : list of float
+        Equidistant 2theta values of the input grid, in radians, increasing.
+    l_phi_grid : list of float
+        Equidistant phi values of the input grid, in radians, increasing.
+    ll_int_grid : list of list
+        Intensity ll_int_grid[i_phi][i_tth] at (ltth_grid[i_tth],
+        l_phi_grid[i_phi]); None for a node without a value.
+    l_gamma_grid : list of float
+        gamma values of the output grid, in radians.
+    l_nu_grid : list of float
+        nu values of the output grid, in radians.
+
+    Returns
+    -------
+    list of list
+        Intensity [i_nu][i_gamma] on the output grid; None outside the input
+        grid or next to a node without a value.
     """
     l_point = []
     for nu in l_nu_grid:

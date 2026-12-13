@@ -115,29 +115,46 @@ def calc_numerators_and_common_denominator(*argv):
 
 def transform_to_p1(points_abc, sym_elems, shift, centrosymmetry, indexes_xyz,  # noqa: PLR0915
                     densities):
-    """Transoform indexes_xyz and densities to P1 space group.
+    """Points of the asymmetric unit with their densities spread over the unit cell (space group P1).
 
+    Every point of the grid is moved by every symmetry element, every
+    centring shift and, for a centrosymmetric group, by the inversion; the
+    repeated points are removed.
 
     Parameters
     ----------
-    points_abc : numpy.int [6]
-        DESCRIPTION.
-    sym_elems : numpy.int [13, n_sym_elems]
-        DESCRIPTION.
-    shift : numpy.int [4, n_shift]
-        DESCRIPTION.
-    indexes_xyz : numpy.int [3, n_indexes_xyz]
-        DESCRIPTION.
-    densities : numpy.int [3, n_densities]
-        DESCRIPTION.
+    points_abc : numpy.ndarray
+        Numbers of points of the grid along a, b, c (the first three elements
+        are used); integers compatible with the translations of the symmetry
+        elements and the shifts.
+    sym_elems : numpy.ndarray
+        Symmetry elements as integers, shape (13, n_symm) or (14, n_symm): the
+        numerators b_1, b_2, b_3 of the translation and their common
+        denominator, the rotation matrix r_11, r_12, ..., r_33 and, in the
+        14th row of magnetic groups, the time reversal theta (+1 or -1).
+    shift : numpy.ndarray
+        Centring shifts as integers, shape (4, n_shift): numerators along a,
+        b, c and their common denominator.
+    centrosymmetry : bool
+        Add the points inverted through the origin.
+    indexes_xyz : numpy.ndarray
+        Indexes of the points on the grid, integers, shape (3, n_point).
+    densities : numpy.ndarray
+        Densities of the points, shape (3, n_point): the total density and its
+        two channels (as in a .den file).
 
     Returns
     -------
-    indexes_xyz_p1 : numpy.int [3, n_indexes_xyz_p1]
-        DESCRIPTION.
-    densities_p1 : numpy.int [3, n_densities_p1]
-        DESCRIPTION.
+    indexes_xyz_p1 : numpy.ndarray
+        Indexes of the points of the unit cell, shape (3, n_point_p1).
+    densities_p1 : numpy.ndarray
+        Their densities, shape (3, n_point_p1).
 
+    Raises
+    ------
+    ValueError
+        When the numbers of points are not compatible with the symmetry
+        elements or the shifts.
     """
     na = numpy.newaxis
 
@@ -261,7 +278,23 @@ shifting parameters")
 
 
 def get_string_by_symm_elem(symm_elem):  # noqa: PLR0915
-    """Represent symmetry element by string."""
+    """Symmetry elements as text, such as "-x+1/2,-y,z+1/2".
+
+    Parameters
+    ----------
+    symm_elem : numpy.ndarray
+        Symmetry elements as integers, shape (13, n_symm) or (14, n_symm): the
+        numerators b_1, b_2, b_3 of the translation and their common
+        denominator, the rotation matrix r_11, r_12, ..., r_33 and, in the
+        14th row of magnetic groups, the time reversal theta (+1 or -1).
+        With the 14th row a fourth part "+1" or "-1" is added: "+1" when the
+        14th row has the sign of r_11.
+
+    Returns
+    -------
+    numpy.ndarray
+        Strings, shape (n_symm,).
+    """
     labels = ("x", "y", "z")
 
     flag_moment = symm_elem.shape[0] > 13

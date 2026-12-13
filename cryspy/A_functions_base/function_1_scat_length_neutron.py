@@ -90,8 +90,19 @@ def apply_constraint_on_cell_by_type_cell(cell, type_cell:str,  # noqa: PLR0912,
 
 
 def get_scat_length_neutron(type_n: str):
-    """
-    Take scat_length_neutron.
+    """Coherent neutron scattering length of an element or an isotope.
+
+    Parameters
+    ----------
+    type_n : str
+        Symbol of the element, of an ion ("Fe3+", the charge is ignored) or of
+        an isotope ("57Fe"); the natural mixture of isotopes for an element.
+
+    Returns
+    -------
+    complex
+        Scattering length in 10^-12 cm (0.945 for Fe); the imaginary part
+        describes absorption.
     """
     atomic_symbol, ion_charge, isotope_number = get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol(type_n)
     if isotope_number is None:

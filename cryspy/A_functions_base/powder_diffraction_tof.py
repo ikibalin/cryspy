@@ -247,7 +247,34 @@ def tof_Jorgensen_VonDreele(alpha, beta, sigma, gamma, time, time_hkl, cutoff_fw
 
 
 def tof_non_convoluted_pseudo_voigt(sigma, gamma, time, time_hkl, cutoff_fwhm=0.):
-    """Direct symmetric pseudo-Voigt profile in TOF coordinates."""
+    """Symmetric pseudo-Voigt peak profile in time of flight, without the moderator convolution.
+
+    eta L + (1 - eta) G with the Gaussian and Lorentzian of the same full width
+    at half maximum H, taken from sigma and gamma by the Thompson-Cox-Hastings
+    approximation (calc_hpv_eta); both are normalized to 1 over time.
+
+    Parameters
+    ----------
+    sigma : numpy.ndarray
+        Standard deviation of the Gaussian part at every point of the pattern,
+        in microseconds, shape (n_point,).
+    gamma : numpy.ndarray
+        Full width at half maximum of the Lorentzian part at every point, in
+        microseconds, shape (n_point,).
+    time : numpy.ndarray
+        Time of flight of the points of the pattern, in microseconds, shape
+        (n_point,).
+    time_hkl : numpy.ndarray
+        Time of flight of the reflections, in microseconds, shape (n_hkl,).
+    cutoff_fwhm : float
+        The profile is zero farther than cutoff_fwhm H from the peak; 0 for no
+        cutoff.
+
+    Returns
+    -------
+    numpy.ndarray
+        The profile, in 1/microseconds, shape (n_point, n_hkl).
+    """
     cutoff_fwhm = numpy.inf if cutoff_fwhm <= 0. else cutoff_fwhm
     h_g = numpy.sqrt(8.*numpy.log(2.))*sigma
     h_pv, eta = calc_hpv_eta(h_g, gamma)

@@ -55,13 +55,28 @@ def bisect(f, x1: float, x2: float, switch: int = 0, epsilon: float = 1.0e-12):
 
 
 def calc_roots(f, a: float, b: float, eps: float = 0):
-    """
-    Find all roots.
+    """All roots of a function of one variable in an interval.
 
-    Function f is given in range [a,b].
-    Roots should not be close than eps.
+    The interval is scanned with the step eps for changes of sign, and each
+    root is refined by bisection; a change of sign at a pole is not taken as a
+    root.
 
-    Give also estimation of mistake if mistake of zero is defined.
+    Parameters
+    ----------
+    f : callable
+        The function, f(x) -> float.
+    a : float
+        Start of the interval.
+    b : float
+        End of the interval, b > a.
+    eps : float
+        Step of the scan: roots closer than it can be missed; 0 takes 1 % of
+        the interval.
+
+    Returns
+    -------
+    list of float
+        The roots found, in increasing order.
     """
     if eps == 0:
         eps = abs(b-a)*1./100

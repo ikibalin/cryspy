@@ -14,5 +14,16 @@ PROGRESS = {"progress": True}
 
 
 def is_progress_record(record: logging.LogRecord) -> bool:
-    """True if the record is a progress line that the next one replaces."""
+    """True if the log record is a progress line that the next one replaces.
+
+    Parameters
+    ----------
+    record : logging.LogRecord
+        A record of the "cryspy" logger; progress lines carry
+        progress=True (logger.info(message, extra=PROGRESS)).
+
+    Returns
+    -------
+    bool
+    """
     return bool(getattr(record, "progress", False))

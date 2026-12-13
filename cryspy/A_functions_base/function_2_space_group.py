@@ -137,8 +137,18 @@ WYCKOFF = read_wyckoff()
 
 
 def get_crystal_system_by_it_number(it_number: int) -> str | None:
-    """Crystal system ("triclinic", ..., "cubic") of the space group with this
-    number of International Tables (1-230); None for None.
+    """Crystal system of the space group with this number of International Tables.
+
+    Parameters
+    ----------
+    it_number : int
+        Number of the space group in the International Tables, 1 to 230.
+
+    Returns
+    -------
+    str or None
+        "triclinic", "monoclinic", "orthorhombic", "tetragonal", "trigonal",
+        "hexagonal" or "cubic"; None for None or a number out of 1-230.
     """
     if it_number is None:
         return None
@@ -410,8 +420,17 @@ def get_it_number_by_name_hall(name: str) -> int | None:
 
 
 def get_name_hm_short_by_it_number(it_number: int) -> str | None:
-    """Short Hermann-Mauguin symbol of the space group with this number of
-    International Tables; None for a number out of 1-230.
+    """Short Hermann-Mauguin symbol of the space group with this number of International Tables.
+
+    Parameters
+    ----------
+    it_number : int
+        Number of the space group in the International Tables, 1 to 230.
+
+    Returns
+    -------
+    str or None
+        The symbol, such as "F d -3 m"; None for a number out of 1-230.
     """
     if (it_number in ACCESIBLE_IT_NUMBER):
         name = ACCESIBLE_NAME_HM_SHORT[it_number - 1]
@@ -421,8 +440,17 @@ def get_name_hm_short_by_it_number(it_number: int) -> str | None:
 
 
 def get_name_schoenflies_by_it_number(it_number: int) -> str | None:
-    """Schoenflies symbol of the space group with this number of
-    International Tables; None for a number out of 1-230.
+    """Schoenflies symbol of the space group with this number of International Tables.
+
+    Parameters
+    ----------
+    it_number : int
+        Number of the space group in the International Tables, 1 to 230.
+
+    Returns
+    -------
+    str or None
+        The symbol, such as "Oh.7"; None for a number out of 1-230.
     """
     if it_number in ACCESIBLE_IT_NUMBER:
         name = ACCESIBLE_NAME_SCHOENFLIES[it_number - 1]
@@ -432,8 +460,17 @@ def get_name_schoenflies_by_it_number(it_number: int) -> str | None:
 
 
 def get_name_hall_by_it_number(it_number: int) -> str | None:
-    """Hall symbol of the space group with this number of International Tables
-    (standard setting); None for a number out of 1-230.
+    """Hall symbol of the space group with this number of International Tables (standard setting).
+
+    Parameters
+    ----------
+    it_number : int
+        Number of the space group in the International Tables, 1 to 230.
+
+    Returns
+    -------
+    str or None
+        The symbol; None for a number out of 1-230.
     """
     if it_number in ACCESIBLE_IT_NUMBER:
         name = ACCESIBLE_NAME_HALL_SHORT[it_number - 1]
@@ -734,9 +771,21 @@ def get_it_number_it_coordinate_system_codes_by_name_hm_extended(
 
 def get_name_hm_extended_by_it_number_it_coordinate_system_code(
         it_number: int, it_coordinate_system_code) -> str | None:
-    """Extended Hermann-Mauguin symbol of the space group with this number of
-    International Tables in the setting it_coordinate_system_code ("1",
-    "2", "h", "r", "abc", ...); None when there is no such setting.
+    """Extended Hermann-Mauguin symbol of a space group in a given setting.
+
+    Parameters
+    ----------
+    it_number : int
+        Number of the space group in the International Tables, 1 to 230.
+    it_coordinate_system_code : str
+        Code of the setting: "1" or "2" (origin choice), "h" or "r" (hexagonal
+        or rhombohedral axes), "abc", "ba-c", ... (axes of orthorhombic and
+        monoclinic groups).
+
+    Returns
+    -------
+    str or None
+        The symbol; None when the group has no such setting.
     """
     name_hm_extended = None
     for _it_number, _it_coordinate_system_code, _name in REFERENCE_TABLE_IT_COORDINATE_SYSTEM_CODE_NAME_HM_EXTENDED:
@@ -1189,8 +1238,17 @@ def get_it_number_by_name_hm_full(name: str) -> int | None:
 
 
 def get_name_hm_full_by_it_number(it_number: int) -> str | None:
-    """Full Hermann-Mauguin symbol of the space group with this number of
-    International Tables; None for a number out of 1-230.
+    """Full Hermann-Mauguin symbol of the space group with this number of International Tables.
+
+    Parameters
+    ----------
+    it_number : int
+        Number of the space group in the International Tables, 1 to 230.
+
+    Returns
+    -------
+    str or None
+        The symbol, such as "F 41/d -3 2/m"; None for a number out of 1-230.
     """
     _l = [_name for _it_number, _name in REFERENCE_TABLE_IT_NUMBER_NAME_HM_FULL if (it_number == _it_number)]
     if len(_l) == 0:

@@ -253,11 +253,20 @@ def refine_by_rhochi(
 
 
 def report_refined_parameters(cryspy_object: GlobalN) -> str:
-    """Lines ' - path value ± sigma [mark]' of the refined parameters by
-    their full paths ('crystal_fe.atom_site[Fe1].occupancy').
+    """Lines " - path value ± sigma [mark]" of the refined parameters by their full paths.
 
-    The refinement logs them, CrysPy Editor shows them when a file is
-    opened; an empty string when nothing is refined.
+    Paths such as "crystal_fe.atom_site[Fe1].occupancy". The refinement logs
+    them, CrysPy Editor shows them when a file is opened.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals and the experiments.
+
+    Returns
+    -------
+    str
+        The lines; an empty string when nothing is refined.
     """
     ls_line = []
     for record in take_parameter_records(cryspy_object):

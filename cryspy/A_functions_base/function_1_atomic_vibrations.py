@@ -13,16 +13,24 @@ import numpy
 
 
 def calc_beta_by_u(u_i, cell):
-    r"""
-    Calculate beta.
+    """Anisotropic displacement parameters beta from U.
 
-    u_11, u_22, u_33, u_12, u_13, u_23 = u_i
+    beta_ij = 2 pi^2 U_ij a*_i a*_j, where a*_i are the lengths of the
+    reciprocal cell vectors (Grosse-Kunstleve and Adams, J. Appl. Cryst. 35,
+    477 (2002)).
 
-    cell is Cell class
+    Parameters
+    ----------
+    u_i : tuple
+        U_11, U_22, U_33, U_12, U_13, U_23 in Å^2, numbers or numpy arrays of
+        the same shape (one value per atom).
+    cell : Cell
+        The unit cell; its reciprocal_length_a, _b, _c (Å^-1) are used.
 
-    Output:
-        $\beta_{11}$, $\beta_{22}$, $\beta_{33}$
-        $\beta_{12}$, $\beta_{13}$, $\beta_{23}$
+    Returns
+    -------
+    tuple
+        beta_11, beta_22, beta_33, beta_12, beta_13, beta_23 (dimensionless).
     """
     (u_11, u_22, u_33, u_12, u_13, u_23) = u_i
 

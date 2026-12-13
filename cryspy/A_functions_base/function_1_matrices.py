@@ -35,8 +35,27 @@ from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_
 
 
 def calc_chi_sq(y_exp, y_error, y_model, der_y=None):
-    """Calc chi_sq and its derivatives over the parameters (der_y: d y_model/d p,
-    shape (n_point, n_parameter)); see calc_chi_sq_by_signal."""
+    """Chi-square sum(((y_exp - y_model)/y_error)^2) and its gradient.
+
+    Parameters
+    ----------
+    y_exp : numpy.ndarray
+        Experimental values, shape (n_point,).
+    y_error : numpy.ndarray
+        Their sigmas, shape (n_point,).
+    y_model : numpy.ndarray
+        Model values, shape (n_point,).
+    der_y : numpy.ndarray, optional
+        Derivatives of y_model over the parameters, shape (n_point,
+        n_parameter).
+
+    Returns
+    -------
+    chi_sq : float
+    der_chi_sq : numpy.ndarray or None
+        Derivatives of chi_sq over the parameters, shape (n_parameter,);
+        None without der_y.
+    """
     chi_sq, dder = calc_chi_sq_by_signal(
         y_exp, y_error, y_model, flag_signal_model=der_y is not None)
     if der_y is not None:
@@ -202,13 +221,20 @@ def transform_r_b_to_string(r, b, labels=("x", "y", "z")) -> str:
 
 
 def calc_mRmCmRT(r_ij, c_ij):
-    """Calculate matrix multiplication R*C*RT.
+    """Matrix product R C R^T (transformation of a tensor by a rotation).
 
-    Matrices are expressed through its component and can be expressed as
-    nD-array.
+    Parameters
+    ----------
+    r_ij : tuple
+        Components r11, r12, r13, r21, r22, r23, r31, r32, r33 of R; numbers
+        or numpy arrays of the same shape.
+    c_ij : tuple
+        Components c11, ..., c33 of C, in the same order.
 
-    r_ij: r11, r12, r13, r21, r22, r23, r31, r32, r33
-    c_ij: c11, c12, c13, c21, c22, c23, c31, c32, c33
+    Returns
+    -------
+    tuple
+        The 9 components of R C R^T, in the same order.
     """
     r11, r12, r13, r21, r22, r23, r31, r32, r33 = r_ij
     rt_ij = r11, r21, r31, r12, r22, r32, r13, r23, r33
@@ -220,15 +246,21 @@ def calc_mRmCmRT(r_ij, c_ij):
 
 
 def calc_rotation_matrix_ij_by_euler_angles(alpha, beta, gamma):
-    """Calculate rotational matrix from Euler angle.
+    """Rotation matrix from Tait-Bryan angles: R = Rz(gamma) Ry(beta) Rx(alpha).
 
-    Tait-Bryan convection for angles is used.
-    psi - x-axis
-    theta - y axis
-    phi - z axis
-        0 <= psi   <= 2 pi ???
-    -pi/2 <= theta <= pi/2
-        0 <= phi   <= 2 pi
+    Parameters
+    ----------
+    alpha : float or numpy.ndarray
+        Rotation angle psi around the x axis, in radians (0 to 2 pi).
+    beta : float or numpy.ndarray
+        Rotation angle theta around the y axis, in radians (-pi/2 to pi/2).
+    gamma : float or numpy.ndarray
+        Rotation angle phi around the z axis, in radians (0 to 2 pi).
+
+    Returns
+    -------
+    tuple
+        Components rm_11, rm_12, rm_13, rm_21, ..., rm_33 of the matrix.
     """
     psi, theta, phi = alpha, beta, gamma
     rm_11 = numpy.cos(theta)*numpy.cos(phi)
@@ -248,12 +280,22 @@ def calc_rotation_matrix_ij_by_euler_angles(alpha, beta, gamma):
 
 
 def calc_euler_angles_by_rotation_matrix_ij(rm_ij):
-    """Calculate Euler Angles from rotational matrix.
+    """Tait-Bryan angles of a rotation matrix R = Rz(phi) Ry(theta) Rx(psi).
 
-    Tait-Bryan convection for angles used.
-    psi - x-axis
-    theta - y axis
-    phi - z axis.
+    The inverse of calc_rotation_matrix_ij_by_euler_angles.
+
+    Parameters
+    ----------
+    rm_ij : tuple
+        Components rm_11, rm_12, rm_13, rm_21, ..., rm_33 of one rotation
+        matrix (numbers).
+
+    Returns
+    -------
+    list
+        The two solutions [[psi1, theta1, phi1], [psi2, theta2, phi2]] in
+        radians; for theta = +-pi/2 (rm_31 = -+1) the single solution
+        [psi, theta, 0].
     """
     rm_11, rm_12, rm_13, rm_21, rm_22, rm_23, rm_31, rm_32, rm_33 = rm_ij
     if (abs(rm_31) != 1.):
@@ -419,7 +461,21 @@ def calc_rotation_matrix_ij_around_axis(angle, axis="x"):
 
 
 def calc_product_matrices(m_1_ij, m_2_ij, *argv):
-    """Product of two or more matrices."""
+    """Product of two or more 3x3 matrices, m_1 m_2 ... (left to right).
+
+    Parameters
+    ----------
+    m_1_ij : tuple
+        Components m_11, m_12, m_13, m_21, ..., m_33 of the first matrix;
+        numbers or numpy arrays of the same shape.
+    m_2_ij : tuple
+        Components of the second matrix; further matrices may follow.
+
+    Returns
+    -------
+    tuple
+        The 9 components of the product.
+    """
     if len(argv) == 0:
         m_1_11, m_1_12, m_1_13, m_1_21, m_1_22, m_1_23, m_1_31, m_1_32, \
             m_1_33 = m_1_ij
@@ -446,7 +502,21 @@ def calc_product_matrices(m_1_ij, m_2_ij, *argv):
 
 
 def calc_product_matrix_vector(m_ij, v_j):
-    """Product matrix and vector."""
+    """Product m v of a 3x3 matrix and a vector.
+
+    Parameters
+    ----------
+    m_ij : tuple
+        Components m_11, m_12, m_13, m_21, ..., m_33 of the matrix; numbers
+        or numpy arrays of the same shape.
+    v_j : tuple
+        Components v_1, v_2, v_3 of the vector.
+
+    Returns
+    -------
+    tuple
+        The 3 components of the product.
+    """
     m_11, m_12, m_13, m_21, m_22, m_23, m_31, m_32, m_33 = m_ij
     v_1, v_2, v_3 = v_j
     o_1 = m_11*v_1 + m_12*v_2 + m_13*v_3
@@ -456,7 +526,21 @@ def calc_product_matrix_vector(m_ij, v_j):
 
 
 def calc_vector_angle(v_1_i, v_2_i):
-    """Angle between two vectors (in radians)."""
+    """Angle between two vectors, in radians.
+
+    Parameters
+    ----------
+    v_1_i : tuple
+        Components of the first vector in a Cartesian coordinate system;
+        numbers or numpy arrays of the same shape.
+    v_2_i : tuple
+        Components of the second vector, in the same system.
+
+    Returns
+    -------
+    float or numpy.ndarray
+        The angle from 0 to pi; arccos(0.99999) when both vectors are zero.
+    """
     eps = 1e-12
     v_1_1, v_1_2, v_1_3 = v_1_i
     v_2_1, v_2_2, v_2_3 = v_2_i
@@ -473,7 +557,21 @@ def calc_vector_angle(v_1_i, v_2_i):
 
 
 def calc_vector_product(v_1_i, v_2_i):
-    """Vector product of vectors."""
+    """Vector (cross) product v_1 x v_2 in a right-handed Cartesian system.
+
+    Parameters
+    ----------
+    v_1_i : tuple
+        Components of the first vector; numbers or numpy arrays of the same
+        shape.
+    v_2_i : tuple
+        Components of the second vector.
+
+    Returns
+    -------
+    tuple
+        The 3 components of the product.
+    """
     v_1_1, v_1_2, v_1_3 = v_1_i
     v_2_1, v_2_2, v_2_3 = v_2_i
     o_1 = v_1_2 * v_2_3 - v_1_3 * v_2_2
@@ -483,14 +581,49 @@ def calc_vector_product(v_1_i, v_2_i):
 
 
 def scalar_product(v_1_i, v_2_i):
-    """Scalar product of vectors."""
+    """Scalar product v_1 . v_2 of two vectors in a Cartesian coordinate system.
+
+    Parameters
+    ----------
+    v_1_i : tuple
+        Components of the first vector; numbers or numpy arrays of the same
+        shape.
+    v_2_i : tuple
+        Components of the second vector.
+
+    Returns
+    -------
+    float or numpy.ndarray
+        The scalar product.
+    """
     v_1_1, v_1_2, v_1_3 = v_1_i
     v_2_1, v_2_2, v_2_3 = v_2_i
     return v_1_1*v_2_1 + v_1_2*v_2_2 + v_1_3*v_2_3
 
 
 def calc_rotation_matrix_by_two_vectors(v_1_i, v_2_i, ax_1="x", ax_2="y"):
-    """Calculate rotation matrix by two vectors."""
+    """Rotation matrix whose columns are the axes defined by two vectors.
+
+    The first column e_x is v_1 normalized, the third e_z is along
+    v_1 x v_2, the second is e_y = e_z x e_x: v_2 lies in the (e_x, e_y)
+    plane.
+
+    Parameters
+    ----------
+    v_1_i : tuple
+        Components of the first vector in a Cartesian coordinate system.
+    v_2_i : tuple
+        Components of the second vector, not parallel to the first.
+    ax_1 : str
+        Not used: the first vector always gives the x axis.
+    ax_2 : str
+        Not used: the second vector always lies in the xy plane.
+
+    Returns
+    -------
+    tuple
+        Components rm_11, rm_12, rm_13, rm_21, ..., rm_33 of the matrix.
+    """
     norm_v_1 = numpy.sqrt(numpy.square(v_1_i[0]) + numpy.square(v_1_i[1]) +
                           numpy.square(v_1_i[2]))
     norm_v_2 = numpy.sqrt(numpy.square(v_2_i[0]) + numpy.square(v_2_i[1]) +

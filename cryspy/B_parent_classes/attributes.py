@@ -79,8 +79,19 @@ def take_attribute_choices(item_class: type, name: str) -> tuple | None:
 
 
 def take_value_choices(obj) -> dict:
-    """Normalized CIF tag -> allowed values (a short ordered list) for the
-    text attributes of an ItemN or LoopN object or class."""
+    """Allowed values of the text attributes of an item or a loop, by CIF tag.
+
+    Parameters
+    ----------
+    obj : ItemN, LoopN or type
+        An item or a loop, or its class.
+
+    Returns
+    -------
+    dict
+        Normalized CIF tag -> tuple of the allowed values (a short ordered
+        list); empty for an object that is not an item or a loop.
+    """
     item_class = take_item_class(obj)
     if item_class is None:
         return {}
@@ -93,8 +104,18 @@ def take_value_choices(obj) -> dict:
 
 
 def take_refinable_cif_tags(obj) -> set:
-    """Normalized CIF tags of the refinable attributes (ATTR_REF) of an
-    ItemN or LoopN object or class."""
+    """Normalized CIF tags of the refinable attributes (ATTR_REF) of an item or a loop.
+
+    Parameters
+    ----------
+    obj : ItemN, LoopN or type
+        An item or a loop, or its class.
+
+    Returns
+    -------
+    set of str
+        The tags; empty for an object that is not an item or a loop.
+    """
     item_class = take_item_class(obj)
     if item_class is None:
         return set()
@@ -106,8 +127,22 @@ def take_refinable_cif_tags(obj) -> set:
 
 
 def next_value_choice(choices, value: str) -> str:
-    """Value after value in choices, the first after the last; the
-    comparison ignores case. The first value when value is not there."""
+    """Value that follows a value in a list of choices, the first after the last.
+
+    The comparison ignores case and quotes.
+
+    Parameters
+    ----------
+    choices : sequence of str
+        The allowed values, in order.
+    value : str
+        The current value.
+
+    Returns
+    -------
+    str
+        The next value; the first one when value is not in the list.
+    """
     l_choice = list(choices)
     value_sh = str(value).strip().strip("'\"").lower()
     for index, choice in enumerate(l_choice):
@@ -117,11 +152,20 @@ def next_value_choice(choices, value: str) -> str:
 
 
 def describe_attributes(obj) -> list[dict]:
-    """Attributes of an ItemN or LoopN object or class.
+    """Attributes of an item or a loop with their CIF tags, types and allowed values.
 
-    Each dict has 'name', 'cif_tag', 'type' (name of the type),
-    'mandatory', 'refinable' and 'allowed_values' (a tuple or None; a long
-    list or a set is given as it is defined)."""
+    Parameters
+    ----------
+    obj : ItemN, LoopN or type
+        An item or a loop, or its class.
+
+    Returns
+    -------
+    list of dict
+        One dict per attribute with "name", "cif_tag", "type" (name of the
+        type), "mandatory", "refinable" and "allowed_values" (a tuple or None;
+        a long list or a set is given as it is defined).
+    """
     item_class = take_item_class(obj)
     if item_class is None:
         return []

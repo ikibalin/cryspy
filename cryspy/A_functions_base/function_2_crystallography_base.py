@@ -36,11 +36,29 @@ def _form_unit_cell_parameters_by_abc_cosines(a, b, c, cos_alpha, cos_beta, cos_
 @deprecated
 def calc_volume_uc_by_abc_cosines(a:float, b:float, c:float,
         cos_alpha:float, cos_beta:float, cos_gamma:float):
-    """
-    Calculate the volume of unit cell defined as
-    a, b, c, cos(alpha), cos(beta), cos(gamma).
+    """Volume of the unit cell from a, b, c and the cosines of the angles.
 
-    Use unit_cell.calc_volume_uc_by_unit_cell_parameters instead.
+    Deprecated: use unit_cell.calc_volume_uc_by_unit_cell_parameters instead.
+
+    Parameters
+    ----------
+    a : float or numpy.ndarray
+        Unit cell length a, in Å.
+    b : float or numpy.ndarray
+        Unit cell length b, in Å.
+    c : float or numpy.ndarray
+        Unit cell length c, in Å.
+    cos_alpha : float or numpy.ndarray
+        Cosine of the cell angle alpha.
+    cos_beta : float or numpy.ndarray
+        Cosine of the cell angle beta.
+    cos_gamma : float or numpy.ndarray
+        Cosine of the cell angle gamma.
+
+    Returns
+    -------
+    float or numpy.ndarray
+        The volume, in Å^3.
     """
     return calc_volume_uc_by_unit_cell_parameters(_form_unit_cell_parameters_by_abc_cosines(
         a, b, c, cos_alpha, cos_beta, cos_gamma))[0]
@@ -49,12 +67,29 @@ def calc_volume_uc_by_abc_cosines(a:float, b:float, c:float,
 @deprecated
 def calc_volume_uc_by_abc_angles(a:float, b:float, c:float,
                           alpha:float, beta:float, gamma:float):
-    """
-    Calculate the volume of unit cell defined as
-    a, b, c, alpha, beta, gamma.
-    Angles should be given in radians.
+    """Volume of the unit cell from a, b, c and the angles.
 
-    Use unit_cell.calc_volume_uc_by_unit_cell_parameters instead.
+    Deprecated: use unit_cell.calc_volume_uc_by_unit_cell_parameters instead.
+
+    Parameters
+    ----------
+    a : float or numpy.ndarray
+        Unit cell length a, in Å.
+    b : float or numpy.ndarray
+        Unit cell length b, in Å.
+    c : float or numpy.ndarray
+        Unit cell length c, in Å.
+    alpha : float or numpy.ndarray
+        Cell angle alpha, in radians.
+    beta : float or numpy.ndarray
+        Cell angle beta, in radians.
+    gamma : float or numpy.ndarray
+        Cell angle gamma, in radians.
+
+    Returns
+    -------
+    float or numpy.ndarray
+        The volume, in Å^3.
     """
     return calc_volume_uc_by_unit_cell_parameters((a, b, c, alpha, beta, gamma))[0]
 
@@ -63,11 +98,35 @@ def calc_volume_uc_by_abc_angles(a:float, b:float, c:float,
 def calc_inverse_d_by_hkl_abc_cosines(h:float, k:float, l:float,
         a:float, b:float, c:float,
         cos_alpha:float, cos_beta:float, cos_gamma:float):
-    """
-    Calculate 1/d for given reflections h, k, l
-    and unit cell parameters defined as a, b, c, cos(alpha), cos(beta), cos(gamma).
+    """1/d of reflections from a, b, c and the cosines of the angles.
 
-    Use unit_cell.calc_inv_d_by_unit_cell_parameters instead.
+    Deprecated: use unit_cell.calc_inv_d_by_unit_cell_parameters instead.
+
+    Parameters
+    ----------
+    h : float or numpy.ndarray
+        Miller index h of the reflections.
+    k : float or numpy.ndarray
+        Miller index k.
+    l : float or numpy.ndarray
+        Miller index l.
+    a : float or numpy.ndarray
+        Unit cell length a, in Å.
+    b : float or numpy.ndarray
+        Unit cell length b, in Å.
+    c : float or numpy.ndarray
+        Unit cell length c, in Å.
+    cos_alpha : float or numpy.ndarray
+        Cosine of the cell angle alpha.
+    cos_beta : float or numpy.ndarray
+        Cosine of the cell angle beta.
+    cos_gamma : float or numpy.ndarray
+        Cosine of the cell angle gamma.
+
+    Returns
+    -------
+    numpy.ndarray
+        1/d of the reflections, in Å^-1.
     """
     return calc_inv_d_by_unit_cell_parameters((h, k, l), _form_unit_cell_parameters_by_abc_cosines(
         a, b, c, cos_alpha, cos_beta, cos_gamma))[0]
@@ -77,12 +136,35 @@ def calc_inverse_d_by_hkl_abc_cosines(h:float, k:float, l:float,
 def calc_inverse_d_by_hkl_abc_angles(
         h:float, k:float, l:float, a:float, b:float, c:float, alpha:float,
         beta:float, gamma:float):
-    """
-    Calculate 1/d for given reflections h, k, l
-    and unit cell parameters defined as a, b, c, alpha, beta, gamma.
-    Angles should be given in radians.
+    """1/d of reflections from a, b, c and the angles.
 
-    Use unit_cell.calc_inv_d_by_unit_cell_parameters instead.
+    Deprecated: use unit_cell.calc_inv_d_by_unit_cell_parameters instead.
+
+    Parameters
+    ----------
+    h : float or numpy.ndarray
+        Miller index h of the reflections.
+    k : float or numpy.ndarray
+        Miller index k.
+    l : float or numpy.ndarray
+        Miller index l.
+    a : float or numpy.ndarray
+        Unit cell length a, in Å.
+    b : float or numpy.ndarray
+        Unit cell length b, in Å.
+    c : float or numpy.ndarray
+        Unit cell length c, in Å.
+    alpha : float or numpy.ndarray
+        Cell angle alpha, in radians.
+    beta : float or numpy.ndarray
+        Cell angle beta, in radians.
+    gamma : float or numpy.ndarray
+        Cell angle gamma, in radians.
+
+    Returns
+    -------
+    numpy.ndarray
+        1/d of the reflections, in Å^-1.
     """
     return calc_inv_d_by_unit_cell_parameters((h, k, l), (a, b, c, alpha, beta, gamma))[0]
 
@@ -91,11 +173,35 @@ def calc_inverse_d_by_hkl_abc_angles(
 def calc_sthovl_by_hkl_abc_cosines(
         h: float, k: float, l: float, a: float, b: float, c: float,
         cos_alpha: float, cos_beta: float, cos_gamma: float):
-    """
-    Calculate sin(theta)/lambda for given reflections h, k, l
-    and unit cell parameters defined as a, b, c, cos(alpha), cos(beta), cos(gamma).
+    """sin(theta)/lambda of reflections from a, b, c and the cosines of the angles.
 
-    Use unit_cell.calc_sthovl_by_unit_cell_parameters instead.
+    Deprecated: use unit_cell.calc_sthovl_by_unit_cell_parameters instead.
+
+    Parameters
+    ----------
+    h : float or numpy.ndarray
+        Miller index h of the reflections.
+    k : float or numpy.ndarray
+        Miller index k.
+    l : float or numpy.ndarray
+        Miller index l.
+    a : float or numpy.ndarray
+        Unit cell length a, in Å.
+    b : float or numpy.ndarray
+        Unit cell length b, in Å.
+    c : float or numpy.ndarray
+        Unit cell length c, in Å.
+    cos_alpha : float or numpy.ndarray
+        Cosine of the cell angle alpha.
+    cos_beta : float or numpy.ndarray
+        Cosine of the cell angle beta.
+    cos_gamma : float or numpy.ndarray
+        Cosine of the cell angle gamma.
+
+    Returns
+    -------
+    numpy.ndarray
+        sin(theta)/lambda = 1/(2d) of the reflections, in Å^-1.
     """
     return calc_sthovl_by_unit_cell_parameters((h, k, l), _form_unit_cell_parameters_by_abc_cosines(
         a, b, c, cos_alpha, cos_beta, cos_gamma))[0]
@@ -105,28 +211,60 @@ def calc_sthovl_by_hkl_abc_cosines(
 def calc_sthovl_by_hkl_abc_angles(
         h: float, k: float, l: float, a: float, b: float, c: float,
         alpha: float, beta: float, gamma: float):
-    """
-    Calculate sin(theta)/lambda for given reflections h, k, l
-    and unit cell parameters defined as a, b, c, alpha, beta, gamma.
-    Angles should be given in radians.
+    """sin(theta)/lambda of reflections from a, b, c and the angles.
 
-    Use unit_cell.calc_sthovl_by_unit_cell_parameters instead.
+    Deprecated: use unit_cell.calc_sthovl_by_unit_cell_parameters instead.
+
+    Parameters
+    ----------
+    h : float or numpy.ndarray
+        Miller index h of the reflections.
+    k : float or numpy.ndarray
+        Miller index k.
+    l : float or numpy.ndarray
+        Miller index l.
+    a : float or numpy.ndarray
+        Unit cell length a, in Å.
+    b : float or numpy.ndarray
+        Unit cell length b, in Å.
+    c : float or numpy.ndarray
+        Unit cell length c, in Å.
+    alpha : float or numpy.ndarray
+        Cell angle alpha, in radians.
+    beta : float or numpy.ndarray
+        Cell angle beta, in radians.
+    gamma : float or numpy.ndarray
+        Cell angle gamma, in radians.
+
+    Returns
+    -------
+    numpy.ndarray
+        sin(theta)/lambda = 1/(2d) of the reflections, in Å^-1.
     """
     return calc_sthovl_by_unit_cell_parameters((h, k, l), (a, b, c, alpha, beta, gamma))[0]
 
 
 
 def calc_phase_3d(hkl, r_ij, b_i, fract_xyz):
-    """
-Calculation of phases over 3 dimensions (hkl, points, symmetry):
+    """Phases exp(2 pi i (h R_s x + h b_s)) of reflections, points and symmetry elements.
 
-fract_xyz.shape = (pointxs, 3)
+    Parameters
+    ----------
+    hkl : numpy.ndarray
+        Miller indices, shape (3, n_hkl).
+    r_ij : tuple
+        Components r_11, r_12, ..., r_33 of the rotation matrices of the
+        symmetry elements, each of shape (n_symm,).
+    b_i : tuple
+        Components b_1, b_2, b_3 of their translations (fractions of the cell),
+        each of shape (n_symm,).
+    fract_xyz : numpy.ndarray
+        Fractional coordinates of the points, shape (n_point, 3).
 
-r_ij, b_i are elements of symmetry
-
-phase = exp(2\\pi i (h*Rs*x + h*bs))
-
-phase_3d: [hkl, points, symmetry]
+    Returns
+    -------
+    numpy.ndarray
+        Complex phases, shape (n_hkl, n_point, n_symm).
     """
     h, k, l = hkl[0], hkl[1], hkl[2]
     x, y, z = fract_xyz[:, 0], fract_xyz[:, 1], fract_xyz[:, 2]
@@ -237,32 +375,32 @@ def calc_dwf(cell, index_hkl, b_iso, beta, r_11, r_12, r_13, r_21, r_22, r_23,  
 
 
 def calc_moment_2d_by_susceptibility(r_ij, susc_i, m_norm_ij, h_loc):
-    """Recalculate chi_i given according to symmetry elements for each point.
+    """Magnetic moments induced by a field at points for every symmetry element.
 
-    chi_i  is given in reciprocal unit cell.
+    The susceptibility tensor of every point is turned by the symmetry
+    elements (R chi R^T), taken to the Cartesian system (ortogonalize_matrix)
+    and multiplied by the field.
 
-    After susceptibility is multiplied in magnetic field defined
+    Parameters
+    ----------
+    r_ij : tuple
+        Components r_11, r_12, ..., r_33 of the rotation matrices of the
+        symmetry elements, each of shape (n_symm,).
+    susc_i : tuple
+        Components chi_11, chi_22, chi_33, chi_12, chi_13, chi_23 of the
+        susceptibility of the points, each of shape (n_point,), in the
+        normalized direct system (a/|a|, b/|b|, c/|c|), in μB/T.
+    m_norm_ij : tuple
+        Components of the matrix from the normalized direct system to the
+        Cartesian one (x || a*, z || c); see ortogonalize_matrix.
+    h_loc : tuple
+        Components of the magnetic field in the Cartesian system, in T.
 
-    r_ij:= r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33
-    susc_i:= chi_11, chi_22, chi_33, chi_12, chi_13, chi_23
-
-    Matrix m_norm  used to recalculate coordinates  from direct space
-    (a1/|a1|, a2/|a2|, a3/|a3|) to Cartesian one (x||a*, z||c).
-
-    x_cart = m_norm * x_direct
-
-    m_norm  = [[(1 - cos**2 alpha1 - cos**2 alpha2 - cos**2 alpha3 + \
-                 2 cos alpha1 cos alpha2 cos alpha3)**0.5/sin(alpha1),  0,  0],
-           [(cos alpha3 - cos alpha1 cos alpha2) / sin alpha1, sin alpha1,  0],
-           [cos alpha2, cos alpha1,  1]]
-
-    Matrix m_norm should be given as
-
-        m_norm_ij = (_11, _12, _13, _21, _22, _23, _31, _32, _33)
-
-    Output
-    ------
-        moment_2d: [points, symmetry]
+    Returns
+    -------
+    tuple
+        Three Cartesian components of the moments in μB, each of shape
+        (n_point, n_symm).
     """
     n_a = numpy.newaxis
     r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33 = r_ij
@@ -280,27 +418,29 @@ def calc_moment_2d_by_susceptibility(r_ij, susc_i, m_norm_ij, h_loc):
 
 
 def ortogonalize_matrix(m_ij, m_norm_ij):
-    """Ortogonalize matrix.
+    """Tensor of the normalized direct system turned to the Cartesian system: M m M^T.
 
-    matrix m_ij is defined in coordinate system (a, b, c).
-    It is given as tuple
+    The matrix m_norm takes the coordinates in the system (a/|a|, b/|b|, c/|c|)
+    to the Cartesian system x || a*, z || c, y = [z x] (right-handed):
+    x_cart = m_norm x_direct, with
 
-    Matrix m_norm  used to recalculate coordinates  from direct space
-    (a1/|a1|, a2/|a2|, a3/|a3|) to Cartesian one (x||a*, z||c).
+    m_norm = [[(1 - cos^2 alpha1 - cos^2 alpha2 - cos^2 alpha3
+               + 2 cos alpha1 cos alpha2 cos alpha3)^0.5 / sin alpha1, 0, 0],
+              [(cos alpha3 - cos alpha1 cos alpha2) / sin alpha1, sin alpha1, 0],
+              [cos alpha2, cos alpha1, 1]].
 
-    x_cart = m_norm * x_direct
+    Parameters
+    ----------
+    m_ij : tuple
+        Components m_11, m_12, ..., m_33 of the tensor in the normalized direct
+        system; numbers or numpy arrays of the same shape.
+    m_norm_ij : tuple
+        Components of m_norm, in the same order.
 
-    m_norm  = [[(1 - cos**2 alpha1 - cos**2 alpha2 - cos**2 alpha3 +  \
-                 2 cos alpha1 cos alpha2 cos alpha3)**0.5/sin(alpha1),  0,  0],
-           [(cos alpha3 - cos alpha1 cos alpha2) / sin alpha1, sin alpha1,  0],
-           [cos alpha2, cos alpha1,  1]]
-
-    Should be given as
-
-        m_norm_ij = (_11, _12, _13, _21, _22, _23, _31, _32, _33)
-
-    output matrix s_ij is defined in Cartezian coordinate system defined as
-    x||a*, z||c, y= [z x] (right handed)
+    Returns
+    -------
+    tuple
+        The 9 components of the tensor in the Cartesian system.
     """
     s_11, s_12, s_13, s_21, s_22, s_23, s_31, s_32, s_33 = calc_mRmCmRT(
         m_norm_ij, m_ij)

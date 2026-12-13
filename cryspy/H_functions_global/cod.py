@@ -94,10 +94,28 @@ def search_cod_ids(formula: str) -> list[str]:
 
 
 def load_cif_from_cod(formula: str = "", cod_id: str = "") -> str:
-    """Text of a CIF file from COD: by its COD number, or the first
-    structure found for the chemical formula ('Al', 'TiO2').
+    """Text of a CIF file from the Crystallography Open Database (COD).
 
-    Raises ValueError if nothing is found or COD cannot be reached.
+    By its COD number, or the first structure found for the chemical formula
+    ("Al", "TiO2"). Needs the internet.
+
+    Parameters
+    ----------
+    formula : str
+        Chemical formula, used when cod_id is empty.
+    cod_id : str
+        Number of the structure in COD.
+
+    Returns
+    -------
+    str
+        The CIF text.
+
+    Raises
+    ------
+    ValueError
+        Nothing is found, the number is not a number, or COD cannot be
+        reached.
     """
     cod_id = str(cod_id).strip()
     if cod_id == "":
@@ -145,11 +163,29 @@ def take_cif_space_group_tags(cif_text: str) -> str:
 
 
 def cif_to_crystal(cif_text: str, data_name: str = "") -> Crystal:  # noqa: PLR0912
-    """Crystal of the first data block of a CIF file (from COD or other
-    programs): cell, space group, atom_site and atom_site_aniso.
+    """Crystal of the first data block of a CIF file (from COD or other programs).
 
-    Missing type symbols are taken from the labels; atoms without
-    displacement parameters get adp_type 'Biso' with B = 0.
+    The cell, space group, atom_site and atom_site_aniso are taken. Missing
+    type symbols are taken from the labels; atoms without displacement
+    parameters get adp_type "Biso" with B = 0, without occupancy 1; a file
+    without a space group is taken as P 1.
+
+    Parameters
+    ----------
+    cif_text : str
+        The CIF text.
+    data_name : str
+        Name of the crystal; by default the name of the data block.
+
+    Returns
+    -------
+    Crystal
+        The crystal with the symmetry constraints applied.
+
+    Raises
+    ------
+    ValueError
+        The text has no data block, cell, atom_site loop or space group.
     """
     globaln = str_to_globaln(take_cif_space_group_tags(cif_text))
     l_data = [item for item in globaln.items if isinstance(item, DataN)]
@@ -186,10 +222,31 @@ def cif_to_crystal(cif_text: str, data_name: str = "") -> Crystal:  # noqa: PLR0
 
 def add_crystal_from_cod(globaln: GlobalN, formula: str = "",
                          cod_id: str = "", data_name: str = "") -> Crystal:
-    """Load a structure from COD and add it to the object as a crystal.
+    """Load a structure from the Crystallography Open Database and add it to the object as a crystal.
 
-    The name is the given one, otherwise the formula or 'cod_<number>';
-    a name already used in the object gets a number.
+    The name is the given one, otherwise the formula or "cod_<number>"; a
+    name already used in the object gets a number. Needs the internet.
+
+    Parameters
+    ----------
+    globaln : GlobalN
+        Object with the crystals and the experiments.
+    formula : str
+        Chemical formula, used when cod_id is empty ("TiO2").
+    cod_id : str
+        Number of the structure in COD.
+    data_name : str
+        Name of the new crystal.
+
+    Returns
+    -------
+    Crystal
+        The crystal added.
+
+    Raises
+    ------
+    ValueError
+        Nothing is found or COD cannot be reached.
     """
     cif_text = load_cif_from_cod(formula=formula, cod_id=cod_id)
     if data_name.strip() == "":

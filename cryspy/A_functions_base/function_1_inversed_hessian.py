@@ -14,7 +14,29 @@ from numpy.linalg import LinAlgError
 
 
 def estimate_inversed_hessian_matrix(func, param_0):
-    """Estimate inversed Hessian matrix."""
+    """Inverse of the Hessian matrix of a function by finite differences.
+
+    The second derivatives are central differences with the step 1 % of each
+    parameter (at least 1e-5). func is called once more with param_0 at the end,
+    so that an object it changes keeps the values of param_0.
+
+    Parameters
+    ----------
+    func : callable
+        The function (chi^2) of the parameters; takes a numpy array like
+        param_0 and returns a float.
+    param_0 : numpy.ndarray
+        Parameters at the minimum, shape (n_parameter,).
+
+    Returns
+    -------
+    hessian_inv : numpy.ndarray or None
+        Inverse of the Hessian matrix, shape (n_parameter, n_parameter); None
+        when the Hessian is singular.
+    first_der : numpy.ndarray
+        Zeros of shape (n_parameter,): the first derivatives are not
+        calculated.
+    """
     n_param = len(param_0)
     np_hessian = numpy.zeros(shape=(n_param, n_param), dtype=float)
     np_first_der = numpy.zeros(shape=(n_param,), dtype=float)

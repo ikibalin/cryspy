@@ -512,13 +512,25 @@ def take_document_index(flag_update: bool = True, progress: Callable | None = No
 
 
 def update_document_index(progress: Callable | None = None, flag_embed: bool = True) -> dict:
-    """Read new and changed documents and, with an embedding function, make
-    the vectors of all fragments (slow the first time: once per fragment).
+    """Read new and changed documents of the user into the index.
 
-    progress(info): see DocumentIndex.update; returning False stops.
+    With an embedding function (set_document_embedding) the vectors of all
+    fragments are made too: slow the first time, once per fragment.
 
-    Returns the summary of DocumentIndex.update with "n_files", "n_chunks",
-    "n_embedded" and "flag_stopped"."""
+    Parameters
+    ----------
+    progress : callable, optional
+        progress(info) is called during the work (see DocumentIndex.update);
+        returning False stops it.
+    flag_embed : bool
+        Make the embedding vectors of the fragments.
+
+    Returns
+    -------
+    dict
+        The summary of DocumentIndex.update with "n_files", "n_chunks",
+        "n_embedded" and "flag_stopped".
+    """
     flag_stopped = {"value": False}
 
     def take_progress(info):
@@ -546,9 +558,20 @@ def search_documents(query: str, n_results: int = 5) -> list[dict]:
     merged with the similarity of embedding vectors when an embedding
     function is given (set_document_embedding).
 
-    Returns [{"file", "page" (0 for text files), "line" (0 for PDF),
-    "location" ("p. 3" or "line 40"), "text", "score", "rank_bm25",
-    "rank_embedding" (None when the fragment is not in that ranking)}]."""
+    Parameters
+    ----------
+    query : str
+        The words to look for.
+    n_results : int
+        Maximal number of fragments.
+
+    Returns
+    -------
+    list of dict
+        {"file", "page" (0 for text files), "line" (0 for PDF), "location"
+        ("p. 3" or "line 40"), "text", "score", "rank_bm25",
+        "rank_embedding" (None when the fragment is not in that ranking)}.
+    """
     index = take_document_index()
     return index.search(query, n_results=n_results, embed=D_DOCUMENTS["embed"],
                         embed_query=D_DOCUMENTS["embed_query"])

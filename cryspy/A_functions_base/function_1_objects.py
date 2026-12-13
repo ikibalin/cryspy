@@ -5,7 +5,18 @@ from types import FunctionType
 
 
 def get_functions_of_objet(obj):
-    """Get list of object function.
+    """Public methods of the class of an object, with their arguments, as text.
+
+    Parameters
+    ----------
+    obj : object
+        Any object; the functions defined in its own class (not inherited)
+        whose names do not start with "_" are listed.
+
+    Returns
+    -------
+    list of str
+        Sorted texts "method(argument_1, argument_2)", without self.
     """
     ls_out = []
     l_method = [_1 for _1, _2 in type(obj).__dict__.items()
@@ -25,10 +36,21 @@ def get_functions_of_objet(obj):
 
 
 def variable_name_to_string(variable_name: tuple, flag_html: bool = True):
-    """Give string presentation of variable name.
+    """Text of the name of a refined variable, such as ".cell.length_a".
 
-    Variable name:
-        ((name, val), (name, val), ...)
+    Parameters
+    ----------
+    variable_name : tuple
+        Name of the variable ((name, value), (name, value), ...): the first
+        pair (the object) is skipped; a pair with an integer value is written
+        name[value], with an empty value name, otherwise name_value.
+    flag_html : bool
+        Write the last part in bold (<b>...</b>).
+
+    Returns
+    -------
+    str
+        The parts joined by ".", starting with ".".
     """
     ls_out = []
     for name_val in variable_name[1:]:
@@ -45,10 +67,23 @@ def variable_name_to_string(variable_name: tuple, flag_html: bool = True):
 
 
 def change_variable_name(variable_name: tuple, ending: str = ""):
-    """Change the ending of variable name.
+    """Name of a variable with a suffix added to its last part.
 
-    Output:
-        modified variable name
+    change_variable_name(name, "sigma") gives the name of the sigma of the
+    variable: (..., ("length_a", )) becomes (..., ("length_a_sigma", )).
+
+    Parameters
+    ----------
+    variable_name : tuple
+        Name of the variable ((name, value), (name, value), ...).
+    ending : str
+        Suffix added to the last name after "_"; the name is returned
+        unchanged when it is empty.
+
+    Returns
+    -------
+    tuple
+        The modified name.
     """
     if ending == "":
         res = variable_name
@@ -61,7 +96,18 @@ def change_variable_name(variable_name: tuple, ending: str = ""):
 
 
 def get_table_html_for_variables(obj):
-    """Get html table for variables of object
+    """HTML table of the refined variables of an object with their values and sigmas.
+
+    Parameters
+    ----------
+    obj : ItemN, LoopN or GlobalN
+        Object with the methods get_variable_names and get_variable_by_name.
+
+    Returns
+    -------
+    str
+        The table <table>...</table>; with only the frame when the object has
+        no refined variables.
     """
     ls_html=["<table border='1'>"]
     variable_names = obj.get_variable_names()
