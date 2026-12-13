@@ -18,6 +18,13 @@ from cryspy.exceptions import CrysPyWarning, RcifFileNotFoundError
 class DataN:
     """Data container of loops and items."""
 
+    # Given by every concrete class (declared here for the type checker):
+    # the prefix of its name in the file and the classes of its items and
+    # loops.
+    PREFIX: str
+    CLASSES_MANDATORY: tuple
+    CLASSES_OPTIONAL: tuple
+
     def __repr__(self):
         """
         Magic method print() is redefined.
