@@ -268,7 +268,8 @@ def test_march_dollase_texture_of_one_of_two_phases():
     text = obj.to_cif()
     i_crystal = text.index("data_pbso4")
     crystal = text[i_crystal:].split("\ndata_")[0]
-    text, n_sub = re.subn(r"\n[ \t]*pbso4[ \t]+1\.0[ \t]+0\.0[ \t]*\n", "\npbso4 0.5 0.0\npbso4b 0.5 0.0\n", text)
+    # the phase loop of the model has the label and the scale only
+    text, n_sub = re.subn(r"\n[ \t]*pbso4[ \t]+1\.0[ \t]*\n", "\npbso4 0.5\npbso4b 0.5\n", text)
     assert n_sub == 1
     text += "\n" + crystal.replace("data_pbso4", "data_pbso4b", 1)
     obj_2 = insert_in_pd(cryspy.str_to_globaln(text), march)
