@@ -5,6 +5,7 @@ It should be used ass parent to describe new loop classes.
 """
 import os
 import os.path
+import warnings
 
 from pycifstar import Data, to_data
 
@@ -23,7 +24,7 @@ from cryspy.B_parent_classes.cl_1_item import (
     take_value_type,
     value_error_mark_from_cif,
 )
-from cryspy.exceptions import RcifFileNotFoundError
+from cryspy.exceptions import CrysPyWarning, RcifFileNotFoundError
 
 
 class LoopN:
@@ -303,6 +304,7 @@ class LoopN:
                         pass
 
                 obj.items = items
+                warn_repeated_keys(obj)
                 break
 
         return obj
@@ -658,6 +660,23 @@ class LoopN:
         """
         pass
         return None
+
+def warn_repeated_keys(loop: LoopN) -> None:
+    """Warn when the key of the loop (ATTR_INDEX) is given to several rows:
+    the rows are found by their key (paths, loop[key]), so only the first
+    of such rows can be reached."""
+    attr_index = loop.ATTR_INDEX
+    if attr_index is None:
+        return
+    l_key = [str(getattr(item, attr_index)) for item in loop.items
+             if item.is_attribute(attr_index)]
+    l_repeated = sorted({key for key in l_key if l_key.count(key) > 1})
+    if len(l_repeated) > 0:
+        warnings.warn(
+            f"Loop _{loop.ITEM_CLASS.PREFIX:}: the key '{attr_index:}' must be unique, but "
+            f"{', '.join(l_repeated):} is given to several rows; only the first of them "
+            "is found by its key.", CrysPyWarning, stacklevel=2)
+
 
 def get_prefix_of_loop(item: LoopN):
     """PREFIX of the items of the loop (the CIF category, e.g. "atom_site");
