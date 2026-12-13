@@ -235,7 +235,7 @@ def calc_chi_sq_for_tof_by_dictionary(
     total_signal_minus = numpy.zeros_like(dict_tof["time"])
     for p_name, p_scale in zip(dict_tof["phase_name"], dict_tof["phase_scale"]):
         p_name = p_name.lower()
-        dict_in_out_phase = dict_in_out.setdefault(f"dict_in_out_{p_name:}", {})
+        dict_in_out_phase = dict_in_out.setdefault("phases", {}).setdefault(p_name, {})
         signal_plus, signal_minus = calc_signal_of_phase(
             dict_tof, dict_crystals[phase_name.index(p_name)], dict_in_out_phase, p_name, p_scale, d_range,
             flag_use_precalculated_data=flag_use_precalculated_data,

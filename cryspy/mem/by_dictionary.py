@@ -332,7 +332,6 @@ def calc_core_prior_density_ani(  # noqa: PLR0913
     """
     density_ani_prior = numpy.zeros_like(point_atom_distance_auc)
     for ind_ordered, label in enumerate(mag_atom_label):
-        s_label = f"shell_{label:}"
         if label in atom_rho_multipole_label:
             logger.info(f"Prior density of {label} in channel ani is defined by multipoles.")
             ind = numpy.squeeze(
@@ -341,8 +340,8 @@ def calc_core_prior_density_ani(  # noqa: PLR0913
             density_ani_prior[:, ind_ordered] = (
                 multipole_density_prior[:, ind]
             )
-        elif s_label in dict_crystal.keys():
-            dict_shell = dict_crystal[s_label]
+        elif label in dict_crystal.get("shells", {}):
+            dict_shell = dict_crystal["shells"][label]
             kappa = float(
                 dict_crystal["mag_atom_kappa"][
                     dict_crystal["mag_atom_label"] == label
@@ -581,7 +580,6 @@ def calc_mem_model_value_by_iint(dict_diffrn: dict, iint_plus, iint_minus, flag_
 def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     dict_crystal, dict_mem_parameters, l_dict_diffrn, dict_in_out
 ):
-    dict_in_out_keys = dict_in_out.keys()
 
     n_abc = dict_mem_parameters["points_abc"]
     logger.info(f"Unit cell is devided on points {n_abc[0]:} x {n_abc[1]:} x {n_abc[2]:}.")
@@ -806,13 +804,11 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     l_exp_value_sigma, l_included = [], []
     logger.info(f"Number of experiments is {len(l_dict_diffrn):}.")
     for dict_diffrn in l_dict_diffrn:
-        if "dict_in_out_" + dict_diffrn["type_name"] in dict_in_out_keys:
-            diffrn_dict_in_out = dict_in_out[
-                "dict_in_out_" + dict_diffrn["type_name"]
-            ]
+        if dict_diffrn["type_name"] in dict_in_out.get("experiments", {}):
+            diffrn_dict_in_out = dict_in_out["experiments"][dict_diffrn["type_name"]]
         else:
             diffrn_dict_in_out = {}
-            dict_in_out["dict_in_out_" + dict_diffrn["type_name"]] = (
+            dict_in_out.setdefault("experiments", {})[dict_diffrn["type_name"]] = (
                 diffrn_dict_in_out
             )
 
@@ -1112,9 +1108,7 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             [],
         )
         for dict_diffrn in l_dict_diffrn:
-            diffrn_dict_in_out = dict_in_out[
-                "dict_in_out_" + dict_diffrn["type_name"]
-            ]
+            diffrn_dict_in_out = dict_in_out["experiments"][dict_diffrn["type_name"]]
             index_hkl = diffrn_dict_in_out["index_hkl"]
             twin_fraction = diffrn_dict_in_out["twin_fraction"]
             flag_twin = twin_fraction.size > 1
@@ -1518,7 +1512,7 @@ def mempy_parameters_refinement(  # noqa: PLR0915
         f_nucl = f_nucl * flag_integer_hkl
         diffrn_dict_in_out["f_nucl"] = f_nucl
 
-        dict_in_out["dict_in_out_" + dict_diffrn["type_name"]] = (
+        dict_in_out.setdefault("experiments", {})[dict_diffrn["type_name"]] = (
             diffrn_dict_in_out
         )
 

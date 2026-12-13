@@ -51,15 +51,15 @@ def test_each_phase_takes_its_texture():
         dict_in_out = {}
         calc_chi_sq_for_tof_by_dictionary(dict_tof, l_crystal, dict_in_out=dict_in_out)
         signal_same = dict_in_out["signal_plus"] + dict_in_out["signal_minus"]
-        signal_a = dict_in_out["dict_in_out_a"]["signal_plus"]
+        signal_a = dict_in_out["phases"]["a"]["signal_plus"]
         assert numpy.allclose(signal_same, 4. * signal_a, rtol=1e-12)
 
         dict_in_out_1, dict_in_out_2 = {}, {}
         calc_chi_sq_for_tof_by_dictionary(*take_two_textured_phases([0.8, 1.1]), dict_in_out=dict_in_out_1)
         calc_chi_sq_for_tof_by_dictionary(*take_two_textured_phases([1.1, 0.8]), dict_in_out=dict_in_out_2)
     assert numpy.allclose(dict_in_out_1["signal_plus"], dict_in_out_2["signal_plus"], rtol=1e-12)
-    assert not numpy.allclose(dict_in_out_1["dict_in_out_a"]["signal_plus"],
-                              dict_in_out_2["dict_in_out_a"]["signal_plus"], rtol=1e-3)
+    assert not numpy.allclose(dict_in_out_1["phases"]["a"]["signal_plus"],
+                              dict_in_out_2["phases"]["a"]["signal_plus"], rtol=1e-3)
 
 
 if __name__ == "__main__":

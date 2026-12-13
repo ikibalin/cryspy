@@ -252,16 +252,16 @@ def mempy_reconstruction_with_parameters(  # noqa: PLR0915
     for diffrn in l_diffrn:
         flag_pol = (
             "flip_ratio"
-            in dict_in_out["dict_in_out_" + diffrn.get_name()].keys()
+            in dict_in_out["experiments"][diffrn.get_name()].keys()
         )
         diffrn_refln = diffrn.diffrn_refln
         if flag_pol:
-            flip_ratio = dict_in_out["dict_in_out_" + diffrn.get_name()][
+            flip_ratio = dict_in_out["experiments"][diffrn.get_name()][
                 "flip_ratio"
             ]
             diffrn_refln.numpy_fr_calc = flip_ratio
         else:
-            intensity = dict_in_out["dict_in_out_" + diffrn.get_name()][
+            intensity = dict_in_out["experiments"][diffrn.get_name()][
                 "intensity"
             ]
             diffrn_refln.numpy_intensity_calc = intensity
@@ -360,7 +360,7 @@ def mempy_cycle_with_parameters(  # noqa: PLR0915
 
 
     for diffrn in l_diffrn:
-        flip_ratio = dict_in_out_den["dict_in_out_" + diffrn.get_name()][
+        flip_ratio = dict_in_out_den["experiments"][diffrn.get_name()][
             "flip_ratio"
         ]
         diffrn_refln = diffrn.diffrn_refln

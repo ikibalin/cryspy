@@ -242,7 +242,7 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 "(atom_site_moment_Fourier) are not supported in 2D powder experiments yet; the "
                 "magnetic satellites would be missing. Use the 1D powder (pd) or "
                 "single-crystal (diffrn_refln) experiments.")
-        dict_in_out_phase = dict_in_out.setdefault(f"dict_in_out_{p_name:}", {})
+        dict_in_out_phase = dict_in_out.setdefault("phases", {}).setdefault(p_name, {})
         dict_in_out_phase_keys = dict_in_out_phase.keys()
         unit_cell_parameters, flag_unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)
 

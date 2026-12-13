@@ -964,7 +964,7 @@ def take_net_signal_of_phase(dict_pd: dict, dict_crystals: list, phase_name: str
     # the other phases are kept as calculated
     for name in dict_pd["phase_name"]:
         if name.lower() != phase_name:
-            d_phase = dict_in_out.get(f"dict_in_out_{name.lower():}", {})
+            d_phase = dict_in_out.get("phases", {}).get(name.lower(), {})
             if "signal_plus" in d_phase:
                 y_net = y_net - d_phase["signal_plus"] - d_phase["signal_minus"]
     flag_point = ~numpy.asarray(dict_pd["excluded_points"], dtype=bool) & (sigma > 0)

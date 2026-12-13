@@ -243,7 +243,7 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
         ind_phase = phase_name.index(p_name)
         dict_crystal = dict_crystals[ind_phase]
-        dict_in_out_phase = dict_in_out.setdefault(f"dict_in_out_{p_name:}", {})
+        dict_in_out_phase = dict_in_out.setdefault("phases", {}).setdefault(p_name, {})
         dict_crystal_keys = dict_crystal.keys()
         unit_cell_parameters, flag_unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)
 

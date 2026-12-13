@@ -171,7 +171,7 @@ def calc_signal(rcif: str, ttheta):
         dict_obj, dict_in_out=dict_in_out, flag_use_precalculated_data=False,
         flag_calc_analytical_derivatives=False)
     pd = dict_in_out["pd_pd"]
-    return pd["signal_plus"] + pd["signal_minus"], pd["dict_in_out_phase"]
+    return pd["signal_plus"] + pd["signal_minus"], pd["phases"]["phase"]
 
 
 def check_powder(case_name: str):
