@@ -5,11 +5,11 @@ language model can refer to it without knowing the internal tuple names:
 
     ho2ti2o7.cell.length_a
     ho2ti2o7.atom_site[Ho].fract_x
-    exp_1.pd_background[20.0].intensity
+    exp_1.pd_background[3].intensity
 
 The first part is the data block name, then the item (a row of a loop is
 named in brackets by the value of the key its loop declares, ATTR_INDEX:
-the label of atom_site, the 2theta of pd_background; by its position in a
+the label of atom_site, the id of pd_background; by its position in a
 loop without a key), then the attribute name as in ATTR_REF.
 """
 import difflib

@@ -7,11 +7,11 @@ A refinable parameter has two addresses:
 
       crystal_fe.cell.length_a
       crystal_fe.atom_site[Fe1].fract_x
-      pd_exp.pd_background[20.0].intensity
+      pd_exp.pd_background[3].intensity
 
   The first part is the data block name, then the item (a row of a loop is
   named in brackets by the value of the key its loop declares, ATTR_INDEX,
-  unique in the loop: the label of atom_site, the 2theta of pd_background;
+  unique in the loop: the label of atom_site, the id of pd_background;
   by its position in a loop without a key), then the attribute name as in
   ATTR_REF;
 - its way in the dictionary of the object (``GlobalN.get_dictionary``) used
