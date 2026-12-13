@@ -43,6 +43,7 @@ from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     is_magnetic_k_refined,
     warn_not_satellites,
 )
+from cryspy.refinement.results import ChiSqResult
 from cryspy.refinement.stages.chi_sq import collect_parameter_derivatives
 
 na = numpy.newaxis
@@ -427,7 +428,7 @@ def calc_susceptibility_derivatives_of_intensity(  # noqa: PLR0913
 def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_diffrn, dict_crystal, dict_in_out: dict = None,
         flag_use_precalculated_data: bool=False,
-        flag_calc_analytical_derivatives: bool = False):
+        flag_calc_analytical_derivatives: bool = False) -> ChiSqResult:
     """Calculate chi_sq for diffrn experiment.
     """
     if dict_in_out is None:
@@ -851,4 +852,4 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         der_chi_sq, dder_chi_sq = calc_chi_sq_derivatives_by_model_derivatives(
             der_chi_sq_model, dder_chi_sq_model_model, der_model_p[index_true])
 
-    return chi_sq, n_hkl, der_chi_sq, dder_chi_sq, l_parameter_name
+    return ChiSqResult(chi_sq, n_hkl, der_chi_sq, dder_chi_sq, l_parameter_name)

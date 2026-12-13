@@ -17,6 +17,7 @@ from cryspy.numerics.profiles.preferred_orientation import (
     calc_gamma_nu_for_textured_peaks,
     calc_preferred_orientation_pd2d,
 )
+from cryspy.refinement.results import ChiSqResult
 from cryspy.refinement.stages.chi_sq import (
     calc_chi_sq_of_pattern,
     collect_parameter_derivatives,
@@ -108,7 +109,7 @@ def calc_background(
 
 def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_pd, dict_crystals, dict_in_out: dict = None, flag_use_precalculated_data: bool=False,
-        flag_calc_analytical_derivatives: bool = False):
+        flag_calc_analytical_derivatives: bool = False) -> ChiSqResult:
     """Calculate chi_sq for diffrn experiment.
     """
     if dict_in_out is None:
@@ -384,4 +385,4 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             calc_chi_sq_derivatives_by_model_derivatives(
                 dder_chi_sq_sum["signal_model"], dder_chi_sq_sum["signal_model_signal_model"], dder_signal_p))
 
-    return chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name
+    return ChiSqResult(chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name)

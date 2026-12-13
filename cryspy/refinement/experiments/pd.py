@@ -21,6 +21,7 @@ from cryspy.refinement.experiments.pd_matching import (
     take_matching_mode,
 )
 from cryspy.refinement.magnetic_broadening import form_y_mag_by_hkl
+from cryspy.refinement.results import ChiSqResult
 from cryspy.refinement.stacking_fault import (
     calc_stacking_fault_profile,
     calc_stacking_fault_scale,
@@ -146,7 +147,7 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     dict_in_out: dict = None,
     flag_use_precalculated_data: bool = False,
     flag_calc_analytical_derivatives: bool = False,
-):
+) -> ChiSqResult:
     """Calculate chi_sq for diffrn experiment."""
     if dict_in_out is None:
         flag_dict = False
@@ -453,4 +454,4 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(
         [dict_pd, *dict_crystals], flag_calc_analytical_derivatives)
 
-    return chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name
+    return ChiSqResult(chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name)
