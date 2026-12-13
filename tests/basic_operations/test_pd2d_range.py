@@ -132,3 +132,12 @@ def test_file_of_2022_tells_what_to_change():
     with pytest.warns(cryspy.CrysPyWarning, match="_setup_offset_gamma"), \
             pytest.raises(cryspy.RcifFormatError, match="_pd2d_background_gamma_nu_intensity"):
         cryspy.rhochi_no_refinement(global_object)
+
+
+def test_file_without_a_gamma_nu_pattern_tells_what_to_give():
+    """test.rcif (2022) has its pattern as _pd2d_meas_2theta_phi_intensity_up,
+    a name CrysPy does not read: the experiment has no measured pattern."""
+    global_object = cryspy.load_file(os.path.join(DIR_FE3O4, "test.rcif"))
+    with pytest.warns(cryspy.CrysPyWarning, match="_setup_offset_gamma"), \
+            pytest.raises(cryspy.RcifFormatError, match="_pd2d_meas_gamma_nu_intensity"):
+        cryspy.rhochi_no_refinement(global_object)

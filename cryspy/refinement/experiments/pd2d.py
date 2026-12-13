@@ -118,6 +118,12 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
     phase_name = [hh["name"].lower() for hh in dict_crystals]
 
+    if "gamma" not in dict_pd:
+        raise RcifFormatError(
+            f"The 2D powder experiment '{dict_pd['name']:}' has no measured pattern on a grid "
+            "of gamma and nu: give _pd2d_meas_gamma_nu_intensity_plus, "
+            "_pd2d_meas_gamma_nu_intensity_minus and their _sigma, or "
+            "_pd2d_meas_gamma_nu_intensity and _pd2d_meas_gamma_nu_intensity_sigma.")
     excluded_points = dict_pd["excluded_points"]
     dict_in_out["excluded_points"] = excluded_points
 
