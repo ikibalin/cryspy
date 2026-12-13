@@ -3,7 +3,7 @@ import numpy
 import pytest
 from scipy.integrate import quad
 
-from cryspy.A_functions_base.powder_diffraction_axial_divergence import (
+from cryspy.numerics.profiles.powder_diffraction_axial_divergence import (
     calc_axial_divergence_shifts,
     calc_profile_with_axial_divergence,
 )

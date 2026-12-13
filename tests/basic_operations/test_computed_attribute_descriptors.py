@@ -5,14 +5,14 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.B_parent_classes.cif_attributes import (
+from cryspy.cif.base.cif_attributes import (
     CifAsString,
     CifInternal,
     LoopColumn,
     LoopNumpyColumn,
 )
-from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSite, AtomSiteL
-from cryspy.C_item_loop_classes.cl_1_cell import Cell
+from cryspy.cif.categories.atom_site import AtomSite, AtomSiteL
+from cryspy.cif.categories.cell import Cell
 
 ATOM_SITE = """loop_
 _atom_site_label

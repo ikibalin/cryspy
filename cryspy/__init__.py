@@ -66,34 +66,170 @@ import warnings as _warnings
 # never prints by itself. The application decides where messages go, e.g.
 # logging.basicConfig(level=logging.INFO, format="%(message)s") in a script.
 _logging.getLogger("cryspy").addHandler(_logging.NullHandler())
+
+# The old module paths (cryspy.A_functions_base.unit_cell, ...) lead to the
+# new modules with a DeprecationWarning until CrysPy 0.23.
+from cryspy import _old_paths
+
+_old_paths.install()
+
 # Progress lines (one per iteration) carry progress=True, so that a program
 # can replace the previous one: logger.info(text, extra=PROGRESS).
 from cryspy import assistant
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.A_functions_base.function_1_algebra import (
+from cryspy.assistant.constraints import (
+    add_constraint,
+    propose_mark,
+    remove_constraint,
+    set_parameter_marks,
+    take_constraints,
+    take_marked_parameters,
+)
+from cryspy.assistant.documents import (
+    search_documents,
+    set_document_embedding,
+    set_document_folder,
+    update_document_index,
+)
+from cryspy.assistant.help import (
+    get_help,
+    help_topics,
+)
+from cryspy.assistant.knowledge import search_knowledge
+from cryspy.assistant.menus import (
+    group_methods_for_menu,
+    group_procedures_for_menu,
+)
+from cryspy.assistant.procedures import (
+    describe_procedure,
+    describe_procedures,
+)
+from cryspy.assistant.recipes import run_recipe, set_user_recipe_folder
+from cryspy.assistant.tools import (
+    ArgumentsNeeded,
+    assistant_tools,
+    assistant_tools_as_text,
+    call_assistant_tool,
+    convert_assistant_answer,
+    suggest_assistant_requests,
+)
+from cryspy.cif.base.attributes import (
+    describe_attributes,
+    next_value_choice,
+    take_refinable_cif_tags,
+    take_value_choices,
+)
+from cryspy.cif.base.datan import DataN
+from cryspy.cif.base.globaln import GlobalN
+from cryspy.cif.base.hkl_cell import calc_d_sthovl_for_hkl
+from cryspy.cif.base.itemn import ItemN
+from cryspy.cif.base.loopn import LoopN, get_prefix_of_loop
+from cryspy.cif.functions.report_magnetization_ellipsoid import (
+    magnetization_ellipsoid_by_u_ij,
+    report_main_axes_of_magnetization_ellipsoids,
+)
+from cryspy.cif.functions.section_from_density_point import (
+    calc_section_from_density_point,
+)
+from cryspy.cif.functions.view_structure import (
+    StructureViewSettings,
+)
+from cryspy.exceptions import (
+    CrysPyError,
+    CrysPyWarning,
+    RcifFileNotFoundError,
+    RcifFormatError,
+    RefinementError,
+)
+from cryspy.io.cod import (
+    add_crystal_from_cod,
+    cif_to_crystal,
+    load_cif_from_cod,
+)
+from cryspy.io.cryspy_objects import (
+    L_DATA_CLASS,
+    L_FUNCTION_ADD,
+    L_GLOBAL_CLASS,
+    L_ITEM_CLASS,
+    L_LOOP_CLASS,
+    add_package,
+    delete_package,
+    file_to_globaln,
+    load_packages,
+    packages,
+    str_to_globaln,
+    str_to_items,
+)
+from cryspy.io.cryspy_objects import (
+    file_to_globaln as load_file,
+)
+from cryspy.io.fullprof import (
+    FullProfFormatError,
+    add_fullprof_files,
+    load_fullprof,
+    save_fullprof_files,
+)
+from cryspy.io.powder_experiments import (
+    report_powder_experiments,
+)
+from cryspy.mem.mempy import (
+    mempy_cycle_with_parameters,
+    mempy_magnetization_density_reconstruction,
+    mempy_nuclear_density_reconstruction,
+    mempy_reconstruction_with_parameters,
+    mempy_spin_density_reconstruction,
+)
+from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
+from cryspy.numerics.algebra import (
     calc_modulus_sq_by_complex_vector,
     calc_scalar_product_by_complex_vectors,
     calc_scalar_product_by_vectors,
 )
-from cryspy.A_functions_base.function_1_atomic_vibrations import (
+from cryspy.numerics.crystallography.atomic_vibrations import (
     calc_beta_by_u,
     vibration_constraints,
 )
-from cryspy.A_functions_base.function_1_error_simplex import (
+from cryspy.numerics.crystallography.crystallography_base import (
+    calc_inverse_d_by_hkl_abc_angles,
+    calc_inverse_d_by_hkl_abc_cosines,
+    calc_moment_2d_by_susceptibility,
+    calc_phase_3d,
+    calc_sthovl_by_hkl_abc_angles,
+    calc_sthovl_by_hkl_abc_cosines,
+    calc_volume_uc_by_abc_angles,
+    calc_volume_uc_by_abc_cosines,
+    ortogonalize_matrix,
+)
+from cryspy.numerics.crystallography.mcif import (
+    calc_fract_by_sym_elem,
+    calc_moment_by_sym_elem,
+)
+from cryspy.numerics.crystallography.space_group import (
+    get_crystal_system_by_it_number,
+    get_name_hall_by_it_number,
+    get_name_hm_extended_by_it_number_it_coordinate_system_code,
+    get_name_hm_full_by_it_number,
+    get_name_hm_short_by_it_number,
+    get_name_schoenflies_by_it_number,
+)
+from cryspy.numerics.crystallography.sym_elems import (
+    form_symm_elems_by_b_i_r_ij,
+    get_string_by_symm_elem,
+    transform_to_p1,
+)
+from cryspy.numerics.crystallography.symmetry_elements import (
+    calc_asymmetric_unit_cell_indexes,
+    calc_equivalent_reflections,
+)
+from cryspy.numerics.crystallography.unit_cell import calc_sthovl_by_unit_cell_parameters
+from cryspy.numerics.error_simplex import (
     error_estimation_simplex,
 )
-from cryspy.A_functions_base.function_1_gamma_nu import (
-    gammanu_to_tthphi,
-    recal_int_to_gammanu_grid,
-    recal_int_to_tthphi_grid,
-    tthphi_to_gammanu,
-)
-from cryspy.A_functions_base.function_1_inversed_hessian import (
+from cryspy.numerics.inversed_hessian import (
     estimate_inversed_hessian_matrix,
 )
-from cryspy.A_functions_base.function_1_magnetic import get_j0_j2_by_symbol
-from cryspy.A_functions_base.function_1_markdown import md_to_html
-from cryspy.A_functions_base.function_1_matrices import (
+from cryspy.numerics.linear_constraints import parse_linear_constraint
+from cryspy.numerics.markdown import md_to_html
+from cryspy.numerics.matrices import (
     calc_chi_sq,
     calc_determinant_matrix_ij,
     calc_euler_angles_by_rotation_matrix_ij,
@@ -109,18 +245,55 @@ from cryspy.A_functions_base.function_1_matrices import (
     scalar_product,
     tri_linear_interpolation,
 )
-from cryspy.A_functions_base.function_1_objects import (
+from cryspy.numerics.mem.den_file import (
+    read_den_file,
+    read_den_file_grid,
+    save_to_den_file,
+)
+from cryspy.numerics.mem.mem_common import (
+    calc_factor_in_front_of_density_for_fm,
+    calc_index_atom_symmetry_closest_to_fract_xyz,
+    calc_moment_perp,
+    transfer_to_chi_3d,
+    transfer_to_density_3d,
+)
+from cryspy.numerics.objects import (
     change_variable_name,
     get_functions_of_objet,
     get_table_html_for_variables,
     variable_name_to_string,
 )
-from cryspy.A_functions_base.function_1_roots import calc_roots
-from cryspy.A_functions_base.function_1_scat_length_neutron import (
+from cryspy.numerics.profiles.gamma_nu import (
+    gammanu_to_tthphi,
+    recal_int_to_gammanu_grid,
+    recal_int_to_tthphi_grid,
+    tthphi_to_gammanu,
+)
+from cryspy.numerics.profiles.powder_diffraction_tof import (
+    tof_Jorgensen,
+    tof_Jorgensen_VonDreele,
+    tof_non_convoluted_pseudo_voigt,
+)
+from cryspy.numerics.progress import PROGRESS, is_progress_record
+from cryspy.numerics.roots import calc_roots
+from cryspy.numerics.scattering.extinction_isotropic import (
+    calc_extinction,
+    calc_extinction_2,
+)
+from cryspy.numerics.scattering.flip_ratio_with_extinction import (
+    calc_f_minus_sq,
+    calc_f_plus_sq,
+    calc_flip_ratio,
+)
+from cryspy.numerics.scattering.j0_j2_tables import get_j0_j2_by_symbol
+from cryspy.numerics.scattering.scat_length_neutron import (
     apply_constraint_on_cell_by_type_cell,
     get_scat_length_neutron,
 )
-from cryspy.A_functions_base.function_1_strings import (
+from cryspy.numerics.scattering.structure_factor import (
+    calc_index_hkl_multiplicity_in_range,
+)
+from cryspy.numerics.strings import (
     ciftext_to_html,
     common_string,
     find_prefix,
@@ -132,173 +305,25 @@ from cryspy.A_functions_base.function_1_strings import (
     transform_string_to_r_b,
     value_error_mark_to_string,
 )
-from cryspy.A_functions_base.function_2_crystallography_base import (
-    calc_inverse_d_by_hkl_abc_angles,
-    calc_inverse_d_by_hkl_abc_cosines,
-    calc_moment_2d_by_susceptibility,
-    calc_phase_3d,
-    calc_sthovl_by_hkl_abc_angles,
-    calc_sthovl_by_hkl_abc_cosines,
-    calc_volume_uc_by_abc_angles,
-    calc_volume_uc_by_abc_cosines,
-    ortogonalize_matrix,
+from cryspy.refinement.absorption import (
+    apply_absorption_correction,
+    calc_absorption_coefficient,
+    estimate_absorption_correction,
 )
-from cryspy.A_functions_base.function_2_mem import (
-    calc_factor_in_front_of_density_for_fm,
-    calc_index_atom_symmetry_closest_to_fract_xyz,
-    calc_moment_perp,
-    transfer_to_chi_3d,
-    transfer_to_density_3d,
+from cryspy.refinement.magnetic_broadening import (
+    add_magnetic_broadening,
+    report_magnetic_broadening,
 )
-from cryspy.A_functions_base.function_2_space_group import (
-    get_crystal_system_by_it_number,
-    get_name_hall_by_it_number,
-    get_name_hm_extended_by_it_number_it_coordinate_system_code,
-    get_name_hm_full_by_it_number,
-    get_name_hm_short_by_it_number,
-    get_name_schoenflies_by_it_number,
+from cryspy.refinement.magnetic_irreps import (
+    find_propagation_vectors,
+    rhochi_keep_ranked_magnetic_model,
+    rhochi_rank_magnetic_representations,
 )
-from cryspy.A_functions_base.function_2_sym_elems import (
-    form_symm_elems_by_b_i_r_ij,
-    get_string_by_symm_elem,
-    transform_to_p1,
+from cryspy.refinement.powder_indexing import (
+    add_indexed_phase,
+    index_powder_pattern,
 )
-from cryspy.A_functions_base.function_3_den_file import (
-    read_den_file,
-    read_den_file_grid,
-    save_to_den_file,
-)
-from cryspy.A_functions_base.function_3_extinction import (
-    calc_extinction,
-    calc_extinction_2,
-)
-from cryspy.A_functions_base.function_3_mcif import (
-    calc_fract_by_sym_elem,
-    calc_moment_by_sym_elem,
-)
-from cryspy.A_functions_base.function_4_flip_ratio import (
-    calc_f_minus_sq,
-    calc_f_plus_sq,
-    calc_flip_ratio,
-)
-from cryspy.A_functions_base.linear_constraints import parse_linear_constraint
-from cryspy.A_functions_base.powder_diffraction_tof import (
-    tof_Jorgensen,
-    tof_Jorgensen_VonDreele,
-    tof_non_convoluted_pseudo_voigt,
-)
-from cryspy.A_functions_base.progress import PROGRESS, is_progress_record
-from cryspy.A_functions_base.structure_factor import (
-    calc_index_hkl_multiplicity_in_range,
-)
-from cryspy.A_functions_base.symmetry_elements import (
-    calc_asymmetric_unit_cell_indexes,
-    calc_equivalent_reflections,
-)
-from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
-from cryspy.B_parent_classes.attributes import (
-    describe_attributes,
-    next_value_choice,
-    take_refinable_cif_tags,
-    take_value_choices,
-)
-from cryspy.B_parent_classes.cl_1_item import ItemN
-from cryspy.B_parent_classes.cl_2_loop import LoopN, get_prefix_of_loop
-from cryspy.B_parent_classes.cl_3_data import DataN
-from cryspy.B_parent_classes.cl_3_hkl_cell import calc_d_sthovl_for_hkl
-from cryspy.B_parent_classes.cl_4_global import GlobalN
-from cryspy.D_functions_item_loop.function_1_report_magnetization_ellipsoid import (
-    magnetization_ellipsoid_by_u_ij,
-    report_main_axes_of_magnetization_ellipsoids,
-)
-from cryspy.D_functions_item_loop.function_1_section_from_density_point import (
-    calc_section_from_density_point,
-)
-from cryspy.D_functions_item_loop.function_1_view_structure import (
-    StructureViewSettings,
-)
-from cryspy.exceptions import (
-    CrysPyError,
-    CrysPyWarning,
-    RcifFileNotFoundError,
-    RcifFormatError,
-    RefinementError,
-)
-from cryspy.H_functions_global.cod import (
-    add_crystal_from_cod,
-    cif_to_crystal,
-    load_cif_from_cod,
-)
-from cryspy.H_functions_global.fullprof import (
-    FullProfFormatError,
-    add_fullprof_files,
-    load_fullprof,
-    save_fullprof_files,
-)
-from cryspy.H_functions_global.function_1_cryspy_objects import (
-    L_DATA_CLASS,
-    L_FUNCTION_ADD,
-    L_GLOBAL_CLASS,
-    L_ITEM_CLASS,
-    L_LOOP_CLASS,
-    add_package,
-    delete_package,
-    file_to_globaln,
-    load_packages,
-    packages,
-    str_to_globaln,
-    str_to_items,
-)
-from cryspy.H_functions_global.function_1_cryspy_objects import (
-    file_to_globaln as load_file,
-)
-from cryspy.H_functions_global.powder_experiments import (
-    report_powder_experiments,
-)
-from cryspy.procedure_assistant.constraints import (
-    add_constraint,
-    propose_mark,
-    remove_constraint,
-    set_parameter_marks,
-    take_constraints,
-    take_marked_parameters,
-)
-from cryspy.procedure_assistant.documents import (
-    search_documents,
-    set_document_embedding,
-    set_document_folder,
-    update_document_index,
-)
-from cryspy.procedure_assistant.help import (
-    get_help,
-    help_topics,
-)
-from cryspy.procedure_assistant.knowledge import search_knowledge
-from cryspy.procedure_assistant.menus import (
-    group_methods_for_menu,
-    group_procedures_for_menu,
-)
-from cryspy.procedure_assistant.procedures import (
-    describe_procedure,
-    describe_procedures,
-)
-from cryspy.procedure_assistant.recipes import run_recipe, set_user_recipe_folder
-from cryspy.procedure_assistant.tools import (
-    ArgumentsNeeded,
-    assistant_tools,
-    assistant_tools_as_text,
-    call_assistant_tool,
-    convert_assistant_answer,
-    suggest_assistant_requests,
-)
-from cryspy.procedure_mempy.mempy import (
-    mempy_cycle_with_parameters,
-    mempy_magnetization_density_reconstruction,
-    mempy_nuclear_density_reconstruction,
-    mempy_reconstruction_with_parameters,
-    mempy_spin_density_reconstruction,
-)
-from cryspy.procedure_rhochi.rhochi import (
+from cryspy.refinement.rhochi import (
     report_refined_parameters,
     rhochi_inversed_hessian,
     rhochi_no_refinement,
@@ -306,34 +331,16 @@ from cryspy.procedure_rhochi.rhochi import (
     rhochi_rietveld_refinement,
     rhochi_rietveld_refinement_with_parameters,
 )
-from cryspy.procedure_rhochi.rhochi_absorption import (
-    apply_absorption_correction,
-    calc_absorption_coefficient,
-    estimate_absorption_correction,
-)
-from cryspy.procedure_rhochi.rhochi_magnetic_broadening import (
-    add_magnetic_broadening,
-    report_magnetic_broadening,
-)
-from cryspy.procedure_rhochi.rhochi_magnetic_irreps import (
-    find_propagation_vectors,
-    rhochi_keep_ranked_magnetic_model,
-    rhochi_rank_magnetic_representations,
-)
-from cryspy.procedure_rhochi.rhochi_powder_indexing import (
-    add_indexed_phase,
-    index_powder_pattern,
-)
-from cryspy.procedure_rhochi.rhochi_stacking_fault import (
+from cryspy.refinement.stacking_fault import (
     add_stacking_fault,
     diagnose_peak_widths,
     report_stacking_fault,
 )
-from cryspy.procedure_rhochi.rhochi_texture import (
+from cryspy.refinement.texture import (
     add_texture_spherical_harmonics,
     report_texture_spherical_harmonics,
 )
-from cryspy.procedure_simulation.simulation import (
+from cryspy.simulation.simulation import (
     simulation_current_experiments,
     simulation_fliping_ratio,
     simulation_magnetic_crystal,
@@ -842,6 +849,9 @@ __all__ += [class_.__name__ for class_ in L_GLOBAL_CLASS + L_DATA_CLASS + L_LOOP
 
 
 def __getattr__(name):
+    if f"cryspy.{name:}" in _old_paths.D_OLD_PACKAGE:
+        import importlib
+        return importlib.import_module(f"cryspy.{name:}")
     for obj_class in (
         L_ITEM_CLASS
         + L_LOOP_CLASS

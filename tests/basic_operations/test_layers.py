@@ -1,5 +1,5 @@
 """The layers of the package import only the layers below them (CLAUDE.md,
-Architecture): A_functions_base does not know the CIF classes, the CIF
+Architecture): cryspy.numerics does not know the CIF classes, the CIF
 classes do not know the procedures, and so on. Imports inside functions
 are checked too: a lazy import hides a cycle but keeps the dependency."""
 import ast
@@ -11,29 +11,29 @@ import cryspy
 DIR_PACKAGE = os.path.dirname(cryspy.__file__)
 
 # rank of every subpackage; a module imports only lower ranks or its own
-# subpackage. "cryspy" is the package namespace (__init__, __main__).
+# subpackage. The subpackages of cryspy.cif are layers of their own.
+# "cryspy" is the package namespace (__init__, __main__).
 D_RANK = {
     "exceptions": 0,
-    "A_functions_base": 1,
-    "B_parent_classes": 2,
-    "C_item_loop_classes": 3,
-    "D_functions_item_loop": 4,
-    "E_data_classes": 5,
-    "F_functions_data": 6,
-    "H_functions_global": 7,
-    "procedure_rhochi": 8,
-    "procedure_mempy": 8,
-    "procedure_simulation": 9,
-    "procedure_assistant": 10,
-    "assistant": 11,  # cryspy/assistant.py, the public interface of the assistant
+    "_old_paths": 0,  # the old module paths, imports no module of cryspy
+    "numerics": 1,
+    "cif": 2,
+    "cif.base": 2,
+    "cif.categories": 3,
+    "cif.functions": 4,
+    "model": 5,
+    "io": 7,
+    "refinement": 8,
+    "mem": 8,
+    "simulation": 9,
+    "assistant": 10,
     "cryspy": 12,
 }
 
-# (importing module, imported layer): known exceptions with the reason; to
-# be removed when the package is restructured (roadmap, module layout).
+# (importing module, imported layer): known exceptions with the reason.
 KNOWN_EXCEPTIONS = {
     # the list of procedures is the package namespace itself
-    ("cryspy/procedure_assistant/procedures.py", "cryspy"):
+    ("cryspy/assistant/procedures.py", "cryspy"):
         "cryspy.L_FUNCTION, cryspy.L_FUNCTION_ADD",
 }
 
@@ -42,6 +42,8 @@ def take_layer(module_name: str) -> str:
     l_part = module_name.split(".")
     if len(l_part) == 1 or l_part[1] in ("__init__", "__main__"):
         return "cryspy"
+    if l_part[1] == "cif" and len(l_part) > 2 and l_part[2] != "__init__":
+        return f"cif.{l_part[2]:}"
     return l_part[1]
 
 

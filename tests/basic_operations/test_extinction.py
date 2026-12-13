@@ -1,6 +1,6 @@
 import numpy
 
-from cryspy.A_functions_base.extinction import (
+from cryspy.numerics.scattering.extinction import (
     calc_extinction_sphere,
     calc_extinction_sphere_primary,
     calc_extinction_sphere_secondary_gauss,
@@ -87,7 +87,7 @@ def test_calc_extinction_sphere_secondary_lorentz():
 
 def test_extinction_qani_derivative_over_cos_2theta():
     """d y / d cos 2theta of the anisotropic extinction against a finite difference."""
-    from cryspy.A_functions_base.extinction import calc_extinction_qani
+    from cryspy.numerics.scattering.extinction import calc_extinction_qani
     np_hkl = numpy.array([[1, 2], [0, -1], [3, 1]], dtype=float)
     args = dict(f_sq=numpy.array([40., 15.]), q_hh=2., q_kk=1., q_ll=0.5,
                 q_hk=0.1, q_hl=-0.2, q_kl=0.05, wavelength=1.4)

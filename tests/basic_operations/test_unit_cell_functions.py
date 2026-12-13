@@ -3,7 +3,7 @@ import math
 
 import numpy
 
-from cryspy.A_functions_base.unit_cell import (
+from cryspy.numerics.crystallography.unit_cell import (
     calc_eq_ccs_by_unit_cell_parameters,
     calc_inv_d_by_unit_cell_parameters,
     calc_m_b_by_unit_cell_parameters,

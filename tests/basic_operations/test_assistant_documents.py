@@ -1,4 +1,4 @@
-"""Search in the documents of the user (procedure_assistant/documents.py)."""
+"""Search in the documents of the user (assistant/documents.py)."""
 import math
 import os
 
@@ -6,8 +6,8 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant import documents
-from cryspy.procedure_assistant.documents import (
+from cryspy.assistant import documents
+from cryspy.assistant.documents import (
     Bm25Index,
     DocumentIndex,
     split_index_words,

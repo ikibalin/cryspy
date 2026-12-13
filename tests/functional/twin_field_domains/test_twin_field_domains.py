@@ -12,7 +12,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
+from cryspy.refinement.rhochi import rhochi_no_refinement
 
 # tetragonal metric with anisotropic susceptibility (P 1): chi_11 != chi_22,
 # so a rotation by 90 degrees about c changes the induced moment

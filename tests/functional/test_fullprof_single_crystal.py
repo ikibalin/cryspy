@@ -6,7 +6,7 @@ import warnings
 import pytest
 
 import cryspy
-from cryspy.H_functions_global.fullprof import (
+from cryspy.io.fullprof import (
     FullProfFormatError,
     load_fullprof,
     save_fullprof_files,
@@ -102,7 +102,7 @@ def write_hote3_extinction(tmp_path, line_value: str, line_code: str) -> str:
 def calc_isotropic_q(ext_1: float):
     """q_hh, q_kk, q_ll of qani (and Ext1..Ext3 of the model 4) for the model 1
     of the HoTe3 cell: q_ii = Ext1/2 g*_ii."""
-    from cryspy.H_functions_global.fullprof_single_crystal import calc_metric_reciprocal
+    from cryspy.io.fullprof_single_crystal import calc_metric_reciprocal
     g_r = calc_metric_reciprocal([4.2645, 25.161797, 4.2799, 90., 90., 90.])
     return [ext_1 / 2. * g_r[i, i] for i in range(3)]
 

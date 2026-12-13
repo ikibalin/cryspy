@@ -4,19 +4,19 @@ and the search of the knowledge base."""
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.knowledge_tables import (
+from cryspy.assistant.knowledge import split_knowledge_chunks
+from cryspy.cif.functions.magnetic_ions import (
+    guess_magnetic_atoms,
+    guess_magnetic_ion,
+    has_form_factor,
+)
+from cryspy.numerics.knowledge_tables import (
     take_ion_charges,
     take_lande_factor,
     take_magnetic_elements,
     take_magnetic_ions,
     take_usual_ion,
 )
-from cryspy.D_functions_item_loop.function_1_magnetic_ions import (
-    guess_magnetic_atoms,
-    guess_magnetic_ion,
-    has_form_factor,
-)
-from cryspy.procedure_assistant.knowledge import split_knowledge_chunks
 
 LANTHANIDES = ("Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb")
 
@@ -150,7 +150,7 @@ def test_search_knowledge(query, text):
 def test_lande_written_with_its_source():
     """lande 0: the value of the knowledge base is written to atom_site_scat
     and the report says where it comes from."""
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+    from cryspy.cif.functions.magnetic_k import (
         add_magnetic_scattering,
     )
     crystal = form_p1_crystal("U1 U 0 0 0 1\nFe1 Fe 0.5 0.5 0.5 1")
@@ -169,11 +169,11 @@ def test_absorbers_agree_with_the_database():
     import os
     import re
 
-    from cryspy.A_functions_base.database import DATABASE
-    from cryspy.A_functions_base.knowledge_tables import (
+    from cryspy.numerics.knowledge_tables import (
         DIR_KNOWLEDGE,
         read_markdown_tables,
     )
+    from cryspy.numerics.scattering.database import DATABASE
     d_isotope = DATABASE["Isotopes"]
     key = "absorption cross section for 2200 m/s neutrons (barn)"
 
@@ -222,7 +222,7 @@ Fe Fe 0 0 0
     ("P m -3 m", 90., 4., (0.3, 0., 0.), ""),  # a line, not a point
 ])
 def test_special_k_points(name_hm, gamma, c, k_vector, label):
-    from cryspy.procedure_rhochi.rhochi_magnetic_irreps import name_special_k_point
+    from cryspy.refinement.magnetic_irreps import name_special_k_point
     assert name_special_k_point(form_cubic_crystal(name_hm, gamma, c), k_vector) == label
 
 
@@ -233,7 +233,7 @@ def test_knowledge_keywords_english_only():
     import glob
     import os
 
-    from cryspy.A_functions_base.knowledge_tables import DIR_KNOWLEDGE
+    from cryspy.numerics.knowledge_tables import DIR_KNOWLEDGE
     l_file = glob.glob(os.path.join(DIR_KNOWLEDGE, "*.md"))
     assert len(l_file) > 0
     for file_name in l_file:

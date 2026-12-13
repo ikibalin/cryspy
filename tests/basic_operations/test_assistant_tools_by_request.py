@@ -2,7 +2,7 @@
 tools are found by the words of the request (find_matching_tools)."""
 import pytest
 
-from cryspy.procedure_assistant.tools import (
+from cryspy.assistant.tools import (
     CORE_TOOLS,
     L_ASSISTANT_TOOLS,
     find_matching_tools,

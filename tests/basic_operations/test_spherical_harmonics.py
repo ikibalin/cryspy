@@ -4,8 +4,8 @@ import math
 import numpy
 import pytest
 
-from cryspy.A_functions_base.multipoles import realsphharm2df
-from cryspy.A_functions_base.spherical_harmonics import (
+from cryspy.numerics.scattering.multipoles import realsphharm2df
+from cryspy.numerics.scattering.spherical_harmonics import (
     calc_normalized_associated_legendre,
     calc_real_spherical_harmonics_by_lm,
 )

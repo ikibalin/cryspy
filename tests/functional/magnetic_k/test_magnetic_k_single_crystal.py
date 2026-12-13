@@ -12,7 +12,7 @@ import pytest
 import test_magnetic_k_supercell as supercell
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+from cryspy.refinement.by_dictionary import (
     rhochi_calc_chi_sq_by_dictionary,
 )
 

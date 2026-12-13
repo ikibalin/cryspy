@@ -2,7 +2,7 @@
 import os
 
 import cryspy
-from cryspy.procedure_assistant.parameters import take_parameter_record
+from cryspy.assistant.parameters import take_parameter_record
 
 DIR = os.path.dirname(__file__)
 F_MNF2 = os.path.join(DIR, "MEM_test", "mnf2_moments", "mnf2_unpol_SC.rcif")

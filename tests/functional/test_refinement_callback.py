@@ -4,7 +4,7 @@ import os
 import numpy
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+from cryspy.refinement.by_dictionary import (
     rhochi_rietveld_refinement_by_dictionary,
 )
 

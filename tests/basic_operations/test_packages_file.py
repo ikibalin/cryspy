@@ -8,7 +8,7 @@ import warnings
 import pytest
 
 import cryspy
-from cryspy.H_functions_global import function_1_cryspy_objects as module
+from cryspy.io import cryspy_objects as module
 
 
 @pytest.fixture

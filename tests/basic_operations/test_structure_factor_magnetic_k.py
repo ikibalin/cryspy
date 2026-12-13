@@ -1,7 +1,7 @@
 import numpy
 import pytest
 
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     calc_f_m_k,
     calc_f_m_perp_k,
     calc_full_symm_elems_by_k_operations,
@@ -118,7 +118,7 @@ def test_f_m_k_single_atom():
 def test_moments_at_positions_change_from_cell_to_cell():
     """k = (1/2, 0, 0): the moment of the atom at the origin changes sign
     from cell to cell; other positions have no moment."""
-    from cryspy.A_functions_base.structure_factor_magnetic_k import (
+    from cryspy.numerics.scattering.structure_factor_magnetic_k import (
         calc_moments_at_positions,
     )
     fract_xyz = numpy.array([[0., 1., 2., 0.5, -1.], [0., 0., 0., 0., 0.], [0., 0., 0., 0., 1.]])

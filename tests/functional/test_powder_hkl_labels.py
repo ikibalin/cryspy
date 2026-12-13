@@ -62,7 +62,7 @@ def test_tof_hkl_labels_on_zoom():
 
 
 def test_group_peak_labels():
-    from cryspy.A_functions_base.plot_peak_labels import group_peak_labels
+    from cryspy.numerics.plot_peak_labels import group_peak_labels
     groups = group_peak_labels(
         [20.167, 24.171, 24.171, 20.17], ["(3 3 1)", "(3 3 3)", "(5 1 1)", "(3 3 1)"],
         ["C0", "C0", "C0", "C1"])

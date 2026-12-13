@@ -3,7 +3,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-from cryspy.C_item_loop_classes.cl_1_diffrn_refln import plot_scatters_with_labels
+from cryspy.cif.categories.diffrn_refln import plot_scatters_with_labels
 
 
 def texts(fig):

@@ -3,7 +3,7 @@ the .pcr file, background polynomial and data files."""
 import numpy
 import pytest
 
-from cryspy.H_functions_global.fullprof import (
+from cryspy.io.fullprof import (
     FullProfFormatError,
     PcrLines,
     calc_fullprof_polynomial_background,
@@ -108,7 +108,7 @@ def test_unknown_data_format(tmp_path):
 
 def test_old_cubic_symbols():
     """FullProf accepts 'F m 3 m', CrysPy needs 'F m -3 m'; 'P 2 3' has no bar."""
-    from cryspy.H_functions_global.fullprof import take_space_group_symbol
+    from cryspy.io.fullprof import take_space_group_symbol
     assert take_space_group_symbol("F m 3 m") == "F m -3 m"
     assert take_space_group_symbol("I a 3") == "I a -3"
     assert take_space_group_symbol("P 2 3") == "P 2 3"
@@ -117,7 +117,7 @@ def test_old_cubic_symbols():
 
 def test_chebyshev_background():
     """Nba = -5: sum B_m T_m(x), x from -1 at Thmin to 1 at Thmax."""
-    from cryspy.H_functions_global.fullprof import calc_fullprof_chebyshev_background
+    from cryspy.io.fullprof import calc_fullprof_chebyshev_background
     ttheta = numpy.array([10., 60., 110.])
     background = calc_fullprof_chebyshev_background(ttheta, [5., 2., 1.], 10., 110.)
     x = numpy.array([-1., 0., 1.])
@@ -150,7 +150,7 @@ def test_pcr_lines_skip_vary():
 def test_more_lines_without_distances():
     """Jdi = 1 with no line of distances before the space group (dy.pcr of
     the examples of FullProf)."""
-    from cryspy.H_functions_global.fullprof import read_more_lines
+    from cryspy.io.fullprof import read_more_lines
     lines = PcrLines("   3   1   0   0   0   0  1.0000  0.0000  0.0000  0.0000    1\nP 6/m m m\n")
     read_more_lines(lines, "phase")
     assert lines.next_text() == "P 6/m m m"

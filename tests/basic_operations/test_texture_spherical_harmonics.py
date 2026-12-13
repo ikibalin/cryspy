@@ -2,8 +2,7 @@
 import numpy
 import pytest
 
-from cryspy.A_functions_base.absorption import calc_rotation_matrix_busing_levy
-from cryspy.A_functions_base.texture_spherical_harmonics import (
+from cryspy.numerics.profiles.texture_spherical_harmonics import (
     LAUE_CLASSES,
     calc_crystal_angles,
     calc_crystal_harmonics,
@@ -13,6 +12,7 @@ from cryspy.A_functions_base.texture_spherical_harmonics import (
     calc_texture_sh_correction,
     form_texture_sh_lmn,
 )
+from cryspy.numerics.scattering.absorption import calc_rotation_matrix_busing_levy
 
 RAD = numpy.pi / 180.
 

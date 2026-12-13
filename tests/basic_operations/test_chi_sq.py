@@ -1,11 +1,11 @@
 """One chi-square for the refinement, the background fits and the reports."""
 import numpy
 
-from cryspy.A_functions_base.function_1_agreement_factors import (
+from cryspy.numerics.agreement_factors import (
     calc_agreement_factors,
     calc_chi_sq_by_signal,
 )
-from cryspy.A_functions_base.function_1_matrices import calc_chi_sq
+from cryspy.numerics.matrices import calc_chi_sq
 
 SIGNAL_EXP = numpy.array([10., 12., numpy.nan, 30., 9.])
 SIGNAL_SIGMA = numpy.array([1., 2., 1., 3., 1.5])

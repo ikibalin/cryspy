@@ -5,11 +5,11 @@ import os
 import numpy
 
 import cryspy
-from cryspy.procedure_assistant.parameters import (
+from cryspy.assistant.parameters import (
     take_dict_paths,
     take_parameter_records,
 )
-from cryspy.procedure_rhochi.rhochi import log_refined_parameters
+from cryspy.refinement.rhochi import log_refined_parameters
 
 F_NAME = os.path.join(os.path.dirname(__file__), "twin_tbte3", "main.rcif")
 

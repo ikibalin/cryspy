@@ -6,13 +6,13 @@ assumed the tensor in another coordinate system."""
 import numpy
 import pytest
 
-from cryspy.A_functions_base.local_susceptibility import (
+from cryspy.numerics.crystallography.local_susceptibility import (
     calc_chi_direct_norm_with_symmetry,
     calc_ellipsoid_factor,
     calc_magnetization_ellipsoid_as_u,
     calc_magnetization_ellipsoid_axes,
 )
-from cryspy.A_functions_base.unit_cell import (
+from cryspy.numerics.crystallography.unit_cell import (
     calc_m_m_by_unit_cell_parameters,
     calc_reciprocal_by_unit_cell_parameters,
 )

@@ -11,7 +11,10 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_rhochi import rhochi_pd, rhochi_pd2d, rhochi_powder_phase, rhochi_tof
+from cryspy.refinement.experiments import pd as rhochi_pd
+from cryspy.refinement.experiments import pd2d as rhochi_pd2d
+from cryspy.refinement.experiments import tof as rhochi_tof
+from cryspy.refinement.stages import phase as rhochi_powder_phase
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 CASES = [

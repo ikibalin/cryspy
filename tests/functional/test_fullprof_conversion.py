@@ -7,7 +7,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.H_functions_global.fullprof import (
+from cryspy.io.fullprof import (
     FullProfFormatError,
     load_fullprof,
     read_prf_columns,
@@ -134,7 +134,7 @@ def test_magnetic_phase_is_refused():
 def test_procedures_and_tools(tmp_path):
     """add_fullprof_files and save_fullprof_files as procedures of the
     object and as tools of AI assistants."""
-    from cryspy.procedure_assistant.tools import call_assistant_tool
+    from cryspy.assistant.tools import call_assistant_tool
     rcif_object = cryspy.GlobalN.make_container((), (), "global_")
     text = call_assistant_tool(rcif_object, "add_fullprof_files", {
         "file_pcr": os.path.join(DIR_PBSO4, "fp", "pbso4.pcr")})

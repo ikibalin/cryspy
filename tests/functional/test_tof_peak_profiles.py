@@ -2,7 +2,9 @@ import numpy
 import pytest
 import scipy.special
 
-from cryspy.A_functions_base.powder_diffraction_tof import (
+from cryspy.cif.categories.tof_parameters import TOFParameters
+from cryspy.cif.categories.tof_profile import TOFProfile
+from cryspy.numerics.profiles.powder_diffraction_tof import (
     calc_d_min_max_by_time_thermal_neutrons,
     calc_hpv_eta,
     calc_lorentz_factor,
@@ -11,8 +13,6 @@ from cryspy.A_functions_base.powder_diffraction_tof import (
     tof_Jorgensen_VonDreele,
     tof_non_convoluted_pseudo_voigt,
 )
-from cryspy.C_item_loop_classes.cl_1_tof_parameters import TOFParameters
-from cryspy.C_item_loop_classes.cl_1_tof_profile import TOFProfile
 
 
 def test_calc_d_min_max_by_time_thermal_neutrons_supports_zero_dtt2():
@@ -143,7 +143,13 @@ def test_tof_profile_dictionary_non_convoluted_pseudo_voigt_has_no_alpha_beta():
 
 @pytest.mark.parametrize("profile_peak_shape", ["Gauss", "pseudo-Voigt"], ids=["Jorgensen", "JvD"])
 def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_peak_shape):
-    from cryspy.procedure_rhochi import rhochi_powder_phase, rhochi_powder_profile, rhochi_tof
+    from cryspy.refinement.experiments import tof as rhochi_tof
+    from cryspy.refinement.stages import (
+        phase as rhochi_powder_phase,
+    )
+    from cryspy.refinement.stages import (
+        profile as rhochi_powder_profile,
+    )
 
     time = numpy.array([1.0, 2.0, 3.0], dtype=float)
     ttheta_bank = numpy.deg2rad(100.0)

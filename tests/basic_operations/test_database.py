@@ -6,8 +6,8 @@ import sys
 import numpy
 import pytest
 
-from cryspy.A_functions_base import function_3_mcif
-from cryspy.A_functions_base.database import DATABASE
+from cryspy.numerics.crystallography import mcif
+from cryspy.numerics.scattering.database import DATABASE
 
 
 def test_values_of_published_tables():
@@ -24,16 +24,16 @@ def test_values_of_published_tables():
 
 
 def test_magnetic_space_groups_are_read_at_first_use():
-    function_3_mcif.take_magnetic_data()
-    assert function_3_mcif.spacegroup_label_bns[0] == "P1"
-    assert function_3_mcif.spacegroup_label_bns[1] == "P11'"
-    assert numpy.all(function_3_mcif.ops_count > 0)  # all 1651 groups
+    mcif.take_magnetic_data()
+    assert mcif.spacegroup_label_bns[0] == "P1"
+    assert mcif.spacegroup_label_bns[1] == "P11'"
+    assert numpy.all(mcif.ops_count > 0)  # all 1651 groups
 
 
 def test_import_reads_no_table():
     code = ("import cryspy\n"
-            "from cryspy.A_functions_base.database import DATABASE\n"
-            "from cryspy.A_functions_base.function_3_mcif import D_MAGNETIC_DATA_STATE\n"
+            "from cryspy.numerics.scattering.database import DATABASE\n"
+            "from cryspy.numerics.crystallography.mcif import D_MAGNETIC_DATA_STATE\n"
             "assert DATABASE._tables is None, 'database read at import'\n"
             "assert not D_MAGNETIC_DATA_STATE['read'], 'magnetic data read at import'\n")
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
@@ -44,12 +44,12 @@ def test_magnetic_space_group_by_bns_number():
     # BNS numbers and symbols of the magnetic space groups (Bilbao Crystallographic Server, MAGNEXT)
     for (part_1, part_2), label, n_operation in (((1, 1), "P1", 1), ((1, 2), "P11'", 2),
                                                   ((2, 4), "P-1", 2), ((2, 7), "P_S-1", 4)):
-        index = function_3_mcif.find_i_for_nlabel_bns(part_1, part_2)
-        assert function_3_mcif.spacegroup_label_bns[index] == label
-        sym_elems = function_3_mcif.get_sym_elems_magn_centering_for_bns(part_1, part_2)[0]
+        index = mcif.find_i_for_nlabel_bns(part_1, part_2)
+        assert mcif.spacegroup_label_bns[index] == label
+        sym_elems = mcif.get_sym_elems_magn_centering_for_bns(part_1, part_2)[0]
         assert sym_elems.shape[1] == n_operation
 
 
 def test_unknown_bns_number_is_refused():
     with pytest.raises(ValueError, match="231.1"):
-        function_3_mcif.find_i_for_nlabel_bns(231, 1)
+        mcif.find_i_for_nlabel_bns(231, 1)

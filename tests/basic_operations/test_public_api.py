@@ -11,7 +11,7 @@ import pytest
 
 import cryspy
 from cryspy import assistant
-from cryspy.procedure_assistant.procedures import parse_docstring
+from cryspy.assistant.procedures import parse_docstring
 
 
 def take_public_functions() -> dict:

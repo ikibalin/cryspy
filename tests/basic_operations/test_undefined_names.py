@@ -2,8 +2,8 @@
 import numpy
 
 import cryspy
-from cryspy.A_functions_base.matrix_operations import calc_vt_q_v, transpose_m
-from cryspy.C_item_loop_classes.cl_1_tof_intensity_incident import TOFIntensityIncident
+from cryspy.cif.categories.tof_intensity_incident import TOFIntensityIncident
+from cryspy.numerics.matrix_operations import calc_vt_q_v, transpose_m
 
 
 def test_transpose_m_complex_with_derivatives():

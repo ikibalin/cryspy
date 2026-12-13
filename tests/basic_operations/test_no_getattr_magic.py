@@ -7,10 +7,10 @@ import pickle
 import pytest
 
 import cryspy
-from cryspy.B_parent_classes.cl_1_item import ItemN
-from cryspy.B_parent_classes.cl_2_loop import LoopN
-from cryspy.C_item_loop_classes.cl_1_atom_site import AtomSite, AtomSiteL
-from cryspy.C_item_loop_classes.cl_1_cell import Cell
+from cryspy.cif.base.itemn import ItemN
+from cryspy.cif.base.loopn import LoopN
+from cryspy.cif.categories.atom_site import AtomSite, AtomSiteL
+from cryspy.cif.categories.cell import Cell
 
 RCIF = """global_
 data_fe

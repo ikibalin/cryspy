@@ -25,7 +25,7 @@ import pytest
 from magnetic_k_reference import calc_f_m_perp, generate_moments, take_cells
 
 import cryspy
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     calc_f_m_perp_k_by_dictionary,
     calc_moment_modulation_by_dictionary,
 )

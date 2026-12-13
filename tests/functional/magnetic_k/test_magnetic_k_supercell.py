@@ -11,7 +11,7 @@ import numpy
 from magnetic_k_reference import generate_moments, take_cells
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+from cryspy.refinement.by_dictionary import (
     rhochi_calc_chi_sq_by_dictionary,
 )
 

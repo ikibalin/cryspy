@@ -44,7 +44,7 @@ with open("refined.rcif", "w") as fid:
 
 The file is one of the [examples](examples/index.md). The
 [guides](guides/refinement.md) explain each part of the model; the
-[API reference](api/procedure_rhochi.md) lists all functions and classes.
+[API reference](api/refinement.md) lists all functions and classes.
 
 ## Messages, progress and errors
 

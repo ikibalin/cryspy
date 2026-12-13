@@ -17,13 +17,13 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.C_item_loop_classes.cl_1_atom_local_axes import AtomLocalAxesL
-from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import AtomRhoMultipoleL
+from cryspy.cif.categories.atom_local_axes import AtomLocalAxesL
+from cryspy.cif.categories.atom_rho_multipole import AtomRhoMultipoleL
 from cryspy.exceptions import CrysPyError
-from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+from cryspy.refinement.by_dictionary import (
     rhochi_calc_chi_sq_by_dictionary,
 )
-from cryspy.procedure_rhochi.rhochi_diffrn import (
+from cryspy.refinement.experiments.diffrn import (
     calc_chi_sq_for_diffrn_by_dictionary,
 )
 
@@ -254,7 +254,7 @@ def test_split_atom_with_multipoles_is_refused():
     crystal = obj.crystal_mnf2
     remove_multipoles(crystal)
     crystal.add_multipole_form_factor("F", magnetic_ion="Mn2+")  # the trick of the file: F with the form factor of Mn2+
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import split_atoms
+    from cryspy.cif.functions.magnetic_k import split_atoms
     k_group = {"parent_rotation": numpy.array([[1, 0, 0, 0, 1, 0, 0, 0, 1],
                                                [-1, 0, 0, 0, -1, 0, 0, 0, 1]]).transpose(),
                "parent_translation": numpy.zeros((3, 2)),

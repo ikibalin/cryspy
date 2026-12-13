@@ -3,8 +3,8 @@ the instruments."""
 import numpy
 import pytest
 
-from cryspy.C_item_loop_classes.cl_1_cell import Cell
-from cryspy.C_item_loop_classes.cl_2_diffrn_orient_matrix import DiffrnOrientMatrix
+from cryspy.cif.categories.cell import Cell
+from cryspy.cif.categories.diffrn_orient_matrix import DiffrnOrientMatrix
 
 ABC_ANGLES = (4.26, 25.16, 4.28, 90., 97., 90.)
 

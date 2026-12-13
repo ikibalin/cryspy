@@ -5,8 +5,8 @@ import sys
 import numpy
 import pytest
 
-from cryspy.A_functions_base import powder_diffraction_const_wavelength as profiles
-from cryspy.procedure_rhochi import rhochi_by_dictionary
+from cryspy.numerics.profiles import powder_diffraction_const_wavelength as profiles
+from cryspy.refinement import by_dictionary as rhochi_by_dictionary
 
 
 def test_old_profile_names_give_the_same_profile():
@@ -27,8 +27,10 @@ def test_old_punishment_name():
 
 
 def test_old_module_of_take_items_by_class():
-    sys.modules.pop("cryspy.B_parent_classes.preocedures", None)
-    with pytest.warns(DeprecationWarning, match="cl_3_data"):
+    for name in ("cryspy.B_parent_classes", "cryspy.B_parent_classes.preocedures"):
+        sys.modules.pop(name, None)
+    with pytest.warns(DeprecationWarning) as record:
         module = importlib.import_module("cryspy.B_parent_classes.preocedures")
-    from cryspy.B_parent_classes.cl_3_data import take_items_by_class
+    assert "cryspy.cif.base.datan" in str(record[-1].message)
+    from cryspy.cif.base.datan import take_items_by_class
     assert module.take_items_by_class is take_items_by_class

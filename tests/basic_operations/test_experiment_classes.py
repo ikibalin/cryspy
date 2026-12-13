@@ -1,6 +1,6 @@
-"""One list of the kinds of experiments (E_data_classes/experiment_classes.py)."""
-from cryspy.E_data_classes.experiment_classes import EXPERIMENT_CLASSES
-from cryspy.procedure_rhochi.rhochi_by_dictionary import EXPERIMENTS
+"""One list of the kinds of experiments (model/experiment_classes.py)."""
+from cryspy.model.experiment_classes import EXPERIMENT_CLASSES
+from cryspy.refinement.by_dictionary import EXPERIMENTS
 
 
 def test_refinement_takes_every_kind_of_experiment():

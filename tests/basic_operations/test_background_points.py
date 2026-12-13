@@ -3,8 +3,8 @@ tof_backgroundpoint."""
 import numpy
 import pytest
 
-from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackground, PdBackgroundL
-from cryspy.C_item_loop_classes.cl_1_tof_background_by_points import TOFBackgroundPoint, TOFBackgroundPointL
+from cryspy.cif.categories.pd_background import PdBackground, PdBackgroundL
+from cryspy.cif.categories.tof_background_by_points import TOFBackgroundPoint, TOFBackgroundPointL
 
 
 @pytest.mark.parametrize("item_class, loop_class, index",

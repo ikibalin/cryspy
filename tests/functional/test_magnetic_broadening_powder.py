@@ -135,7 +135,7 @@ def test_refinement_recovers_the_width():
 
 
 def test_procedures_for_assistants():
-    from cryspy.procedure_assistant.methods import find_matching_procedures
+    from cryspy.assistant.methods import find_matching_procedures
     for request in ("Set magnetic domain size", "magnetic broadening",
                     "magnetic peaks are broader than nuclear"):
         names = [item["name"] for item in find_matching_procedures(request)]

@@ -4,8 +4,8 @@ import warnings
 import numpy
 import pytest
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
-from cryspy.C_item_loop_classes.cl_1_diffrn_refln import DiffrnReflnL
+from cryspy.cif.categories.diffrn_refln import DiffrnReflnL
+from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
 
 S_LOOP = """
 loop_

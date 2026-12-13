@@ -1,18 +1,18 @@
 """Paths of the refinable parameters and their places in the dictionary
-(B_parent_classes/parameter_paths.py)."""
+(cif/base/parameter_paths.py)."""
 import os
 
 import pytest
 
 import cryspy
-from cryspy.B_parent_classes.cl_2_loop import LoopN
-from cryspy.B_parent_classes.parameter_paths import (
+from cryspy.cif.base.loopn import LoopN
+from cryspy.cif.base.parameter_paths import (
     form_block_records,
     take_parameter_entries,
     take_parameter_records,
 )
-from cryspy.C_item_loop_classes.cl_1_atom_site_moment_fourier import AtomSiteMomentFourierL
-from cryspy.C_item_loop_classes.cl_1_tof_background_by_points import TOFBackgroundPointL
+from cryspy.cif.categories.atom_site_moment_fourier import AtomSiteMomentFourierL
+from cryspy.cif.categories.tof_background_by_points import TOFBackgroundPointL
 
 DIR = os.path.dirname(os.path.dirname(__file__))
 F_PBSO4 = os.path.join(DIR, "functional", "PbSO4_unpol_powder_test", "main.rcif")

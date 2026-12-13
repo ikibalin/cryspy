@@ -1,9 +1,9 @@
-"""Indexing of the lines of a powder pattern (A_functions_base.powder_indexing):
+"""Indexing of the lines of a powder pattern (numerics.profiles.powder_indexing):
 the cells of every lattice system are found from their lines."""
 import numpy
 import pytest
 
-from cryspy.A_functions_base.powder_indexing import (
+from cryspy.numerics.profiles.powder_indexing import (
     D_CENTRING_MULTIPLICITY,
     calc_centring_flags,
     calc_lattice_q,

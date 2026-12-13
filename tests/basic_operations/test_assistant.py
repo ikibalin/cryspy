@@ -1,4 +1,4 @@
-"""Help pages and assistant tools (cryspy.procedure_assistant)."""
+"""Help pages and assistant tools (cryspy.assistant)."""
 import json
 import os
 import re
@@ -7,8 +7,8 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant import help as cryspy_help
-from cryspy.procedure_assistant.parameters import (
+from cryspy.assistant import help as cryspy_help
+from cryspy.assistant.parameters import (
     find_parameter_records,
     take_parameter_record,
 )
@@ -43,7 +43,7 @@ def take_object():
 
 
 def take_all_cif_tags() -> set:
-    from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import AtomRhoMultipole
+    from cryspy.cif.categories.atom_rho_multipole import AtomRhoMultipole
     set_tag = set()
     for item_class in cryspy.L_ITEM_CLASS + [AtomRhoMultipole]:
         for name in item_class.ATTR_CIF:
@@ -248,7 +248,7 @@ def tool_plan(cryspy_object, cell: list, geometry: str,
 
 @pytest.fixture
 def plan_tool(monkeypatch):
-    from cryspy.procedure_assistant import tools
+    from cryspy.assistant import tools
     tool = tools.AssistantTool(
         "plan_measurement", "Plan of the measurement.", tool_plan,
         {"cell": {"type": "array", "items": {"type": "number"},
@@ -386,7 +386,7 @@ def test_procedure_without_object_is_error():
 
 
 def test_description_from_docstring(scale_procedure):
-    from cryspy.procedure_assistant.procedures import describe_procedure
+    from cryspy.assistant.procedures import describe_procedure
     d_procedure = describe_procedure(scale_cell)
     assert d_procedure["title"] == "Scale Cell" and d_procedure["group"] == "Scale"
     assert d_procedure["summary"] == "Test procedure: a copy of the cell scaled by the factor."
@@ -399,8 +399,8 @@ def test_description_from_docstring(scale_procedure):
 
 
 def test_description_without_docstring_sections():
-    import cryspy.procedure_mempy.mempy as mempy
-    from cryspy.procedure_assistant.procedures import describe_procedure, form_title
+    import cryspy.mem.mempy as mempy
+    from cryspy.assistant.procedures import describe_procedure, form_title
     assert form_title("rhochi_no_refinement") == "RhoChi No Refinement"
     assert form_title("mempy_cycle_with_parameters") == "MEMPy Cycle With Parameters"
     d_procedure = describe_procedure(cryspy.rhochi_rietveld_refinement_with_parameters)
@@ -413,7 +413,7 @@ def test_description_without_docstring_sections():
 def test_procedures_are_documented():
     """Every procedure of the menus has a summary and a description of its
     parameters (they become the menus, the forms and the questions)."""
-    from cryspy.procedure_assistant.procedures import describe_procedures
+    from cryspy.assistant.procedures import describe_procedures
     for d_procedure in describe_procedures():
         assert d_procedure["summary"], d_procedure["name"]
         for d_param in d_procedure["parameters"]:
@@ -457,7 +457,7 @@ def test_missing_required_argument_is_asked_from_user():
 
 
 def test_cod_asks_formula(monkeypatch):
-    from cryspy.H_functions_global import cod
+    from cryspy.io import cod
     obj = take_object()
     result = cryspy.call_assistant_tool(obj, "add_crystal_from_cod", {})
     assert not result["flag_error"]
@@ -477,7 +477,7 @@ def test_cod_asks_formula(monkeypatch):
 
 
 def test_patterns_of_all_parameters_and_regular_expressions():
-    from cryspy.procedure_assistant.parameters import find_parameter_records
+    from cryspy.assistant.parameters import find_parameter_records
     obj = cryspy.str_to_globaln("""global_
 data_cell
 _cell_length_a 5.0

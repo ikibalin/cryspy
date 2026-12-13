@@ -12,7 +12,7 @@ import pytest
 from test_magnetic_k_crystal_tools import form_crystal
 
 import cryspy
-from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+from cryspy.cif.functions.magnetic_k import (
     take_irrep_candidates,
     take_k_group,
 )
@@ -227,7 +227,7 @@ def test_magnetic_ion_is_added():
 
 def test_lande_factors_of_rare_earths():
     """g_J of the free 4f ions (Jensen, Mackintosh, table 1.1)."""
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import calc_lande_factor
+    from cryspy.cif.functions.magnetic_k import calc_lande_factor
     expected = {"Ce3+": 6 / 7, "Nd3+": 8 / 11, "Sm3+": 2 / 7, "Gd3+": 2., "Tb3+": 1.5,
                 "Dy3+": 4 / 3, "Ho3+": 5 / 4, "Er3+": 6 / 5, "Tm3+": 7 / 6,
                 "Yb3+": 8 / 7, "Fe3+": 2.}

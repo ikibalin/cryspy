@@ -7,7 +7,7 @@ changed every time the constraints were applied.
 """
 import numpy
 
-from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import (
+from cryspy.cif.categories.atom_site_susceptibility import (
     calc_constr_matrix,
     calc_independent_lines,
 )

@@ -2,8 +2,8 @@
 tof_meas."""
 import pytest
 
-from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
-from cryspy.C_item_loop_classes.cl_1_tof_meas import TOFMeas, TOFMeasL
+from cryspy.cif.categories.pd_meas import PdMeas, PdMeasL
+from cryspy.cif.categories.tof_meas import TOFMeas, TOFMeasL
 
 
 @pytest.mark.parametrize("item_class, loop_class, index", [(PdMeas, PdMeasL, "ttheta"), (TOFMeas, TOFMeasL, "time")])

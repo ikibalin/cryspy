@@ -1,9 +1,9 @@
 """The unpolarized intensity of the points of a 1D powder pattern, shared by
-the measured and processed loops (C_item_loop_classes.intensity_points)."""
+the measured and processed loops (cif.categories.intensity_points)."""
 import numpy
 
-from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
-from cryspy.C_item_loop_classes.cl_1_tof_proc import TOFProc, TOFProcL
+from cryspy.cif.categories.pd_meas import PdMeas, PdMeasL
+from cryspy.cif.categories.tof_proc import TOFProc, TOFProcL
 
 
 def test_sum_of_the_polarizations_and_its_sigma():

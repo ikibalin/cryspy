@@ -93,7 +93,7 @@ def test_diagnosis_finds_the_rule_and_the_layers():
     s_diagnosis = cryspy.diagnose_peak_widths(rcif)
     assert "SELECTIVE_WIDTH" in s_diagnosis and "k odd" in s_diagnosis
     assert "STACKING_FAULTS" in s_diagnosis and "best layers (" in s_diagnosis
-    from cryspy.procedure_assistant.tools import tool_diagnose_fit
+    from cryspy.assistant.tools import tool_diagnose_fit
     assert "SELECTIVE_WIDTH" in tool_diagnose_fit(rcif)
 
 
@@ -120,7 +120,7 @@ F_HO2TI2O7 = os.path.join(DIR, "Ho2Ti2O7_5K_1T_powder_1d_test", "main.rcif")
 
 def calc_polarized_signals(polarization: float, probability: float):
     """I+ and I- of Ho2Ti2O7 (paramagnetic, 1 T) with stacking faults of the layers (0 0 4)."""
-    from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+    from cryspy.refinement.by_dictionary import (
         rhochi_calc_chi_sq_by_dictionary,
     )
     rcif = cryspy.file_to_globaln(F_HO2TI2O7)

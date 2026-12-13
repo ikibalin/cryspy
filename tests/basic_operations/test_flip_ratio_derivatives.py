@@ -3,7 +3,7 @@ central finite differences."""
 import numpy
 import pytest
 
-from cryspy.A_functions_base.function_4_flip_ratio import calc_flip_ratio
+from cryspy.numerics.scattering.flip_ratio_with_extinction import calc_flip_ratio
 
 F_NUCL = numpy.array([1.0+0.5j, 2.0-0.3j, 0.4+0.0j])
 F_MAG_PERP = (numpy.array([0.3+0.1j, 0.2j, -0.5+0.1j]),

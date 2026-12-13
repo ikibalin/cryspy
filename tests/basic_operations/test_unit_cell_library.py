@@ -1,11 +1,11 @@
 """sin(theta)/lambda and the volume of the unit cell come from one library,
-unit_cell.py; the old functions of function_2_crystallography_base are
+unit_cell.py; the old functions of crystallography_base are
 deprecated wrappers around it."""
 import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.function_2_crystallography_base import (
+from cryspy.numerics.crystallography.crystallography_base import (
     calc_inverse_d_by_hkl_abc_angles,
     calc_sthovl_by_hkl_abc_cosines,
     calc_volume_uc_by_abc_angles,

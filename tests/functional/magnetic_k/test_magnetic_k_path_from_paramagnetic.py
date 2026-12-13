@@ -14,7 +14,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi_magnetic_irreps import is_satellite_of_k
+from cryspy.refinement.magnetic_irreps import is_satellite_of_k
 
 CRYSTAL = """global_
 data_tbte3

@@ -2,7 +2,7 @@
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant import recipes
+from cryspy.assistant import recipes
 
 RECIPE = """Recipe scale_then_adp: Scale factor, then thermal parameters
 Requests: refine the scale and then the adp

@@ -6,7 +6,7 @@ and the derivative over the mosaicity was zero at mosaicity 0."""
 import numpy
 import pytest
 
-from cryspy.A_functions_base.extinction import calc_extinction_sphere
+from cryspy.numerics.scattering.extinction import calc_extinction_sphere
 
 F_SQ = numpy.array([10., 200., 3000.])
 COS_2THETA = numpy.array([0.3, 0.1, -0.2])

@@ -19,9 +19,9 @@ from test_twin_field_domains import (
 )
 
 import cryspy
-from cryspy.A_functions_base.twin_domains import form_domains_by_dictionary
-from cryspy.C_item_loop_classes.cl_1_magnetic_domain import parse_magnetic_operation
-from cryspy.procedure_rhochi.rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
+from cryspy.cif.categories.magnetic_domain import parse_magnetic_operation
+from cryspy.numerics.crystallography.twin_domains import form_domains_by_dictionary
+from cryspy.refinement.experiments.diffrn import calc_chi_sq_for_diffrn_by_dictionary
 
 MOMENT = (0.5, 1.5, -1.0)
 # direct-space operation of the twin law TWIN_LAW (h_2 = R^T h_1)

@@ -81,7 +81,7 @@ def test_refine_reports_progress_and_stops(single_crystal):
 
 
 def test_other_keys_of_tool_results_pass(monkeypatch):
-    from cryspy.procedure_assistant import tools
+    from cryspy.assistant import tools
     tool = tools.take_assistant_tool("summarize_object")
     monkeypatch.setattr(tool, "function", lambda obj: {"text": "done", "extra": [1, 2]})
     result = cryspy.call_assistant_tool(cryspy.str_to_globaln(RCIF), "summarize_object")
@@ -106,7 +106,7 @@ def test_scale_refined_on_satellites_only_is_warned(single_crystal):
     """The scale of an experiment with magnetic satellites only is fully
     correlated with the moments: refined alone it is warned, refined with
     nuclear reflections it is not."""
-    from cryspy.procedure_assistant import history
+    from cryspy.assistant import history
     diffrn = single_crystal.diffrn_sc
     diffrn.phase.scale_refinement = True
     assert history.find_scales_of_satellites_only(single_crystal) == []
@@ -124,5 +124,5 @@ def test_summary_names_the_symmetry_of_the_crystal(single_crystal):
     text = cryspy.call_assistant_tool(single_crystal, "summarize_object")["text"]
     assert "symmetry of the crystal: the space group (no magnetic structure)" in text
     assert "  atom_site: 2 rows: label Fe, type_symbol Fe3+, fract_x 0" in text
-    from cryspy.procedure_assistant.tools_model import form_crystal_not_found
+    from cryspy.assistant.tools_model import form_crystal_not_found
     assert form_crystal_not_found(single_crystal, "Pm-3m").endswith("the crystals of the object are: fe.")

@@ -6,16 +6,16 @@ import os
 import pytest
 
 import cryspy
-from cryspy.B_parent_classes.attributes import (
+from cryspy.assistant.tools import L_ASSISTANT_TOOLS, call_assistant_tool
+from cryspy.cif.base.attributes import (
     is_hidden_from_assistant,
     take_visible_items,
 )
-from cryspy.B_parent_classes.cl_1_item import ItemN
-from cryspy.C_item_loop_classes.cl_1_atom_site_susceptibility import AtomSiteSusceptibility
-from cryspy.C_item_loop_classes.cl_1_report_md import ReportMd
-from cryspy.procedure_assistant.tools import L_ASSISTANT_TOOLS, call_assistant_tool
+from cryspy.cif.base.itemn import ItemN
+from cryspy.cif.categories.atom_site_susceptibility import AtomSiteSusceptibility
+from cryspy.cif.categories.report_md import ReportMd
 
-F_CRYSTAL = os.path.join(os.path.dirname(cryspy.__file__), "procedure_simulation",
+F_CRYSTAL = os.path.join(os.path.dirname(cryspy.__file__), "simulation",
                          "crystal_Ho2Ti2O7.rcif")
 REPORT_TEXT = "conclusion of an earlier session"
 

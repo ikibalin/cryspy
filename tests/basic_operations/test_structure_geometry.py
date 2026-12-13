@@ -6,7 +6,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.structure_geometry import (
+from cryspy.numerics.crystallography.structure_geometry import (
     calc_angle_xyz,
     calc_geometry_sigma,
     calc_images_near_position,
@@ -88,7 +88,7 @@ def test_images_cover_oblique_cell():
     symm = numpy.array([IDENTITY]).transpose()
     atom, center = numpy.array([0.9, 0.2, 0.95]), numpy.array([0.1, 0.1, 0.1])
     images = calc_images_near_position(ucp, symm, atom, center, 6.)
-    from cryspy.A_functions_base.structure_geometry import calc_m_m
+    from cryspy.numerics.crystallography.structure_geometry import calc_m_m
     m_m = calc_m_m(ucp)
     grid = numpy.stack(numpy.meshgrid(*[numpy.arange(-5, 6)] * 3, indexing="ij")).reshape(3, -1)
     distance = numpy.linalg.norm(m_m @ (atom[:, None] + grid - center[:, None]), axis=0)
@@ -173,19 +173,19 @@ def test_assistant_tools():
     text = cryspy.call_assistant_tool(rcif, "list_atoms_in_unit_cell",
                                       {"atoms": "N1 C1"})["text"]
     assert "6 atoms of N1 C1" in text and "C3_1" not in text
-    from cryspy.procedure_assistant.methods import find_matching_methods
+    from cryspy.assistant.methods import find_matching_methods
     l_method = find_matching_methods(rcif, "What is the distance between N1 and C1?")
     assert l_method[0]["name"] == "report_distances_and_angles"
 
 
 def test_restraint_difference_of_torsion_wraps():
-    from cryspy.A_functions_base.structure_geometry import calc_restraint_difference
+    from cryspy.numerics.crystallography.structure_geometry import calc_restraint_difference
     assert calc_restraint_difference(179., -179., 4) == pytest.approx(-2.)
     assert calc_restraint_difference(179., -179., 3) == pytest.approx(358.)
 
 
 def test_restraints_in_dictionary_and_rcif(tmp_path):
-    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_restraints_chi_sq
+    from cryspy.refinement.by_dictionary import calc_restraints_chi_sq
     rcif = cryspy.load_file(F_CH30)
     crystal = take_crystal(rcif)
     text = crystal.add_restraint("N1 C3")
@@ -219,14 +219,14 @@ def test_restraints_in_dictionary_and_rcif(tmp_path):
 
 
 def test_restraint_method_hint():
-    from cryspy.procedure_assistant.methods import find_matching_methods
+    from cryspy.assistant.methods import find_matching_methods
     rcif = cryspy.load_file(F_CH30)
     l_method = find_matching_methods(rcif, "Restrain the distance N1 C3 to 1.5 A")
     assert l_method[0]["name"] == "add_restraint"
 
 
 def test_restraint_weight():
-    from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+    from cryspy.refinement.by_dictionary import (
         calc_restraints_chi_sq,
         set_restraints_scale,
     )

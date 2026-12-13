@@ -1,19 +1,19 @@
 """Background with the fewest points and the peaks of a measured powder
-pattern (A_functions_base.powder_peaks)."""
+pattern (numerics.profiles.powder_peaks)."""
 import os
 
 import numpy
 
 import cryspy
-from cryspy.A_functions_base.powder_peaks import (
+from cryspy.cif.categories.pd_background import PdBackgroundL
+from cryspy.cif.categories.pd_meas import PdMeas, PdMeasL
+from cryspy.numerics.profiles.powder_peaks import (
     MIN_DISTANCE_BACKGROUND,
     calc_background_point_indices,
     calc_peak_widths,
     find_pattern_peaks,
     flag_single_peaks,
 )
-from cryspy.C_item_loop_classes.cl_1_pd_background import PdBackgroundL
-from cryspy.C_item_loop_classes.cl_1_pd_meas import PdMeas, PdMeasL
 
 L_PEAK = (25.3, 47.81, 88.2)  # positions of the peaks (degrees)
 

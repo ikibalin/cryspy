@@ -8,7 +8,7 @@ with potentially magnetic atoms.
 import os
 
 import cryspy
-from cryspy.procedure_assistant import diagnostics
+from cryspy.assistant import diagnostics
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 
