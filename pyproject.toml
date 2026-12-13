@@ -1,11 +1,22 @@
 [project]
 name = 'cryspy'
 dynamic = ['version']
-description = 'PNPD data analysis'
+description = 'Crystallographic analysis of polarized and unpolarized neutron and X-ray diffraction data'
 readme = 'README.md'
 license = 'MIT'
 authors = [{ name = 'Iurii Kibalin', email = 'yurikibalin@outlook.com' }]
-keywords = ['Polarized Neutron Diffraction Data Analysis']
+keywords = [
+  'crystallography',
+  'neutron diffraction',
+  'polarized neutrons',
+  'X-ray diffraction',
+  'Rietveld refinement',
+  'magnetic structure',
+  'magnetic space groups',
+  'maximum entropy method',
+  'spin density',
+  'CIF',
+]
 requires-python = '>=3.10'
 classifiers = [
   'Operating System :: OS Independent',
