@@ -85,11 +85,14 @@ def calc_phase_by_index_hkl_fract(index_hkl, fract_s):
 
 
 def take_eq_ccs_and_point_multiplicity(index_hkl, unit_cell_parameters, full_symm_elems, symm_elem_points,  # noqa: PLR0913
-                                       point_multiplicity, dict_in_out: dict, flag_use_precalculated_data: bool):
+                                       point_multiplicity, dict_in_out: dict | None,
+                                       flag_use_precalculated_data: bool):
     """Unit vectors of the scattering vectors (3, n_hkl; Cartesian x || a*,
     z || c) and the multiplicity of the points (n_point,), kept in
     dict_in_out for the next call with the same reflections. A given
     point_multiplicity is used and kept."""
+    if dict_in_out is None:
+        dict_in_out = {}
     dict_in_out_keys = dict_in_out.keys()
     if ("index_hkl" in dict_in_out_keys) and flag_use_precalculated_data:
         if numpy.any(dict_in_out["index_hkl"] != index_hkl):

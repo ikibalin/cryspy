@@ -1093,12 +1093,10 @@ def calc_bulk_susceptibility(  # noqa: PLR0913
     flag_use_precalculated_data: bool = False,
 ):
 
+    flag_dict = dict_in_out is not None
     if dict_in_out is None:
-        flag_dict = True
-        dict_in_out_keys = []
-    else:
-        dict_in_out_keys = dict_in_out.keys()
-        flag_dict = True
+        dict_in_out = {}
+    dict_in_out_keys = dict_in_out.keys()
 
     if flag_use_precalculated_data and (
         "atom_para_multiplicity" in dict_in_out_keys
