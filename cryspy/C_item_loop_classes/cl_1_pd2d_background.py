@@ -1,5 +1,4 @@
 """Pd2dBackground class."""
-from typing import NoReturn
 
 import numpy
 
@@ -78,7 +77,7 @@ class Pd2dBackground(ItemN):
 
     PREFIX = "pd2d_background"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -123,7 +122,7 @@ class Pd2dBackground(ItemN):
             shape=np_int_sigma[:, :, 0].shape, dtype=bool)
         self.__dict__["intensity_mark"] = np_int_mark
 
-    def form_gamma_nu_intensity(self) -> NoReturn:
+    def form_gamma_nu_intensity(self) -> None:
         """Form 2theta_phi_intensity from internal attributes."""
         if ((self.nu is not None) & (self.gamma is not None) &
                 (self.intensity is not None)):
@@ -205,7 +204,7 @@ class Pd2dBackground(ItemN):
         attr_name, ind_ij = attr_t
         return getattr(self, attr_name)[ind_ij]
 
-    def set_variable_by_name(self, name: tuple, value) -> NoReturn:
+    def set_variable_by_name(self, name: tuple, value) -> None:
         """
         Set value to variable given by name.
 
@@ -218,7 +217,7 @@ class Pd2dBackground(ItemN):
 
         Returns
         -------
-        NoReturn
+        None
 
         """
         prefix_t, attr_t = name

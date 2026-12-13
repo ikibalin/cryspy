@@ -1,5 +1,4 @@
 """Classes AtomSiteScat, AtomSiteScatL."""
-from typing import NoReturn
 
 import numpy
 
@@ -66,7 +65,7 @@ atom_site_moment loop (for ordered magnetic moments).
     D_REFERENCES = {"label": "atom_site.label"}
     D_PROPOSALS = {"type_symbol": "atom_site.type_symbol"}
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -147,7 +146,7 @@ atom_site_moment loop (for ordered magnetic moments).
     ITEM_CLASS = AtomSiteScat
     ATTR_INDEX = "label"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
@@ -159,7 +158,7 @@ atom_site_moment loop (for ordered magnetic moments).
             for item in self.items]
         return numpy.array(list(zip(*form_factor)), dtype=float)
 
-    def load_atom_type_scat_by_atom_site(self, atom_site) -> NoReturn:
+    def load_atom_type_scat_by_atom_site(self, atom_site) -> None:
         """Load details about atom type scattering."""
         all([item.load_atom_type_scat_by_symbol(
             atom_site[item.label].type_symbol) for item in self.items])

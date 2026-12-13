@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -48,7 +47,7 @@ class TOFBackgroundPoint(ItemN):
 
     PREFIX = "tof_backgroundpoint"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters

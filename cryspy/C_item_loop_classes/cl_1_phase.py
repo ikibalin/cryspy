@@ -1,5 +1,4 @@
 """Description of Phase and PhaseL classes."""
-from typing import NoReturn
 
 import numpy
 
@@ -55,7 +54,7 @@ class Phase(ItemN):
 
     PREFIX = "phase"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -141,7 +140,7 @@ class PhaseL(LoopN):
     ITEM_CLASS = Phase
     ATTR_INDEX = "label"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

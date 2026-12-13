@@ -1,7 +1,6 @@
 """AtomRhoOrbitalRadialSlater and AtomRhoOrbitalRadialSlaterL classes."""
 
 import math
-from typing import NoReturn
 
 import numpy
 import scipy
@@ -71,7 +70,7 @@ class AtomRhoOrbitalRadialSlater(ItemN):
 
     PREFIX = "atom_rho_orbital_radial_slater"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -134,7 +133,7 @@ class AtomRhoOrbitalRadialSlaterL(LoopN):
     ITEM_CLASS = AtomRhoOrbitalRadialSlater
     ATTR_INDEX = None # "atom_label"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

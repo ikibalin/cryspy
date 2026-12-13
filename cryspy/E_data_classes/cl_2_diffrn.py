@@ -1,7 +1,6 @@
 """Description of Diffrn class."""
 
 
-from typing import NoReturn
 
 import numpy
 
@@ -114,7 +113,7 @@ class Diffrn(DataN):
     # default values for the parameters
     D_DEFAULT = {}
 
-    def __init__(self, data_name=None, **kwargs) -> NoReturn:
+    def __init__(self, data_name=None, **kwargs) -> None:
         super().__init__()
 
         self.__dict__["items"] = []

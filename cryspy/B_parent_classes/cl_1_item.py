@@ -7,7 +7,6 @@ import copyreg
 import os
 import os.path
 import re
-from typing import NoReturn
 
 from pycifstar import Data, to_data
 
@@ -294,13 +293,13 @@ class ItemN:
                         break
         return flag
 
-    def form_object(self) -> NoReturn:
+    def form_object(self) -> None:
         """
         Calculate internal parameters for the object.
 
         Returns
         -------
-        NoReturn
+        None
         """
         pass
 
@@ -431,7 +430,7 @@ class ItemN:
         attr_name = attr_t[0]
         return getattr(self, attr_name)
 
-    def set_variable_by_name(self, name: tuple, value) -> NoReturn:
+    def set_variable_by_name(self, name: tuple, value) -> None:
         """
         Set value to variable given by name.
 
@@ -444,7 +443,7 @@ class ItemN:
 
         Returns
         -------
-        NoReturn
+        None
 
         """
         prefix_t, attr_t = name

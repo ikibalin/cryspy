@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -55,7 +54,7 @@ class Pd2dInstrResolution(ItemN):
 
     PREFIX = "pd2d_instr_resolution"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -185,7 +184,7 @@ class Pd2dInstrResolutionL(LoopN):
     """
     ITEM_CLASS = Pd2dInstrResolution
     ATTR_INDEX = None
-    def __init__(self, loop_name = None) -> NoReturn:
+    def __init__(self, loop_name = None) -> None:
         super().__init__()
         self.__dict__["items"] = []
         self.__dict__["loop_name"] = loop_name

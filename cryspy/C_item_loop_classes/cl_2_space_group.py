@@ -1,7 +1,6 @@
 """Space Group class."""
 
 from fractions import Fraction
-from typing import NoReturn
 
 import numpy
 
@@ -146,7 +145,7 @@ space_group_symop_magn_centering (mcif).
 
     PREFIX = "space_group"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -169,7 +168,7 @@ space_group_symop_magn_centering (mcif).
         if flag_form_object:
             self.form_object()
 
-    def __setattr__(self, name: str, value) -> NoReturn:
+    def __setattr__(self, name: str, value) -> None:
         if ((name in ("name_hm_alt", "name_hm_ref", "name_hm_full")) and
                 isinstance(value, str) and
                 (value not in self.D_CONSTRAINTS[name])):
@@ -196,7 +195,7 @@ space_group_symop_magn_centering (mcif).
                 self.set_it_coordinate_system_code_by_name(code)
         super().__setattr__(name, value)
 
-    def set_it_coordinate_system_code_by_name(self, code: str) -> NoReturn:
+    def set_it_coordinate_system_code_by_name(self, code: str) -> None:
         """Keep the setting given by a space group symbol.
 
         An IT coordinate system code given explicitly has priority.
@@ -226,7 +225,7 @@ space_group_symop_magn_centering (mcif).
                 return name_hm
         return get_name_hm_short_by_it_number(it_number)
 
-    def form_object(self) -> NoReturn:
+    def form_object(self) -> None:
         """Form object."""
         self.define_it_number_and_it_coordinate_system_code()
         if not self.is_attribute("it_number"):
@@ -840,7 +839,7 @@ space_group_symop_magn_centering (mcif).
     ITEM_CLASS = SpaceGroup
     ATTR_INDEX = "id"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

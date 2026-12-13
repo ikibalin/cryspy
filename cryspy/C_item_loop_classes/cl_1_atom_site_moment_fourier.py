@@ -1,5 +1,4 @@
 """AtomSiteMomentFourier, AtomSiteMomentFourierL classes are given."""
-from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
@@ -68,7 +67,7 @@ factor is taken from the atom_site_scat loop.
 
     PREFIX = "atom_site_moment_fourier"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
@@ -87,7 +86,7 @@ See AtomSiteMomentFourier for the convention.
     ITEM_CLASS = AtomSiteMomentFourier
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

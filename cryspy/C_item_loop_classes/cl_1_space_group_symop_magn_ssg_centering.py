@@ -1,7 +1,6 @@
 """SpaceGroupSymopMagnSsgCentering, SpaceGroupSymopMagnSsgCenteringL classes are given (mCIF category
 space_group_symop_magn_ssg_centering)."""
 
-from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
@@ -50,7 +49,7 @@ class SpaceGroupSymopMagnSsgCentering(ItemN):
 
     PREFIX = "space_group_symop_magn_ssg_centering"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
@@ -67,7 +66,7 @@ class SpaceGroupSymopMagnSsgCenteringL(LoopN):
     ITEM_CLASS = SpaceGroupSymopMagnSsgCentering
     ATTR_INDEX = "id"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

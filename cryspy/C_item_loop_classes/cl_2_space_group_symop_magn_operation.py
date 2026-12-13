@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -56,7 +55,7 @@ The symmetry operation is given in the form of xyz string. For example, "x,y,z,+
 
     PREFIX = "space_group_symop_magn_operation"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -72,7 +71,7 @@ The symmetry operation is given in the form of xyz string. For example, "x,y,z,+
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def form_object(self) -> NoReturn:
+    def form_object(self) -> None:
         """Form object."""
         xyz = self.xyz
         if xyz is None:
@@ -131,7 +130,7 @@ The symmetry operation is given in the form of xyz string. For example, "x,y,z,+
     ITEM_CLASS = SpaceGroupSymopMagnOperation
     ATTR_INDEX = "id"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

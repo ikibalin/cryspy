@@ -1,5 +1,4 @@
 """Described classes AtomTypeScat, AtomTypeScatL."""
-from typing import NoReturn
 
 import numpy
 
@@ -85,7 +84,7 @@ class AtomTypeScat(ItemN):
 
     PREFIX = "atom_type_scat"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -157,7 +156,7 @@ class AtomTypeScat(ItemN):
                  j2_C*numpy.exp(-j2_c*_h) + j2_D)*_h
         return j2_av
 
-    def load_by_symbol(self, symbol: str = None) -> NoReturn:
+    def load_by_symbol(self, symbol: str = None) -> None:
         """Load by symbol."""
         if symbol is None:
             symbol = self.symbol
@@ -209,7 +208,7 @@ class AtomTypeScatL(LoopN):
     ITEM_CLASS = AtomTypeScat
     ATTR_INDEX = "symbol"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

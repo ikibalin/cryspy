@@ -1,7 +1,6 @@
 """Parent class DataN."""
 import os
 import os.path
-from typing import NoReturn
 from warnings import warn
 
 from pycifstar import Data, to_data
@@ -141,7 +140,7 @@ class DataN:
                 return True
         return False
 
-    def __setattr__(self, name, value) -> NoReturn:
+    def __setattr__(self, name, value) -> None:
         """
         Rules to set attribute.
 
@@ -154,7 +153,7 @@ class DataN:
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """
@@ -348,7 +347,7 @@ class DataN:
                     return res
         return None
 
-    def set_variable_by_name(self, name: tuple, value) -> NoReturn:
+    def set_variable_by_name(self, name: tuple, value) -> None:
         """
         Set value to variable given by name.
 
@@ -361,7 +360,7 @@ class DataN:
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """

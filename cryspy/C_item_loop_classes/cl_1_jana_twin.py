@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -64,7 +63,7 @@ a domain is usually along the field, which may need -1.
 
     PREFIX = "jana_twin"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -92,7 +91,7 @@ Twin fractions are refined parameters.
     """
     ITEM_CLASS = JanaTwin
     ATTR_INDEX = "id"
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

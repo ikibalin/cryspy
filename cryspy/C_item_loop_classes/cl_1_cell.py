@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -73,7 +72,7 @@ class Cell(ItemN):
 
     PREFIX = "cell"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -91,7 +90,7 @@ class Cell(ItemN):
             setattr(self, key, attr)
 
     def apply_constraints_by_type_cell_it_coordinate_system_code(
-            self, type_cell: str, it_coordinate_system_code: str) -> NoReturn:
+            self, type_cell: str, it_coordinate_system_code: str) -> None:
         """Apply constraints."""
         self.type_cell = type_cell
         self.it_coordinate_system_code = it_coordinate_system_code
@@ -627,7 +626,7 @@ class CellL(LoopN):
     """
     ITEM_CLASS = Cell
     ATTR_INDEX = None
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

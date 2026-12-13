@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -106,7 +105,7 @@ class TOFProfile(ItemN):
 
     PREFIX = "tof_profile"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -295,7 +294,7 @@ class TOFProfileL(LoopN):
     """
     ITEM_CLASS = TOFProfile
     ATTR_INDEX = None
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

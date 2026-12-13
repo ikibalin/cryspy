@@ -8,7 +8,6 @@ sample_goniometer): the geometry and the goniometer angles of the
 measurement. The model and the conventions are those of GSAS-II, see
 cryspy/A_functions_base/texture_spherical_harmonics.py.
 """
-from typing import NoReturn
 
 import numpy
 
@@ -77,7 +76,7 @@ class TextureSh(ItemN):
 
     D_REFERENCES = {"phase_label": "phase.label"}
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {"order_max": 2}
         self.__dict__["D_MAX"] = {"order_max": 34}
@@ -97,7 +96,7 @@ class TextureShL(LoopN):
     ITEM_CLASS = TextureSh
     ATTR_INDEX = "phase_label"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
@@ -183,7 +182,7 @@ class TextureShCoefficient(ItemN):
     D_REFERENCES = {"phase_label": "phase.label"}
     REQUIRED_CATEGORIES = ("texture_sh", )
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {"l": 2}
         self.__dict__["D_MAX"] = {"l": 34}
@@ -198,7 +197,7 @@ class TextureShCoefficientL(LoopN):
     ITEM_CLASS = TextureShCoefficient
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
@@ -282,7 +281,7 @@ class SampleGoniometer(ItemN):
 
     PREFIX = "sample_goniometer"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}

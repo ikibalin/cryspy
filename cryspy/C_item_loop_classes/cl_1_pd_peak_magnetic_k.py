@@ -16,7 +16,6 @@ _pd_peak_magnetic_k_2theta
 _pd_peak_magnetic_k_intensity
  0.5 0.0 0.5 1 4 12.74 101.37
 """
-from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
@@ -66,7 +65,7 @@ class PdPeakMagneticK(ItemN):
 
     PREFIX = "pd_peak_magnetic_k"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         self.__dict__["D_MIN"] = {}
@@ -82,7 +81,7 @@ class PdPeakMagneticKL(LoopN):
     ITEM_CLASS = PdPeakMagneticK
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

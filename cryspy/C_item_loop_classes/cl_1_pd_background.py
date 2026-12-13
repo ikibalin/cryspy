@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 import scipy
@@ -51,7 +50,7 @@ class PdBackground(ItemN):
 
     PREFIX = "pd_background"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters

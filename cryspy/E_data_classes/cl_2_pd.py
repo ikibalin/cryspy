@@ -3,7 +3,6 @@
 __author__ = "ikibalin"
 __version__ = "2020_08_19"
 
-from typing import NoReturn
 
 import numpy
 
@@ -158,7 +157,7 @@ class Pd(DataN):
     # default values for the parameters
     D_DEFAULT = {}
 
-    def __init__(self, data_name=None, **kwargs) -> NoReturn:
+    def __init__(self, data_name=None, **kwargs) -> None:
         super().__init__()
 
         self.__dict__["items"] = []

@@ -5,7 +5,6 @@ It should be used ass parent to describe new loop classes.
 """
 import os
 import os.path
-from typing import NoReturn
 
 from pycifstar import Data, to_data
 
@@ -130,13 +129,13 @@ class LoopN:
         flag = all([item.is_attribute(name) for item in self.items])
         return flag
 
-    def numpy_to_items(self) -> NoReturn:
+    def numpy_to_items(self) -> None:
         """
         Transform all internal numpy arrays to elements of items.
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """
@@ -410,7 +409,7 @@ class LoopN:
         return " ".join(ls_html)
 
     def save_to_csv(self, file_name: str = "output.csv", delimiter: str = ";")\
-            -> NoReturn:
+            -> None:
         """
         Save loop into csv format.
 
@@ -423,7 +422,7 @@ class LoopN:
 
         Returns
         -------
-        NoReturn
+        None
 
         """
         """
@@ -547,7 +546,7 @@ class LoopN:
             return self.items[item_index]
         return getattr(self.items[item_index], attr_name)
 
-    def set_variable_by_name(self, name: tuple, value) -> NoReturn:
+    def set_variable_by_name(self, name: tuple, value) -> None:
         """
         Set value to variable given by name.
 
@@ -560,7 +559,7 @@ class LoopN:
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """

@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -76,7 +75,7 @@ class Pd2dMeas(ItemN):
 
     PREFIX = "pd2d_meas"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -92,7 +91,7 @@ class Pd2dMeas(ItemN):
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def form_object(self) -> NoReturn:  # noqa: PLR0915
+    def form_object(self) -> None:  # noqa: PLR0915
         """Redefine form_object."""
         flag_tth_phi = (self.is_attribute("ttheta_phi_intensity_plus") &
                 self.is_attribute("ttheta_phi_intensity_plus_sigma") &

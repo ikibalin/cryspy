@@ -1,5 +1,4 @@
 from fractions import Fraction
-from typing import NoReturn
 
 import numpy
 
@@ -59,7 +58,7 @@ operations stored in space_group_symop_operation_xyz.
 
     PREFIX = "space_group_Wyckoff"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -75,7 +74,7 @@ operations stored in space_group_symop_operation_xyz.
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def form_object(self) -> NoReturn:
+    def form_object(self) -> None:
         coord_xyz = self.coord_xyz
         if coord_xyz is None:
             return False
@@ -244,7 +243,7 @@ operations stored in space_group_symop_operation_xyz.
     """
     ITEM_CLASS = SpaceGroupWyckoff
     ATTR_INDEX = "id"
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

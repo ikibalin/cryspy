@@ -27,7 +27,6 @@ _magnetic_broadening_width_13
 _magnetic_broadening_width_23
 TbTe3  0.004(1) 0.004(1) 0.031(2) 0. 0. 0.
 """
-from typing import NoReturn
 
 import numpy
 
@@ -92,7 +91,7 @@ class MagneticBroadening(ItemN):
 
     D_REFERENCES = {"phase_label": "phase.label"}
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
@@ -116,7 +115,7 @@ class MagneticBroadeningL(LoopN):
     ITEM_CLASS = MagneticBroadening
     ATTR_INDEX = "phase_label"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

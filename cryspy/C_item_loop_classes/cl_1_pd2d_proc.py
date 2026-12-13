@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 import scipy
@@ -96,7 +95,7 @@ class Pd2dProc(ItemN):
 
     PREFIX = "pd2d_proc"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -112,7 +111,7 @@ class Pd2dProc(ItemN):
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def form_object(self) -> NoReturn:  # noqa: PLR0912, PLR0915
+    def form_object(self) -> None:  # noqa: PLR0912, PLR0915
         flag = True
         if not(self.is_attribute("gamma_nu_intensity_plus_net")):
             return False
