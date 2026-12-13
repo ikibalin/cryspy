@@ -29,7 +29,7 @@ from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_h_l,
     calc_h_pv,
     calc_lorentz_factor,
-    calc_profile_pseudo_voight,
+    calc_profile_pseudo_voigt,
     calc_sthovl_by_ttheta,
     calc_ttheta_by_sthovl,
 )
@@ -528,7 +528,7 @@ def calc_stacking_fault_profile(
     ----------
     profile_parameters : tuple
         (u, v, w, i_g, x, y, p_1, p_2, p_3, p_4) of the instrumental
-        pseudo-Voigt profile (calc_profile_pseudo_voight).
+        pseudo-Voigt profile (calc_profile_pseudo_voigt).
     dict_cache : dict, optional
         The setup of the rods is kept there ("stacking_fault_setup") and
         used again while only alpha, beta or the profile change.
@@ -539,7 +539,7 @@ def calc_stacking_fault_profile(
     -------
     flag_faulted : array (n_hkl,) of bool
     profile : array (n_point, n_faulted)
-        Normalized lines (the units of calc_profile_pseudo_voight,
+        Normalized lines (the units of calc_profile_pseudo_voigt,
         1/degree), the Lorentz factor along the line relative to the one of
         the reflection included: they replace the columns of the flagged
         reflections of the profile of the phase.
@@ -602,7 +602,7 @@ def calc_stacking_fault_profile(
     weight = sharp[flag] / norm[flag]
     numpy.add.at(mass, (index_low, i_column), weight * (1. - fraction))
     numpy.add.at(mass, (index_low + 1, i_column), weight * fraction)
-    profile_grid = calc_profile_pseudo_voight(ttheta_zs, ttheta_grid, *profile_parameters)[0]
+    profile_grid = calc_profile_pseudo_voigt(ttheta_zs, ttheta_grid, *profile_parameters)[0]
     return flag_faulted, profile_grid @ mass, intensity, setup["f2_bragg"]
 
 
@@ -1088,7 +1088,7 @@ def calc_peak_width_diagnosis(
     factor = calc_lorentz_factor(ttheta_zs, k=k, cthm=cthm, flag_ttheta=None)[0][:, na] / \
         calc_lorentz_factor(ttheta_hkl, k=k, cthm=cthm, flag_ttheta=None)[0][na, :]
     fwhm = calc_h_pv(calc_h_g(u, v, w, p_ig, ttheta_hkl)[0], calc_h_l(x, y, ttheta_hkl)[0])[0]
-    column = calc_profile_pseudo_voight(ttheta_zs, ttheta_hkl, *profile)[0] * factor
+    column = calc_profile_pseudo_voigt(ttheta_zs, ttheta_hkl, *profile)[0] * factor
     group = group_reflections(numpy.degrees(ttheta_hkl), fwhm)
     column_broad = [merge_columns(calc_lorentzian_columns(
         x_deg, numpy.degrees(ttheta_hkl), factor_b * fwhm) * factor, group, multiplicity)

@@ -63,7 +63,7 @@ from cryspy.A_functions_base.unit_cell import (
     calc_m_m_by_unit_cell_parameters,
     calc_reciprocal_by_unit_cell_parameters,
 )
-from cryspy.B_parent_classes.preocedures import take_items_by_class
+from cryspy.B_parent_classes.cl_3_data import take_items_by_class
 from cryspy.C_item_loop_classes.cl_1_atom_electron_configuration import (
     AtomElectronConfigurationL,
 )

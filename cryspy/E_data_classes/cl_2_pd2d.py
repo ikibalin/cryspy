@@ -7,8 +7,7 @@ import numpy
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_ttheta_phi_by_gamma_nu,
 )
-from cryspy.B_parent_classes.cl_3_data import DataN
-from cryspy.B_parent_classes.preocedures import take_items_by_class
+from cryspy.B_parent_classes.cl_3_data import DataN, take_items_by_class
 from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2
 from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import DiffrnRadiation
 from cryspy.C_item_loop_classes.cl_1_exclude import ExcludeL

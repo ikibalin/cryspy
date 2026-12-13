@@ -604,3 +604,15 @@ class DataN:
             if isinstance(item, (LoopN, ItemN)):
                 item.take_parameters_from_dictionary(ddict_diffrn, l_parameter_name=l_parameter_name, l_sigma=l_sigma)
         return None
+
+
+def take_items_by_class(global_obj, l_class) -> list:
+    """Items and loops of the classes l_class in the object global_obj and
+    in its data blocks, in their order."""
+    l_res = []
+    for item in global_obj.items:
+        if isinstance(item, l_class):
+            l_res.append(item)
+        elif isinstance(item, DataN):
+            l_res.extend(take_items_by_class(item, l_class))
+    return l_res

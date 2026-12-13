@@ -21,7 +21,7 @@ from cryspy.E_data_classes.cl_2_pd import Pd
 from cryspy.E_data_classes.experiment_classes import EXPERIMENT_CLASSES
 from cryspy.exceptions import RefinementError
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
-    calc_punishement_function,
+    calc_punishment_function,
     rhochi_calc_chi_sq_by_dictionary,
     rhochi_lsq_by_dictionary,
     rhochi_rietveld_refinement_by_dictionary,
@@ -425,7 +425,7 @@ def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dicti
             flag_use_precalculated_data=flag_use_precalculated_data,
             flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)[0]
         # restraints narrow the errors as they narrow the minimum
-        return chi_sq + calc_punishement_function(global_dict)
+        return chi_sq + calc_punishment_function(global_dict)
 
     hess_inv, np_first_der = estimate_inversed_hessian_matrix(tempfunc, param_0)
     if (hess_inv is None) or numpy.all(hess_inv == numpy.zeros_like(hess_inv)):

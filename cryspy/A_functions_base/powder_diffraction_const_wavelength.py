@@ -1,3 +1,5 @@
+import warnings
+
 import numpy
 
 from .powder_diffraction_axial_divergence import calc_profile_with_axial_divergence
@@ -254,7 +256,7 @@ def calc_eta(h_l, h_pv, flag_h_l: bool = False, flag_h_pv: bool = False):
     return res, dder
 
 
-def calc_profile_pseudo_voight(ttheta, ttheta_hkl, u, v, w, i_g, x, y,  # noqa: PLR0913
+def calc_profile_pseudo_voigt(ttheta, ttheta_hkl, u, v, w, i_g, x, y,  # noqa: PLR0913
         p_1, p_2, p_3, p_4,
         flag_ttheta: bool=False,
         flag_ttheta_hkl: bool=False, flag_u: bool=False,
@@ -262,7 +264,7 @@ def calc_profile_pseudo_voight(ttheta, ttheta_hkl, u, v, w, i_g, x, y,  # noqa: 
         flag_y: bool=False, flag_p_1: bool = False, flag_p_2: bool = False,
         flag_p_3: bool = False, flag_p_4: bool = False, cutoff_fwhm: float = 0.,
         axial_divergence=None):
-    """Calculate profile as psevdo-Voight function defined by parameters.
+    """Calculate profile as pseudo-Voigt function defined by parameters.
     For more documentation see documentation module "Powder diffraction at constant wavelenght".
 
     axial_divergence: (S/L, H/L, 2theta_max in radians) of the
@@ -273,7 +275,7 @@ def calc_profile_pseudo_voight(ttheta, ttheta_hkl, u, v, w, i_g, x, y,  # noqa: 
         s_l, d_l, ttheta_max = axial_divergence
 
         def profile_function(ttheta_shifted, flags_hkl):
-            return calc_profile_pseudo_voight(
+            return calc_profile_pseudo_voigt(
                 ttheta, ttheta_shifted, u, v, w, i_g, x, y, p_1, p_2, p_3, p_4,
                 cutoff_fwhm=cutoff_fwhm)[0]
         return calc_profile_with_axial_divergence(
@@ -313,12 +315,12 @@ def calc_profile_pseudo_voight(ttheta, ttheta_hkl, u, v, w, i_g, x, y,  # noqa: 
     return res, dder
 
 
-def calc_profile_pseudo_voight_extra_lorentz(  # noqa: PLR0913
+def calc_profile_pseudo_voigt_extra_lorentz(  # noqa: PLR0913
         ttheta, ttheta_hkl, u, v, w, i_g, x, y, y_hkl, p_1, p_2, p_3, p_4,
         cutoff_fwhm: float = 0., axial_divergence=None):
     """Pseudo-Voigt profile with an extra Lorentzian width for every reflection.
 
-    The profile is the one of :func:`calc_profile_pseudo_voight` convolved
+    The profile is the one of :func:`calc_profile_pseudo_voigt` convolved
     with a Lorentzian of the full width y_hkl / cos(theta) (degrees). The
     convolution of a Voigt function with a Lorentzian is a Voigt function
     whose Lorentzian width is the sum of the two, so the extra width is
@@ -360,7 +362,7 @@ def calc_profile_pseudo_voight_extra_lorentz(  # noqa: PLR0913
         y_hkl = numpy.broadcast_to(numpy.asarray(y_hkl, dtype=float), numpy.shape(ttheta_hkl))
 
         def profile_function(ttheta_shifted, flags_hkl):
-            return calc_profile_pseudo_voight_extra_lorentz(
+            return calc_profile_pseudo_voigt_extra_lorentz(
                 ttheta, ttheta_shifted, u, v, w, i_g, x, y, y_hkl[flags_hkl],
                 p_1, p_2, p_3, p_4, cutoff_fwhm=cutoff_fwhm)[0]
         return calc_profile_with_axial_divergence(
@@ -426,7 +428,7 @@ def calc_ttheta_phi_by_gamma_nu(gamma, nu, flag_gamma: bool = False, flag_nu: bo
     return ttheta, phi, dder_ttheta, dder_phi
 
 
-def calc_profile_pseudo_voight_2d(ttheta, phi,  # noqa: PLR0913
+def calc_profile_pseudo_voigt_2d(ttheta, phi,  # noqa: PLR0913
         ttheta_hkl, u, v, w, i_g, x, y,
         p_1, p_2, p_3, p_4, p_phi,
         flag_ttheta: bool=False,
@@ -434,7 +436,7 @@ def calc_profile_pseudo_voight_2d(ttheta, phi,  # noqa: PLR0913
         flag_v: bool=False, flag_w: bool=False, flag_i_g: bool=False, flag_x: bool=False,
         flag_y: bool=False, flag_p_1: bool = False, flag_p_2: bool = False,
         flag_p_3: bool = False, flag_p_4: bool = False, flag_p_phi: bool = False):
-    """Calculate profile as psevdo-Voight function defined by parameters.
+    """Calculate profile as pseudo-Voigt function defined by parameters.
     For more documentation see documentation module "Powder diffraction at constant wavelenght".
     """
 
@@ -472,3 +474,26 @@ def calc_coeff_phi(phi, p_phi, flag_p_phi: bool=False):
     if flag_p_phi:
         dder["p_phi"] = 0.5-0.5*numpy.cos(phi)
     return res, dder
+
+
+def warn_renamed(old_name: str, new_name: str) -> None:
+    warnings.warn(f"{old_name:} is renamed {new_name:}", DeprecationWarning, stacklevel=3)
+
+
+def calc_profile_pseudo_voight(*args, **kwargs):
+    """Deprecated name of :func:`calc_profile_pseudo_voigt`."""
+    warn_renamed("calc_profile_pseudo_voight", "calc_profile_pseudo_voigt")
+    return calc_profile_pseudo_voigt(*args, **kwargs)
+
+
+def calc_profile_pseudo_voight_extra_lorentz(*args, **kwargs):
+    """Deprecated name of :func:`calc_profile_pseudo_voigt_extra_lorentz`."""
+    warn_renamed("calc_profile_pseudo_voight_extra_lorentz",
+                 "calc_profile_pseudo_voigt_extra_lorentz")
+    return calc_profile_pseudo_voigt_extra_lorentz(*args, **kwargs)
+
+
+def calc_profile_pseudo_voight_2d(*args, **kwargs):
+    """Deprecated name of :func:`calc_profile_pseudo_voigt_2d`."""
+    warn_renamed("calc_profile_pseudo_voight_2d", "calc_profile_pseudo_voigt_2d")
+    return calc_profile_pseudo_voigt_2d(*args, **kwargs)

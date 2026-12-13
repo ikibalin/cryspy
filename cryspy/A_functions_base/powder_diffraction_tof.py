@@ -100,7 +100,7 @@ def calc_d_min_max_by_time_epithermal_neutrons(time, zero, dtt1, zerot, dtt1t, d
 
 
 def calc_hpv_eta(h_g, h_l):
-    """pseudo-Voight function
+    """pseudo-Voigt function
 
     calculate h_pV and eta based on Gauss and Lorentz Size
     """

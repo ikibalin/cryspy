@@ -225,14 +225,14 @@ def test_equal_marks_refine_both_parameters():
 
 
 def test_soft_constraint_in_units_of_the_object():
-    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_punishement_function
+    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_punishment_function
     obj = take_u_constraint_object()
     cryspy.remove_constraint(obj, "1")
     cryspy.add_constraint(obj, "u1 + u2 = 0.02", sigma=0.001)
     atom_site = obj.crystal_tbte3.atom_site
     atom_site["Te1"].u_iso_or_equiv = 0.011
     atom_site["Te2"].u_iso_or_equiv = 0.010
-    assert calc_punishement_function(obj.get_dictionary()) == pytest.approx(1.)
+    assert calc_punishment_function(obj.get_dictionary()) == pytest.approx(1.)
 
 
 def test_u_iso_without_adp_type():
@@ -290,9 +290,9 @@ _space_group_name_H-M_alt "P m -3 m"
 def test_punishment_function_is_a_formula_of_marks():
     """_punishment_function adds a formula of the marks to chi-square;
     (5.0 - 4.6)**2 = 0.16 for the refined cell parameter a = 5.0."""
-    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_punishement_function
+    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_punishment_function
     obj = cryspy.str_to_globaln(RCIF_PUNISHMENT.format(expression="(a-4.6)**2"))
-    assert calc_punishement_function(obj.get_dictionary()) == pytest.approx(0.16)
+    assert calc_punishment_function(obj.get_dictionary()) == pytest.approx(0.16)
 
 
 def test_punishment_function_does_not_run_code():
@@ -315,10 +315,10 @@ def test_punishment_function_takes_the_values_of_the_object():
     """The marks of _punishment_function are the values of the rcif file,
     as in the soft constraints: an angle in degrees (90.5), not the radians
     of the dictionary (1.5795)."""
-    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_punishement_function
+    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_punishment_function
     text = RCIF_PUNISHMENT.format(expression="al").replace(
         "_cell_angle_alpha 90", "_cell_angle_alpha 90.5()al").replace('"P m -3 m"', '"P 1"')
     obj = cryspy.str_to_globaln(text)
     # the slope pi/180 of the map of units has 8 significant digits
     # (find_changed_dict_entry): 3e-8 relative
-    assert calc_punishement_function(obj.get_dictionary()) == pytest.approx(90.5, rel=1e-7)
+    assert calc_punishment_function(obj.get_dictionary()) == pytest.approx(90.5, rel=1e-7)

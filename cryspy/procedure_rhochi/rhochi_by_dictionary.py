@@ -32,25 +32,30 @@ logger = logging.getLogger(__name__)
 na = numpy.newaxis
 
 
-
-
-def calc_punishement_function(dict_obj):
-    chi_sq_punishement = 0.
+def calc_punishment_function(dict_obj):
+    chi_sq_punishment = 0.
     if "punishment_function" in dict_obj.keys():
         # values of the object: value_dict = slope*value + offset
         expression, d_marked = dict_obj["punishment_function"]
         d_value = {mark: (dict_obj[way[0]][way[1]][way[2]] - offset) / slope
                    for mark, (way, slope, offset) in d_marked.items()}
-        chi_sq_punishement += calc_formula_value(parse_formula(expression)[0], d_value)
+        chi_sq_punishment += calc_formula_value(parse_formula(expression)[0], d_value)
     # soft constraints of the constraint loop: ((lhs - rhs)/sigma)**2
     for expression, sigma, d_mark_way in dict_obj.get("soft_constraints", []):
         # values of the object: the dictionary may keep them in other
         # units (b_iso = 8 pi^2 u_iso), value_dict = slope*value + offset
         d_value = {mark: sign * (dict_obj[way[0]][way[1]][way[2]] - offset) / slope
                    for mark, (sign, way, slope, offset) in d_mark_way.items()}
-        chi_sq_punishement += calc_soft_constraint_chi_sq(expression, sigma, d_value)
-    chi_sq_punishement += calc_restraints_chi_sq(dict_obj)
-    return chi_sq_punishement
+        chi_sq_punishment += calc_soft_constraint_chi_sq(expression, sigma, d_value)
+    chi_sq_punishment += calc_restraints_chi_sq(dict_obj)
+    return chi_sq_punishment
+
+
+def calc_punishement_function(dict_obj):
+    """Deprecated name of :func:`calc_punishment_function`."""
+    warnings.warn("calc_punishement_function is renamed calc_punishment_function",
+                  DeprecationWarning, stacklevel=2)
+    return calc_punishment_function(dict_obj)
 
 
 def calc_restraints_chi_sq(dict_obj) -> float:
@@ -273,10 +278,10 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             flag_use_precalculated_data=flag_use_precalculated_data,
             flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)[0]
 
-        chi_sq_punishement = calc_punishement_function(global_dict)
+        chi_sq_punishment = calc_punishment_function(global_dict)
         if progress_callback is not None:
-            d_recent_chi_sq[tuple(numpy.asarray(l_param, dtype=float))] = chi_sq + chi_sq_punishement
-        return chi_sq + chi_sq_punishement
+            d_recent_chi_sq[tuple(numpy.asarray(l_param, dtype=float))] = chi_sq + chi_sq_punishment
+        return chi_sq + chi_sq_punishment
 
     d_progress = {"iteration": 0, "x": numpy.array(param_0, dtype=float), "chi_sq": chi_sq}
     def callback_minimizer(xk, *arg):

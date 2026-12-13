@@ -106,7 +106,7 @@ class Pd2dInstrResolution(ItemN):
     def _calc_hpveta(self):
         """
         ttheta in radians, could be array
-        pseudo-Voight function
+        pseudo-Voigt function
         """
         hg = self.hg
         hl = self.hl
