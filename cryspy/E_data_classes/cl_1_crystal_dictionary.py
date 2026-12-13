@@ -122,83 +122,11 @@ def take_scattering_amplitude_table(type_symbol: str):
             return None
 
 
-def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
-    """Body of Crystal.get_dictionary, see its docstring."""
-    space_group, cell, atom_site = None, None, None
-    atom_site_susceptibility, atom_electron_configuration = None, None
-    atom_site_exchange = None
-    atom_type_scat = None
-    atom_type = None
-    atom_site_aniso = None
-    atom_site_scat = None
-    atom_site_moment = None
-    space_group_symop_magn_centering = None
-    space_group_symop_magn_operation = None
-    atom_rho_multipole = None
-    atom_local_axes = None
-
-    l_obj = take_items_by_class(crystal, (SpaceGroup,))
-    if len(l_obj) > 0:
-        space_group = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (Cell,))
-    if len(l_obj) > 0:
-        cell = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomSiteL,))
-    if len(l_obj) > 0:
-        atom_site = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomSiteAnisoL,))
-    if len(l_obj) > 0:
-        atom_site_aniso = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomSiteScatL,))
-    if len(l_obj) > 0:
-        atom_site_scat = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomTypeL,))
-    if len(l_obj) > 0:
-        atom_type = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomTypeScatL,))
-    if len(l_obj) > 0:
-        atom_type_scat = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomSiteSusceptibilityL,))
-    if len(l_obj) > 0:
-        atom_site_susceptibility = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomSiteExchangeL,))
-    if len(l_obj) > 0:
-        atom_site_exchange = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomElectronConfigurationL,))
-    if len(l_obj) > 0:
-        atom_electron_configuration = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomSiteMomentL,))
-    if len(l_obj) > 0:
-        atom_site_moment = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (SpaceGroupSymopMagnCenteringL,))
-    if len(l_obj) > 0:
-        space_group_symop_magn_centering = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (SpaceGroupSymopMagnOperationL,))
-    if len(l_obj) > 0:
-        space_group_symop_magn_operation = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomRhoMultipoleL,))
-    if len(l_obj) > 0:
-        atom_rho_multipole = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomLocalAxesL,))
-    if len(l_obj) > 0:
-        atom_local_axes = l_obj[0]
-
-    ddict["name"] = crystal.data_name
-    ddict["type_name"] = crystal.get_name()
+def form_symmetry_and_cell_dictionary(crystal, ddict, space_group, space_group_symop_magn_centering,
+                                      space_group_symop_magn_operation, cell):
+    """Symmetry elements of the space group (or of the magnetic space group,
+    or the superspace group) and the unit cell parameters (a, b, c in Å,
+    angles in radians) constrained by the Bravais lattice."""
     if space_group is not None:
         full_symm_elems = (
             space_group.full_space_group_symop.get_symm_elems()
@@ -285,6 +213,12 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
         # ddict["flags_unit_cell_parameters"] = cell.get_flags_unit_cell_parameters() : it should be already defined
         # from cell.get_dictionary()
 
+
+def form_atom_site_dictionary(ddict, atom_site):  # noqa: PLR0912, PLR0915
+    """Atoms: labels, occupancies, fractional coordinates (reduced to [0, 1)),
+    multiplicities and the constraints of their special positions. Returns
+    atom_fract_xyz (3, n_atom) or None without atom_site."""
+    atom_fract_xyz = None
     if atom_site is not None:
         atom_label = numpy.array(atom_site.label, dtype=str)
         atom_occupancy = numpy.array(atom_site.occupancy, dtype=float)
@@ -405,7 +339,12 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
         )
         ddict["flags_atom_b_iso"] = atom_site.get_flags_atom_b_iso()
         ddict["atom_symm_elems_flag"] = flag_2d
+    return atom_fract_xyz
 
+
+def form_atom_site_susceptibility_dictionary(ddict, atom_site_susceptibility, unit_cell_parameters):
+    """Paramagnetic atoms: susceptibility tensors (μB/T) with the constraints
+    of their special positions."""
     if atom_site_susceptibility is not None:
         atom_para_label = ddict["atom_para_label"]
         atom_para_chi_type = numpy.array(
@@ -451,6 +390,10 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
             atom_para_sc_chi = numpy.stack(l_sc_chi, axis=-1)
             ddict["atom_para_sc_chi"] = atom_para_sc_chi
 
+
+def form_atom_site_exchange_dictionary(ddict, atom_site_exchange, unit_cell_parameters):
+    """Exchange-coupled atoms: their tensors with the constraints of their
+    special positions."""
     if atom_site_exchange is not None:
         atom_exchange_label = numpy.array(
             atom_site_exchange.label, dtype=str
@@ -525,6 +468,11 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
             atom_sc_exchange = numpy.stack(l_sc_exchange, axis=-1)
             ddict["atom_sc_exchange"] = atom_sc_exchange
 
+
+def form_atom_site_moment_dictionary(ddict, atom_site_moment, unit_cell_parameters):
+    """Ordered magnetic moments (μB, along the crystal axes) with the
+    constraints of their special positions; with a superspace group only
+    zero moments are allowed (the Fourier components give the structure)."""
     if atom_site_moment is not None and "magnetic_k_vector" in ddict:
         # MAGNDATA writes the loop with zero moments next to the Fourier
         # components; a k = 0 part of a modulated structure is not supported.
@@ -599,12 +547,10 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
                 flag_v=False,
             )[0]
 
-    # FIXME: beta should be defined in atom_site_aniso_beta, b_iso for every atom
-    atom_b_iso, atom_beta = crystal.calc_b_iso_beta()
-    ddict["atom_b_iso"] = atom_b_iso
-    ddict["atom_beta"] = atom_beta.transpose()
-    ddict["flags_atom_beta"] = crystal.get_flags_atom_beta()
 
+def form_atom_site_scat_dictionary(crystal, ddict, atom_site, atom_site_scat):
+    """Magnetic atoms: Lande factors, kappa and the coefficients of the
+    magnetic form factors."""
     if atom_site_scat is not None:
         mag_atom_label = numpy.array(atom_site_scat.label, dtype=str)
         mag_atom_lande_factor = numpy.array(
@@ -657,14 +603,10 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
             mag_atom_ordered_index = args[args[:, 1].argsort()][:, 0]
             ddict["mag_atom_ordered_index"] = mag_atom_ordered_index
 
-    form_magnetic_k_dictionary(crystal, ddict)
 
-    if atom_type is not None:
-        pass
-
-    if atom_type_scat is not None:
-        pass
-
+def form_atom_site_aniso_dictionary(ddict, atom_site_aniso):
+    """Anisotropic displacement parameters: the constraints of beta by the
+    special positions of the atoms."""
     if atom_site_aniso is not None:
         atom_site_aniso_label = numpy.array(
             atom_site_aniso.label, dtype=str
@@ -696,6 +638,9 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
             l_sc_beta.append(sc_beta)
         ddict["atom_site_aniso_sc_beta"] = numpy.stack(l_sc_beta, axis=-1)
 
+
+def form_atom_electron_configuration_dictionary(ddict, atom_electron_configuration, atom_site):
+    """Electron configurations of the atoms by radial Slater functions."""
     if atom_electron_configuration is not None:
         d_slater_orbitals = DATABASE["Orbitals by radial Slater functions"]
         for aec_item in atom_electron_configuration.items:
@@ -731,6 +676,9 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
                 }
                 ddict[f"shell_{aec_label:}"] = dict_shell
 
+
+def form_atom_local_axes_dictionary(ddict, atom_local_axes, atom_fract_xyz):
+    """Local axes of the atoms (multipoles): their rotation matrices."""
     if atom_local_axes is not None:
         l_hh = []
         for item_ala in atom_local_axes.items:
@@ -765,6 +713,118 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
             )
             l_hh.append(atom_local_axes_matrix)
         ddict["atom_local_axes_matrix"] = numpy.stack(l_hh, axis=1)
+
+
+def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
+    """Body of Crystal.get_dictionary, see its docstring."""
+    space_group, cell, atom_site = None, None, None
+    atom_site_susceptibility, atom_electron_configuration = None, None
+    atom_site_exchange = None
+    atom_type_scat = None
+    atom_type = None
+    atom_site_aniso = None
+    atom_site_scat = None
+    atom_site_moment = None
+    space_group_symop_magn_centering = None
+    space_group_symop_magn_operation = None
+    atom_rho_multipole = None
+    atom_local_axes = None
+
+    l_obj = take_items_by_class(crystal, (SpaceGroup,))
+    if len(l_obj) > 0:
+        space_group = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (Cell,))
+    if len(l_obj) > 0:
+        cell = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomSiteL,))
+    if len(l_obj) > 0:
+        atom_site = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomSiteAnisoL,))
+    if len(l_obj) > 0:
+        atom_site_aniso = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomSiteScatL,))
+    if len(l_obj) > 0:
+        atom_site_scat = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomTypeL,))
+    if len(l_obj) > 0:
+        atom_type = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomTypeScatL,))
+    if len(l_obj) > 0:
+        atom_type_scat = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomSiteSusceptibilityL,))
+    if len(l_obj) > 0:
+        atom_site_susceptibility = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomSiteExchangeL,))
+    if len(l_obj) > 0:
+        atom_site_exchange = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomElectronConfigurationL,))
+    if len(l_obj) > 0:
+        atom_electron_configuration = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomSiteMomentL,))
+    if len(l_obj) > 0:
+        atom_site_moment = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (SpaceGroupSymopMagnCenteringL,))
+    if len(l_obj) > 0:
+        space_group_symop_magn_centering = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (SpaceGroupSymopMagnOperationL,))
+    if len(l_obj) > 0:
+        space_group_symop_magn_operation = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomRhoMultipoleL,))
+    if len(l_obj) > 0:
+        atom_rho_multipole = l_obj[0]
+
+    l_obj = take_items_by_class(crystal, (AtomLocalAxesL,))
+    if len(l_obj) > 0:
+        atom_local_axes = l_obj[0]
+
+    ddict["name"] = crystal.data_name
+    ddict["type_name"] = crystal.get_name()
+    form_symmetry_and_cell_dictionary(
+        crystal, ddict, space_group, space_group_symop_magn_centering, space_group_symop_magn_operation, cell)
+    unit_cell_parameters = ddict.get("unit_cell_parameters")
+
+    atom_fract_xyz = form_atom_site_dictionary(ddict, atom_site)
+
+    form_atom_site_susceptibility_dictionary(ddict, atom_site_susceptibility, unit_cell_parameters)
+
+    form_atom_site_exchange_dictionary(ddict, atom_site_exchange, unit_cell_parameters)
+
+    form_atom_site_moment_dictionary(ddict, atom_site_moment, unit_cell_parameters)
+
+    # FIXME: beta should be defined in atom_site_aniso_beta, b_iso for every atom
+    atom_b_iso, atom_beta = crystal.calc_b_iso_beta()
+    ddict["atom_b_iso"] = atom_b_iso
+    ddict["atom_beta"] = atom_beta.transpose()
+    ddict["flags_atom_beta"] = crystal.get_flags_atom_beta()
+
+    form_atom_site_scat_dictionary(crystal, ddict, atom_site, atom_site_scat)
+
+    form_magnetic_k_dictionary(crystal, ddict)
+
+    if atom_type is not None:
+        pass
+
+    if atom_type_scat is not None:
+        pass
+
+    form_atom_site_aniso_dictionary(ddict, atom_site_aniso)
+
+    form_atom_electron_configuration_dictionary(ddict, atom_electron_configuration, atom_site)
+
+    form_atom_local_axes_dictionary(ddict, atom_local_axes, atom_fract_xyz)
 
     if atom_rho_multipole is not None:
         pass

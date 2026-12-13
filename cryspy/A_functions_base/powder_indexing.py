@@ -47,6 +47,11 @@ from itertools import combinations, product
 
 import numpy
 
+from cryspy.A_functions_base.function_2_space_group import get_shift_by_centring_type
+from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta
+from cryspy.A_functions_base.unit_cell import calc_index_hkl_in_box, calc_unit_cell_parameters_by_m_reciprocal_g
+
 N_BASE_LINES = 6  # the first lines that get the trial indices
 N_CHECK_LINES = 10  # the first lines a trial cell must index (all but one)
 N_FIGURE_LINES = 20  # lines of the figure of merit
@@ -67,27 +72,15 @@ D_CENTRING_MULTIPLICITY = {"P": 1, "I": 2, "C": 2, "A": 2, "B": 2, "F": 4, "R": 
 
 def calc_centring_flags(centring: str, index_hkl) -> numpy.ndarray:
     """Whether the reflections (3, n) are allowed by the lattice centring
-    (integral reflection conditions: International Tables A, Table
-    2.2.13.1; R obverse on hexagonal axes)."""
-    h, k, l = numpy.rint(numpy.asarray(index_hkl, dtype=float)).astype(int)
-    if centring == "I":
-        return (h + k + l) % 2 == 0
-    if centring == "F":
-        return ((h + k) % 2 == 0) & ((h + l) % 2 == 0)
-    if centring == "C":
-        return (h + k) % 2 == 0
-    if centring == "A":
-        return (k + l) % 2 == 0
-    if centring == "B":
-        return (h + l) % 2 == 0
-    if centring == "R":
-        return (-h + k + l) % 3 == 0
-    return numpy.ones(h.shape, dtype=bool)
+    (P, I, F, C, A, B, R obverse on hexagonal axes): exp(2 pi i H t) = 1 for
+    its translations t (the integral reflection conditions, International
+    Tables A, Table 2.2.13.1)."""
+    return ~flag_centring_forbidden(numpy.asarray(index_hkl, dtype=float), get_shift_by_centring_type(centring))
 
 
 def calc_q_by_ttheta(ttheta, wavelength: float) -> numpy.ndarray:
-    """Q = 1/d^2 (Å^-2) of 2theta (degrees)."""
-    return numpy.square(2. * numpy.sin(numpy.radians(numpy.asarray(ttheta, dtype=float)) / 2.) / wavelength)
+    """Q = 1/d^2 = (2 sin(theta)/lambda)^2 (Å^-2) of 2theta (degrees)."""
+    return numpy.square(2. * calc_sthovl_by_ttheta(numpy.radians(ttheta), wavelength))
 
 
 def calc_q_tolerance(ttheta, wavelength: float, tolerance_ttheta) -> numpy.ndarray:
@@ -125,12 +118,9 @@ def form_reciprocal_metric(system: str, param) -> numpy.ndarray:
 
 
 def calc_cell_by_reciprocal_metric(g_recip) -> numpy.ndarray:
-    """a, b, c (Å), alpha, beta, gamma (degrees) of G*."""
-    g_direct = numpy.linalg.inv(g_recip)
-    length = numpy.sqrt(numpy.diag(g_direct))
-    cos_angle = [g_direct[1, 2] / (length[1] * length[2]), g_direct[0, 2] / (length[0] * length[2]),
-                 g_direct[0, 1] / (length[0] * length[1])]
-    return numpy.concatenate([length, numpy.degrees(numpy.arccos(numpy.clip(cos_angle, -1., 1.)))])
+    """a, b, c (Å), alpha, beta, gamma (degrees) of G* (3, 3)."""
+    cell = calc_unit_cell_parameters_by_m_reciprocal_g(g_recip[[0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]])
+    return numpy.concatenate([cell[:3], numpy.degrees(cell[3:])])
 
 
 def form_trial_basis(system: str) -> numpy.ndarray:
@@ -166,11 +156,11 @@ def form_index_grid(g_recip, q_max: float) -> numpy.ndarray:
     """Indices (3, n) of the box of the reflections up to q_max; empty when
     it has more than MAX_GRID_POINTS (an absurd trial cell)."""
     cell = calc_cell_by_reciprocal_metric(g_recip)
-    l_max = [int(numpy.ceil(length * numpy.sqrt(q_max))) if numpy.isfinite(length) else -1 for length in cell[:3]]
+    sthovl_max = 0.5 * numpy.sqrt(q_max)
+    l_max = [numpy.ceil(2. * length * sthovl_max) if numpy.isfinite(length) else -1. for length in cell[:3]]
     if min(l_max) < 0 or numpy.prod([2. * n + 1. for n in l_max]) > MAX_GRID_POINTS:
         return numpy.zeros((3, 0))
-    return numpy.array(numpy.meshgrid(*[numpy.arange(-n, n + 1) for n in l_max], indexing="ij"),
-                       dtype=float).reshape(3, -1)
+    return calc_index_hkl_in_box(cell[:3], sthovl_max).astype(float)
 
 
 def calc_lattice_q(g_recip, q_max: float, centring: str = "P") -> numpy.ndarray:

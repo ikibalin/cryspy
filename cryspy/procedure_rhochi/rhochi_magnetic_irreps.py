@@ -21,6 +21,7 @@ from cryspy.A_functions_base.magnetic_k_symmetry import (
     snap_k_vector,
     take_centring_k,
 )
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta, calc_ttheta_by_sthovl
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.D_functions_item_loop.function_1_magnetic_k import (
     add_magnetic_scattering,
@@ -578,7 +579,7 @@ def take_powder_propagation_vectors(rcif_object: GlobalN) -> dict | None:
         wavelength = float(experiment.setup.wavelength)
         unit_cell_parameters = crystal.cell.get_unit_cell_parameters()
         centring_shift = take_centring_shift(crystal)
-        sthovl_max = numpy.sin(numpy.radians(ttheta_range[1]) / 2.) / wavelength
+        sthovl_max = calc_sthovl_by_ttheta(numpy.radians(ttheta_range[1]), wavelength)
         # reflections of the centred lattice the space group forbids: satellites of k = 0
         index_lattice = calc_lattice_points_of_range(unit_cell_parameters, sthovl_max, centring_shift)
         index_allowed = calc_index_hkl_multiplicity_for_phase(
@@ -670,7 +671,7 @@ def calc_ttheta_of_index(index_hkl, unit_cell_parameters, wavelength: float) -> 
         return numpy.zeros(0)
     sthovl = calc_sthovl_by_unit_cell_parameters(numpy.asarray(index_hkl, dtype=float), unit_cell_parameters)[0]
     sthovl = sthovl[wavelength * sthovl < 1.]
-    return numpy.unique(numpy.round(numpy.degrees(2. * numpy.arcsin(wavelength * sthovl)), 4))
+    return numpy.unique(numpy.round(numpy.degrees(calc_ttheta_by_sthovl(sthovl, wavelength)), 4))
 
 
 def take_centring_shift(crystal):

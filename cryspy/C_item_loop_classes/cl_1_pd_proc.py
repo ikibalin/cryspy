@@ -113,15 +113,7 @@ class PdProcL(ProcessedIntensityLoop, LoopN):
     def estimate_background(self,
             pd_background: PdBackgroundL, offset_ttheta: float = 0):
         ttheta = numpy.array(self.ttheta, dtype=float)
-        if self.is_attribute("intensity_plus"):
-            signal_exp_sum = numpy.array(self.intensity_plus, dtype=float) + \
-                numpy.array(self.intensity_minus, dtype=float)
-            signal_exp_sum_sigma = numpy.sqrt(
-                numpy.square(numpy.array(self.intensity_plus_sigma, dtype=float)) +
-                numpy.square(numpy.array(self.intensity_minus_sigma, dtype=float)))
-        else:
-            signal_exp_sum = numpy.array(self.intensity, dtype=float)
-            signal_exp_sum_sigma = numpy.array(self.intensity_sigma, dtype=float)
+        signal_exp_sum, signal_exp_sum_sigma = self.take_intensity_sum()
 
         signal_sum_net = numpy.array(self.intensity_plus_net, dtype=float) + \
             numpy.array(self.intensity_minus_net, dtype=float)

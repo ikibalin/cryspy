@@ -27,7 +27,9 @@ from itertools import product
 import numpy
 from scipy.stats import poisson
 
-from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
+from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta, calc_ttheta_by_sthovl
+from cryspy.A_functions_base.unit_cell import calc_index_hkl_in_box, calc_sthovl_by_unit_cell_parameters
 
 L_COMPONENT = (0., 1. / 4., 1. / 3., 1. / 2.)  # commensurate components tested
 SIGNIFICANCE = 0.05  # probability of the match by chance among all candidates
@@ -55,14 +57,8 @@ def calc_lattice_points(unit_cell_parameters, sthovl_max: float, centring_shift=
     (H·t integer for every centring translation t) with
     sin(theta)/lambda ≤ sthovl_max + the length of the largest k (0.5 of
     the reciprocal axes), H = 0 included."""
-    a, b, c = (float(value) for value in unit_cell_parameters[:3])
-    l_max = [int(numpy.ceil(2. * (sthovl_max + 0.5) * length)) + 1 for length in (a, b, c)]
-    grid = numpy.array(numpy.meshgrid(*[numpy.arange(-n, n + 1) for n in l_max], indexing="ij")).reshape(3, -1)
-    flag = numpy.ones(grid.shape[1], dtype=bool)
-    for shift in centring_shift:
-        phase = numpy.asarray(shift, dtype=float) @ grid
-        flag &= numpy.abs(phase - numpy.round(phase)) < 1e-6
-    grid = grid[:, flag]
+    grid = calc_index_hkl_in_box(unit_cell_parameters[:3], sthovl_max + 1.)
+    grid = grid[:, ~flag_centring_forbidden(grid.astype(float), centring_shift)]
     sthovl = calc_sthovl_by_unit_cell_parameters(grid.astype(float), unit_cell_parameters)[0]
     return grid[:, sthovl <= sthovl_max + 1.]
 
@@ -74,7 +70,7 @@ def calc_satellite_ttheta(index_lattice, k_vector, unit_cell_parameters, wavelen
     index = numpy.concatenate([index_lattice + k_vector, index_lattice - k_vector], axis=1)
     sthovl = calc_sthovl_by_unit_cell_parameters(index, unit_cell_parameters)[0]
     flag = (sthovl > 0.) & (wavelength * sthovl < 1.)
-    ttheta = numpy.degrees(2. * numpy.arcsin(wavelength * sthovl[flag]))
+    ttheta = numpy.degrees(calc_ttheta_by_sthovl(sthovl[flag], wavelength))
     ttheta = ttheta[(ttheta >= ttheta_range[0]) & (ttheta <= ttheta_range[1])]
     return numpy.unique(numpy.round(ttheta, 4))
 
@@ -137,7 +133,7 @@ def rank_k_candidates(peak_ttheta, tolerance, unit_cell_parameters, wavelength: 
     peak_ttheta = numpy.asarray(peak_ttheta, dtype=float)
     if peak_ttheta.size == 0:
         return []
-    sthovl_max = numpy.sin(numpy.radians(ttheta_range[1]) / 2.) / wavelength
+    sthovl_max = calc_sthovl_by_ttheta(numpy.radians(ttheta_range[1]), wavelength)
     index_lattice = calc_lattice_points(unit_cell_parameters, sthovl_max, centring_shift)
     l_out = []
     if forbidden_ttheta is not None and len(forbidden_ttheta) > 0:

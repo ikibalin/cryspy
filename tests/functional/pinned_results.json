@@ -1,0 +1,1751 @@
+{
+ "chi_sq": {
+  "examples/mempy_magnetization_density_Yb2Ti2O7_2K_1T/mempy_magnetization_density_Yb2Ti2O7_2K_1T.rcif": {
+   "chi_sq": 633.8671754096084,
+   "n_point": 79,
+   "chi_sq_precalculated": 633.8671754096084,
+   "chi_sq_analytical": 633.8671754096084,
+   "parameters": [
+    "crystal_ybti.atom_para_susceptibility[0, 0]",
+    "crystal_ybti.atom_para_susceptibility[3, 0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_ybti.atom_para_susceptibility[0, 0]",
+    "crystal_ybti.atom_para_susceptibility[3, 0]"
+   ],
+   "chi_sq_shifted": [
+    633.8711068277506,
+    633.8675815879182
+   ]
+  },
+  "examples/mempy_spin_density_YTiO3/mempy_spin_density_YTiO3.rcif": {
+   "chi_sq": 345440.6397053488,
+   "n_point": 266,
+   "chi_sq_precalculated": 345440.6397053488,
+   "chi_sq_analytical": 345440.6397053488,
+   "parameters": [],
+   "der_chi_sq": [],
+   "dder_chi_sq_diagonal": [],
+   "parameters_analytical": [],
+   "chi_sq_shifted": []
+  },
+  "examples/only_for_test/CuDSON.rcif": {
+   "chi_sq": 104444.83339195057,
+   "n_point": 2113,
+   "chi_sq_precalculated": 104444.83339195057,
+   "chi_sq_analytical": 104444.83339195057,
+   "parameters": [
+    "pd_powder1.offset_ttheta[0]",
+    "pd_powder1.resolution_parameters[0]",
+    "pd_powder1.resolution_parameters[1]",
+    "pd_powder1.resolution_parameters[2]",
+    "pd_powder1.resolution_parameters[3]",
+    "pd_powder1.asymmetry_parameters[0]",
+    "pd_powder1.asymmetry_parameters[1]",
+    "pd_powder1.asymmetry_parameters[2]",
+    "pd_powder1.asymmetry_parameters[3]",
+    "pd_powder1.phase_scale[0]",
+    "crystal_phase1.unit_cell_parameters[0]",
+    "crystal_phase1.unit_cell_parameters[1]",
+    "crystal_phase1.unit_cell_parameters[2]",
+    "crystal_phase1.unit_cell_parameters[3]",
+    "crystal_phase1.unit_cell_parameters[4]",
+    "crystal_phase1.unit_cell_parameters[5]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_powder1.offset_ttheta[0]",
+    "pd_powder1.resolution_parameters[0]",
+    "pd_powder1.resolution_parameters[1]",
+    "pd_powder1.resolution_parameters[2]",
+    "pd_powder1.resolution_parameters[3]",
+    "pd_powder1.asymmetry_parameters[0]",
+    "pd_powder1.asymmetry_parameters[1]",
+    "pd_powder1.asymmetry_parameters[2]",
+    "pd_powder1.asymmetry_parameters[3]",
+    "pd_powder1.phase_scale[0]",
+    "crystal_phase1.unit_cell_parameters[0]",
+    "crystal_phase1.unit_cell_parameters[1]",
+    "crystal_phase1.unit_cell_parameters[2]",
+    "crystal_phase1.unit_cell_parameters[3]",
+    "crystal_phase1.unit_cell_parameters[4]",
+    "crystal_phase1.unit_cell_parameters[5]"
+   ],
+   "chi_sq_shifted": [
+    104448.01789530429,
+    104445.54697713544,
+    104450.47184714559,
+    104446.77177904118,
+    104445.35208795832,
+    104451.28498678943,
+    104446.13732180996,
+    104453.18239391089,
+    104444.43059114854,
+    104439.74240780294,
+    120539.06854165222,
+    114981.61686823532,
+    120012.8556000611,
+    115421.65671113366,
+    113554.5386572633,
+    133802.1564383776
+   ]
+  },
+  "examples/only_for_test/Mg2Sb3Ho3O14.rcif": {
+   "chi_sq": 573.312053277939,
+   "n_point": 535,
+   "chi_sq_precalculated": 573.312053277939,
+   "chi_sq_analytical": 573.312053277939,
+   "parameters": [
+    "crystal_phase1.atom_para_susceptibility[0, 0]",
+    "crystal_phase1.atom_para_susceptibility[1, 0]",
+    "crystal_phase1.atom_para_susceptibility[2, 0]",
+    "crystal_phase1.atom_para_susceptibility[4, 0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_phase1.atom_para_susceptibility[0, 0]",
+    "crystal_phase1.atom_para_susceptibility[1, 0]",
+    "crystal_phase1.atom_para_susceptibility[2, 0]",
+    "crystal_phase1.atom_para_susceptibility[4, 0]"
+   ],
+   "chi_sq_shifted": [
+    573.2917165316092,
+    573.2552045100858,
+    573.3012193542195,
+    573.3146237096244
+   ]
+  },
+  "examples/only_for_test/Mg2Sb3Yb3O14.rcif": {
+   "chi_sq": 101.66484104964215,
+   "n_point": 128,
+   "chi_sq_precalculated": 101.66484104964215,
+   "chi_sq_analytical": 101.66484104964215,
+   "parameters": [
+    "crystal_phase1.atom_para_susceptibility[0, 0]",
+    "crystal_phase1.atom_para_susceptibility[1, 0]",
+    "crystal_phase1.atom_para_susceptibility[2, 0]",
+    "crystal_phase1.atom_para_susceptibility[4, 0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_phase1.atom_para_susceptibility[0, 0]",
+    "crystal_phase1.atom_para_susceptibility[1, 0]",
+    "crystal_phase1.atom_para_susceptibility[2, 0]",
+    "crystal_phase1.atom_para_susceptibility[4, 0]"
+   ],
+   "chi_sq_shifted": [
+    101.66484523265937,
+    101.6649095042948,
+    101.66496832757738,
+    101.66484090857782
+   ]
+  },
+  "examples/only_for_test/TbCo2Ni3.rcif": {
+   "chi_sq": 29787380064.868538,
+   "n_point": 1050,
+   "chi_sq_precalculated": 29787380064.868538,
+   "chi_sq_analytical": 29787380064.868538,
+   "parameters": [
+    "pd_powder1.resolution_parameters[2]"
+   ],
+   "der_chi_sq": [
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_powder1.resolution_parameters[2]"
+   ],
+   "chi_sq_shifted": [
+    29770564881.383522
+   ]
+  },
+  "examples/only_for_test/emso.rcif": {
+   "chi_sq": 858018.8198684113,
+   "n_point": 55848,
+   "chi_sq_precalculated": 858018.8198684113,
+   "chi_sq_analytical": 858018.8198684113,
+   "parameters": [
+    "crystal_emso.atom_para_susceptibility[0, 0]",
+    "crystal_emso.atom_para_susceptibility[1, 0]",
+    "crystal_emso.atom_para_susceptibility[2, 0]",
+    "crystal_emso.atom_para_susceptibility[4, 0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_emso.atom_para_susceptibility[0, 0]",
+    "crystal_emso.atom_para_susceptibility[1, 0]",
+    "crystal_emso.atom_para_susceptibility[2, 0]",
+    "crystal_emso.atom_para_susceptibility[4, 0]"
+   ],
+   "chi_sq_shifted": [
+    858015.3929836125,
+    857980.7386531628,
+    858016.6825968178,
+    858021.7711643194
+   ]
+  },
+  "examples/only_for_test/mnbi4te7_single_lambdaover2.rcif": {
+   "chi_sq": 438.622439492005,
+   "n_point": 142,
+   "chi_sq_precalculated": 438.622439492005,
+   "chi_sq_analytical": 438.622439492005,
+   "parameters": [
+    "diffrn_exp_mnbite.c_lambda2[0]",
+    "diffrn_exp_mnbite.extinction_radius[0]",
+    "crystal_exp_mnbite.atom_para_susceptibility[2, 0]"
+   ],
+   "der_chi_sq": [
+    -4460.430010659624,
+    2.6335067767174376,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    477010.06575107365,
+    0.31371215191378116,
+    NaN
+   ],
+   "parameters_analytical": [
+    "diffrn_exp_mnbite.c_lambda2[0]",
+    "diffrn_exp_mnbite.extinction_radius[0]",
+    "crystal_exp_mnbite.atom_para_susceptibility[2, 0]"
+   ],
+   "chi_sq_shifted": [
+    438.4982348751254,
+    438.7015911736308,
+    438.7088681801787
+   ]
+  },
+  "examples/rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T/rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T.rcif": {
+   "chi_sq": 3273.8683380182915,
+   "n_point": 756,
+   "chi_sq_precalculated": 3273.8683380182915,
+   "chi_sq_analytical": 3273.8683380182915,
+   "parameters": [
+    "pd_powder1.offset_ttheta[0]",
+    "pd_powder1.resolution_parameters[0]",
+    "pd_powder1.resolution_parameters[1]",
+    "pd_powder1.resolution_parameters[2]",
+    "pd_powder1.beam_polarization[0]",
+    "pd_powder1.phase_scale[0]",
+    "crystal_phase1.unit_cell_parameters[0]",
+    "crystal_phase1.atom_para_susceptibility[0, 0]",
+    "crystal_phase1.atom_para_susceptibility[3, 0]",
+    "crystal_phase1.mag_atom_lande_factor[0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_powder1.offset_ttheta[0]",
+    "pd_powder1.resolution_parameters[0]",
+    "pd_powder1.resolution_parameters[1]",
+    "pd_powder1.resolution_parameters[2]",
+    "pd_powder1.beam_polarization[0]",
+    "pd_powder1.phase_scale[0]",
+    "crystal_phase1.unit_cell_parameters[0]",
+    "crystal_phase1.atom_para_susceptibility[0, 0]",
+    "crystal_phase1.atom_para_susceptibility[3, 0]",
+    "crystal_phase1.mag_atom_lande_factor[0]"
+   ],
+   "chi_sq_shifted": [
+    3273.9500146532523,
+    3273.9729295192733,
+    3273.92325817488,
+    3273.9326509114144,
+    3273.8755407460185,
+    3274.0728615602266,
+    3604.602498259811,
+    3273.8618781765704,
+    3273.869743561282,
+    3273.8942168269714
+   ]
+  },
+  "examples/rhochi_polarized_powder_2d_DyAl_5K_5T/rhochi_polarized_powder_2d_DyAl_5K_5T.rcif": {
+   "chi_sq": 67620.69074672597,
+   "n_point": 20481,
+   "chi_sq_precalculated": 67620.69074672597,
+   "chi_sq_analytical": 67620.69074672597,
+   "parameters": [
+    "pd2d_powder2.phase_scale[0]",
+    "pd2d_powder2.texture_g1[0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd2d_powder2.phase_scale[0]",
+    "pd2d_powder2.texture_g1[0]"
+   ]
+  },
+  "examples/rhochi_polozed_powder_2d_example_HB-3A/HB-3A_example.rcif": {
+   "chi_sq": 20888.051253448826,
+   "n_point": 19738,
+   "chi_sq_precalculated": 20888.051253448826,
+   "chi_sq_analytical": 20888.051253448826,
+   "parameters": [
+    "crystal_emso.atom_para_susceptibility[0, 0]",
+    "crystal_emso.atom_para_susceptibility[1, 0]",
+    "crystal_emso.atom_para_susceptibility[2, 0]",
+    "crystal_emso.atom_para_susceptibility[4, 0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_emso.atom_para_susceptibility[0, 0]",
+    "crystal_emso.atom_para_susceptibility[1, 0]",
+    "crystal_emso.atom_para_susceptibility[2, 0]",
+    "crystal_emso.atom_para_susceptibility[4, 0]"
+   ],
+   "chi_sq_shifted": [
+    20888.090352070838,
+    20888.104127506936,
+    20888.32325335648,
+    20888.053357335124
+   ]
+  },
+  "examples/rhochi_single_susceptibility_Ho2Ti2O7/rhochi_single_susceptibility_Ho2Ti2O7.rcif": {
+   "chi_sq": 1135.4124520959037,
+   "n_point": 94,
+   "chi_sq_precalculated": 1135.4124520959037,
+   "chi_sq_analytical": 1135.4124520959037,
+   "parameters": [
+    "diffrn_ho2ti2o7.extinction_radius[0]",
+    "diffrn_ho2ti2o7.extinction_mosaicity[0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[0, 0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[3, 0]"
+   ],
+   "der_chi_sq": [
+    -0.018538513122958844,
+    -6.835869334345256e-05,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    3.233022642549106,
+    0.00030491248427309516,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "diffrn_ho2ti2o7.extinction_radius[0]",
+    "diffrn_ho2ti2o7.extinction_mosaicity[0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[0, 0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[3, 0]"
+   ],
+   "chi_sq_shifted": [
+    1135.4203845540387,
+    1135.4135405060015,
+    1135.424785464251,
+    1135.4157256744643
+   ]
+  },
+  "examples/rhochi_single_susceptibility_Ho2Ti2O7_simulation_und/rhochi_single_susceptibility_Ho2Ti2O7.rcif": {
+   "chi_sq": 11477.672463576915,
+   "n_point": 94,
+   "chi_sq_precalculated": 11477.672463576915,
+   "chi_sq_analytical": 11477.672463576915,
+   "parameters": [
+    "diffrn_und.phase_scale[0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[0, 0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[3, 0]"
+   ],
+   "der_chi_sq": [
+    19.939919050841922,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    487555.73459688557,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "diffrn_und.phase_scale[0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[0, 0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[3, 0]"
+   ],
+   "chi_sq_shifted": [
+    11477.976159093903,
+    11477.677139361353,
+    11477.173155228877
+   ]
+  },
+  "examples/rhochi_unpolarized_powder_1d_PbSO4/rhochi_unpolarized_powder_1d_PbSO4.rcif": {
+   "chi_sq": 21016.130275674383,
+   "n_point": 2910,
+   "chi_sq_precalculated": 21016.130275674383,
+   "chi_sq_analytical": 21016.130275674383,
+   "parameters": [
+    "pd_pd.resolution_parameters[0]",
+    "pd_pd.resolution_parameters[2]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_pd.resolution_parameters[0]",
+    "pd_pd.resolution_parameters[2]"
+   ],
+   "chi_sq_shifted": [
+    21039.361670363065,
+    21009.525448540968
+   ]
+  },
+  "examples/rhochi_unpolarized_powder_1d_k_Ho2BaNiO5/rhochi_unpolarized_powder_1d_k_Ho2BaNiO5.rcif": {
+   "chi_sq": 10735.340996506671,
+   "n_point": 400,
+   "chi_sq_precalculated": 10735.340996506671,
+   "chi_sq_analytical": 10735.340996506671,
+   "parameters": [
+    "pd_d1b.phase_scale[0]",
+    "crystal_ho2banio5.atom_fourier_cos[3]",
+    "crystal_ho2banio5.atom_fourier_cos[5]",
+    "crystal_ho2banio5.atom_fourier_sin[0]",
+    "crystal_ho2banio5.atom_fourier_sin[2]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_d1b.phase_scale[0]",
+    "crystal_ho2banio5.atom_fourier_cos[3]",
+    "crystal_ho2banio5.atom_fourier_cos[5]",
+    "crystal_ho2banio5.atom_fourier_sin[0]",
+    "crystal_ho2banio5.atom_fourier_sin[2]"
+   ],
+   "chi_sq_shifted": [
+    10666.618549884897,
+    10733.093102831275,
+    10737.206915125475,
+    10735.28338173039,
+    10651.801847885119
+   ]
+  },
+  "examples/rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2/rhochi_unpolarized_powder_1d_mcif_URu0.96Rh0.04Si2.rcif": {
+   "chi_sq": 2171.1988106500776,
+   "n_point": 4901,
+   "chi_sq_precalculated": 2171.1988106500776,
+   "chi_sq_analytical": 2171.1988106500776,
+   "parameters": [
+    "crystal_phase1.atom_ordered_moment_crystalaxis_dn[2, 0]",
+    "crystal_phase1.atom_ordered_moment_crystalaxis_dn[2, 1]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_phase1.atom_ordered_moment_crystalaxis_dn[2, 0]",
+    "crystal_phase1.atom_ordered_moment_crystalaxis_dn[2, 1]"
+   ],
+   "chi_sq_shifted": [
+    2171.217784041967,
+    2171.184872398741
+   ]
+  },
+  "examples/rhochi_unpolarized_powder_1d_xrays_PbSO4/rhochi_unpolarized_powder_1d_xrays_PbSO4.rcif": {
+   "chi_sq": 6493.175635911954,
+   "n_point": 7001,
+   "chi_sq_precalculated": 6493.175635911954,
+   "chi_sq_analytical": 6493.175635911954,
+   "parameters": [
+    "pd_pd.phase_scale[0]"
+   ],
+   "der_chi_sq": [
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_pd.phase_scale[0]"
+   ],
+   "chi_sq_shifted": [
+    6495.710493132983
+   ]
+  },
+  "examples/rhochi_unpolarized_single_crystal_k_Cs3Cr2Br9/rhochi_unpolarized_single_crystal_k_Cs3Cr2Br9.rcif": {
+   "chi_sq": 194.3173096999154,
+   "n_point": 62,
+   "chi_sq_precalculated": 194.3173096999154,
+   "chi_sq_analytical": 194.3173096999154,
+   "parameters": [
+    "crystal_ccb.atom_fourier_cos[2]"
+   ],
+   "der_chi_sq": [
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_ccb.atom_fourier_cos[2]"
+   ],
+   "chi_sq_shifted": [
+    191.75705041254278
+   ]
+  },
+  "examples/rhochi_unpolarized_tof_powder_CeCuAl/rhochi_unpolarized_tof_powder_CeCuAl.rcif": {
+   "chi_sq": 10711.721264458864,
+   "n_point": 3692,
+   "chi_sq_precalculated": 10711.721264458864,
+   "chi_sq_analytical": 10711.721264458864,
+   "parameters": [
+    "tof_tof1.profile_sigmas[0]",
+    "tof_tof1.profile_sigmas[1]",
+    "tof_tof1.profile_sigmas[2]",
+    "tof_tof1.phase_scale[0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "tof_tof1.profile_sigmas[0]",
+    "tof_tof1.profile_sigmas[1]",
+    "tof_tof1.profile_sigmas[2]",
+    "tof_tof1.phase_scale[0]"
+   ],
+   "chi_sq_shifted": [
+    10711.72135757337,
+    10711.794573770085,
+    10711.721327121882,
+    10714.583668277533
+   ]
+  },
+  "tests/functional/Fe3O4_150K_6T_powder_2d_test/Fe3O4_150K_6.0T.rcif": {
+   "chi_sq": 299962.782853976,
+   "n_point": 153955,
+   "chi_sq_precalculated": 299962.782853976,
+   "chi_sq_analytical": 299962.782853976,
+   "parameters": [
+    "pd2d_pnd.phase_scale[0]"
+   ],
+   "der_chi_sq": [
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd2d_pnd.phase_scale[0]"
+   ],
+   "chi_sq_shifted": [
+    299963.1645916285
+   ]
+  },
+  "tests/functional/Ho2Ti2O7_5K_1T_powder_1d_test/main.rcif": {
+   "chi_sq": 43940.25187527028,
+   "n_point": 756,
+   "chi_sq_precalculated": 43940.25187527028,
+   "chi_sq_analytical": 43940.25187527028,
+   "parameters": [
+    "pd_powder1.background_intensity[0]",
+    "pd_powder1.background_intensity[1]",
+    "pd_powder1.background_intensity[2]",
+    "pd_powder1.background_intensity[3]",
+    "pd_powder1.background_intensity[4]",
+    "pd_powder1.background_intensity[5]",
+    "pd_powder1.phase_scale[0]",
+    "crystal_phase1.atom_para_susceptibility[0, 0]",
+    "crystal_phase1.atom_para_susceptibility[3, 0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_powder1.background_intensity[0]",
+    "pd_powder1.background_intensity[1]",
+    "pd_powder1.background_intensity[2]",
+    "pd_powder1.background_intensity[3]",
+    "pd_powder1.background_intensity[4]",
+    "pd_powder1.background_intensity[5]",
+    "pd_powder1.phase_scale[0]",
+    "crystal_phase1.atom_para_susceptibility[0, 0]",
+    "crystal_phase1.atom_para_susceptibility[3, 0]"
+   ],
+   "chi_sq_shifted": [
+    43938.26577319382,
+    43930.908783312276,
+    43920.06917581686,
+    43916.66292399206,
+    43920.30504843659,
+    43936.046170779315,
+    43779.14505530094,
+    43933.174681942,
+    43926.73350527931
+   ]
+  },
+  "tests/functional/HoTi_single_test/main.rcif": {
+   "chi_sq": 1135.733039096602,
+   "n_point": 94,
+   "chi_sq_precalculated": 1135.733039096602,
+   "chi_sq_analytical": 1135.733039096602,
+   "parameters": [
+    "diffrn_expho2ti2o7.extinction_radius[0]",
+    "diffrn_expho2ti2o7.extinction_mosaicity[0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[0, 0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[3, 0]"
+   ],
+   "der_chi_sq": [
+    1.3865621202122993,
+    0.011189043708609516,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    3.1803322615268916,
+    0.00030882997882284,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "diffrn_expho2ti2o7.extinction_radius[0]",
+    "diffrn_expho2ti2o7.extinction_mosaicity[0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[0, 0]",
+    "crystal_ho2ti2o7.atom_para_susceptibility[3, 0]"
+   ],
+   "chi_sq_shifted": [
+    1135.851842021637,
+    1135.766889626013,
+    1135.7607674098333,
+    1135.755847777477
+   ]
+  },
+  "tests/functional/IG_Fe_core_Mn_shell_powder1d_fp_test/cryspy_zero_field/main.rcif": {
+   "chi_sq": 1051.340723699009,
+   "n_point": 1091,
+   "chi_sq_precalculated": 1051.340723699009,
+   "chi_sq_analytical": 1051.340723699009,
+   "parameters": [
+    "pd_powder1d.phase_scale[0]",
+    "pd_powder1d.phase_scale[1]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_powder1d.phase_scale[0]",
+    "pd_powder1d.phase_scale[1]"
+   ],
+   "chi_sq_shifted": [
+    1052.685630677103,
+    1052.7547172466877
+   ]
+  },
+  "tests/functional/MEM_test/mnbi4te7_mem_from_model_data_2channel/main.rcif": {
+   "chi_sq": 7.904838229479748e-05,
+   "n_point": 142,
+   "chi_sq_precalculated": 7.904838229479748e-05,
+   "chi_sq_analytical": 7.904838229479748e-05,
+   "parameters": [
+    "diffrn_exp_mnbite.extinction_radius[0]",
+    "crystal_exp_mnbite.atom_para_susceptibility[2, 0]"
+   ],
+   "der_chi_sq": [
+    -0.00016771774900038735,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    0.032486834122310376,
+    NaN
+   ],
+   "parameters_analytical": [
+    "diffrn_exp_mnbite.extinction_radius[0]",
+    "crystal_exp_mnbite.atom_para_susceptibility[2, 0]"
+   ],
+   "chi_sq_shifted": [
+    8.864085273942491e-05,
+    0.007715685450613979
+   ]
+  },
+  "tests/functional/MEM_test/mnbi4te7_tensorMEM/main.rcif": {
+   "chi_sq": 1408.4756416185246,
+   "n_point": 142,
+   "chi_sq_precalculated": 1408.4756416185246,
+   "chi_sq_analytical": 1408.4756416185246,
+   "parameters": [
+    "diffrn_exp_mnbite.beam_polarization[0]"
+   ],
+   "der_chi_sq": [
+    5101.395876848141
+   ],
+   "dder_chi_sq_diagonal": [
+    75144.76634234142
+   ],
+   "parameters_analytical": [
+    "diffrn_exp_mnbite.beam_polarization[0]"
+   ],
+   "chi_sq_shifted": [
+    1410.1723289196525
+   ]
+  },
+  "tests/functional/MEM_test/mnf2_moments/MnF2_multipole_prior.rcif": {
+   "chi_sq": 838.3882665325746,
+   "n_point": 189,
+   "chi_sq_precalculated": 838.3882665325746,
+   "chi_sq_analytical": 838.3882665325746,
+   "parameters": [],
+   "der_chi_sq": [],
+   "dder_chi_sq_diagonal": [],
+   "parameters_analytical": [],
+   "chi_sq_shifted": []
+  },
+  "tests/functional/MEM_test/mnf2_moments/main.rcif": {
+   "chi_sq": 832.7025272954829,
+   "n_point": 189,
+   "chi_sq_precalculated": 832.7025272954829,
+   "chi_sq_analytical": 832.7025272954829,
+   "parameters": [
+    "diffrn_exp1.extinction_radius[0]",
+    "crystal_mnf2.atom_ordered_moment_crystalaxis_dn[2, 0]",
+    "crystal_mnf2.atom_ordered_moment_crystalaxis_dn[2, 1]"
+   ],
+   "der_chi_sq": [
+    9.921206903117925,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    15.426259534815612,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "diffrn_exp1.extinction_radius[0]",
+    "crystal_mnf2.atom_ordered_moment_crystalaxis_dn[2, 0]",
+    "crystal_mnf2.atom_ordered_moment_crystalaxis_dn[2, 1]"
+   ],
+   "chi_sq_shifted": [
+    833.3452857863136,
+    832.9619342194037,
+    832.7084721988092
+   ]
+  },
+  "tests/functional/MEM_test/mnf2_moments/mnF2_80K.rcif": {
+   "chi_sq": 477400.1514906296,
+   "n_point": 750,
+   "chi_sq_precalculated": 477400.1514906296,
+   "chi_sq_analytical": 477400.1514906296,
+   "parameters": [
+    "diffrn_exp1.extinction_q_hh[0]",
+    "diffrn_exp1.extinction_q_kk[0]",
+    "diffrn_exp1.extinction_q_ll[0]",
+    "diffrn_exp1.phase_scale[0]",
+    "crystal_mnf2.atom_ordered_moment_crystalaxis_dn[2, 0]"
+   ],
+   "der_chi_sq": [
+    -206.81444559642412,
+    -148.75768932790882,
+    352.8780760384819,
+    5.160606658960454e-05,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    52.34960007230239,
+    57.83584363841099,
+    85.82270282230634,
+    0.077000403291622,
+    NaN
+   ],
+   "parameters_analytical": [
+    "diffrn_exp1.extinction_q_hh[0]",
+    "diffrn_exp1.extinction_q_kk[0]",
+    "diffrn_exp1.extinction_q_ll[0]",
+    "diffrn_exp1.phase_scale[0]",
+    "crystal_mnf2.atom_ordered_moment_crystalaxis_dn[2, 0]"
+   ],
+   "chi_sq_shifted": [
+    477400.98756344157,
+    477401.1678468182,
+    477400.6231774929,
+    477410.63148106524,
+    477400.18848464655
+   ]
+  },
+  "tests/functional/MEM_test/mnf2_moments/mnf2_unpol_SC.rcif": {
+   "chi_sq": 168830.75286023054,
+   "n_point": 431,
+   "chi_sq_precalculated": 168830.75286023054,
+   "chi_sq_analytical": 168830.75286023054,
+   "parameters": [
+    "diffrn_exp1.extinction_radius[0]",
+    "diffrn_exp1.phase_scale[0]"
+   ],
+   "der_chi_sq": [
+    0.0,
+    -36.33218277398892
+   ],
+   "dder_chi_sq_diagonal": [
+    0.0,
+    0.007266420041338021
+   ],
+   "parameters_analytical": [
+    "diffrn_exp1.extinction_radius[0]",
+    "diffrn_exp1.phase_scale[0]"
+   ],
+   "chi_sq_shifted": [
+    168830.75286420956,
+    168513.63218973478
+   ]
+  },
+  "tests/functional/PbSO4_unpol_powder_test/main.rcif": {
+   "chi_sq": 19161.22622285464,
+   "n_point": 2879,
+   "chi_sq_precalculated": 19161.22622285464,
+   "chi_sq_analytical": 19161.22622285464,
+   "parameters": [
+    "pd_pd.offset_ttheta[0]",
+    "pd_pd.background_intensity[0]",
+    "pd_pd.background_intensity[1]",
+    "pd_pd.background_intensity[2]",
+    "pd_pd.background_intensity[3]",
+    "pd_pd.background_intensity[4]",
+    "pd_pd.background_intensity[5]",
+    "pd_pd.background_intensity[6]",
+    "pd_pd.background_intensity[7]",
+    "pd_pd.background_intensity[8]",
+    "pd_pd.background_intensity[9]",
+    "crystal_pbso4.unit_cell_parameters[0]",
+    "crystal_pbso4.unit_cell_parameters[1]",
+    "crystal_pbso4.unit_cell_parameters[2]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_pd.offset_ttheta[0]",
+    "pd_pd.background_intensity[0]",
+    "pd_pd.background_intensity[1]",
+    "pd_pd.background_intensity[2]",
+    "pd_pd.background_intensity[3]",
+    "pd_pd.background_intensity[4]",
+    "pd_pd.background_intensity[5]",
+    "pd_pd.background_intensity[6]",
+    "pd_pd.background_intensity[7]",
+    "pd_pd.background_intensity[8]",
+    "pd_pd.background_intensity[9]",
+    "crystal_pbso4.unit_cell_parameters[0]",
+    "crystal_pbso4.unit_cell_parameters[1]",
+    "crystal_pbso4.unit_cell_parameters[2]"
+   ],
+   "chi_sq_shifted": [
+    19161.92221419718,
+    19161.256021481335,
+    19161.252100014746,
+    19161.277321071793,
+    19161.34072619465,
+    19161.44924584214,
+    19161.609733477406,
+    19161.529738643403,
+    19161.577881782057,
+    19161.425760359114,
+    19161.27622594947,
+    84644.39351967344,
+    81784.52789638982,
+    73733.72458109392
+   ]
+  },
+  "tests/functional/magnetic_k/cs3cr2br9_crysfml.rcif": {
+   "chi_sq": 26655.531905001986,
+   "n_point": 62,
+   "chi_sq_precalculated": 26655.531905001986,
+   "chi_sq_analytical": 26655.531905001986,
+   "parameters": [
+    "diffrn_ccbmag.phase_scale[0]"
+   ],
+   "der_chi_sq": [
+    0.0
+   ],
+   "dder_chi_sq_diagonal": [
+    0.0
+   ],
+   "parameters_analytical": [
+    "diffrn_ccbmag.phase_scale[0]"
+   ],
+   "chi_sq_shifted": [
+    26655.531905001986
+   ]
+  },
+  "tests/functional/mcif_test/1k.rcif": {
+   "chi_sq": 2803370648591.3423,
+   "n_point": 5000,
+   "chi_sq_precalculated": 2803370648591.3423,
+   "chi_sq_analytical": 2803370648591.3423,
+   "parameters": [
+    "crystal_s1k.atom_ordered_moment_crystalaxis_dn[0, 1]"
+   ],
+   "der_chi_sq": [
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_s1k.atom_ordered_moment_crystalaxis_dn[0, 1]"
+   ],
+   "chi_sq_shifted": [
+    2805439359859.2075
+   ]
+  },
+  "tests/functional/mcif_test/2k.rcif": {
+   "chi_sq": 10551770794674.336,
+   "n_point": 991,
+   "chi_sq_precalculated": 10551770794674.336,
+   "chi_sq_analytical": 10551770794674.336,
+   "parameters": [],
+   "der_chi_sq": [],
+   "dder_chi_sq_diagonal": [],
+   "parameters_analytical": [],
+   "chi_sq_shifted": []
+  },
+  "tests/functional/mcif_test/k_vectors/k_structure.rcif": {
+   "chi_sq": 10316.421394925608,
+   "n_point": 4,
+   "chi_sq_precalculated": 10316.421394925608,
+   "chi_sq_analytical": 10316.421394925608,
+   "parameters": [
+    "crystal_testmcif.atom_ordered_moment_crystalaxis_dn[2, 0]",
+    "crystal_testmcif.atom_ordered_moment_crystalaxis_dn[2, 1]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_testmcif.atom_ordered_moment_crystalaxis_dn[2, 0]",
+    "crystal_testmcif.atom_ordered_moment_crystalaxis_dn[2, 1]"
+   ],
+   "chi_sq_shifted": [
+    10311.652497294315,
+    10315.268329038186
+   ]
+  },
+  "tests/functional/mcif_test/pd_test.rcif": {
+   "chi_sq": 2171.1988106500776,
+   "n_point": 4901,
+   "chi_sq_precalculated": 2171.1988106500776,
+   "chi_sq_analytical": 2171.1988106500776,
+   "parameters": [
+    "crystal_5yohtaor.atom_ordered_moment_crystalaxis_dn[2, 0]",
+    "crystal_5yohtaor.atom_ordered_moment_crystalaxis_dn[2, 1]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "crystal_5yohtaor.atom_ordered_moment_crystalaxis_dn[2, 0]",
+    "crystal_5yohtaor.atom_ordered_moment_crystalaxis_dn[2, 1]"
+   ],
+   "chi_sq_shifted": [
+    2171.217784041967,
+    2171.184872398741
+   ]
+  },
+  "tests/functional/sycos_sysin/LaB6.rcif": {
+   "chi_sq": 5851680452.531618,
+   "n_point": 3076,
+   "chi_sq_precalculated": 5851680452.531618,
+   "chi_sq_analytical": 5851680452.531618,
+   "parameters": [
+    "pd_unpd.offset_ttheta[0]",
+    "pd_unpd.offset_sycos[0]",
+    "pd_unpd.offset_sysin[0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "pd_unpd.offset_ttheta[0]",
+    "pd_unpd.offset_sycos[0]",
+    "pd_unpd.offset_sysin[0]"
+   ],
+   "chi_sq_shifted": [
+    5837658573.956954,
+    5870046255.55041,
+    5804095378.654327
+   ]
+  },
+  "tests/functional/test_tof/model_gauss.rcif": {
+   "chi_sq": 41557.40879971896,
+   "n_point": 3692,
+   "chi_sq_precalculated": 41557.40879971896,
+   "chi_sq_analytical": 41557.40879971896,
+   "parameters": [
+    "tof_tof1.profile_sigmas[0]",
+    "tof_tof1.profile_sigmas[1]",
+    "tof_tof1.phase_scale[0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "tof_tof1.profile_sigmas[0]",
+    "tof_tof1.profile_sigmas[1]",
+    "tof_tof1.phase_scale[0]"
+   ],
+   "chi_sq_shifted": [
+    41566.04415872731,
+    41566.123264922484,
+    41560.2748533185
+   ]
+  },
+  "tests/functional/test_tof/model_pV.rcif": {
+   "chi_sq": 41557.40879971897,
+   "n_point": 3692,
+   "chi_sq_precalculated": 41557.40879971897,
+   "chi_sq_analytical": 41557.40879971897,
+   "parameters": [
+    "tof_tof1.profile_sigmas[0]",
+    "tof_tof1.profile_sigmas[1]",
+    "tof_tof1.phase_scale[0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "tof_tof1.profile_sigmas[0]",
+    "tof_tof1.profile_sigmas[1]",
+    "tof_tof1.phase_scale[0]"
+   ]
+  },
+  "tests/functional/tof/tof_sigma.rcif": {
+   "chi_sq": 2697838.4521985846,
+   "n_point": 3692,
+   "chi_sq_precalculated": 2697838.4521985846,
+   "chi_sq_analytical": 2697838.4521985846,
+   "parameters": [
+    "tof_tof1.profile_sigmas[0]",
+    "tof_tof1.profile_sigmas[1]",
+    "tof_tof1.phase_scale[0]"
+   ],
+   "der_chi_sq": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "dder_chi_sq_diagonal": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "parameters_analytical": [
+    "tof_tof1.profile_sigmas[0]",
+    "tof_tof1.profile_sigmas[1]",
+    "tof_tof1.phase_scale[0]"
+   ],
+   "chi_sq_shifted": [
+    2697838.4789815415,
+    2697838.851791568,
+    2697614.484950277
+   ]
+  },
+  "tests/functional/tof_sc/c60.rcif": {
+   "chi_sq": 654800713259.199,
+   "n_point": 162,
+   "chi_sq_precalculated": 654800713259.199,
+   "chi_sq_analytical": 654800713259.199,
+   "parameters": [
+    "diffrn_und.phase_scale[0]"
+   ],
+   "der_chi_sq": [
+    9357607133.260622
+   ],
+   "dder_chi_sq_diagonal": [
+    66873323.60697842
+   ],
+   "parameters_analytical": [
+    "diffrn_und.phase_scale[0]"
+   ],
+   "chi_sq_shifted": [
+    656112623222.0798
+   ]
+  },
+  "tests/functional/twin_tbte3/main.rcif": {
+   "chi_sq": 16177665.869083105,
+   "n_point": 174,
+   "chi_sq_precalculated": 16177665.869083105,
+   "chi_sq_analytical": 16177665.869083105,
+   "parameters": [
+    "diffrn_t1p8nuc.extinction_radius[0]",
+    "diffrn_t1p8nuc.extinction_mosaicity[0]",
+    "diffrn_t1p8nuc.phase_scale[0]",
+    "diffrn_t1p8nuc.twin_fraction[0]"
+   ],
+   "der_chi_sq": [
+    0.0,
+    0.0,
+    849327.01529999,
+    93712949.24539603
+   ],
+   "dder_chi_sq_diagonal": [
+    0.0,
+    0.0,
+    25994.839490742357,
+    272439660.9544777
+   ],
+   "parameters_analytical": [
+    "diffrn_t1p8nuc.extinction_radius[0]",
+    "diffrn_t1p8nuc.extinction_mosaicity[0]",
+    "diffrn_t1p8nuc.phase_scale[0]",
+    "diffrn_t1p8nuc.twin_fraction[0]"
+   ],
+   "chi_sq_shifted": [
+    16177665.773580676,
+    16177665.869083105,
+    16210280.4847974,
+    16210482.088248227
+   ]
+  },
+  "tests/functional/two_phases_simul_pd/main.rcif": {
+   "chi_sq": 22594.19354873884,
+   "n_point": 826,
+   "chi_sq_precalculated": 22594.19354873884,
+   "chi_sq_analytical": 22594.19354873884,
+   "parameters": [],
+   "der_chi_sq": [],
+   "dder_chi_sq_diagonal": [],
+   "parameters_analytical": [],
+   "chi_sq_shifted": []
+  }
+ },
+ "procedures": {
+  "index_powder_pattern_pbso4": "# Indexing of pd\n\n20 lines of its single peaks (2theta corrected for the zero shift): 31.890, 33.327, 37.049, 40.469, 41.516, 46.724, 47.884, 49.660, 50.597, 52.432, 55.099, 56.207, 57.967, 64.447, 67.491, 75.063, 79.632, 81.413, 83.156, 84.538.\nLeft out: 2 broad peaks, blends of reflections (wider than 1.5 times a single peak), at 51.696, 53.332.\n\n| Rank | System | Lattice | a, b, c (\u00c5) | alpha, beta, gamma (\u00b0) | Volume (\u00c5^3) | M20 | Lines indexed |\n|---|---|---|---|---|---|---|---|\n| 1 | orthorhombic | P | 5.3947, 6.9568, 8.4778 | 90.00, 90.00, 90.00 | 318.2 | 19.2 | 20 of 20 |\n| 2 | hexagonal | P | 13.9126, 13.9126, 23.4053 | 90.00, 90.00, 120.00 | 3923.4 | 5.2 | 20 of 20 |\n| 3 | hexagonal | P | 13.9141, 13.9141, 9.0650 | 90.00, 90.00, 120.00 | 1519.9 | 4.8 | 19 of 20 |\n| 4 | hexagonal | P | 24.1353, 24.1353, 7.2718 | 90.00, 90.00, 120.00 | 3668.4 | 4.7 | 20 of 20 |\n| 5 | hexagonal | P | 13.9175, 13.9175, 10.0140 | 90.00, 90.00, 120.00 | 1679.8 | 4.2 | 18 of 20 |\n\nM20 above 10 with all lines indexed: usually the right cell; a cell of the same lines with a much larger volume is a super-cell. Add one with add_indexed_phase (rank), then refine it by profile matching.",
+  "propagation_vectors_ho2banio5": {
+   "vectors": [
+    {
+     "k": [
+      0.5,
+      0.0,
+      0.5
+     ],
+     "n_satellite": 14,
+     "n_chance": 2.0264582711713537
+    }
+   ],
+   "unexplained": {
+    "D1B": [
+     [
+      9.939300000000001,
+      10.588827681880721
+     ],
+     [
+      13.498752736318407,
+      8.18568121973512
+     ],
+     [
+      18.46180922509225,
+      10.37440426841466
+     ],
+     [
+      20.2995785440954,
+      527.8422347545635
+     ],
+     [
+      21.616314925373132,
+      6.116159163641839
+     ],
+     [
+      27.429440927005917,
+      395.5261116244107
+     ],
+     [
+      32.77454314083222,
+      360.59450319417346
+     ],
+     [
+      37.7221882747102,
+      525.0588628083341
+     ],
+     [
+      39.22867799043062,
+      12.424358507604593
+     ],
+     [
+      48.8094607267645,
+      20.58831336286097
+     ],
+     [
+      50.4323180894954,
+      86.49210678604275
+     ],
+     [
+      59.99148459100812,
+      289.15464604161815
+     ],
+     [
+      60.88192682418346,
+      139.02940193439255
+     ],
+     [
+      64.10953559598786,
+      165.4882282052665
+     ],
+     [
+      67.06277797393169,
+      132.1129824814897
+     ],
+     [
+      70.16551789193977,
+      273.8933934009775
+     ],
+     [
+      71.93793636363635,
+      13.141600421822366
+     ],
+     [
+      75.52778463440481,
+      175.36701617684744
+     ],
+     [
+      79.23697868051313,
+      110.76887061805994
+     ],
+     [
+      87.1567182638106,
+      162.47666718305098
+     ],
+     [
+      89.02220314336826,
+      172.88474792182924
+     ]
+    ]
+   }
+  },
+  "diagnose_fit_pbso4": "pd_pd:\n- BACKGROUND: the calculated background is too high at 26.85-39.15 \u00b0 (-1.4 sigma); too high at 39.2-45.15 \u00b0 (-1.5 sigma); too high at 45.2-62.55 \u00b0 (-1.1 sigma); too low at 71.2-133.6 \u00b0 (+0.9 sigma): background points or coefficients.\n- FIT: chi_sq/n = 7.222; 94 % of chi_sq is in 56 peak groups, the rest in the background regions.\n- NEXT: the profile first, without the structure: profile matching (recipe profile_matching; diagnose_fit with profile_matching true) for the zero shift, the cell, the background and the peak shape; no parameter of the intensities (atoms, B_iso, occupancy, texture, magnetic moments) before the profile is described. Here: the background points.",
+  "diagnose_fit_ho2banio5": "pd_d1b:\n- INTENSITY_SCATTER: peak groups misfit one by one (rms of log(I_obs/I_calc) = 0.25; worst: 41.61\u00b0 (0.24), 47.49\u00b0 (1.3), 79.38\u00b0 (1.3)): atomic positions, occupancies, missing atoms, texture or a wrong magnetic model.\n- BACKGROUND: the calculated background is too low at 26.81-39.61 \u00b0 (+2.9 sigma); too high at 39.81-49.41 \u00b0 (-1.0 sigma); too low at 49.61-83.21 \u00b0 (+1.5 sigma): background points or coefficients.\n- UNEXPLAINED_PEAK: measured peaks without calculated ones at 48.98\u00b0 (21 sigma), 72.11\u00b0 (13 sigma), 39.4\u00b0 (12 sigma): an impurity phase, a wrong cell or space group, or magnetic reflections.\n- FIT: chi_sq/n = 26.84; 71 % of chi_sq is in 25 peak groups, the rest in the background regions.\n- ALL_BROAD: phase ho2banio5: all reflections are broader than the instrument (mean broad part 0.64): size or strain broadening of the phase (resolution parameters of the phase, IG, Y). The procedure diagnose_peak_widths gives the table of the reflections and the layers.\n- NEXT: the profile first, without the structure: profile matching (recipe profile_matching; diagnose_fit with profile_matching true) for the zero shift, the cell, the background and the peak shape; no parameter of the intensities (atoms, B_iso, occupancy, texture, magnetic moments) before the profile is described. Here: the background points.",
+  "index_powder_lines_cubic_f": [
+   {
+    "system": "cubic",
+    "centring": "F",
+    "cell": [
+     10.25996658078841,
+     10.25996658078841,
+     10.25996658078841,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "m20": 6572.589348717248,
+    "zero": 0.0,
+    "n_indexed": 12
+   },
+   {
+    "system": "cubic",
+    "centring": "I",
+    "cell": [
+     14.50978388804568,
+     14.50978388804568,
+     14.50978388804568,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "m20": 2390.032490440013,
+    "zero": 0.0,
+    "n_indexed": 12
+   },
+   {
+    "system": "tetragonal",
+    "centring": "I",
+    "cell": [
+     10.259871768711788,
+     10.259871768711788,
+     7.254968977867782,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "m20": 4327.016482520252,
+    "zero": 0.0,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "P",
+    "cell": [
+     11.847160470286175,
+     11.847160470286177,
+     3.6274599677843185,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 2878.983959840532,
+    "zero": 0.0,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "R",
+    "cell": [
+     14.509699530997292,
+     14.509699530997292,
+     17.77117632334988,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 1945.0101256253056,
+    "zero": 0.0,
+    "n_indexed": 12
+   }
+  ],
+  "index_powder_lines_cubic_f_zero_shift": [
+   {
+    "system": "cubic",
+    "centring": "F",
+    "cell": [
+     10.260018677697134,
+     10.260018677697134,
+     10.260018677697134,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "m20": 6883.747162305901,
+    "zero": 0.10019725870192578,
+    "n_indexed": 12
+   },
+   {
+    "system": "cubic",
+    "centring": "I",
+    "cell": [
+     14.509857564200553,
+     14.509857564200553,
+     14.509857564200553,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "m20": 2503.180786324341,
+    "zero": 0.10019725870192579,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "P",
+    "cell": [
+     11.847212750949625,
+     11.847212750949625,
+     3.6274731741415907,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 2990.027394524231,
+    "zero": 0.10015896946336095,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "R",
+    "cell": [
+     14.50990837344319,
+     14.509908373443192,
+     17.770537400365345,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 2310.3604463093307,
+    "zero": 0.09988080847259306,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "P",
+    "cell": [
+     11.847172396166458,
+     11.847172396166458,
+     7.2549466963809355,
+     90.0,
+     90.0,
+     119.99999999999999
+    ],
+    "m20": 1943.6439968650582,
+    "zero": 0.10008390361761897,
+    "n_indexed": 12
+   }
+  ],
+  "index_powder_lines_hexagonal_r": [
+   {
+    "system": "hexagonal",
+    "centring": "R",
+    "cell": [
+     4.760032323240018,
+     4.760032323240018,
+     12.989985824939808,
+     90.0,
+     90.0,
+     119.99999999999999
+    ],
+    "m20": 10808.4127534112,
+    "zero": 0.0,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "R",
+    "cell": [
+     9.52006464648003,
+     9.52006464648003,
+     12.989985824939808,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 3602.804251023589,
+    "zero": 0.0,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "P",
+    "cell": [
+     8.24461782952183,
+     8.24461782952183,
+     12.989985824939808,
+     90.0,
+     90.0,
+     119.99999999999999
+    ],
+    "m20": 2243.2554771142472,
+    "zero": 0.0,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "R",
+    "cell": [
+     12.5938617599221,
+     12.5938617599221,
+     12.989985824939811,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 2243.2554771080645,
+    "zero": 0.0,
+    "n_indexed": 12
+   },
+   {
+    "system": "tetragonal",
+    "centring": "P",
+    "cell": [
+     17.48956293385493,
+     17.48956293385493,
+     12.990057068352522,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "m20": 203.91633525080317,
+    "zero": 0.0,
+    "n_indexed": 12
+   }
+  ],
+  "index_powder_lines_hexagonal_r_zero_shift": [
+   {
+    "system": "hexagonal",
+    "centring": "R",
+    "cell": [
+     4.760029293364152,
+     4.760029293364152,
+     12.989977780996972,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 10741.780978317967,
+    "zero": 0.09996872307142267,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "R",
+    "cell": [
+     9.520058586728311,
+     9.520058586728311,
+     12.989977780996968,
+     90.0,
+     90.0,
+     119.99999999999999
+    ],
+    "m20": 3580.593659606045,
+    "zero": 0.09996872307142267,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "R",
+    "cell": [
+     12.593853743624077,
+     12.593853743624077,
+     12.989977780996979,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 2229.4262409940798,
+    "zero": 0.09996872307143698,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "P",
+    "cell": [
+     8.244612581622901,
+     8.244612581622901,
+     12.989977780996977,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 2229.426240974016,
+    "zero": 0.09996872307143198,
+    "n_indexed": 12
+   },
+   {
+    "system": "hexagonal",
+    "centring": "R",
+    "cell": [
+     14.9874497845322,
+     14.9874497845322,
+     9.871873673336435,
+     90.0,
+     90.0,
+     120.00000000000001
+    ],
+    "m20": 28.315558898121274,
+    "zero": 0.09141746527782597,
+    "n_indexed": 10
+   }
+  ]
+ }
+}

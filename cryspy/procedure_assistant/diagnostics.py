@@ -13,6 +13,7 @@ from cryspy.A_functions_base.fit_diagnostics import (
     diagnose_powder_profile,
     diagnose_single_crystal,
 )
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta
 from cryspy.procedure_assistant import experiments
 
 
@@ -58,7 +59,7 @@ def diagnose_profile(block) -> list[tuple]:
     else:
         x = columns["ttheta"]
         ttheta = columns.get("ttheta_corrected", x)
-        sthovl = numpy.sin(numpy.radians(ttheta) / 2.) / float(block.setup.wavelength)
+        sthovl = calc_sthovl_by_ttheta(numpy.radians(ttheta), float(block.setup.wavelength))
         sthovl = sthovl[flag]
     return diagnose_powder_profile(x[flag], y_obs[flag], sigma[flag], y_calc[flag], net[flag],
                                    sthovl=sthovl, flag_time=flag_time)
@@ -160,7 +161,8 @@ def form_magnetic_note(cryspy_object, block) -> str:
     if not l_magnetic:
         return " No atom of the crystal is potentially magnetic: no magnetic parameter is refined."
     s_polarized = (" For polarized data describe the difference first by the susceptibility of these atoms, "
-                   "then think of an ordered magnetic structure." if experiments.flag_polarized_data(block) else
+                   "then think of an ordered magnetic structure."
+                   if "polarized" in experiments.take_experiment_kinds(cryspy_object, block) else
                    " When the nuclear model does not describe some peaks, think of a magnetic phase "
                    "(find_propagation_vectors).")
     return f" Magnetic parameters only for the potentially magnetic atoms {', '.join(l_magnetic)}.{s_polarized}"

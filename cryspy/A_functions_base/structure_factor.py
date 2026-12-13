@@ -409,162 +409,96 @@ def calc_sft_ccs_asym_a_by_pr(  # noqa: PLR0913
     return res, dder
 
 
-def calc_f_nucl_by_dictionary(  # noqa: PLR0915
-    dict_crystal, dict_in_out, flag_use_precalculated_data: bool = False
-):
-    """Calculate nuclear structure factor based on the information given in dictionary.
-    Output information is written in the same dictionary. The following keys have to be defined.
+def take_structure_factor_arguments_by_dictionary(dict_crystal: dict, dict_in_out: dict) -> dict:
+    """Arguments of calc_f_by_scattering_length (and calc_f_nucl,
+    calc_f_charge) from the dictionary of a crystal and the reflections
+    ``index_hkl`` of dict_in_out.
+
+    The symmetry is taken from the reduced symmetry elements, the full ones
+    or the ones of a magnetic space group (mcif); the fractional
+    coordinates (fractions of a, b, c) and the anisotropic displacement
+    parameters beta are constrained by the special positions of the atoms.
+
+    Returns
+    -------
+    dict
+        index_hkl (3, n_hkl), reduced_symm_elems, centrosymmetry,
+        centrosymmetry_position, translation_elems, unit_cell_parameters
+        (a, b, c in Å, angles in radians), atom_fract_xyz (3, n_atom),
+        atom_occupancy, atom_b_iso (Å^2), atom_beta (6, n_atom) and the
+        flags flag_unit_cell_parameters, flag_atom_fract_xyz,
+        flag_atom_occupancy, flag_atom_b_iso, flag_atom_beta.
     """
     dict_crystal_keys = dict_crystal.keys()
-    dict_in_out_keys = dict_in_out.keys()
     necessary_crystal_keys = set(
-        [
-            "atom_fract_xyz",
-            "atom_occupancy",
-            "atom_scat_length_neutron",
-            "atom_b_iso",
-            "atom_beta",
-            "unit_cell_parameters",
-        ]
-    )
-    diff_set_crystal = necessary_crystal_keys.difference(
-        set(dict_crystal_keys)
-    )
+        ["atom_fract_xyz", "atom_occupancy", "atom_scat_length_neutron", "atom_b_iso", "atom_beta",
+         "unit_cell_parameters"])
+    diff_set_crystal = necessary_crystal_keys.difference(set(dict_crystal_keys))
     if len(diff_set_crystal) != 0:
-        raise AttributeError(
-            f"The following attributes have to be defined {diff_set_crystal:}"
-        )
+        raise AttributeError(f"The following attributes have to be defined {diff_set_crystal:}")
 
-    flag_reduced_symm_elems = (
-        len(
-            set(
-                ["reduced_symm_elems", "centrosymmetry", "translation_elems"]
-            ).difference(set(dict_crystal_keys))
-        )
-        == 0
-    )
-    flag_full_symm_elems = (
-        len(
-            set(
-                [
-                    "full_symm_elems",
-                ]
-            ).difference(set(dict_crystal_keys))
-        )
-        == 0
-    )
-    flag_full_mcif_elems = (
-        len(
-            set(
-                [
-                    "full_mcif_elems",
-                ]
-            ).difference(set(dict_crystal_keys))
-        )
-        == 0
-    )
-
-    if not (
-        flag_reduced_symm_elems or flag_full_symm_elems or flag_full_mcif_elems
-    ):
+    flag_reduced_symm_elems = set(
+        ["reduced_symm_elems", "centrosymmetry", "translation_elems"]).issubset(set(dict_crystal_keys))
+    flag_full_symm_elems = "full_symm_elems" in dict_crystal_keys
+    flag_full_mcif_elems = "full_mcif_elems" in dict_crystal_keys
+    if not (flag_reduced_symm_elems or flag_full_symm_elems or flag_full_mcif_elems):
         raise AttributeError("The symmetry elements have to be defined.")
+    if "index_hkl" not in dict_in_out.keys():
+        raise AttributeError(f"The following attributes have to be defined { {'index_hkl'} }")
 
-    necessary_in_out_keys = set(
-        [
-            "index_hkl",
-        ]
-    )
-    diff_set_in_out = necessary_in_out_keys.difference(set(dict_in_out_keys))
-    if len(diff_set_in_out) != 0:
-        raise AttributeError(
-            f"The following attributes have to be defined {diff_set_in_out:}"
-        )
-
-    index_hkl = dict_in_out["index_hkl"]
     if flag_reduced_symm_elems:
         reduced_symm_elems = dict_crystal["reduced_symm_elems"]
         centrosymmetry = dict_crystal["centrosymmetry"]
-        if centrosymmetry:
-            centrosymmetry_position = dict_crystal["centrosymmetry_position"]
-        else:
-            centrosymmetry_position = None
+        centrosymmetry_position = dict_crystal["centrosymmetry_position"] if centrosymmetry else None
         translation_elems = dict_crystal["translation_elems"]
-    elif flag_full_symm_elems:
-        full_symm_elems = dict_crystal["full_symm_elems"]
-        reduced_symm_elems = full_symm_elems
-        centrosymmetry = False
-        centrosymmetry_position = None
-        translation_elems = numpy.array([[0], [0], [0], [1]], dtype=int)
-    elif flag_full_mcif_elems:
-        full_mcif_elems = dict_crystal["full_mcif_elems"]
-        reduced_symm_elems = full_mcif_elems[:13]
+    else:
+        if flag_full_symm_elems:
+            reduced_symm_elems = dict_crystal["full_symm_elems"]
+        else:
+            reduced_symm_elems = dict_crystal["full_mcif_elems"][:13]
         centrosymmetry = False
         centrosymmetry_position = None
         translation_elems = numpy.array([[0], [0], [0], [1]], dtype=int)
 
-    unit_cell_parameters = dict_crystal["unit_cell_parameters"]
+    atom_fract_xyz = calc_m_v(
+        dict_crystal["atom_site_sc_fract"], numpy.mod(dict_crystal["atom_fract_xyz"], 1),
+        flag_m=False, flag_v=False)[0] + dict_crystal["atom_site_sc_b"]
 
-    atom_fract_xyz = dict_crystal["atom_fract_xyz"]
-    atom_site_sc_fract = dict_crystal["atom_site_sc_fract"]
-    atom_site_sc_b = dict_crystal["atom_site_sc_b"]
-    atom_fract_xyz = (
-        calc_m_v(
-            atom_site_sc_fract,
-            numpy.mod(atom_fract_xyz, 1),
-            flag_m=False,
-            flag_v=False,
-        )[0]
-        + atom_site_sc_b
-    )
-
-    atom_occupancy = dict_crystal["atom_occupancy"]
-    scat_length_neutron = dict_crystal["atom_scat_length_neutron"]
-    atom_b_iso = dict_crystal["atom_b_iso"]
     atom_beta = dict_crystal["atom_beta"]
     if "atom_site_aniso_sc_beta" in dict_crystal_keys:
-        atom_site_aniso_sc_beta = dict_crystal["atom_site_aniso_sc_beta"]
         atom_site_aniso_index = dict_crystal["atom_site_aniso_index"]
         atom_sc_beta = numpy.zeros((6,) + atom_beta.shape, dtype=float)
-        atom_sc_beta[:, :, atom_site_aniso_index] = atom_site_aniso_sc_beta
-        atom_beta = (atom_sc_beta * numpy.expand_dims(atom_beta, axis=0)).sum(
-            axis=1
-        )
+        atom_sc_beta[:, :, atom_site_aniso_index] = dict_crystal["atom_site_aniso_sc_beta"]
+        atom_beta = (atom_sc_beta * numpy.expand_dims(atom_beta, axis=0)).sum(axis=1)
 
-    flag_unit_cell_parameters = numpy.any(
-        dict_crystal["flags_unit_cell_parameters"]
-    )
-    flag_atom_fract_xyz = numpy.any(dict_crystal["flags_atom_fract_xyz"])
-    flag_atom_occupancy = numpy.any(dict_crystal["flags_atom_occupancy"])
-    flag_atom_b_iso = numpy.any(dict_crystal["flags_atom_b_iso"])
-    flag_atom_beta = numpy.any(dict_crystal["flags_atom_beta"])
+    return {
+        "index_hkl": dict_in_out["index_hkl"], "reduced_symm_elems": reduced_symm_elems,
+        "centrosymmetry": centrosymmetry, "centrosymmetry_position": centrosymmetry_position,
+        "translation_elems": translation_elems, "unit_cell_parameters": dict_crystal["unit_cell_parameters"],
+        "atom_fract_xyz": atom_fract_xyz, "atom_occupancy": dict_crystal["atom_occupancy"],
+        "atom_b_iso": dict_crystal["atom_b_iso"], "atom_beta": atom_beta,
+        "flag_unit_cell_parameters": numpy.any(dict_crystal["flags_unit_cell_parameters"]),
+        "flag_atom_fract_xyz": numpy.any(dict_crystal["flags_atom_fract_xyz"]),
+        "flag_atom_occupancy": numpy.any(dict_crystal["flags_atom_occupancy"]),
+        "flag_atom_b_iso": numpy.any(dict_crystal["flags_atom_b_iso"]),
+        "flag_atom_beta": numpy.any(dict_crystal["flags_atom_beta"])}
 
+
+def calc_f_nucl_by_dictionary(dict_crystal, dict_in_out, flag_use_precalculated_data: bool = False):
+    """Nuclear structure factor (n_hkl,; 10^-12 cm) of a crystal at the
+    reflections ``index_hkl`` of dict_in_out; the intermediate results are
+    written in dict_in_out (take_structure_factor_arguments_by_dictionary,
+    calc_f_nucl)."""
     f_nucl, dder = calc_f_nucl(
-        index_hkl,
-        reduced_symm_elems,
-        centrosymmetry,
-        centrosymmetry_position,
-        translation_elems,
-        unit_cell_parameters,
-        atom_fract_xyz,
-        atom_occupancy,
-        scat_length_neutron,
-        atom_b_iso,
-        atom_beta,
-        dict_in_out,
-        flag_unit_cell_parameters=flag_unit_cell_parameters,
-        flag_atom_fract_xyz=flag_atom_fract_xyz,
-        flag_atom_occupancy=flag_atom_occupancy,
-        flag_atom_b_iso=flag_atom_b_iso,
-        flag_atom_beta=flag_atom_beta,
+        scat_length_neutron=dict_crystal["atom_scat_length_neutron"], dict_in_out=dict_in_out,
         flag_use_precalculated_data=flag_use_precalculated_data,
-    )
-
+        **take_structure_factor_arguments_by_dictionary(dict_crystal, dict_in_out))
     if "atom_multiplicity" in dict_in_out.keys():
         dict_crystal["atom_multiplicity"] = dict_in_out["atom_multiplicity"]
     return f_nucl, dder
 
 
-def calc_f_nucl(  # noqa: C901, PLR0912, PLR0913, PLR0915
+def calc_f_by_scattering_length(  # noqa: C901, PLR0912, PLR0913, PLR0915
     index_hkl,
     reduced_symm_elems,
     centrosymmetry,
@@ -573,9 +507,10 @@ def calc_f_nucl(  # noqa: C901, PLR0912, PLR0913, PLR0915
     unit_cell_parameters,
     atom_fract_xyz,
     atom_occupancy,
-    scat_length_neutron,
     atom_b_iso,
     atom_beta,
+    calc_scattering_length,
+    f_name: str,
     dict_in_out: dict = None,
     flag_unit_cell_parameters: bool = False,
     flag_atom_fract_xyz: bool = False,
@@ -583,394 +518,34 @@ def calc_f_nucl(  # noqa: C901, PLR0912, PLR0913, PLR0915
     flag_atom_b_iso: bool = False,
     flag_atom_beta: bool = False,
     flag_use_precalculated_data: bool = False,
+    flag_scattering_length: bool = False,
 ):
-    """Calculate nuclear structure factor based on the information given in dictionary.
-    Output information is written in the same dictionary. The following keys have to be defined.
-    """
-    if dict_in_out is None:
-        flag_dict = False
-        dict_in_out_keys = []
-    else:
-        flag_dict = True
-        dict_in_out_keys = dict_in_out.keys()
-        if flag_use_precalculated_data and ("index_hkl" in dict_in_out_keys):
-            if numpy.any(dict_in_out["index_hkl"] != index_hkl):
-                dict_in_out.clear()
-                dict_in_out["index_hkl"] = index_hkl
+    """Structure factor of the atoms of a crystal at the reflections
+    index_hkl (3, n_hkl): sum over the atoms and the symmetry elements of
+    scattering length * occupancy * Debye-Waller factor * exp(2 pi i h r).
 
-    if flag_use_precalculated_data and (
-        "atom_multiplicity" in dict_in_out_keys
-    ):
-        atom_multiplicity = dict_in_out["atom_multiplicity"]
-    else:
-        atom_symm_elems = get_atom_symm_elems_by_atom_fract_xyz(atom_fract_xyz)
+    Parameters
+    ----------
+    calc_scattering_length : callable
+        sin(theta)/lambda (n_hkl,; 1/Å) -> scattering lengths of the atoms,
+        (n_atom,) (neutrons) or (n_hkl, n_atom) (X-ray form factors).
+    f_name : str
+        Key of the result in dict_in_out ("f_nucl", "f_charge").
+    dict_in_out : dict, optional
+        The intermediate results (multiplicities, phases, Debye-Waller
+        factors, f_asym) are kept in it for the next call with
+        flag_use_precalculated_data; the ones that depend on a refined
+        parameter (flag_*) are calculated again.
+    flag_scattering_length : bool
+        The scattering lengths changed since the kept data.
 
-        if "full_symm_elems" in dict_in_out_keys:
-            full_symm_elems = dict_in_out["full_symm_elems"]
-        else:
-            full_symm_elems = calc_full_symm_elems_by_reduced(
-                reduced_symm_elems,
-                centrosymmetry,
-                centrosymmetry_position,
-                translation_elems,
-            )
-            if flag_dict:
-                dict_in_out["full_symm_elems"] = full_symm_elems
-        atom_multiplicity = calc_multiplicity_by_atom_symm_elems(
-            full_symm_elems, atom_symm_elems
-        )
-        if flag_dict:
-            dict_in_out["atom_multiplicity"] = atom_multiplicity
+    The other arguments are those of take_structure_factor_arguments_by_dictionary.
 
-    flag_pr_1 = flag_atom_fract_xyz
-    if (
-        flag_use_precalculated_data
-        and ("pr_1" in dict_in_out_keys)
-        and not (flag_atom_fract_xyz)
-    ):
-        pr_1 = dict_in_out["pr_1"]
-    else:
-        pr_1, dder_pr_1 = calc_pr1(
-            index_hkl,
-            reduced_symm_elems,
-            atom_fract_xyz,
-            flag_fract_xyz=flag_atom_fract_xyz,
-        )
-        if flag_dict:
-            dict_in_out["pr_1"] = pr_1
-
-    if flag_use_precalculated_data and ("pr_2" in dict_in_out_keys):
-        pr_2 = dict_in_out["pr_2"]
-    else:
-        pr_2 = calc_pr2(index_hkl, reduced_symm_elems)
-        if flag_dict:
-            dict_in_out["pr_2"] = pr_2
-
-    if flag_use_precalculated_data and ("pr_3" in dict_in_out_keys):
-        pr_3 = dict_in_out["pr_3"]
-    else:
-        pr_3 = calc_pr3(index_hkl, translation_elems)
-        if flag_dict:
-            dict_in_out["pr_3"] = pr_3
-
-    if flag_use_precalculated_data and ("pr_4" in dict_in_out_keys):
-        pr_4 = dict_in_out["pr_4"]
-    else:
-        pr_4 = calc_pr4(index_hkl, centrosymmetry_position)
-        if flag_dict:
-            dict_in_out["pr_4"] = pr_4
-
-    flag_sthovl = flag_unit_cell_parameters
-    if (
-        flag_use_precalculated_data
-        and ("sthovl" in dict_in_out_keys)
-        and not (flag_sthovl)
-    ):
-        sthovl = dict_in_out["sthovl"]
-    else:
-        sthovl, dder_sthovl = calc_sthovl_by_unit_cell_parameters(
-            index_hkl,
-            unit_cell_parameters,
-            flag_unit_cell_parameters=flag_unit_cell_parameters,
-        )
-        if flag_dict:
-            dict_in_out["sthovl"] = sthovl
-
-    # dimensions ["hkl", "reduced symmetry", "atom"]
-    flag_debye_waller_factor = flag_sthovl or flag_atom_b_iso or flag_atom_beta
-    if (
-        flag_use_precalculated_data
-        and ("debye_waller_factor" in dict_in_out_keys)
-        and not (flag_debye_waller_factor)
-    ):
-        debye_waller_factor = dict_in_out["debye_waller_factor"]
-    else:
-        debye_waller_factor, dder_dw = calc_dwf(
-            index_hkl[:, :, na, na],
-            sthovl[:, na, na],
-            atom_b_iso[na, na, :],
-            atom_beta[:, na, na, :],
-            reduced_symm_elems[4:13, na, :, na],
-            flag_sthovl=flag_sthovl,
-            flag_b_iso=flag_atom_b_iso,
-            flag_beta=flag_atom_beta,
-        )
-        if flag_dict:
-            dict_in_out["debye_waller_factor"] = debye_waller_factor
-
-    flag_scat_length_neutron = False
-    flag_debye_waller = flag_atom_b_iso or flag_atom_beta
-    # the kept f_asym is stale when any of its factors changes: also the
-    # occupancy and the Debye-Waller factor through sin(theta)/lambda
-    flag_f_asym = (flag_scat_length_neutron or flag_debye_waller_factor or flag_atom_occupancy or
-                   flag_pr_1)
-
-    if (
-        flag_use_precalculated_data
-        and ("f_asym" in dict_in_out_keys)
-        and not (flag_f_asym)
-    ):
-        f_asym = dict_in_out["f_asym"]
-    else:
-        f_asym, dder_f_asym = calc_f_asym_a_by_pr(
-            atom_multiplicity,
-            debye_waller_factor,
-            atom_occupancy,
-            pr_1,
-            pr_2,
-            flag_debye_waller=flag_debye_waller,
-            flag_atom_occupancy=flag_atom_occupancy,
-            flag_pr_1=flag_pr_1,
-        )
-        if flag_dict:
-            dict_in_out["f_asym"] = f_asym
-
-    flag_f_nucl = flag_f_asym
-
-    if (
-        flag_use_precalculated_data
-        and ("f_nucl" in dict_in_out_keys)
-        and not (flag_f_nucl)
-    ):
-        f_nucl = dict_in_out["f_nucl"]
-    else:
-        f_nucl, dder_f_nucl = calc_f_by_f_asym_a_pr(
-            f_asym,
-            scat_length_neutron,
-            pr_3,
-            centrosymmetry,
-            pr_4,
-            flag_f_asym_a=flag_f_asym,
-            flag_scattering_length=flag_scat_length_neutron,
-        )
-        if flag_dict:
-            dict_in_out["f_nucl"] = f_nucl
-
-    dder = {}
-    if flag_unit_cell_parameters:
-        dder["unit_cell_parameters"] = None
-
-    if flag_atom_fract_xyz:
-        dder["atom_fract_xyz"] = None
-
-    if flag_atom_occupancy:
-        dder["atom_occupancy"] = None
-
-    if flag_atom_b_iso:
-        dder["atom_b_iso"] = None
-
-    if flag_atom_beta:
-        dder["atom_beta"] = None
-
-    return f_nucl, dder
-
-
-def calc_f_charge_by_dictionary(  # noqa: PLR0915
-    dict_crystal,
-    wavelength: float,
-    dict_in_out,
-    flag_use_precalculated_data: bool = False,
-):
-    """Calculate nuclear structure factor based on the information given in dictionary.
-    Output information is written in the same dictionary. The following keys have to be defined.
-    """
-    dict_crystal_keys = dict_crystal.keys()
-    dict_in_out_keys = dict_in_out.keys()
-    necessary_crystal_keys = set(
-        [
-            "atom_fract_xyz",
-            "atom_occupancy",
-            "atom_scat_length_neutron",
-            "atom_b_iso",
-            "atom_beta",
-            "unit_cell_parameters",
-        ]
-    )
-    diff_set_crystal = necessary_crystal_keys.difference(
-        set(dict_crystal_keys)
-    )
-    if len(diff_set_crystal) != 0:
-        raise AttributeError(
-            f"The following attributes have to be defined {diff_set_crystal:}"
-        )
-
-    flag_reduced_symm_elems = (
-        len(
-            set(
-                ["reduced_symm_elems", "centrosymmetry", "translation_elems"]
-            ).difference(set(dict_crystal_keys))
-        )
-        == 0
-    )
-    flag_full_symm_elems = (
-        len(
-            set(
-                [
-                    "full_symm_elems",
-                ]
-            ).difference(set(dict_crystal_keys))
-        )
-        == 0
-    )
-    flag_full_mcif_elems = (
-        len(
-            set(
-                [
-                    "full_mcif_elems",
-                ]
-            ).difference(set(dict_crystal_keys))
-        )
-        == 0
-    )
-
-    if not (
-        flag_reduced_symm_elems or flag_full_symm_elems or flag_full_mcif_elems
-    ):
-        raise AttributeError("The symmetry elements have to be defined.")
-
-    necessary_in_out_keys = set(
-        [
-            "index_hkl",
-        ]
-    )
-    diff_set_in_out = necessary_in_out_keys.difference(set(dict_in_out_keys))
-    if len(diff_set_in_out) != 0:
-        raise AttributeError(
-            f"The following attributes have to be defined {diff_set_in_out:}"
-        )
-
-    index_hkl = dict_in_out["index_hkl"]
-    if flag_reduced_symm_elems:
-        reduced_symm_elems = dict_crystal["reduced_symm_elems"]
-        centrosymmetry = dict_crystal["centrosymmetry"]
-        if centrosymmetry:
-            centrosymmetry_position = dict_crystal["centrosymmetry_position"]
-        else:
-            centrosymmetry_position = None
-        translation_elems = dict_crystal["translation_elems"]
-    elif flag_full_symm_elems:
-        full_symm_elems = dict_crystal["full_symm_elems"]
-        reduced_symm_elems = full_symm_elems
-        centrosymmetry = False
-        centrosymmetry_position = None
-        translation_elems = numpy.array([[0], [0], [0], [1]], dtype=int)
-    elif flag_full_mcif_elems:
-        full_mcif_elems = dict_crystal["full_mcif_elems"]
-        reduced_symm_elems = full_mcif_elems[:13]
-        centrosymmetry = False
-        centrosymmetry_position = None
-        translation_elems = numpy.array([[0], [0], [0], [1]], dtype=int)
-
-    unit_cell_parameters = dict_crystal["unit_cell_parameters"]
-
-    atom_fract_xyz = dict_crystal["atom_fract_xyz"]
-    atom_site_sc_fract = dict_crystal["atom_site_sc_fract"]
-    atom_site_sc_b = dict_crystal["atom_site_sc_b"]
-    atom_fract_xyz = (
-        calc_m_v(
-            atom_site_sc_fract,
-            numpy.mod(atom_fract_xyz, 1),
-            flag_m=False,
-            flag_v=False,
-        )[0]
-        + atom_site_sc_b
-    )
-
-    atom_occupancy = dict_crystal["atom_occupancy"]
-
-    table_sthovl = dict_crystal["table_sthovl"]
-    table_atom_scattering_amplitude = dict_crystal[
-        "table_atom_scattering_amplitude"
-    ]
-
-    table_wavelength = dict_crystal["table_wavelength"]
-    table_atom_dispersion = dict_crystal["table_atom_dispersion"]
-    atom_dispersion = numpy.array(
-        [
-            numpy.interp(float(wavelength.squeeze()), table_wavelength, hh)
-            for hh in table_atom_dispersion
-        ],
-        dtype=complex,
-    )
-    # the dispersion follows the wavelength (a parameter of the experiment)
-    flag_atom_dispersion = "atom_dispersion" in dict_in_out_keys and not numpy.array_equal(
-        dict_in_out["atom_dispersion"], atom_dispersion)
-    dict_in_out["atom_dispersion"] = atom_dispersion
-
-    atom_b_iso = dict_crystal["atom_b_iso"]
-    atom_beta = dict_crystal["atom_beta"]
-    if "atom_site_aniso_sc_beta" in dict_crystal_keys:
-        atom_site_aniso_sc_beta = dict_crystal["atom_site_aniso_sc_beta"]
-        atom_site_aniso_index = dict_crystal["atom_site_aniso_index"]
-        atom_sc_beta = numpy.zeros((6,) + atom_beta.shape, dtype=float)
-        atom_sc_beta[:, :, atom_site_aniso_index] = atom_site_aniso_sc_beta
-        atom_beta = (atom_sc_beta * numpy.expand_dims(atom_beta, axis=0)).sum(
-            axis=1
-        )
-
-    flag_unit_cell_parameters = numpy.any(
-        dict_crystal["flags_unit_cell_parameters"]
-    )
-    flag_atom_fract_xyz = numpy.any(dict_crystal["flags_atom_fract_xyz"])
-    flag_atom_occupancy = numpy.any(dict_crystal["flags_atom_occupancy"])
-    flag_atom_b_iso = numpy.any(dict_crystal["flags_atom_b_iso"])
-    flag_atom_beta = numpy.any(dict_crystal["flags_atom_beta"])
-
-    f_charge, dder = calc_f_charge(
-        index_hkl,
-        reduced_symm_elems,
-        centrosymmetry,
-        centrosymmetry_position,
-        translation_elems,
-        unit_cell_parameters,
-        atom_fract_xyz,
-        atom_occupancy,
-        table_sthovl,
-        table_atom_scattering_amplitude,
-        atom_dispersion,
-        atom_b_iso,
-        atom_beta,
-        dict_in_out,
-        flag_unit_cell_parameters=flag_unit_cell_parameters,
-        flag_atom_fract_xyz=flag_atom_fract_xyz,
-        flag_atom_occupancy=flag_atom_occupancy,
-        flag_atom_b_iso=flag_atom_b_iso,
-        flag_atom_beta=flag_atom_beta,
-        flag_use_precalculated_data=flag_use_precalculated_data,
-        flag_atom_dispersion=flag_atom_dispersion,
-    )
-
-    if "atom_multiplicity" in dict_in_out.keys():
-        dict_crystal["atom_multiplicity"] = dict_in_out["atom_multiplicity"]
-    return f_charge, dder
-
-
-def calc_f_charge(  # noqa: C901, PLR0912, PLR0913, PLR0915
-    index_hkl,
-    reduced_symm_elems,
-    centrosymmetry,
-    centrosymmetry_position,
-    translation_elems,
-    unit_cell_parameters,
-    atom_fract_xyz,
-    atom_occupancy,
-    table_sthovl,
-    table_atom_scattering_amplitude,
-    atom_dispersion,
-    atom_b_iso,
-    atom_beta,
-    dict_in_out: dict = None,
-    flag_unit_cell_parameters: bool = False,
-    flag_atom_fract_xyz: bool = False,
-    flag_atom_occupancy: bool = False,
-    flag_atom_b_iso: bool = False,
-    flag_atom_beta: bool = False,
-    flag_use_precalculated_data: bool = False,
-    flag_atom_dispersion: bool = False,
-):
-    """Calculate X-ray structure factor based on the information given in dictionary.
-    Output information is written in the same dictionary. flag_atom_dispersion: the
-    dispersion changed since the kept data (the wavelength is refined).
+    Returns
+    -------
+    (numpy.ndarray, dict)
+        The structure factor (n_hkl,) complex and the refined parameters it
+        depends on (dict keys, values None: no analytical derivatives).
     """
     if dict_in_out is None:
         flag_dict = False
@@ -1108,52 +683,132 @@ def calc_f_charge(  # noqa: C901, PLR0912, PLR0913, PLR0915
         if flag_dict:
             dict_in_out["f_asym"] = f_asym
 
-    # the scattering amplitude follows sin(theta)/lambda, the dispersion the wavelength
-    l_scat_length_xray = [
-        numpy.interp(sthovl, table_sthovl, table_sc_ampl)
-        for table_sc_ampl in table_atom_scattering_amplitude
-    ]
-    scat_length_xray = numpy.stack(
-        l_scat_length_xray, axis=1
-    ) + numpy.expand_dims(atom_dispersion, axis=0)
-
-    flag_f_charge = flag_f_asym or flag_sthovl or flag_atom_dispersion
-    if (
-        flag_use_precalculated_data
-        and ("f_charge" in dict_in_out_keys)
-        and not (flag_f_charge)
-    ):
-        f_charge = dict_in_out["f_charge"]
+    # the scattering lengths may follow sin(theta)/lambda (X-ray form factors)
+    flag_f = flag_f_asym or flag_sthovl or flag_scattering_length
+    if flag_use_precalculated_data and (f_name in dict_in_out_keys) and not flag_f:
+        f_value = dict_in_out[f_name]
     else:
-        f_charge, dder_f_charge = calc_f_by_f_asym_a_pr(
-            f_asym,
-            scat_length_xray,
-            pr_3,
-            centrosymmetry,
-            pr_4,
-            flag_f_asym_a=flag_f_asym,
-            flag_scattering_length=False,
-        )
+        f_value = calc_f_by_f_asym_a_pr(
+            f_asym, calc_scattering_length(sthovl), pr_3, centrosymmetry, pr_4,
+            flag_f_asym_a=flag_f_asym, flag_scattering_length=False)[0]
         if flag_dict:
-            dict_in_out["f_charge"] = f_charge
+            dict_in_out[f_name] = f_value
 
     dder = {}
-    if flag_unit_cell_parameters:
-        dder["unit_cell_parameters"] = None
+    for name, flag in (("unit_cell_parameters", flag_unit_cell_parameters), ("atom_fract_xyz", flag_atom_fract_xyz),
+                       ("atom_occupancy", flag_atom_occupancy), ("atom_b_iso", flag_atom_b_iso),
+                       ("atom_beta", flag_atom_beta)):
+        if flag:
+            dder[name] = None
+    return f_value, dder
 
-    if flag_atom_fract_xyz:
-        dder["atom_fract_xyz"] = None
 
-    if flag_atom_occupancy:
-        dder["atom_occupancy"] = None
+def calc_f_nucl(  # noqa: PLR0913
+    index_hkl,
+    reduced_symm_elems,
+    centrosymmetry,
+    centrosymmetry_position,
+    translation_elems,
+    unit_cell_parameters,
+    atom_fract_xyz,
+    atom_occupancy,
+    scat_length_neutron,
+    atom_b_iso,
+    atom_beta,
+    dict_in_out: dict = None,
+    flag_unit_cell_parameters: bool = False,
+    flag_atom_fract_xyz: bool = False,
+    flag_atom_occupancy: bool = False,
+    flag_atom_b_iso: bool = False,
+    flag_atom_beta: bool = False,
+    flag_use_precalculated_data: bool = False,
+):
+    """Nuclear structure factor (n_hkl,; 10^-12 cm) with the neutron
+    scattering lengths scat_length_neutron (n_atom,; 10^-12 cm) of the atoms
+    (calc_f_by_scattering_length); kept in dict_in_out as "f_nucl"."""
+    return calc_f_by_scattering_length(
+        index_hkl, reduced_symm_elems, centrosymmetry, centrosymmetry_position, translation_elems,
+        unit_cell_parameters, atom_fract_xyz, atom_occupancy, atom_b_iso, atom_beta,
+        lambda sthovl: scat_length_neutron, "f_nucl", dict_in_out=dict_in_out,
+        flag_unit_cell_parameters=flag_unit_cell_parameters, flag_atom_fract_xyz=flag_atom_fract_xyz,
+        flag_atom_occupancy=flag_atom_occupancy, flag_atom_b_iso=flag_atom_b_iso, flag_atom_beta=flag_atom_beta,
+        flag_use_precalculated_data=flag_use_precalculated_data)
 
-    if flag_atom_b_iso:
-        dder["atom_b_iso"] = None
 
-    if flag_atom_beta:
-        dder["atom_beta"] = None
-
+def calc_f_charge_by_dictionary(
+    dict_crystal,
+    wavelength: float,
+    dict_in_out,
+    flag_use_precalculated_data: bool = False,
+):
+    """X-ray structure factor (n_hkl,) of a crystal at the reflections
+    ``index_hkl`` of dict_in_out for the wavelength (Å): the form factors of
+    the atoms (tables over sin(theta)/lambda) plus their dispersion (tables
+    over the wavelength); the intermediate results are written in
+    dict_in_out (take_structure_factor_arguments_by_dictionary,
+    calc_f_charge)."""
+    d_argument = take_structure_factor_arguments_by_dictionary(dict_crystal, dict_in_out)
+    atom_dispersion = numpy.array(
+        [numpy.interp(float(wavelength.squeeze()), dict_crystal["table_wavelength"], hh)
+         for hh in dict_crystal["table_atom_dispersion"]],
+        dtype=complex,
+    )
+    # the dispersion follows the wavelength (a parameter of the experiment)
+    flag_atom_dispersion = "atom_dispersion" in dict_in_out.keys() and not numpy.array_equal(
+        dict_in_out["atom_dispersion"], atom_dispersion)
+    dict_in_out["atom_dispersion"] = atom_dispersion
+    f_charge, dder = calc_f_charge(
+        table_sthovl=dict_crystal["table_sthovl"],
+        table_atom_scattering_amplitude=dict_crystal["table_atom_scattering_amplitude"],
+        atom_dispersion=atom_dispersion, dict_in_out=dict_in_out,
+        flag_use_precalculated_data=flag_use_precalculated_data, flag_atom_dispersion=flag_atom_dispersion,
+        **d_argument)
+    if "atom_multiplicity" in dict_in_out.keys():
+        dict_crystal["atom_multiplicity"] = dict_in_out["atom_multiplicity"]
     return f_charge, dder
+
+
+def calc_f_charge(  # noqa: PLR0913
+    index_hkl,
+    reduced_symm_elems,
+    centrosymmetry,
+    centrosymmetry_position,
+    translation_elems,
+    unit_cell_parameters,
+    atom_fract_xyz,
+    atom_occupancy,
+    table_sthovl,
+    table_atom_scattering_amplitude,
+    atom_dispersion,
+    atom_b_iso,
+    atom_beta,
+    dict_in_out: dict = None,
+    flag_unit_cell_parameters: bool = False,
+    flag_atom_fract_xyz: bool = False,
+    flag_atom_occupancy: bool = False,
+    flag_atom_b_iso: bool = False,
+    flag_atom_beta: bool = False,
+    flag_use_precalculated_data: bool = False,
+    flag_atom_dispersion: bool = False,
+):
+    """X-ray structure factor (n_hkl,) with the form factors of the atoms
+    interpolated in their tables (table_sthovl in 1/Å,
+    table_atom_scattering_amplitude (n_atom, n_table)) plus their dispersion
+    atom_dispersion (n_atom,) complex (calc_f_by_scattering_length); kept in
+    dict_in_out as "f_charge". flag_atom_dispersion: the dispersion changed
+    since the kept data (the wavelength is refined)."""
+    def calc_scat_length_xray(sthovl):
+        l_scat_length_xray = [numpy.interp(sthovl, table_sthovl, table_sc_ampl)
+                              for table_sc_ampl in table_atom_scattering_amplitude]
+        return numpy.stack(l_scat_length_xray, axis=1) + numpy.expand_dims(atom_dispersion, axis=0)
+
+    return calc_f_by_scattering_length(
+        index_hkl, reduced_symm_elems, centrosymmetry, centrosymmetry_position, translation_elems,
+        unit_cell_parameters, atom_fract_xyz, atom_occupancy, atom_b_iso, atom_beta,
+        calc_scat_length_xray, "f_charge", dict_in_out=dict_in_out,
+        flag_unit_cell_parameters=flag_unit_cell_parameters, flag_atom_fract_xyz=flag_atom_fract_xyz,
+        flag_atom_occupancy=flag_atom_occupancy, flag_atom_b_iso=flag_atom_b_iso, flag_atom_beta=flag_atom_beta,
+        flag_use_precalculated_data=flag_use_precalculated_data, flag_scattering_length=flag_atom_dispersion)
 
 
 def calc_index_hkl_multiplicity_in_range(

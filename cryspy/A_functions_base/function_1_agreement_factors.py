@@ -5,6 +5,8 @@ calc_chi_sq_by_signal is the one chi-square used by the refinement
 """
 import numpy
 
+na = numpy.newaxis
+
 
 def calc_chi_sq_by_signal(
         signal_exp: numpy.ndarray, signal_sigma: numpy.ndarray,
@@ -63,6 +65,43 @@ def calc_chi_sq_by_signal(
         dder["signal_model_signal_model"] = numpy.where(
             flag_free, 2. / numpy.square(signal_sigma), 0.)
     return chi_sq, dder
+
+
+def calc_chi_sq_derivatives_by_model_derivatives(
+        der_chi_sq_model: numpy.ndarray, dder_chi_sq_model_model: numpy.ndarray,
+        der_model_parameter: numpy.ndarray) -> tuple:
+    """First and second derivatives of chi_sq over the parameters by the
+    chain rule through the model, in the Gauss-Newton approximation (the
+    second derivatives of the model are left out).
+
+    Parameters
+    ----------
+    der_chi_sq_model, dder_chi_sq_model_model : numpy.ndarray
+        (...) d chi_sq / d model and the diagonal of d2 chi_sq / d model2 at
+        every point (calc_chi_sq_by_signal; zero at the excluded points).
+    der_model_parameter : numpy.ndarray
+        (..., n_parameter) d model / d parameter; a column with NaN (a
+        parameter without an analytical derivative) gives NaN in its row
+        and column of the result.
+
+    Returns
+    -------
+    der_chi_sq : numpy.ndarray
+        (n_parameter, ) d chi_sq / d parameter.
+    dder_chi_sq : numpy.ndarray
+        (n_parameter, n_parameter) d2 chi_sq / d parameter_i d parameter_j.
+    """
+    axis_point = tuple(range(der_model_parameter.ndim - 1))
+    n_parameter = der_model_parameter.shape[-1]
+    flag_known = numpy.logical_not(numpy.isnan(der_model_parameter).any(axis=axis_point))
+    # only the known columns are multiplied: a 2D pattern times n_parameter^2 is large
+    der_known = der_model_parameter[..., flag_known]
+    der_chi_sq = numpy.full((n_parameter, ), numpy.nan, dtype=float)
+    dder_chi_sq = numpy.full((n_parameter, n_parameter), numpy.nan, dtype=float)
+    der_chi_sq[flag_known] = (der_chi_sq_model[..., na] * der_known).sum(axis=axis_point)
+    dder_chi_sq[numpy.ix_(flag_known, flag_known)] = (
+        dder_chi_sq_model_model[..., na, na] * der_known[..., :, na] * der_known[..., na, :]).sum(axis=axis_point)
+    return der_chi_sq, dder_chi_sq
 
 
 def calc_agreement_factors(

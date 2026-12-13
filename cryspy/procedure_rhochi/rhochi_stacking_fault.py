@@ -30,6 +30,8 @@ from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_h_pv,
     calc_lorentz_factor,
     calc_profile_pseudo_voight,
+    calc_sthovl_by_ttheta,
+    calc_ttheta_by_sthovl,
 )
 from cryspy.A_functions_base.stacking_faults import (
     PROBABILITY_MIN,
@@ -360,7 +362,7 @@ def combine_cells_of_rods(l_cell: list, primitive):
 def calc_ttheta_of_points(q, metric, wavelength: float):
     """Scattering angle 2theta (radians) of the points q (n, 3) of the reciprocal space."""
     s = numpy.sqrt(numpy.maximum(numpy.einsum("ni,ij,nj->n", q, metric, q), 0.))
-    return 2. * numpy.arcsin(numpy.clip(0.5 * s * wavelength, 0., 1.))
+    return calc_ttheta_by_sthovl(0.5 * s, wavelength)
 
 
 def calc_terms_at_points(model: dict, q):
@@ -974,8 +976,8 @@ def take_present_reflections(dict_crystal: dict, ttheta_zs, wavelength: float):
     from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
     from cryspy.procedure_rhochi.rhochi_pd import calc_index_hkl_multiplicity_for_phase
     ucp = dict_crystal["unit_cell_parameters"]
-    sthovl_min = max(numpy.sin(0.5 * ttheta_zs.min()) / wavelength, 1e-4)
-    sthovl_max = numpy.sin(min(0.5 * ttheta_zs.max(), 0.5 * numpy.pi - 1e-6)) / wavelength
+    sthovl_min = max(calc_sthovl_by_ttheta(ttheta_zs.min(), wavelength), 1e-4)
+    sthovl_max = calc_sthovl_by_ttheta(min(ttheta_zs.max(), numpy.pi - 2e-6), wavelength)
     index_hkl, multiplicity = calc_index_hkl_multiplicity_for_phase(
         dict_crystal, sthovl_min, sthovl_max, ucp)
     if "full_symm_elems" in dict_crystal:
@@ -989,7 +991,7 @@ def take_present_reflections(dict_crystal: dict, ttheta_zs, wavelength: float):
             False)
         index_hkl, multiplicity = index_hkl[:, ~flag_absent], multiplicity[~flag_absent]
     sthovl_hkl = calc_sthovl_by_unit_cell_parameters(index_hkl, ucp)[0]
-    ttheta_hkl = 2. * numpy.arcsin(numpy.clip(sthovl_hkl * wavelength, 0., 1.))
+    ttheta_hkl = calc_ttheta_by_sthovl(sthovl_hkl, wavelength)
     return index_hkl, multiplicity, ttheta_hkl
 
 

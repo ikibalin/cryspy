@@ -42,6 +42,7 @@ from cryspy.A_functions_base.mempy import (
 )
 from cryspy.A_functions_base.multipoles import calc_multipole_density
 from cryspy.A_functions_base.orbital_functions import calc_density_spherical
+from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_ttheta_by_sthovl
 from cryspy.A_functions_base.progress import PROGRESS
 from cryspy.A_functions_base.structure_factor import calc_f_nucl_by_dictionary
 from cryspy.A_functions_base.structure_factor_magnetic_k import (
@@ -178,6 +179,404 @@ def form_exp_value_sigma(l_exp_value_sigma: list, l_included: list):
     exp_value_sigma[0, flag_bad] = 0.
     exp_value_sigma[1, flag_bad] = 1.
     return exp_value_sigma, flag_included
+
+def take_measured_value_sigma(dict_diffrn: dict, flag_asymmetry: bool) -> numpy.ndarray:
+    """Measured values and sigmas of one experiment that the MEM fits.
+
+    The values are the flip ratios (polarized data) or the integrated
+    intensities (unpolarized data). With ``flag_asymmetry`` they are the
+    asymmetries (R - 1) / (R + 1) or the square roots of the intensities.
+    The sigma of the square root is propagated to first order; the sigma
+    of the asymmetry is the geometric sum of its derivatives over R.
+
+    Parameters
+    ----------
+    dict_diffrn : dict
+        Dictionary of the experiment with ``flip_ratio_es`` or
+        ``intensity_es`` (value and sigma, shape ``(2, n_hkl)``).
+    flag_asymmetry : bool
+        Fit the asymmetries (square roots of the intensities) instead of the
+        flip ratios (intensities).
+
+    Returns
+    -------
+    value_sigma : numpy.ndarray, shape (2, n_hkl)
+        Values and their sigmas.
+    """
+    flag_pol = "flip_ratio_es" in dict_diffrn.keys()
+    if flag_pol:
+        flip_ratio_es = dict_diffrn["flip_ratio_es"]
+    else:
+        intensity_es = dict_diffrn["intensity_es"]
+
+    if flag_asymmetry:
+        if flag_pol:
+            asymmetry_e = (flip_ratio_es[0] - 1.0) / (
+                flip_ratio_es[0] + 1.0
+            )
+            # the convention of MEMPy, kept on purpose: the geometric sum of
+            # the derivatives of the asymmetry over R, not 2 sigma_R / (R + 1)^2
+            asymmetry_s = (
+                numpy.sqrt(2.0)
+                * flip_ratio_es[1]
+                * numpy.sqrt(numpy.square(flip_ratio_es[0]) + 1.0)
+                / numpy.square(flip_ratio_es[0] + 1.0)
+            )
+            asymmetry_es = numpy.stack([asymmetry_e, asymmetry_s], axis=0)
+            return asymmetry_es
+        else:
+            sqrt_int_e = numpy.sqrt(intensity_es[0])
+            sqrt_int_s = 0.5 * intensity_es[1] / sqrt_int_e
+            sqrt_int_es = numpy.stack([sqrt_int_e, sqrt_int_s], axis=0)
+            return sqrt_int_es
+    else:
+        if flag_pol:
+            return flip_ratio_es
+        else:
+            return intensity_es
+
+
+def calc_multipole_prior_density(
+        dict_crystal: dict, point_atom_symm_elems_auc, symm_elem_auc, unit_cell_parameters):
+    """Prior magnetization density of the atoms given by multipoles.
+
+    The density of every atom of ``atom_rho_multipole`` is calculated at the
+    points of its basin in the asymmetric unit cell, in the local axes of
+    the atom (``atom_local_axes``).
+
+    Parameters
+    ----------
+    dict_crystal : dict
+        Dictionary of the crystal with the keys ``atom_rho_multipole_*`` and
+        ``atom_local_axes_*``.
+    point_atom_symm_elems_auc : numpy.ndarray
+        Symmetry elements that bring every point of the asymmetric unit cell
+        to the basin of every magnetic atom, shape ``(14, n_point, n_atom)``.
+    symm_elem_auc : numpy.ndarray
+        Points of the asymmetric unit cell as symmetry elements.
+    unit_cell_parameters : numpy.ndarray
+        a, b, c (Angstrom), alpha, beta, gamma (radians).
+
+    Returns
+    -------
+    atom_rho_multipole_label : numpy.ndarray
+        Labels of the atoms given by multipoles.
+    multipole_density_prior : numpy.ndarray
+        Density of these atoms at the points, shape ``(n_point, n_atom)``.
+    """
+    atom_label = dict_crystal["atom_label"]
+    atom_fract_xyz = dict_crystal["atom_fract_xyz"]
+    atom_rho_multipole_label = dict_crystal["atom_rho_multipole_label"]
+    atom_local_axes_label = dict_crystal["atom_local_axes_label"]
+    atom_local_axes_matrix = dict_crystal["atom_local_axes_matrix"]
+    l_hh_1, l_hh_2 = [], []
+    for label in atom_rho_multipole_label:
+        ind_1 = numpy.squeeze(numpy.argwhere(atom_label == label))
+        ind_2 = numpy.squeeze(
+            numpy.argwhere(atom_local_axes_label == label)
+        )
+        l_hh_1.append(atom_fract_xyz[..., ind_1])
+        l_hh_2.append(atom_local_axes_matrix[..., ind_2])
+    atom_rho_multipole_fract_xyz = numpy.stack(l_hh_1, axis=-1)
+    atom_rho_multipole_transformation_matrix = numpy.stack(l_hh_2, axis=-1)
+    atom_rho_multipole_plm = dict_crystal["atom_rho_multipole_plm"]
+    atom_rho_multipole_lm = dict_crystal["atom_rho_multipole_lm"]
+    l_kappa = dict_crystal["atom_rho_multipole_kappa"]
+
+    l_n, l_zeta, l_coeff = dict_crystal["atom_rho_multipole_n_zeta_coeff"]
+
+    multipole_density_prior = calc_multipole_density(
+        point_atom_symm_elems_auc,
+        symm_elem_auc,
+        unit_cell_parameters,
+        atom_rho_multipole_fract_xyz,
+        atom_rho_multipole_transformation_matrix,
+        atom_rho_multipole_lm,
+        atom_rho_multipole_plm,
+        l_n,
+        l_zeta,
+        l_coeff,
+        l_kappa,
+    )
+    return atom_rho_multipole_label, multipole_density_prior
+
+
+def calc_core_prior_density_ani(  # noqa: PLR0913
+        dict_crystal: dict, mag_atom_label, point_atom_distance_auc, density_ani_prior_uniform,
+        atom_rho_multipole_label, multipole_density_prior):
+    """Prior magnetization density of every magnetic atom before renormalization.
+
+    The density of an atom is given by its multipoles, else by the
+    spherical density of its core shell (``atom_electron_configuration``),
+    else it is uniform (with a warning).
+
+    Parameters
+    ----------
+    dict_crystal : dict
+        Dictionary of the crystal (``shell_<label>``, ``mag_atom_kappa``).
+    mag_atom_label : numpy.ndarray
+        Labels of the magnetic atoms, shape ``(n_atom,)``.
+    point_atom_distance_auc : numpy.ndarray
+        Distance from every point of the asymmetric unit cell to every
+        magnetic atom (Angstrom), shape ``(n_point, n_atom)``.
+    density_ani_prior_uniform : numpy.ndarray
+        Uniform density, shape ``(n_point, n_atom)``.
+    atom_rho_multipole_label : numpy.ndarray or list
+        Labels of the atoms given by multipoles (empty without them).
+    multipole_density_prior : numpy.ndarray or None
+        Density of these atoms, shape ``(n_point, n_multipole_atom)``.
+
+    Returns
+    -------
+    density_ani_prior : numpy.ndarray, shape (n_point, n_atom)
+    """
+    density_ani_prior = numpy.zeros_like(point_atom_distance_auc)
+    for ind_ordered, label in enumerate(mag_atom_label):
+        s_label = f"shell_{label:}"
+        if label in atom_rho_multipole_label:
+            logger.info(f"Prior density of {label} in channel ani is defined by multipoles.")
+            ind = numpy.squeeze(
+                numpy.argwhere(atom_rho_multipole_label == label)
+            )
+            density_ani_prior[:, ind_ordered] = (
+                multipole_density_prior[:, ind]
+            )
+        elif s_label in dict_crystal.keys():
+            dict_shell = dict_crystal[s_label]
+            kappa = float(
+                dict_crystal["mag_atom_kappa"][
+                    dict_crystal["mag_atom_label"] == label
+                ].squeeze()
+            )
+            den_atom = calc_density_spherical(
+                point_atom_distance_auc[:, ind_ordered],
+                dict_shell["core_population"],
+                dict_shell["core_coeff"],
+                dict_shell["core_zeta"],
+                dict_shell["core_n"],
+                kappa,
+            )
+            density_ani_prior[:, ind_ordered] = den_atom
+            logger.info(f"Prior density of {label} in channel ani is spherical.")
+        else:
+            # a density spread over the whole cell has almost no Fourier
+            # components: the MEM starts from nearly zero magnetic intensity
+            warnings.warn(
+                f"Prior density of {label} in channel ani is uniform: its electron "
+                "configuration is not given. Give it in the loop atom_electron_configuration "
+                f"(_atom_electron_configuration_label {label}, _atom_electron_configuration_core, "
+                "e.g. 4f8 for Tb3+) to start from the core density.",
+                CrysPyWarning, stacklevel=3)
+            density_ani_prior[:, ind_ordered] = (
+                density_ani_prior_uniform[:, ind_ordered]
+            )
+    return density_ani_prior
+
+
+def calc_prior_density_nucl(  # noqa: PLR0913
+        point_atom_nucl_distance_auc, flag_uniform_prior_density: bool, point_multiplicity,
+        atom_multiplicity, volume_unit_cell: float, number_unit_cell: int):
+    """Prior nuclear density: uniform, or every atom on the point nearest to it.
+
+    Parameters
+    ----------
+    point_atom_nucl_distance_auc : numpy.ndarray
+        Distance from every point of the asymmetric unit cell to every atom
+        (Angstrom), shape ``(n_point, n_atom)``.
+    flag_uniform_prior_density : bool
+        Uniform prior density.
+    point_multiplicity : numpy.ndarray
+        Multiplicity of the points, shape ``(n_point,)``.
+    atom_multiplicity : numpy.ndarray
+        Multiplicity of the atoms, shape ``(n_atom,)``.
+    volume_unit_cell : float
+        Volume of the unit cell (Angstrom^3).
+    number_unit_cell : int
+        Number of points in the unit cell.
+
+    Returns
+    -------
+    density_nucl_prior : numpy.ndarray, shape (n_point, n_atom)
+    """
+    density_nucl_prior_uniform = get_uniform_density_ani_2(
+        point_multiplicity,
+        atom_multiplicity,
+        volume_unit_cell,
+        number_unit_cell,
+    )
+    if flag_uniform_prior_density:
+        density_nucl_prior = density_nucl_prior_uniform
+        logger.info("Prior density in channel nucl is uniform.")
+    else:
+        arg_min = numpy.argmin(point_atom_nucl_distance_auc, axis=0)
+        density_nucl_prior = numpy.zeros_like(point_atom_nucl_distance_auc)
+        for ind, arg in enumerate(arg_min):
+            density_nucl_prior[arg, ind] = 1.0
+    density_nucl_prior = renormailize_density_ani_2(
+        density_nucl_prior,
+        point_multiplicity,
+        atom_multiplicity,
+        volume_unit_cell,
+        number_unit_cell,
+    )
+    return density_nucl_prior
+
+
+def form_mem_extinction(dict_diffrn: dict, index_hkl, cos_2theta, wavelength, volume_unit_cell: float):
+    """Extinction correction of the MEM reconstruction, without derivatives over its parameters.
+
+    Parameters
+    ----------
+    dict_diffrn : dict
+        Dictionary of the experiment with ``extinction_model`` ("qani" or a
+        model of calc_extinction_sphere) and its parameters.
+    index_hkl : numpy.ndarray
+        Miller indices, shape ``(3, n_hkl)``.
+    cos_2theta : numpy.ndarray
+        Cosine of the scattering angle, shape ``(n_hkl,)``.
+    wavelength : float
+        Wavelength (Angstrom).
+    volume_unit_cell : float
+        Volume of the unit cell (Angstrom^3).
+
+    Returns
+    -------
+    func_extinction : callable or None
+        ``func_extinction(f_sq, flag_f_sq)`` as calc_iint takes it, None
+        without an extinction model.
+    """
+    if "extinction_model" in dict_diffrn.keys():
+        extinction_model = dict_diffrn["extinction_model"]
+        if extinction_model == "qani":
+            q_hh = dict_diffrn["extinction_q_hh"]
+            q_kk = dict_diffrn["extinction_q_kk"]
+            q_ll = dict_diffrn["extinction_q_ll"]
+            q_hk = dict_diffrn["extinction_q_hk"]
+            q_hl = dict_diffrn["extinction_q_hl"]
+            q_kl = dict_diffrn["extinction_q_kl"]
+        else:
+            extinction_radius = dict_diffrn["extinction_radius"]
+            extinction_mosaicity = dict_diffrn["extinction_mosaicity"]
+
+        def func_extinction(f_sq, flag_f_sq: bool = False):
+            if extinction_model == "qani":
+                return calc_extinction_qani(
+                    index_hkl,
+                    f_sq,
+                    q_hh,
+                    q_kk,
+                    q_ll,
+                    q_hk,
+                    q_hl,
+                    q_kl,
+                    cos_2theta,
+                    wavelength,
+                    flag_f_sq=flag_f_sq,
+                    flag_cos_2theta=False,
+                    flag_wavelength=False,
+                    flag_q_hh=False,
+                    flag_q_kk=False,
+                    flag_q_ll=False,
+                    flag_q_hk=False,
+                    flag_q_hl=False,
+                    flag_q_kl=False,
+                )
+
+            else:
+                return calc_extinction_sphere(
+                    f_sq,
+                    extinction_radius,
+                    extinction_mosaicity,
+                    volume_unit_cell,
+                    cos_2theta,
+                    wavelength,
+                    extinction_model,
+                    flag_f_sq=flag_f_sq,
+                    flag_radius=False,
+                    flag_mosaicity=False,
+                    flag_volume_unit_cell=False,
+                    flag_cos_2theta=False,
+                    flag_wavelength=False,
+                )
+
+    else:
+        func_extinction = None
+    return func_extinction
+
+
+def calc_mem_model_value_by_iint(dict_diffrn: dict, iint_plus, iint_minus, flag_asymmetry: bool):
+    """Model values of one experiment fitted by the MEM and their derivatives over the intensities.
+
+    The values are the flip ratios (polarized data, ``flip_ratio_es`` in
+    ``dict_diffrn``) or the intensities times ``phase_scale``; with
+    ``flag_asymmetry`` the asymmetries or the square roots of the
+    intensities (see take_measured_value_sigma).
+
+    Parameters
+    ----------
+    dict_diffrn : dict
+        Dictionary of the experiment.
+    iint_plus, iint_minus : numpy.ndarray
+        Integrated intensities for the polarization up and down,
+        shape ``(n_hkl,)``.
+    flag_asymmetry : bool
+        Fit the asymmetries (square roots of the intensities).
+
+    Returns
+    -------
+    model_exp : numpy.ndarray, shape (n_hkl,)
+    dder_model_exp : dict
+        Derivatives over ``iint_plus`` and ``iint_minus``.
+    """
+    flag_pol = "flip_ratio_es" in dict_diffrn.keys()
+    if flag_pol:
+        if flag_asymmetry:
+            model_exp, dder_model_exp = calc_asymmetry_by_iint(
+                iint_plus,
+                iint_minus,
+                c_lambda2=None,
+                iint_2hkl=None,
+                flag_iint_plus=True,
+                flag_iint_minus=True,
+                flag_c_lambda2=False,
+                flag_iint_2hkl=False,
+            )
+        else:
+            model_exp, dder_model_exp = calc_flip_ratio_by_iint(
+                iint_plus,
+                iint_minus,
+                c_lambda2=None,
+                iint_2hkl=None,
+                flag_iint_plus=True,
+                flag_iint_minus=True,
+                flag_c_lambda2=False,
+                flag_iint_2hkl=False,
+            )
+    else:
+        if flag_asymmetry:
+            model_exp = numpy.sqrt(
+                (iint_plus + iint_minus) * dict_diffrn["phase_scale"]
+            )
+            dder_model_exp = {
+                "iint_plus": 0.5
+                * dict_diffrn["phase_scale"]
+                / model_exp,
+                "iint_minus": 0.5
+                * dict_diffrn["phase_scale"]
+                / model_exp,
+            }
+        else:
+            model_exp = (iint_plus + iint_minus) * dict_diffrn[
+                "phase_scale"
+            ]
+            dder_model_exp = {
+                "iint_plus": numpy.ones_like(iint_plus)
+                * dict_diffrn["phase_scale"],
+                "iint_minus": numpy.ones_like(iint_minus)
+                * dict_diffrn["phase_scale"],
+            }
+    return model_exp, dder_model_exp
+
 
 def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     dict_crystal, dict_mem_parameters, l_dict_diffrn, dict_in_out
@@ -361,41 +760,10 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         ]
     )
     if flag_multipole and channel_ani:
-        atom_rho_multipole_label = dict_crystal["atom_rho_multipole_label"]
-        atom_local_axes_label = dict_crystal["atom_local_axes_label"]
-        atom_local_axes_matrix = dict_crystal["atom_local_axes_matrix"]
-        l_hh_1, l_hh_2 = [], []
-        for label in atom_rho_multipole_label:
-            ind_1 = numpy.squeeze(numpy.argwhere(atom_label == label))
-            ind_2 = numpy.squeeze(
-                numpy.argwhere(atom_local_axes_label == label)
-            )
-            l_hh_1.append(atom_fract_xyz[..., ind_1])
-            l_hh_2.append(atom_local_axes_matrix[..., ind_2])
-        atom_rho_multipole_fract_xyz = numpy.stack(l_hh_1, axis=-1)
-        atom_rho_multipole_transformation_matrix = numpy.stack(l_hh_2, axis=-1)
-        atom_rho_multipole_plm = dict_crystal["atom_rho_multipole_plm"]
-        atom_rho_multipole_lm = dict_crystal["atom_rho_multipole_lm"]
-        l_kappa = dict_crystal["atom_rho_multipole_kappa"]
-
-        l_n, l_zeta, l_coeff = dict_crystal["atom_rho_multipole_n_zeta_coeff"]
-
-        multipole_density_prior = calc_multipole_density(
-            point_atom_symm_elems_auc,
-            symm_elem_auc,
-            unit_cell_parameters,
-            atom_rho_multipole_fract_xyz,
-            atom_rho_multipole_transformation_matrix,
-            atom_rho_multipole_lm,
-            atom_rho_multipole_plm,
-            l_n,
-            l_zeta,
-            l_coeff,
-            l_kappa,
-        )
-
+        atom_rho_multipole_label, multipole_density_prior = calc_multipole_prior_density(
+            dict_crystal, point_atom_symm_elems_auc, symm_elem_auc, unit_cell_parameters)
     else:
-        atom_rho_multipole_label = []
+        atom_rho_multipole_label, multipole_density_prior = [], None
 
     if channel_ani:
         density_ani_prior_uniform = get_uniform_density_ani_2(
@@ -408,46 +776,9 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             density_ani_prior = density_ani_prior_uniform
             logger.info("Prior density in channel ani is uniform.")
         else:
-            density_ani_prior = numpy.zeros_like(point_atom_distance_auc)
-            for ind_ordered, label in enumerate(mag_atom_label):
-                s_label = f"shell_{label:}"
-                if flag_multipole and label in atom_rho_multipole_label:
-                    logger.info(f"Prior density of {label} in channel ani is defined by multipoles.")
-                    ind = numpy.squeeze(
-                        numpy.argwhere(atom_rho_multipole_label == label)
-                    )
-                    density_ani_prior[:, ind_ordered] = (
-                        multipole_density_prior[:, ind]
-                    )
-                elif s_label in dict_crystal.keys():
-                    dict_shell = dict_crystal[s_label]
-                    kappa = float(
-                        dict_crystal["mag_atom_kappa"][
-                            dict_crystal["mag_atom_label"] == label
-                        ].squeeze()
-                    )
-                    den_atom = calc_density_spherical(
-                        point_atom_distance_auc[:, ind_ordered],
-                        dict_shell["core_population"],
-                        dict_shell["core_coeff"],
-                        dict_shell["core_zeta"],
-                        dict_shell["core_n"],
-                        kappa,
-                    )
-                    density_ani_prior[:, ind_ordered] = den_atom
-                    logger.info(f"Prior density of {label} in channel ani is spherical.")
-                else:
-                    # a density spread over the whole cell has almost no Fourier
-                    # components: the MEM starts from nearly zero magnetic intensity
-                    warnings.warn(
-                        f"Prior density of {label} in channel ani is uniform: its electron "
-                        "configuration is not given. Give it in the loop atom_electron_configuration "
-                        f"(_atom_electron_configuration_label {label}, _atom_electron_configuration_core, "
-                        "e.g. 4f8 for Tb3+) to start from the core density.",
-                        CrysPyWarning, stacklevel=2)
-                    density_ani_prior[:, ind_ordered] = (
-                        density_ani_prior_uniform[:, ind_ordered]
-                    )
+            density_ani_prior = calc_core_prior_density_ani(
+                dict_crystal, mag_atom_label, point_atom_distance_auc, density_ani_prior_uniform,
+                atom_rho_multipole_label, multipole_density_prior)
             density_ani_prior = renormailize_density_ani_2(
                 density_ani_prior,
                 point_multiplicity,
@@ -459,28 +790,9 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_in_out["density_prior_channel_ani"] = density_ani_prior
 
     if channel_nucl:
-        density_nucl_prior_uniform = get_uniform_density_ani_2(
-            point_multiplicity,
-            atom_multiplicity,
-            volume_unit_cell,
-            number_unit_cell,
-        )
-        if flag_uniform_prior_density:
-            density_nucl_prior = density_nucl_prior_uniform
-            logger.info("Prior density in channel nucl is uniform.")
-        else:
-            arg_min = numpy.argmin(point_atom_nucl_distance_auc, axis=0)
-            density_nucl_prior = numpy.zeros_like(point_atom_nucl_distance_auc)
-            for ind, arg in enumerate(arg_min):
-                density_nucl_prior[arg, ind] = 1.0
-        density_nucl_prior = renormailize_density_ani_2(
-            density_nucl_prior,
-            point_multiplicity,
-            atom_multiplicity,
-            volume_unit_cell,
-            number_unit_cell,
-        )
-        dict_in_out["density_prior_channel_nucl"] = density_nucl_prior
+        dict_in_out["density_prior_channel_nucl"] = calc_prior_density_nucl(
+            point_atom_nucl_distance_auc, flag_uniform_prior_density, point_multiplicity,
+            atom_multiplicity, volume_unit_cell, number_unit_cell)
 
     if channel_col:
         density_col_prior = get_uniform_density_col(
@@ -492,7 +804,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     # **Input information about experiments**
     flag_use_precalculated_data = False
     l_exp_value_sigma, l_included = [], []
-    l_mem_col, l_mem_ani, l_mem_nucl = [], [], []
     logger.info(f"Number of experiments is {len(l_dict_diffrn):}.")
     for dict_diffrn in l_dict_diffrn:
         if "dict_in_out_" + dict_diffrn["type_name"] in dict_in_out_keys:
@@ -565,7 +876,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             )
 
             diffrn_dict_in_out["mem_col"] = mem_col
-            l_mem_col.append(mem_col)
 
         if channel_ani:
             if "dict_in_out_chi" in diffrn_dict_in_out_keys:
@@ -636,7 +946,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                     numpy.newaxis, :, numpy.newaxis, numpy.newaxis]
             # mem_ani is [3, Nhkl, Npoint, Natom]
             diffrn_dict_in_out["mem_ani"] = mem_ani
-            l_mem_ani.append(mem_ani)
 
         if channel_nucl:
             if "dict_in_out_nucl" in diffrn_dict_in_out_keys:
@@ -659,7 +968,6 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             )
 
             diffrn_dict_in_out["mem_nucl"] = mem_nucl
-            l_mem_nucl.append(mem_nucl)
 
         f_nucl, dder = calc_f_nucl_by_dictionary(
             dict_crystal,
@@ -672,45 +980,11 @@ def calc_preliminary_information_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         f_nucl = f_nucl * flag_integer_hkl
         diffrn_dict_in_out["f_nucl"] = f_nucl
 
-        flag_pol = "flip_ratio_es" in dict_diffrn.keys()
-        if flag_pol:
-            flip_ratio_es = dict_diffrn["flip_ratio_es"]
-        else:
-            intensity_es = dict_diffrn["intensity_es"]
         l_included.append(take_included_reflections(dict_diffrn))
-
-        if flag_asymmetry:
-            if flag_pol:
-                asymmetry_e = (flip_ratio_es[0] - 1.0) / (
-                    flip_ratio_es[0] + 1.0
-                )
-                asymmetry_s = (
-                    numpy.sqrt(2.0)
-                    * flip_ratio_es[1]
-                    * numpy.sqrt(numpy.square(flip_ratio_es[0]) + 1.0)
-                    / numpy.square(flip_ratio_es[0] + 1.0)
-                )
-                asymmetry_es = numpy.stack([asymmetry_e, asymmetry_s], axis=0)
-                l_exp_value_sigma.append(asymmetry_es)
-            else:
-                sqrt_int_e = numpy.sqrt(intensity_es[0])
-                sqrt_int_s = 0.5 * intensity_es[1] / sqrt_int_e
-                sqrt_int_es = numpy.stack([sqrt_int_e, sqrt_int_s], axis=0)
-                l_exp_value_sigma.append(sqrt_int_es)
-        else:
-            if flag_pol:
-                l_exp_value_sigma.append(flip_ratio_es)
-            else:
-                l_exp_value_sigma.append(intensity_es)
+        l_exp_value_sigma.append(take_measured_value_sigma(dict_diffrn, flag_asymmetry))
     exp_value_sigma, flag_included = form_exp_value_sigma(l_exp_value_sigma, l_included)
     dict_in_out["exp_value_sigma"] = exp_value_sigma
     dict_in_out["flag_included"] = flag_included
-    if channel_col:
-        mem_col = numpy.concatenate(l_mem_col, axis=1)
-    if channel_ani:
-        mem_ani = numpy.concatenate(l_mem_ani, axis=1)
-    if channel_nucl:
-        mem_nucl = numpy.concatenate(l_mem_nucl, axis=1)
 
     logger.info(f"Total number of reflections is {int(flag_included.sum()): }"
                 f" ({int(flag_included.size - flag_included.sum()):} excluded).")
@@ -883,64 +1157,10 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 unit_cell_parameters,
                 flag_unit_cell_parameters=False,
             )[0]
-            cos_2theta = numpy.cos(2 * numpy.arcsin(sthovl * wavelength))
+            cos_2theta = numpy.cos(calc_ttheta_by_sthovl(sthovl, wavelength))
 
-            if "extinction_model" in dict_diffrn.keys():
-                extinction_model = dict_diffrn["extinction_model"]
-                if extinction_model == "qani":
-                    q_hh = dict_diffrn["extinction_q_hh"]
-                    q_kk = dict_diffrn["extinction_q_kk"]
-                    q_ll = dict_diffrn["extinction_q_ll"]
-                    q_hk = dict_diffrn["extinction_q_hk"]
-                    q_hl = dict_diffrn["extinction_q_hl"]
-                    q_kl = dict_diffrn["extinction_q_kl"]
-                else:
-                    extinction_radius = dict_diffrn["extinction_radius"]
-                    extinction_mosaicity = dict_diffrn["extinction_mosaicity"]
-
-                def func_extinction(f_sq, flag_f_sq: bool = False):
-                    if extinction_model == "qani":
-                        return calc_extinction_qani(
-                            index_hkl,
-                            f_sq,
-                            q_hh,
-                            q_kk,
-                            q_ll,
-                            q_hk,
-                            q_hl,
-                            q_kl,
-                            cos_2theta,
-                            wavelength,
-                            flag_f_sq=flag_f_sq,
-                            flag_cos_2theta=False,
-                            flag_wavelength=False,
-                            flag_q_hh=False,
-                            flag_q_kk=False,
-                            flag_q_ll=False,
-                            flag_q_hk=False,
-                            flag_q_hl=False,
-                            flag_q_kl=False,
-                        )
-
-                    else:
-                        return calc_extinction_sphere(
-                            f_sq,
-                            extinction_radius,
-                            extinction_mosaicity,
-                            volume_unit_cell,
-                            cos_2theta,
-                            wavelength,
-                            extinction_model,
-                            flag_f_sq=flag_f_sq,
-                            flag_radius=False,
-                            flag_mosaicity=False,
-                            flag_volume_unit_cell=False,
-                            flag_cos_2theta=False,
-                            flag_wavelength=False,
-                        )
-
-            else:
-                func_extinction = None
+            func_extinction = form_mem_extinction(
+                dict_diffrn, index_hkl, cos_2theta, wavelength, volume_unit_cell)
 
             # per reflection for twin domains (calc_preliminary_information_by_dictionary)
             axis_z = diffrn_dict_in_out.get("axis_z", matrix_u[6:9])
@@ -978,52 +1198,8 @@ def mempy_reconstruction_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 der_int_minus_fm_perp_real = dder_minus["f_m_perp_real"]
                 der_int_minus_fm_perp_imag = dder_minus["f_m_perp_imag"]
 
-            if flag_pol:
-                if flag_asymmetry:
-                    model_exp, dder_model_exp = calc_asymmetry_by_iint(
-                        iint_plus,
-                        iint_minus,
-                        c_lambda2=None,
-                        iint_2hkl=None,
-                        flag_iint_plus=True,
-                        flag_iint_minus=True,
-                        flag_c_lambda2=False,
-                        flag_iint_2hkl=False,
-                    )
-                else:
-                    model_exp, dder_model_exp = calc_flip_ratio_by_iint(
-                        iint_plus,
-                        iint_minus,
-                        c_lambda2=None,
-                        iint_2hkl=None,
-                        flag_iint_plus=True,
-                        flag_iint_minus=True,
-                        flag_c_lambda2=False,
-                        flag_iint_2hkl=False,
-                    )
-            else:
-                if flag_asymmetry:
-                    model_exp = numpy.sqrt(
-                        (iint_plus + iint_minus) * dict_diffrn["phase_scale"]
-                    )
-                    dder_model_exp = {
-                        "iint_plus": 0.5
-                        * dict_diffrn["phase_scale"]
-                        / model_exp,
-                        "iint_minus": 0.5
-                        * dict_diffrn["phase_scale"]
-                        / model_exp,
-                    }
-                else:
-                    model_exp = (iint_plus + iint_minus) * dict_diffrn[
-                        "phase_scale"
-                    ]
-                    dder_model_exp = {
-                        "iint_plus": numpy.ones_like(iint_plus)
-                        * dict_diffrn["phase_scale"],
-                        "iint_minus": numpy.ones_like(iint_minus)
-                        * dict_diffrn["phase_scale"],
-                    }
+            model_exp, dder_model_exp = calc_mem_model_value_by_iint(
+                dict_diffrn, iint_plus, iint_minus, flag_asymmetry)
 
             l_model_value.append(model_exp)
             der_model_int_plus = numpy.expand_dims(
@@ -1350,6 +1526,8 @@ def mempy_parameters_refinement(  # noqa: PLR0915
 
         if flag_asymmetry:
             asymmetry_e = (flip_ratio_es[0] - 1.0) / (flip_ratio_es[0] + 1.0)
+            # the convention of MEMPy, kept on purpose: the geometric sum of
+            # the derivatives of the asymmetry over R, not 2 sigma_R / (R + 1)^2
             asymmetry_s = (
                 numpy.sqrt(2.0)
                 * flip_ratio_es[1]

@@ -1,31 +1,27 @@
 import numpy
 
-from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
 from cryspy.A_functions_base.powder_diffraction_tof import (
     calc_d_by_time_for_thermal_neutrons,
     calc_d_min_max_by_time_thermal_neutrons,
     calc_lorentz_factor,
-    calc_peak_shape_function,
     calc_time_for_thermal_neutrons_by_d,
 )
-from cryspy.A_functions_base.powder_diffraction_tof_zcode import (
-    calc_profile_by_zcode_parameters,
-)
-from cryspy.A_functions_base.preferred_orientation import calc_preferred_orientation_pd
 from cryspy.A_functions_base.unit_cell import (
     calc_sthovl_by_unit_cell_parameters,
 )
 from cryspy.exceptions import CrysPyError
 
-from .rhochi_parameters import calc_chi_sq_of_difference, take_parameter_names
+from .rhochi_parameters import calc_chi_sq_of_pattern, form_unknown_derivatives, take_measured_signal
 from .rhochi_pd import calc_background
 from .rhochi_powder_phase import (
     calc_phase_structure_factors,
     calc_powder_iint_1d_of_phase,
+    calc_texture_correction_of_phase,
     take_reflections_of_phase,
     take_texture_of_phase,
+    take_unit_cell_of_phase,
 )
-from .rhochi_texture import calc_texture_sh_for_phase
+from .rhochi_powder_profile import calc_tof_profile
 
 na = numpy.newaxis
 
@@ -128,77 +124,6 @@ def calc_tof_spectrum_incident(dict_tof: dict, dict_in_out: dict, flag_use_preca
     return spectrum_incident
 
 
-def calc_tof_profile(dict_tof: dict, d, time_hkl, d_hkl):
-    """Profile of the peaks (n_point, n_hkl) of the reflections at time_hkl
-    (microseconds, d-spacing d_hkl in Å) at the points of the pattern (time
-    and d), by the peak shape of the experiment."""
-    time = dict_tof["time"]
-    peak_shape = dict_tof["profile_peak_shape"]
-    if peak_shape == "type0m":
-        delta_t_2d = numpy.expand_dims(time, axis=1) - numpy.expand_dims(time_hkl, axis=0)
-        sigmas_sq = numpy.square(dict_tof["profile_sigmas"])
-        gammas, rs = dict_tof["profile_gammas"], dict_tof["profile_rs"]
-        alphas, betas = dict_tof["profile_alphas"], dict_tof["profile_betas"]
-        return calc_profile_by_zcode_parameters(
-            delta_t_2d, numpy.expand_dims(d_hkl, axis=0),
-            sigmas_sq[0], sigmas_sq[1], sigmas_sq[2], gammas[0], gammas[1], gammas[2], rs[0], rs[1], rs[2],
-            alphas[0], alphas[1], betas[0], betas[1], betas[2])
-    d_option = {"peak_shape": peak_shape, "cutoff_fwhm": dict_tof.get("profile_cutoff_fwhm", 0.)}
-    if peak_shape == "non-conv-pseudo-Voigt":
-        return calc_peak_shape_function(
-            None, None, dict_tof["profile_sigmas"], d, time, time_hkl, gammas=dict_tof["profile_gammas"],
-            **d_option)
-    if peak_shape not in ("pseudo-Voigt", "Gauss", "Ikeda-Carpenter"):
-        raise ValueError(f"Unknown peak shape of a time-of-flight pattern: '{peak_shape:}'.")
-    for name in ("size_g", "size_l", "strain_g", "strain_l"):
-        d_option[name] = dict_tof.get(f"profile_{name:}", 0.)
-    if peak_shape == "Ikeda-Carpenter":
-        d_option["kappa"] = float(dict_tof["profile_kappa"][0])
-        d_option["ttheta_bank"] = dict_tof["ttheta_bank"]
-    gammas = None if peak_shape == "Gauss" else dict_tof["profile_gammas"]
-    return calc_peak_shape_function(
-        dict_tof["profile_alphas"], dict_tof["profile_betas"], dict_tof["profile_sigmas"], d, time, time_hkl,
-        gammas=gammas, **d_option)
-
-
-def calc_texture_correction_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: dict, p_name: str,
-                                     index_hkl, unit_cell_parameters, flag_use_precalculated_data: bool,
-                                     flag_calc_analytical_derivatives: bool):
-    """Correction of the intensities (n_hkl,) of a phase for its texture:
-    March-Dollase (texture_*) or spherical harmonics (texture_sh); None
-    without texture."""
-    texture_of_phase = take_texture_of_phase(dict_tof, p_name)
-    preferred_orientation = None
-    if texture_of_phase is not None:
-        (texture_g1, texture_g2, texture_axis,
-         flags_texture_g1, flags_texture_g2, flags_texture_axis) = texture_of_phase
-        flag_texture_g1 = numpy.any(flags_texture_g1)
-        flag_texture_g2 = numpy.any(flags_texture_g2)
-        flag_texture_axis = numpy.any(flags_texture_axis)
-        if (flag_use_precalculated_data and ("preferred_orientation" in dict_in_out_phase.keys()) and
-                not (flag_texture_g1 or flag_texture_g2 or flag_texture_axis)):
-            preferred_orientation = dict_in_out_phase["preferred_orientation"]
-        else:
-            preferred_orientation = calc_preferred_orientation_pd(
-                index_hkl, texture_g1, texture_g2, texture_axis, unit_cell_parameters,
-                flag_texture_g1=flag_texture_g1 and flag_calc_analytical_derivatives,
-                flag_texture_g2=flag_texture_g2 and flag_calc_analytical_derivatives,
-                flag_texture_axis=flag_texture_axis and flag_calc_analytical_derivatives)[0]
-            dict_in_out_phase["preferred_orientation"] = preferred_orientation
-
-    texture_sh_correction = calc_texture_sh_for_phase(
-        dict_tof, dict_crystal, dict_in_out_phase, p_name, index_hkl,
-        unit_cell_parameters, 0.5 * dict_tof["ttheta_bank"], 0.,
-        flag_use_precalculated_data=flag_use_precalculated_data)
-    if texture_sh_correction is None:
-        return preferred_orientation
-    if preferred_orientation is not None:
-        raise ValueError(
-            f"Phase '{p_name:}' has both the March-Dollase texture and "
-            "the spherical harmonics texture (texture_sh): keep one.")
-    return texture_sh_correction
-
-
 def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: dict, p_name: str,  # noqa: PLR0913
                          p_scale: float, d_range: tuple, flag_use_precalculated_data: bool = False,
                          flag_calc_analytical_derivatives: bool = False) -> tuple:
@@ -211,10 +136,7 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
             "magnetic satellites would be missing. Use the 1D powder (pd) or "
             "single-crystal (diffrn_refln) experiments.")
     d, sthovl_min, sthovl_max, flag_time = d_range
-    unit_cell_parameters = dict_crystal["unit_cell_parameters"]
-    flag_unit_cell_parameters = numpy.any(dict_crystal["flags_unit_cell_parameters"])
-    if flag_unit_cell_parameters:
-        unit_cell_parameters = numpy.dot(dict_crystal["sc_uc"], unit_cell_parameters) + dict_crystal["v_uc"]
+    unit_cell_parameters, flag_unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)
 
     # the range of d follows the conversion of time (zero, dtt1, ...)
     index_hkl, multiplicity_hkl, flag_use_precalculated_data = take_reflections_of_phase(
@@ -249,7 +171,7 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
 
     intensity_texture = calc_texture_correction_of_phase(
         dict_tof, dict_crystal, dict_in_out_phase, p_name, index_hkl, unit_cell_parameters,
-        flag_use_precalculated_data, flag_calc_analytical_derivatives)
+        0.5 * dict_tof["ttheta_bank"], flag_use_precalculated_data, flag_calc_analytical_derivatives)
 
     flag_profile_shape = any(numpy.any(value) for key, value in dict_tof.items() if key.startswith("flags_profile_"))
     if (("profile_tof" in dict_in_out_phase.keys()) and flag_use_precalculated_data and
@@ -278,42 +200,6 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
     dict_in_out_phase["signal_plus"] = signal_plus
     dict_in_out_phase["signal_minus"] = signal_minus
     return signal_plus, signal_minus
-
-
-def calc_chi_sq_of_pattern(dict_tof: dict, dict_in_out: dict, signal_plus, signal_minus, signal_background) -> tuple:
-    """chi_sq and the number of points of the sum of the polarized signals
-    (or of the unpolarized one) without the excluded points, and of their
-    difference."""
-    dict_tof_keys = dict_tof.keys()
-    if ("signal_exp_plus" in dict_tof_keys) and ("signal_exp_minus" in dict_tof_keys):
-        signal_exp_plus = dict_tof["signal_exp_plus"]
-        signal_exp_minus = dict_tof["signal_exp_minus"]
-        dict_in_out["signal_exp_plus"] = signal_exp_plus
-        dict_in_out["signal_exp_minus"] = signal_exp_minus
-        flag_chi_sq_sum = dict_tof.get("flag_chi_sq_sum", True)
-        flag_chi_sq_difference = dict_tof.get("flag_chi_sq_difference", True)
-        signal_exp = signal_exp_plus[0, :] + signal_exp_minus[0, :]
-        signal_sigma = numpy.sqrt(numpy.square(signal_exp_plus[1, :]) + numpy.square(signal_exp_minus[1, :]))
-    else:
-        signal_exp = dict_tof["signal_exp"][0, :]
-        signal_sigma = dict_tof["signal_exp"][1, :]
-        dict_in_out["signal_exp"] = dict_tof["signal_exp"]
-        flag_chi_sq_sum, flag_chi_sq_difference = True, False
-
-    chi_sq, n_point = 0., 0
-    if flag_chi_sq_sum:
-        in_points = numpy.logical_not(dict_tof["excluded_points"])
-        chi_sq += calc_chi_sq_by_signal(
-            signal_exp, signal_sigma, signal_plus + signal_minus + signal_background, included_points=in_points)[0]
-        n_point += numpy.sum(in_points)
-    if flag_chi_sq_difference:
-        chi_sq_diff, n_point_diff = calc_chi_sq_of_difference(
-            signal_exp_plus, signal_exp_minus, signal_plus, signal_minus)
-        chi_sq += chi_sq_diff
-        n_point += n_point_diff
-    if numpy.isnan(chi_sq):
-        chi_sq = 1e30
-    return chi_sq, n_point
 
 
 def calc_chi_sq_for_tof_by_dictionary(
@@ -358,15 +244,11 @@ def calc_chi_sq_for_tof_by_dictionary(
     total_signal_minus *= spectrum_incident
     dict_in_out["signal_plus"] = total_signal_plus
     dict_in_out["signal_minus"] = total_signal_minus
-    chi_sq, n_point = calc_chi_sq_of_pattern(
-        dict_tof, dict_in_out, total_signal_plus, total_signal_minus, signal_background)
+    chi_sq, n_point, _ = calc_chi_sq_of_pattern(
+        take_measured_signal(dict_tof, dict_in_out), total_signal_plus, total_signal_minus, signal_background,
+        dict_tof["excluded_points"])
 
-    l_parameter_name = take_parameter_names(dict_tof)
-    for dict_crystal in dict_crystals:
-        l_parameter_name.extend(take_parameter_names(dict_crystal))
-    # no analytical derivatives of a powder pattern yet: unknown (NaN), not
-    # zero, so that nothing takes chi_sq for independent of the parameters
-    fill = numpy.nan if flag_calc_analytical_derivatives else 0.
-    der_chi_sq = numpy.full((len(l_parameter_name), ), fill, dtype=float)
-    dder_chi_sq = numpy.full((len(l_parameter_name), len(l_parameter_name)), fill, dtype=float)
+    # no analytical derivatives of a powder pattern yet
+    der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(
+        [dict_tof, *dict_crystals], flag_calc_analytical_derivatives)
     return chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name

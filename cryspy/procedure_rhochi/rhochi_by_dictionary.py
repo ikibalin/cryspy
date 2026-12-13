@@ -24,6 +24,7 @@ from cryspy.exceptions import RefinementError
 from .rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
 from .rhochi_pd import calc_chi_sq_for_pd_by_dictionary
 from .rhochi_pd2d import calc_chi_sq_for_pd2d_by_dictionary
+from .rhochi_powder_phase import take_unit_cell_of_phase
 from .rhochi_tof import calc_chi_sq_for_tof_by_dictionary
 
 logger = logging.getLogger(__name__)
@@ -63,10 +64,7 @@ def calc_restraints_chi_sq(dict_obj) -> float:
     for (block_name, l_atom, l_rotation, l_offset, target, sigma, factor,
          flag_scale) in dict_obj.get("restraints", []):
         dict_crystal = dict_obj[block_name]
-        unit_cell_parameters = dict_crystal["unit_cell_parameters"]
-        if numpy.any(dict_crystal.get("flags_unit_cell_parameters", False)):
-            unit_cell_parameters = (numpy.dot(dict_crystal["sc_uc"], unit_cell_parameters)
-                                    + dict_crystal["v_uc"])
+        unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)[0]
         atom_fract_xyz = calc_m_v(
             dict_crystal["atom_site_sc_fract"], numpy.mod(dict_crystal["atom_fract_xyz"], 1),
             flag_m=False, flag_v=False)[0] + dict_crystal["atom_site_sc_b"]
@@ -394,10 +392,29 @@ def rhochi_lsq_by_dictionary(global_dict):
     return chi_sq_sum, n_point, delta_p, parameter_name_sum, der_chi_sq_sum, dder_chi_sq_sum, dict_in_out
 
 
-# registry of the experiments of the powder kinds: prefix of the data block
-# in the global dictionary and its chi_sq (same arguments and returns); a new
-# kind is one entry here
-POWDER_EXPERIMENTS = (
+def calc_chi_sq_for_diffrn_by_crystals(
+        dict_diffrn, dict_crystals, dict_in_out: dict = None, flag_use_precalculated_data: bool = False,
+        flag_calc_analytical_derivatives: bool = False):
+    """chi_sq of a single-crystal experiment (diffrn) with the crystal of its
+    phase among dict_crystals (the first crystal for a phase without a
+    name), with the arguments and returns of the other experiments."""
+    phase_label = dict_diffrn["phase_name"][0].lower()
+    l_crystal = [dict_crystal for dict_crystal in dict_crystals if dict_crystal["name"].lower() == phase_label]
+    if len(l_crystal) == 0 and phase_label == "" and len(dict_crystals) > 0:
+        l_crystal = dict_crystals[:1]
+    if len(l_crystal) == 0:
+        raise RefinementError(f"Phase {phase_label:} is not found")
+    return calc_chi_sq_for_diffrn_by_dictionary(
+        dict_diffrn, l_crystal[0], dict_in_out=dict_in_out, flag_use_precalculated_data=flag_use_precalculated_data,
+        flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
+
+
+# registry of the kinds of experiments: prefix of the data block in the
+# global dictionary and its chi_sq, all with the same arguments (the
+# dictionary of the experiment, the dictionaries of the crystals, ...) and
+# returns; a new kind is one entry here
+EXPERIMENTS = (
+    ("diffrn_", calc_chi_sq_for_diffrn_by_crystals),
     ("pd_", calc_chi_sq_for_pd_by_dictionary),
     ("pd2d_", calc_chi_sq_for_pd2d_by_dictionary),
     ("tof_", calc_chi_sq_for_tof_by_dictionary),
@@ -409,69 +426,25 @@ def rhochi_calc_chi_sq_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         flag_calc_analytical_derivatives: bool = False):
     """Calculate chi_sq.
     """
-    dict_in_out_keys = dict_in_out.keys()
-    dict_keys = global_dict.keys()
-    l_dict_crystal, l_dict_magcrystal = [], []
-    l_dict_diffrn = []
-    for name_key in dict_keys:
-        if name_key.startswith("crystal_"):
-            l_dict_crystal.append((name_key, global_dict[name_key]))
-        if name_key.startswith("diffrn_"):
-            l_dict_diffrn.append((name_key, global_dict[name_key]))
-
+    dict_crystals = [value for name_key, value in global_dict.items() if name_key.startswith("crystal_")]
     l_chi_sq, l_der_chi_sq, l_dder_chi_sq = [], [], []
     l_n_point = []
     l_parameter_name, parameter_name_full = [], []
     l_experiments = []
-    for name_key_diffrn, dict_diffrn in l_dict_diffrn:
-        if flag_use_precalculated_data and (name_key_diffrn in dict_in_out_keys):
-            dict_in_out_diffrn = dict_in_out[name_key_diffrn]
+    # kind by kind in the order of the registry (the order of the refined
+    # parameters follows it)
+    l_experiment = [(name_key, global_dict[name_key], calc_chi_sq_for_kind)
+                    for prefix, calc_chi_sq_for_kind in EXPERIMENTS
+                    for name_key in global_dict.keys() if name_key.startswith(prefix)]
+    for name_key_exp, dict_exp, calc_chi_sq_for_kind in l_experiment:
+        if flag_use_precalculated_data and (name_key_exp in dict_in_out):
+            dict_in_out_exp = dict_in_out[name_key_exp]
         else:
-            dict_in_out_diffrn = {}
-            dict_in_out[name_key_diffrn] = dict_in_out_diffrn
-
-        phase_label = dict_diffrn["phase_name"][0].lower()
-        label_1 = f"crystal_{phase_label:}"
-        label_2 = f"magcrystal_{phase_label:}"
-        if label_1 in dict_keys:
-            name_key_crystal = label_1
-            dict_crystal = global_dict[label_1]
-        elif label_2 in dict_keys:
-            name_key_crystal = label_2
-            dict_crystal = global_dict[label_2]
-        elif (phase_label == "" and
-                (len(l_dict_crystal)+len(l_dict_magcrystal)) > 0):
-            name_key_crystal, dict_crystal = (l_dict_crystal+l_dict_magcrystal)[0]
-        else:
-            raise RefinementError(f"Phase {phase_label:} is not found")
-
-        chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_name = calc_chi_sq_for_diffrn_by_dictionary(
-            dict_diffrn, dict_crystal, dict_in_out=dict_in_out_diffrn,
-            flag_use_precalculated_data=flag_use_precalculated_data,
-            flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
-        l_chi_sq.append(chi_sq)
-        l_n_point.append(n_point)
-        l_der_chi_sq.append(der_chi_sq)
-        l_dder_chi_sq.append(dder_chi_sq)
-        l_parameter_name.append(parameter_name)
-        parameter_name_full.extend(parameter_name)
-        l_experiments.append(name_key_diffrn)
-
-    dict_crystals = [hh[1] for hh in l_dict_crystal]
-    # the experiments of the powder kinds, kind by kind in the order of the
-    # registry (the order of the refined parameters follows it)
-    l_powder = [(name_key, global_dict[name_key], calc_chi_sq_for_kind)
-                for prefix, calc_chi_sq_for_kind in POWDER_EXPERIMENTS
-                for name_key in dict_keys if name_key.startswith(prefix)]
-    for name_key_exp, dict_exp, calc_chi_sq_for_kind in l_powder:
-        if flag_use_precalculated_data and (name_key_exp in dict_in_out_keys):
-            dict_in_out_diffrn = dict_in_out[name_key_exp]
-        else:
-            dict_in_out_diffrn = {}
-            dict_in_out[name_key_exp] = dict_in_out_diffrn
+            dict_in_out_exp = {}
+            dict_in_out[name_key_exp] = dict_in_out_exp
         chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_name = calc_chi_sq_for_kind(
             dict_exp, dict_crystals,
-            dict_in_out=dict_in_out_diffrn,
+            dict_in_out=dict_in_out_exp,
             flag_use_precalculated_data=flag_use_precalculated_data,
             flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
         l_chi_sq.append(chi_sq)

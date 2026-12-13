@@ -11,33 +11,17 @@ mixin: the loop categories (LoopN) take it as the first base class.
 import numpy
 
 from cryspy.A_functions_base.function_1_agreement_factors import calc_agreement_factors
-from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.A_functions_base.optional_import import optional_module
+from cryspy.C_item_loop_classes.intensity_points import L_POLARIZED, L_UNPOLARIZED, IntensityPointsLoop
 
 plt = optional_module("matplotlib.pyplot")
 
-L_POLARIZED = ("intensity_plus", "intensity_plus_sigma", "intensity_minus", "intensity_minus_sigma")
-L_UNPOLARIZED = ("intensity", "intensity_sigma")
 L_MODEL = ("intensity_plus_net", "intensity_minus_net")
 
 
-class ProcessedIntensityLoop:
+class ProcessedIntensityLoop(IntensityPointsLoop):
     """The processed points of a pattern; AXIS_LABEL is the label of the
     position of the points in the plots."""
-
-    AXIS_LABEL = ""
-
-    def __init__(self, loop_name: str = None, **kwargs):
-        super().__init__()
-        self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
-        self.__dict__["loop_name"] = loop_name
-
-    def _has_attributes(self, l_name) -> bool:
-        return all(self.is_attribute(name) for name in (self.ATTR_INDEX, ) + tuple(l_name))
-
-    def _take_arrays(self, l_name) -> list:
-        """The positions of the points and the columns l_name as arrays."""
-        return [numpy.array(getattr(self, name), dtype=float) for name in (self.ATTR_INDEX, ) + tuple(l_name)]
 
     def _take_polarized(self) -> tuple:
         """Positions, measured I+ + I-, I+ - I-, their common sigma and the
