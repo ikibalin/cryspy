@@ -1,6 +1,6 @@
 import numpy
 
-from cryspy.exceptions import CrysPyError
+from cryspy.exceptions import CrysPyError, RcifFormatError
 from cryspy.numerics.agreement_factors import calc_chi_sq_derivatives_by_model_derivatives
 from cryspy.numerics.crystallography.unit_cell import (
     calc_eq_ccs_by_unit_cell_parameters,
@@ -177,6 +177,11 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         sthovl_min = 0.00001
     sthovl_max = calc_sthovl_by_ttheta(ttheta_max + numpy.pi/45., numpy.min(wavelength))
 
+    if "background_gamma" not in dict_pd:
+        raise RcifFormatError(
+            f"The 2D powder pattern of '{dict_pd['name']:}' has no background on a grid of "
+            "gamma and nu: give _pd2d_background_gamma_nu_intensity (a background in "
+            "2theta and phi is not used).")
     background_gamma = dict_pd["background_gamma"]
     background_nu = dict_pd["background_nu"]
     background_intensity = dict_pd["background_intensity"]

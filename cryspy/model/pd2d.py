@@ -2,6 +2,8 @@
 __author__ = 'ikibalin'
 __version__ = "2020_08_19"
 
+import warnings
+
 import numpy
 
 from cryspy.cif.base.datan import DataN, take_items_by_class
@@ -33,11 +35,112 @@ from cryspy.cif.categories.texture_sh import (
 from cryspy.cif.functions.report_powder import (
     report_powder_experiment,
 )
+from cryspy.exceptions import CrysPyWarning, RcifFormatError
 from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
     calc_ttheta_phi_by_gamma_nu,
 )
 
 na = numpy.newaxis
+
+
+def take_range_limits(range_, name: str) -> tuple:
+    """Limits of the range on one angle, infinite when they are not given.
+
+    Parameters
+    ----------
+    range_ : Range or None
+        Range of the experiment.
+    name : str
+        Angle: "gamma", "nu", "ttheta" or "phi".
+
+    Returns
+    -------
+    tuple
+        Minimal and maximal values of the angle in degrees.
+    """
+    value_min = getattr(range_, f"{name:}_min", None)
+    value_max = getattr(range_, f"{name:}_max", None)
+    if value_min is None or value_max is None:
+        return -numpy.inf, numpy.inf
+    return value_min, value_max
+
+
+def take_offsets_of_grid(ddict: dict, name: str) -> None:
+    """Zero offsets of gamma and nu, not refined, when the setup has none.
+
+    Parameters
+    ----------
+    ddict : dict
+        Dictionary of the 2D powder experiment; the missing offsets
+        (radians) and their flags are added to it.
+    name : str
+        Name of the experiment, for the warning.
+    """
+    if "offset_ttheta" in ddict and "offset_gamma" not in ddict:
+        warnings.warn(
+            f"_setup_offset_2theta of '{name:}' is not used: a 2D powder pattern is "
+            "calculated on a grid of gamma and nu, give _setup_offset_gamma and "
+            "_setup_offset_nu (degrees).", CrysPyWarning, stacklevel=3)
+    for key in ("offset_gamma", "offset_nu"):
+        if key not in ddict:
+            ddict[key] = numpy.zeros((1,), dtype=float)
+            ddict[f"flags_{key:}"] = numpy.zeros((1,), dtype=bool)
+
+
+def calc_excluded_points(gamma_deg, nu_deg, offset_gamma, offset_nu, range_, exclude):
+    """Points of the gamma-nu grid excluded from the calculation.
+
+    A range in 2theta and phi (files before the gamma-nu grid) cannot cut
+    the grid: its points outside the range are excluded. The excluded
+    regions are given in gamma and nu or in 2theta and phi.
+
+    Parameters
+    ----------
+    gamma_deg : numpy.ndarray
+        Gamma of the grid in degrees, shape (n_gamma,).
+    nu_deg : numpy.ndarray
+        Nu of the grid in degrees, shape (n_nu,).
+    offset_gamma : numpy.ndarray
+        Offset of gamma in radians, shape (1,).
+    offset_nu : numpy.ndarray
+        Offset of nu in radians, shape (1,).
+    range_ : Range or None
+        Range of the experiment.
+    exclude : ExcludeL or None
+        Excluded regions.
+
+    Returns
+    -------
+    numpy.ndarray
+        True for the excluded points, shape (n_gamma, n_nu).
+    """
+    ttheta_rad, phi_rad = calc_ttheta_phi_by_gamma_nu(
+        gamma_deg[:, na]*numpy.pi/180. - offset_gamma,
+        nu_deg[na, :]*numpy.pi/180. - offset_nu,
+        flag_gamma=False, flag_nu=False)[:2]
+    ttheta_deg = ttheta_rad*180./numpy.pi
+    phi_deg = phi_rad*180./numpy.pi
+
+    ttheta_min_deg, ttheta_max_deg = take_range_limits(range_, "ttheta")
+    phi_min_deg, phi_max_deg = take_range_limits(range_, "phi")
+    flag_exclude = numpy.logical_or(
+        numpy.logical_or(ttheta_deg < ttheta_min_deg, ttheta_deg > ttheta_max_deg),
+        numpy.logical_or(phi_deg < phi_min_deg, phi_deg > phi_max_deg))
+    l_item = [] if exclude is None else exclude.items
+    for item_e in l_item:
+        if getattr(item_e, "gamma_min", None) is not None:
+            flag_gamma_in_1 = numpy.logical_and(
+                gamma_deg >= item_e.gamma_min, gamma_deg <= item_e.gamma_max)
+            flag_nu_in_1 = numpy.logical_and(
+                nu_deg >= item_e.nu_min, nu_deg <= item_e.nu_max)
+            flag_exclude = numpy.logical_or(
+                flag_exclude, flag_gamma_in_1[:, na] * flag_nu_in_1[na, :])
+        if getattr(item_e, "ttheta_min", None) is not None:
+            flag_in_1 = numpy.logical_and(
+                numpy.logical_and(ttheta_deg >= item_e.ttheta_min, ttheta_deg <= item_e.ttheta_max),
+                numpy.logical_and(phi_deg >= item_e.phi_min, phi_deg <= item_e.phi_max))
+            flag_exclude = numpy.logical_or(flag_exclude, flag_in_1)
+    return flag_exclude
 
 class Pd2d(DataN):
     """
@@ -199,13 +302,21 @@ class Pd2d(DataN):
             exclude = l_obj[0]
 
 
+        take_offsets_of_grid(ddict, self.get_name())
         if pd2d_meas is not None:
+            if not pd2d_meas.is_attribute("gamma"):
+                raise RcifFormatError(
+                    f"The 2D powder pattern of '{self.get_name():}' is not given on a grid of "
+                    "gamma and nu: CrysPy calculates 2D powder patterns on such a grid only "
+                    "(patterns in 2theta and phi are not used). Give it as "
+                    "_pd2d_meas_gamma_nu_intensity_plus, _pd2d_meas_gamma_nu_intensity_minus "
+                    "and their _sigma, or _pd2d_meas_gamma_nu_intensity and "
+                    "_pd2d_meas_gamma_nu_intensity_sigma for unpolarized neutrons.")
+            # the range is optional, as for 1D powder: without it the whole grid
             gamma_deg = numpy.array(pd2d_meas.gamma, dtype=float) #
-            gamma_min_deg = range_.gamma_min
-            gamma_max_deg = range_.gamma_max
+            gamma_min_deg, gamma_max_deg = take_range_limits(range_, "gamma")
             nu_deg = numpy.array(pd2d_meas.nu, dtype=float) #
-            nu_min_deg = range_.nu_min
-            nu_max_deg = range_.nu_max
+            nu_min_deg, nu_max_deg = take_range_limits(range_, "nu")
 
             flag_gamma_in = numpy.logical_and(
                 gamma_deg >= gamma_min_deg,
@@ -231,41 +342,9 @@ class Pd2d(DataN):
                 s_int_sum = numpy.array(pd2d_meas.gn_intensity_sigma, dtype=float)[flag_gamma_in][:, flag_nu_in]
                 ddict["signal_exp"] = numpy.stack([int_sum, s_int_sum], axis=0)
 
-            gamma_in_range = gamma_deg[flag_gamma_in]
-            nu_in_range = nu_deg[flag_nu_in]
-            ttheta_in_range, phi_in_range = calc_ttheta_phi_by_gamma_nu(
-                gamma_in_range[:, na]*numpy.pi/180. - ddict["offset_gamma"],
-                nu_in_range[na, :]*numpy.pi/180. - ddict["offset_nu"],
-                flag_gamma=False, flag_nu=False)[:2]
-            ttheta_in_range = ttheta_in_range*180./numpy.pi
-            phi_in_range = phi_in_range*180./numpy.pi
-            flag_exclude = numpy.zeros(gamma_in_range.shape + nu_in_range.shape, dtype=bool)
-            if exclude is not None:
-                for item_e in exclude.items:
-                    if item_e.is_attribute("gamma_min"):
-                        if item_e.gamma_min is not None:
-                            flag_gamma_in_1 = numpy.logical_and(
-                                gamma_in_range >= item_e.gamma_min,
-                                gamma_in_range <= item_e.gamma_max)
-                            flag_nu_in_1 = numpy.logical_and(
-                                nu_in_range >= item_e.nu_min,
-                                nu_in_range <= item_e.nu_max)
-                            flag_in_1 = flag_gamma_in_1[:, na] * flag_nu_in_1[na, :]
-                            flag_exclude = numpy.logical_or(flag_exclude, flag_in_1)
-                    if item_e.is_attribute("ttheta_min"):
-                        if item_e.ttheta_min is not None:
-                            flag_ttheta_in_1 = numpy.logical_and(
-                                ttheta_in_range >= item_e.ttheta_min,
-                                ttheta_in_range <= item_e.ttheta_max)
-                            flag_phi_in_1 = numpy.logical_and(
-                                phi_in_range >= item_e.phi_min,
-                                phi_in_range <= item_e.phi_max)
-                            flag_in_1 = numpy.logical_and(
-                                flag_ttheta_in_1,
-                                flag_phi_in_1)
-                            flag_exclude = numpy.logical_or(flag_exclude, flag_in_1)
-
-            ddict["excluded_points"] = flag_exclude
+            ddict["excluded_points"] = calc_excluded_points(
+                gamma_deg[flag_gamma_in], nu_deg[flag_nu_in],
+                ddict["offset_gamma"], ddict["offset_nu"], range_, exclude)
 
 
         return ddict
