@@ -27,6 +27,8 @@ pixi run test              # all of the above
 
 Without pixi: `pip install -e .[dev]`, then `python -m pytest <path>`.
 Run a single test with `python -m pytest tests/path/test_x.py::test_name -v`.
+CI also runs `ruff check .` and `mypy` (the subpackages of `[tool.mypy]` in
+`pyproject.toml`); both fail the build on an error.
 
 ## Architecture
 
