@@ -270,144 +270,21 @@ class Pd2d(DataN):
 
         return ddict
 
-    def take_parameters_from_dictionary(self, ddict_diffrn, l_parameter_name: list=None, l_sigma: list=None):  # noqa: C901, PLR0912, PLR0915
+    def take_values_not_by_paths(self, ddict_diffrn, l_parameter_name: list=None, l_sigma: list=None):  # noqa: C901, PLR0912, PLR0915
         keys = ddict_diffrn.keys()
         for name in ("texture_sh", "texture_sh_coefficient"):
             if self.is_attribute(name):
                 getattr(self, name).take_parameters_from_dictionary(
                     ddict_diffrn, l_parameter_name=list(l_parameter_name or []),
                     l_sigma=list(l_sigma) if l_sigma is not None else [])
-        if l_parameter_name is not None:
-            parameter_label = [hh[0] for hh in l_parameter_name]
-        else:
-            parameter_label = []
-
-        if "beam_polarization" in keys:
-            self.diffrn_radiation.polarization = ddict_diffrn["beam_polarization"]
-
-        if "flipper_efficiency" in keys:
-            self.diffrn_radiation.efficiency = ddict_diffrn["flipper_efficiency"]
-
-        if "resolution_parameters" in keys:
-            np_resolution = ddict_diffrn["resolution_parameters"]
-            resolution = self.pd2d_instr_resolution
-            resolution.u = float(np_resolution[0])
-            resolution.v = float(np_resolution[1])
-            resolution.w = float(np_resolution[2])
-            resolution.x = float(np_resolution[3])
-            resolution.y = float(np_resolution[4])
-
-        if "resolution_phi_parameter" in keys:
-            np_resolution = ddict_diffrn["resolution_phi_parameter"]
-            resolution = self.pd2d_instr_resolution
-            resolution.phi = float(np_resolution[0])
-
+        # the background of a 2d pattern is a grid of gamma and nu, not single parameters
         if "background_intensity" in keys:
-            background_intensity = ddict_diffrn["background_intensity"]
-            self.pd2d_background.intensity = numpy.round(background_intensity, decimals=5)
-            self.pd2d_background.form_gamma_nu_intensity()
-
-        if "texture_g1" in keys:
-            hh_g1 = ddict_diffrn["texture_g1"]
-            hh_g2 = ddict_diffrn["texture_g2"]
-            hh_axis = ddict_diffrn["texture_axis"]
-            for i_item, item in enumerate(self.texture):
-                item.g_1  = float(hh_g1[i_item])
-                item.g_2  = float(hh_g2[i_item])
-                item.h_ax = float(hh_axis[0, i_item])
-                item.k_ax = float(hh_axis[1, i_item])
-                item.l_ax = float(hh_axis[2, i_item])
-
-        if "asymmetry_parameters" in keys:
-            hh = ddict_diffrn["asymmetry_parameters"]
-            if self.is_attribute("pd2d_instr_reflex_asymmetry"):
-                asymmetry = self.pd2d_instr_reflex_asymmetry
-            else:
-                asymmetry = Pd2dInstrReflexAsymmetry()
-                self.items.append(asymmetry)
-            asymmetry.p1 = float(hh[0])
-            asymmetry.p2 = float(hh[1])
-            asymmetry.p3 = float(hh[2])
-            asymmetry.p4 = float(hh[3])
-
-
-        if "phase_scale" in keys:
-            hh = ddict_diffrn["phase_scale"]
-            for i_item, item in enumerate(self.phase.items):
-                item.scale = float(hh[i_item])
-
-        if "phase_ig" in keys:
-            hh = ddict_diffrn["phase_ig"]
-            for i_item, item in enumerate(self.phase.items):
-                item.igsize = float(hh[i_item])
-
-        if "offset_gamma" in keys:
-            self.setup.offset_gamma = float(ddict_diffrn["offset_gamma"].squeeze()) * 180./numpy.pi
-
-        if "offset_nu" in keys:
-            self.setup.offset_nu = float(ddict_diffrn["offset_nu"].squeeze()) * 180./numpy.pi
-
-        if "wavelength" in keys:
-            self.setup.wavelength = float(ddict_diffrn["wavelength"].squeeze())
-
-        if len(parameter_label) > 0:
-            for name, sigma in zip(l_parameter_name, l_sigma):
+            pd2d_background = self.pd2d_background
+            pd2d_background.intensity = numpy.round(ddict_diffrn["background_intensity"], decimals=5)
+            for name, sigma in zip(l_parameter_name or [], l_sigma if l_sigma is not None else []):
                 if name[0] == "background_intensity":
-                    self.pd2d_background.intensity_sigma[name[1]] = float(sigma)
-                if name[0] == "phase_scale":
-                    self.phase.items[name[1][0]].scale_sigma = float(sigma)
-                if name[0] == "phase_ig":
-                    self.phase.items[name[1][0]].igsize_sigma = float(sigma)
-                if name[0] == "wavelength":
-                    self.setup.wavelength_sigma = float(sigma)
-                if name[0] == "offset_gamma":
-                    self.setup.offset_gamma_sigma = float(sigma) * 180./numpy.pi
-                if name[0] == "offset_nu":
-                    self.setup.offset_nu_sigma = float(sigma) * 180./numpy.pi
-                if name[0] == "beam_polarization":
-                    self.diffrn_radiation.polarization_sigma = float(sigma)
-                if name[0] == "flipper_efficiency":
-                    self.diffrn_radiation.efficiency_sigma = float(sigma)
-                if name[0] == "asymmetry_parameters":
-                    asymmetry = self.pd2d_instr_reflex_asymmetry
-                    if name[1][0] == 0:
-                        asymmetry.p1_sigma = float(sigma)
-                    elif name[1][0] == 1:
-                        asymmetry.p2_sigma = float(sigma)
-                    elif name[1][0] == 2:
-                        asymmetry.p3_sigma = float(sigma)
-                    elif name[1][0] == 3:
-                        asymmetry.p4_sigma = float(sigma)
-                if name[0] == "resolution_parameters":
-                    resolution = self.pd2d_instr_resolution
-                    if name[1][0] == 0:
-                        resolution.u_sigma = float(sigma)
-                    elif name[1][0] == 1:
-                        resolution.v_sigma = float(sigma)
-                    elif name[1][0] == 2:
-                        resolution.w_sigma = float(sigma)
-                    elif name[1][0] == 3:
-                        resolution.x_sigma = float(sigma)
-                    elif name[1][0] == 4:
-                        resolution.y_sigma = float(sigma)
-                if name[0] == "resolution_phi_parameter":
-                    resolution = self.pd2d_instr_resolution
-                    resolution.phi_sigma = float(sigma)
-                if name[0] == "texture_g1":
-                    self.texture.items[name[1][0]].g1_sigma = float(sigma)
-                if name[0] == "texture_g2":
-                    self.texture.items[name[1][0]].g2_sigma = float(sigma)
-                if name[0] == "texture_axis":
-                    ind_param, ind_a = name[1]
-                    if ind_param == 0:
-                        self.texture.items[ind_a].h_ax_sigma = float(sigma)
-                    if ind_param == 1:
-                        self.texture.items[ind_a].k_ax_sigma = float(sigma)
-                    if ind_param == 2:
-                        self.texture.items[ind_a].l_ax_sigma = float(sigma)
-
-            if "background_intensity" in parameter_label:
-                self.pd2d_background.form_gamma_nu_intensity()
+                    pd2d_background.intensity_sigma[name[1]] = float(sigma)
+            pd2d_background.form_gamma_nu_intensity()
 
         if (("signal_plus" in keys) and ("signal_minus" in keys) and ("signal_background" in keys)):
             pd2d_proc = Pd2dProc()

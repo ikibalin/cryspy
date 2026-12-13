@@ -1216,10 +1216,11 @@ def take_tensor_sigma_through_constraint(item, prefix: str, column, sigma: float
                 float(abs(column[i_comp]) * sigma))
 
 
-def take_crystal_parameters_from_dictionary(  # noqa: C901, PLR0912, PLR0915
+def take_crystal_values_not_by_paths(  # noqa: C901, PLR0912, PLR0915
     crystal, ddict_crystal, l_parameter_name: list = None, l_sigma: list = None
 ):
-    """Body of Crystal.take_parameters_from_dictionary, see its docstring."""
+    """Body of Crystal.take_values_not_by_paths, see its docstring: the
+    parameters of the other arrays go back by their paths."""
     keys = ddict_crystal.keys()
 
     if "atom_fourier_cos" in keys:
@@ -1273,16 +1274,6 @@ def take_crystal_parameters_from_dictionary(  # noqa: C901, PLR0912, PLR0915
             item.crystalaxis_y = hh[1, i_item]
             item.crystalaxis_z = hh[2, i_item]
 
-    if "mag_atom_lande_factor" in keys:
-        hh = ddict_crystal["mag_atom_lande_factor"]
-        for i_item, item in enumerate(crystal.atom_site_scat.items):
-            item.lande = hh[i_item]
-
-    if "mag_atom_kappa" in keys:
-        hh = ddict_crystal["mag_atom_kappa"]
-        for i_item, item in enumerate(crystal.atom_site_scat.items):
-            item.kappa = hh[i_item]
-
     if "atom_fract_xyz" in keys:
         hh = ddict_crystal["atom_fract_xyz"]
         atom_site_sc_fract = ddict_crystal["atom_site_sc_fract"]
@@ -1307,11 +1298,6 @@ def take_crystal_parameters_from_dictionary(  # noqa: C901, PLR0912, PLR0915
             item.fract_z = numpy.round(
                 numpy.mod(hh[2, i_item], 1.0), decimals=6
             )
-
-    if "atom_occupancy" in keys:
-        hh = ddict_crystal["atom_occupancy"]
-        for i_item, item in enumerate(crystal.atom_site.items):
-            item.occupancy = numpy.round(hh[i_item], decimals=6)
 
     if "atom_multiplicity" in keys:
         hh = ddict_crystal["atom_multiplicity"]
@@ -1407,18 +1393,6 @@ def take_crystal_parameters_from_dictionary(  # noqa: C901, PLR0912, PLR0915
             hhh[5] * 180.0 / numpy.pi, decimals=5
         )
 
-    if "atom_rho_multipole_kappa" in keys:
-        hh = ddict_crystal["atom_rho_multipole_kappa"]
-        for i_item, item in enumerate(crystal.atom_rho_multipole.items):
-            item.kappa = numpy.round(hh[i_item], decimals=6)
-
-    if "atom_rho_multipole_plm" in keys:
-        hh = ddict_crystal["atom_rho_multipole_plm"]
-        for i_item, item in enumerate(crystal.atom_rho_multipole.items):
-            item.load_plm_from_dictionary(
-                numpy.round(hh[:, i_item], decimals=6)
-            )
-
     for name, sigma in zip(l_parameter_name, l_sigma):
         parameter_label, ind_s = name
         if "atom_para_susceptibility" in parameter_label:
@@ -1440,11 +1414,6 @@ def take_crystal_parameters_from_dictionary(  # noqa: C901, PLR0912, PLR0915
                 item.fract_y_sigma = float(sigma)
             elif ind_p == 2:
                 item.fract_z_sigma = float(sigma)
-        if "atom_occupancy" in parameter_label:
-            ind_a = ind_s[0]
-            item = crystal.atom_site.items[ind_a]
-            item.occupancy_sigma = float(sigma)
-
         if "atom_b_iso" in parameter_label:
             ind_a = ind_s[0]
             item = crystal.atom_site.items[ind_a]

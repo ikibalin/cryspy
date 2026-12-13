@@ -24,6 +24,11 @@ class DataN:
     PREFIX: str
     CLASSES_MANDATORY: tuple
     CLASSES_OPTIONAL: tuple
+    # arrays of the dictionary that the class writes back itself
+    # (take_values_not_by_paths) instead of the paths of the parameters:
+    # arrays kept reduced by symmetry, an entry of which no single parameter
+    # of the object gives
+    KEYS_NOT_BY_PATHS: tuple = ()
 
     def __repr__(self):
         """
@@ -598,12 +603,33 @@ class DataN:
         return res
 
     def take_parameters_from_dictionary(self, ddict_diffrn, l_parameter_name: list=None, l_sigma: list=None):
+        """Write the values of the dictionary of the data block back into it.
+
+        The refined parameters go back by their paths
+        (take_block_parameters_by_paths); the class writes the rest
+        (take_values_not_by_paths): the arrays it keeps reduced by symmetry
+        and the calculated data.
+
+        Parameters
+        ----------
+        ddict_diffrn : dict
+            The dictionary of the data block (get_dictionary) after the
+            refinement, or the calculated data (dict_in_out).
+        l_parameter_name : list, optional
+            Refined entries of the dictionary, (key, index).
+        l_sigma : list, optional
+            Their sigmas in the units of the dictionary.
         """
-        """
+        from cryspy.B_parent_classes.parameter_paths import take_block_parameters_by_paths
+        take_block_parameters_by_paths(self, ddict_diffrn, l_parameter_name, l_sigma)
+        self.take_values_not_by_paths(ddict_diffrn, l_parameter_name=l_parameter_name, l_sigma=l_sigma)
+
+    def take_values_not_by_paths(self, ddict_diffrn, l_parameter_name: list=None, l_sigma: list=None):
+        """Write back what the paths of the parameters do not give: by
+        default the values that the items and loops take themselves."""
         for item in self.items:
             if isinstance(item, (LoopN, ItemN)):
                 item.take_parameters_from_dictionary(ddict_diffrn, l_parameter_name=l_parameter_name, l_sigma=l_sigma)
-        return None
 
 
 def take_items_by_class(global_obj, l_class) -> list:

@@ -657,86 +657,10 @@ class Diffrn(DataN):
 
         return ddict
 
-    def take_parameters_from_dictionary(  # noqa: C901, PLR0912, PLR0915
+    def take_values_not_by_paths(
         self, ddict_diffrn, l_parameter_name: list = None, l_sigma: list = None
     ):
         keys = ddict_diffrn.keys()
-        if l_parameter_name is not None:
-            parameter_label = [hh[0] for hh in l_parameter_name]
-        else:
-            parameter_label = []
-        if "beam_polarization" in keys:
-            self.diffrn_radiation.polarization = ddict_diffrn[
-                "beam_polarization"
-            ]
-        if "flipper_efficiency" in keys:
-            self.diffrn_radiation.efficiency = ddict_diffrn[
-                "flipper_efficiency"
-            ]
-        if "extinction_mosaicity" in keys:
-            self.extinction.mosaicity = ddict_diffrn["extinction_mosaicity"]
-        if "extinction_q_hh" in keys:
-            self.extinction.q_hh = ddict_diffrn["extinction_q_hh"]
-        if "extinction_q_kk" in keys:
-            self.extinction.q_kk = ddict_diffrn["extinction_q_kk"]
-        if "extinction_q_ll" in keys:
-            self.extinction.q_ll = ddict_diffrn["extinction_q_ll"]
-        if "extinction_q_hk" in keys:
-            self.extinction.q_hk = ddict_diffrn["extinction_q_hk"]
-        if "extinction_q_hl" in keys:
-            self.extinction.q_hl = ddict_diffrn["extinction_q_hl"]
-        if "extinction_q_kl" in keys:
-            self.extinction.q_kl = ddict_diffrn["extinction_q_kl"]
-        if "extinction_radius" in keys:
-            self.extinction.radius = ddict_diffrn["extinction_radius"]
-        if "phase_scale" in keys:
-            self.phase.scale = ddict_diffrn["phase_scale"]
-        # only the dictionary of the model (with the flags) holds the fractions
-        # of the items: dict_in_out of MEM has the fractions of all domains
-        for name, key in (("jana_twin", "twin_fraction"),
-                          ("magnetic_domain", "magnetic_domain_fraction")):
-            if f"flags_{key:}" in keys and self.is_attribute(name):
-                for item, fraction in zip(getattr(self, name).items, ddict_diffrn[key]):
-                    item.fraction = float(fraction)
-        if "c_lambda2" in keys and self.is_attribute("setup"):
-            ratio_lambdaover2 = float(numpy.atleast_1d(ddict_diffrn["c_lambda2"])[0])
-            # NaN stands for a ratio not given in the setup ("."): keep it undefined
-            if not numpy.isnan(ratio_lambdaover2):
-                self.setup.ratio_lambdaover2 = ratio_lambdaover2
-
-        if len(parameter_label) > 0:
-            for name, sigma in zip(l_parameter_name, l_sigma):
-                if name[0] == "wavelength":
-                    self.setup.wavelength_sigma = float(sigma)
-                if name[0] == "beam_polarization":
-                    self.diffrn_radiation.polarization_sigma = float(sigma)
-                if name[0] == "flipper_efficiency":
-                    self.diffrn_radiation.efficiency_sigma = float(sigma)
-                if name[0] == "extinction_mosaicity":
-                    self.extinction.mosaicity_sigma = float(sigma)
-                if name[0] == "extinction_radius":
-                    self.extinction.radius_sigma = float(sigma)
-                if name[0] == "extinction_q_hh":
-                    self.extinction.q_hh_sigma = float(sigma)
-                if name[0] == "extinction_q_kk":
-                    self.extinction.q_kk_sigma = float(sigma)
-                if name[0] == "extinction_q_ll":
-                    self.extinction.q_ll_sigma = float(sigma)
-                if name[0] == "extinction_q_hk":
-                    self.extinction.q_hk_sigma = float(sigma)
-                if name[0] == "extinction_q_hl":
-                    self.extinction.q_hl_sigma = float(sigma)
-                if name[0] == "extinction_q_kl":
-                    self.extinction.q_kl_sigma = float(sigma)
-                if name[0] == "phase_scale":
-                    self.phase.scale_sigma = float(sigma)
-                if name[0] == "c_lambda2":
-                    self.setup.ratio_lambdaover2_sigma = float(sigma)
-                if name[0] == "twin_fraction":
-                    self.jana_twin.items[name[1][0]].fraction_sigma = float(sigma)
-                if name[0] == "magnetic_domain_fraction":
-                    self.magnetic_domain.items[name[1][0]].fraction_sigma = float(sigma)
-
         for name in ("exptl_absorpt", "exptl_crystal"):
             if self.is_attribute(name):
                 getattr(self, name).take_parameters_from_dictionary(

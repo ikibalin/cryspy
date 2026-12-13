@@ -162,7 +162,7 @@ from cryspy.E_data_classes.cl_1_crystal_dictionary import (
     form_crystal_dictionary,
     save_crystal_multipole_density_to_den,
     save_crystal_multipole_magnetization_density_to_den,
-    take_crystal_parameters_from_dictionary,
+    take_crystal_values_not_by_paths,
 )
 from cryspy.exceptions import CrysPyError
 
@@ -253,6 +253,13 @@ class Crystal(DataN):
 
     # default values for the parameters
     D_DEFAULT = {}
+
+    # arrays of the dictionary kept reduced by symmetry (form_crystal_dictionary):
+    # coordinates, cell, displacements, tensors and moments of the sites
+    KEYS_NOT_BY_PATHS = (
+        "atom_fract_xyz", "unit_cell_parameters", "atom_b_iso", "atom_beta",
+        "atom_para_susceptibility", "atom_exchange_tensor",
+        "atom_ordered_moment_crystalaxis_dn", "atom_fourier_cos", "atom_fourier_sin")
 
     def __init__(self, data_name=None, **kwargs) -> None:
         super().__init__()
@@ -2125,13 +2132,15 @@ class Crystal(DataN):
         ddict = super().get_dictionary()
         return form_crystal_dictionary(self, ddict)
 
-    def take_parameters_from_dictionary(
+    def take_values_not_by_paths(
         self,
         ddict_crystal,
         l_parameter_name: list = None,
         l_sigma: list = None,
     ):
-        return take_crystal_parameters_from_dictionary(
+        """Write back the arrays the dictionary keeps reduced by symmetry
+        (KEYS_NOT_BY_PATHS) and the multiplicities of the sites."""
+        return take_crystal_values_not_by_paths(
             self, ddict_crystal=ddict_crystal, l_parameter_name=l_parameter_name, l_sigma=l_sigma)
 
     def add_multipole_form_factor(self, atom_label: str, magnetic_ion: str = "",
