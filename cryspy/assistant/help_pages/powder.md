@@ -42,5 +42,17 @@ alpha1·λ, `beta0` μs is 1/β of the slow term, `kappa` meV sets
 R = exp(−81.799/(kappa·λ²)), with λ = 2 d sin(2θ_bank/2); widths `sigma*`,
 `gamma*` as for the pseudo-Voigt).
 
+Simulated powder experiments for the crystals of the object (the
+calculated pattern becomes the measured one, on a flat background):
+`simulation_unpolarized_neutron_powder_diffraction` and
+`simulation_polarized_neutron_powder_diffraction` (1D, 2θ in degrees),
+`simulation_polarized_neutron_powder_diffraction_2d` (a 2D detector, grid
+of `gamma` and `nu` in degrees, `magnetic_field` in T) and
+`simulation_unpolarized_tof_powder_diffraction` (a bank at `ttheta_bank`,
+`flight_path` in m gives dtt1 = 2 L sin θ m_n/h, times in μs).
+`simulation_current_experiments` makes the calculated values of the
+experiments of the object (1D, 2D, TOF powder, single crystal) the measured
+ones.
+
 Profile matching (Le Bail fit, free or fixed integrated intensities of
 `pd_peak`) is the procedure `rhochi_profile_matching`, see its help page.
