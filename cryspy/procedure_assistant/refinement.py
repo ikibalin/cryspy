@@ -17,7 +17,7 @@ import numpy
 
 from cryspy.A_functions_base.significance_test import calc_f_test_added_parameters
 from cryspy.B_parent_classes.cl_3_data import DataN
-from cryspy.B_parent_classes.cl_4_global import find_changed_dict_name
+from cryspy.B_parent_classes.parameter_paths import find_record_entry
 from cryspy.C_item_loop_classes.cl_1_inversed_hessian import (
     inversed_hessian_to_correlation,
 )
@@ -25,7 +25,6 @@ from cryspy.procedure_assistant.parameters import (
     ParameterRecord,
     find_parameter_records,
     form_block_records,
-    is_number,
     take_parameter_records,
 )
 
@@ -101,15 +100,14 @@ def take_used_paths(cryspy_object, l_record: list[ParameterRecord]) -> set:
             data_name = data.get_name()
             for block in data.items:
                 for record in form_block_records(block, data_name):
-                    if record.path not in s_candidate or not is_number(record.value):
+                    if record.path not in s_candidate:
                         continue
                     try:
-                        way = find_changed_dict_name(
-                            data, data_name, dict_global[data_name], record.set_value, record.value)
+                        entry = find_record_entry(data, dict_global, record)
                     except Exception:  # noqa: BLE001 (a value that cannot change: the model rejects it)
                         logger.debug("%s cannot change", record.path, exc_info=True)
-                        way = None
-                    if way is not None:
+                        entry = None
+                    if entry is not None:
                         s_used.add(record.path)
     finally:
         for record, flag in zip(l_record, l_flag):

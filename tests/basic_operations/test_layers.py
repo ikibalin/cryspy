@@ -32,9 +32,6 @@ D_RANK = {
 # (importing module, imported layer): known exceptions with the reason; to
 # be removed when the package is restructured (roadmap, module layout).
 KNOWN_EXCEPTIONS = {
-    # paths of the refined parameters; parameters.py belongs below rhochi
-    ("cryspy/procedure_rhochi/rhochi.py", "procedure_assistant"):
-        "parameter paths of the inversed Hessian",
     # the list of procedures is the package namespace itself
     ("cryspy/procedure_assistant/procedures.py", "cryspy"):
         "cryspy.L_FUNCTION, cryspy.L_FUNCTION_ADD",

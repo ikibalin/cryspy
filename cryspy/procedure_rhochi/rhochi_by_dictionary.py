@@ -213,7 +213,7 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         Any other return value (``None`` too) continues the refinement.
     parameter_paths : dict, optional
         Readable names of the parameters in the log: way -> path
-        (``cryspy.procedure_assistant.parameters.take_dict_paths``).
+        (``cryspy.B_parent_classes.parameter_paths.take_dict_paths``).
 
     Returns
     -------

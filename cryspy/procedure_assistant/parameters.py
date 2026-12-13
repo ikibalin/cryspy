@@ -14,14 +14,23 @@ label), then the attribute name as in ATTR_REF.
 import difflib
 import re
 
-import numpy
-
-from cryspy.B_parent_classes.cl_1_item import ItemN
-from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
-from cryspy.B_parent_classes.cl_4_global import GlobalN, find_changed_dict_name
+from cryspy.B_parent_classes.cl_4_global import GlobalN
 
-L_LABEL_ATTRIBUTES = ("label", "atom_label", "id")
+# records and paths are in B_parent_classes (also used by the refinement);
+# their names stay available here
+from cryspy.B_parent_classes.parameter_paths import (  # noqa: F401
+    L_LABEL_ATTRIBUTES,
+    DictEntry,
+    ParameterRecord,
+    form_block_records,
+    form_item_records,
+    is_number,
+    take_dict_paths,
+    take_item_label,
+    take_parameter_entries,
+    take_parameter_records,
+)
 
 # words of a request (as a language model writes them) -> parts of the paths
 D_PATTERN_ALIASES = {
@@ -69,154 +78,6 @@ def explain_value_words(pattern: str) -> str:
     l_word = re.split(r"[^a-z0-9]+", pattern.lower())
     return " ".join(dict.fromkeys(D_VALUE_WORDS[word] for word in l_word if word in D_VALUE_WORDS))
 
-
-class ParameterRecord:
-    """One refinable parameter: its path and where it is stored."""
-
-    def __init__(self, path: str, item: ItemN, attribute: str):
-        self.path = path
-        self.item = item
-        self.attribute = attribute
-
-    @property
-    def value(self):
-        return getattr(self.item, self.attribute)
-
-    @property
-    def sigma(self) -> float:
-        return float(getattr(self.item, f"{self.attribute:}_sigma"))
-
-    @property
-    def flag_refinement(self) -> bool:
-        return bool(getattr(self.item, f"{self.attribute:}_refinement"))
-
-    @property
-    def flag_constraint(self) -> bool:
-        """True if the parameter is fixed by symmetry or other constraint."""
-        return bool(getattr(self.item, f"{self.attribute:}_constraint"))
-
-    def set_refinement(self, flag: bool) -> bool:
-        """Switch refinement on or off; constrained parameters stay fixed.
-
-        Returns True if the flag has the requested value afterwards.
-        """
-        if flag and self.flag_constraint:
-            return False
-        setattr(self.item, f"{self.attribute:}_refinement", bool(flag))
-        return True
-
-    def set_value(self, value: float):
-        setattr(self.item, self.attribute, float(value))
-
-
-def take_item_label(item: ItemN, index: int) -> str:
-    for attribute in L_LABEL_ATTRIBUTES:
-        if attribute in item.ATTR_NAMES and item.is_attribute(attribute):
-            label = getattr(item, attribute)
-            if label is not None:
-                return str(label)
-    return str(index)
-
-
-def form_item_records(item: ItemN, prefix: str) -> list[ParameterRecord]:
-    l_record = []
-    for attribute in item.ATTR_REF:
-        if not item.is_attribute(attribute):
-            continue
-        if getattr(item, attribute) is None:
-            continue
-        l_record.append(
-            ParameterRecord(f"{prefix:}.{attribute:}", item, attribute))
-    return l_record
-
-
-def form_block_records(block, prefix: str) -> list[ParameterRecord]:
-    """Records of an item or loop placed in a data block or global."""
-    l_record = []
-    if isinstance(block, LoopN):
-        name = f"{prefix:}.{block.get_name():}".strip(".")
-        for index, item in enumerate(block.items):
-            label = take_item_label(item, index)
-            l_record.extend(form_item_records(item, f"{name:}[{label:}]"))
-    elif isinstance(block, ItemN):
-        name = f"{prefix:}.{block.get_name():}".strip(".")
-        l_record.extend(form_item_records(block, name))
-    return l_record
-
-
-def take_parameter_records(cryspy_object) -> list[ParameterRecord]:
-    """All refinable parameters which have a value in the object.
-
-    Parameters
-    ----------
-    cryspy_object : GlobalN or DataN
-        The object.
-    """
-    l_record = []
-    if isinstance(cryspy_object, (GlobalN, DataN)):
-        if isinstance(cryspy_object, DataN):
-            l_data = [cryspy_object]
-        else:
-            l_data = cryspy_object.items
-        for data in l_data:
-            if isinstance(data, DataN):
-                data_name = data.get_name()
-                for block in data.items:
-                    l_record.extend(form_block_records(block, data_name))
-            else:
-                l_record.extend(form_block_records(data, ""))
-    else:
-        l_record.extend(form_block_records(cryspy_object, ""))
-    return l_record
-
-
-
-def is_number(value) -> bool:
-    """True for an int or a float (also of numpy), not for a bool.
-
-    Parameters
-    ----------
-    value : object
-        The value.
-    """
-    return isinstance(value, (int, float, numpy.integer, numpy.floating)) and \
-        not isinstance(value, bool)
-
-
-def take_dict_paths(cryspy_object, dict_global: dict) -> dict:
-    """Paths of the refined parameters by their ways in the dictionary.
-
-    Parameters
-    ----------
-    cryspy_object : GlobalN
-        Object with the crystals and the experiments.
-    dict_global : dict
-        Its dictionary (``cryspy_object.get_dictionary()``).
-
-    Returns
-    -------
-    dict
-        Way (block name, key, index) -> path
-        ('crystal_fe.atom_site[Fe1].occupancy'), for the refinement log.
-    """
-    d_path: dict = {}
-    if not isinstance(cryspy_object, GlobalN):
-        return d_path
-    for data in cryspy_object.items:
-        if not isinstance(data, DataN) or data.get_name() not in dict_global:
-            continue
-        data_name = data.get_name()
-        for block in data.items:
-            for record in form_block_records(block, data_name):
-                # loops unknown to CrysPy keep their values as text
-                if not record.flag_refinement or not is_number(record.value):
-                    continue
-                way = find_changed_dict_name(
-                    data, data_name, dict_global[data_name], record.set_value,
-                    record.value)
-                if way is not None:
-                    d_path[way] = record.path
-    return d_path
 
 def form_path_regex(pattern: str):
     """Compile a path pattern: '*' is any text, otherwise a substring.

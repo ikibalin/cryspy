@@ -7,6 +7,11 @@ from cryspy.A_functions_base.function_1_inversed_hessian import (
 )
 from cryspy.A_functions_base.progress import PROGRESS
 from cryspy.B_parent_classes.cl_4_global import GlobalN
+from cryspy.B_parent_classes.parameter_paths import (
+    is_number,
+    take_dict_paths,
+    take_parameter_records,
+)
 from cryspy.C_item_loop_classes.cl_1_inversed_hessian import (
     InversedHessian,
     inversed_hessian_to_correlation,
@@ -17,11 +22,6 @@ from cryspy.E_data_classes.cl_2_pd import Pd
 from cryspy.E_data_classes.cl_2_pd2d import Pd2d
 from cryspy.E_data_classes.cl_2_tof import TOF
 from cryspy.exceptions import RefinementError
-from cryspy.procedure_assistant.parameters import (
-    is_number,
-    take_dict_paths,
-    take_parameter_records,
-)
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
     calc_punishement_function,
     rhochi_calc_chi_sq_by_dictionary,
