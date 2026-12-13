@@ -24,7 +24,6 @@ from cryspy.exceptions import CrysPyWarning, RcifFileNotFoundError, RcifFormatEr
 logger = logging.getLogger(__name__)
 
 
-
 def find_changed_dict_entry(block, block_name: str, d_before: dict, set_value, value: float,
                             flag_only_refined: bool = True):
     """Way (block name, key, index) of a parameter of the data block in its
@@ -776,25 +775,15 @@ class GlobalN:
                 name = item.get_name()
                 dict_out[name] = item.get_dictionary()
 
-        variable_names = self.get_variable_names()
-        dict_names = transfer_cif_names_to_dict_names(variable_names)
-
-        # the table of transfer_cif_names_to_dict_names does not know every
-        # parameter (occupancy, cell lengths, ...) and the dictionary keeps
-        # some of them in other units (b_iso = 8 pi^2 u_iso, angles in
-        # radians): marked parameters, refined or not, are found in the
-        # dictionary of their data block together with the units
+        # marked parameters, refined or not, are found in the dictionary of
+        # their data block together with the units (b_iso = 8 pi^2 u_iso,
+        # angles in radians)
         l_marked = []
         for variable_name, mark, flag_refinement in take_marked_variable_names(self):
             entry = self.find_dict_entry(variable_name, dict_out, flag_only_refined=flag_refinement)
             l_marked.append(MarkedParameter(
                 variable_name, mark, flag_refinement, entry,
                 self.get_variable_by_name(variable_name)))
-        d_marked = {marked.variable_name: marked for marked in l_marked}
-        for ind, variable_name in enumerate(variable_names):
-            marked = d_marked.get(variable_name)
-            if marked is not None and marked.entry is not None:
-                dict_names[ind] = marked.entry[0]
 
         # equal and opposite values: marks a, a-
         l_refined = [marked for marked in l_marked if marked.flag_refinement]
@@ -832,14 +821,18 @@ class GlobalN:
                       for restraint in item.get_restraints()]
         if len(restraints) > 0:
             dict_out["restraints"] = restraints
-        punishment_function = self.form_punishment_function(variable_names, dict_names)
+        punishment_function = self.form_punishment_function(l_marked)
         if punishment_function is not None:
             dict_out["punishment_function"] = punishment_function
         return dict_out
 
-    def form_punishment_function(self, variable_names, dict_names):
-        """(expression, {mark: way in the dictionary}) of _punishment_function,
-        None without it or when it uses marks of parameters not refined."""
+    def form_punishment_function(self, l_marked: list):
+        """(expression, {mark: (way, slope, offset)}) of _punishment_function,
+        None without it or when it uses marks of parameters not refined.
+
+        The value of a mark is the value of the object,
+        ``(value_dict - offset) / slope``, as in the soft constraints.
+        """
         if not self.is_attribute("punishment"):
             return None
         expression = getattr(self.punishment, "function", None)
@@ -849,12 +842,8 @@ class GlobalN:
             marks = parse_formula(str(expression))[1]
         except ValueError as error:
             raise RcifFormatError(f"_punishment_function {expression!r}: {error}") from None
-        d_mark_dict_name = {}
-        for rcif_name, dict_name in zip(variable_names, dict_names):
-            rcif_name_mark = rcif_name[:-1]+ ((rcif_name[-1][0]+"_mark", rcif_name[-1][1]),)
-            mark = self.get_variable_by_name(rcif_name_mark)
-            if mark != "":
-                d_mark_dict_name[mark] = dict_name
+        d_mark_dict_name = {marked.mark: marked.entry for marked in l_marked
+                            if marked.flag_refinement and marked.entry is not None}
         l_unknown = sorted(marks - set(d_mark_dict_name))
         if len(l_unknown) > 0:
             warn(f"_punishment_function {expression!r} is not used: the marks "
@@ -1043,67 +1032,3 @@ class GlobalN:
                 )
 
 
-def transfer_cif_names_to_dict_names(variable_names):  # noqa: C901, PLR0912, PLR0915
-    dict_names = []
-    for cif_name in variable_names:
-        data_block = f"{cif_name[1][0]:}_{cif_name[1][1]:}"
-        name = cif_name[-1][0]
-        index = cif_name[-1][1]
-        if index is None:
-            index = (0,)
-        if name == "polarization":
-            name = "beam_polarization"
-        elif name == "scale":
-            name = "phase_scale"
-        elif name == "efficiency":
-            name = "flipper_efficiency"
-        elif name == "radius":
-            name = "extinction_radius"
-        elif name == "mosaicity":
-            name = "extinction_mosaicity"
-        elif name == "chi_11":
-            name = "atom_para_susceptibility"
-            index = (0, index)
-        elif name == "chi_22":
-            name = "atom_para_susceptibility"
-            index = (1, index)
-        elif name == "chi_33":
-            name = "atom_para_susceptibility"
-            index = (2, index)
-        elif name == "chi_12":
-            name = "atom_para_susceptibility"
-            index = (3, index)
-        elif name == "chi_13":
-            name = "atom_para_susceptibility"
-            index = (4, index)
-        elif name == "chi_23":
-            name = "atom_para_susceptibility"
-            index = (5, index)
-        elif name == "u":
-            name = "resolution_parameters"
-            index = (0, )
-        elif name == "v":
-            name = "resolution_parameters"
-            index = (1, )
-        elif name == "w":
-            name = "resolution_parameters"
-            index = (2, )
-        elif name == "x":
-            name = "resolution_parameters"
-            index = (3, )
-        elif name == "y":
-            name = "resolution_parameters"
-            index = (4, )
-        elif name == "fract_x":
-            name = "atom_fract_xyz"
-            index = (0, index)
-        elif name == "fract_y":
-            name = "atom_fract_xyz"
-            index = (1, index)
-        elif name == "fract_z":
-            name = "atom_fract_xyz"
-            index = (2, index)
-        if isinstance(index, int):
-            index = (index, )
-        dict_names.append((data_block.lower(), name.lower(), index))
-    return dict_names

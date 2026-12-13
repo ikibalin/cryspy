@@ -37,11 +37,10 @@ na = numpy.newaxis
 def calc_punishement_function(dict_obj):
     chi_sq_punishement = 0.
     if "punishment_function" in dict_obj.keys():
+        # values of the object: value_dict = slope*value + offset
         expression, d_marked = dict_obj["punishment_function"]
-        d_value = {}
-        for mark in d_marked.keys():
-            way = d_marked[mark]
-            d_value[mark] = dict_obj[way[0]][way[1]][way[2]]
+        d_value = {mark: (dict_obj[way[0]][way[1]][way[2]] - offset) / slope
+                   for mark, (way, slope, offset) in d_marked.items()}
         chi_sq_punishement += calc_formula_value(parse_formula(expression)[0], d_value)
     # soft constraints of the constraint loop: ((lhs - rhs)/sigma)**2
     for expression, sigma, d_mark_way in dict_obj.get("soft_constraints", []):

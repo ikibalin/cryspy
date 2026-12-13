@@ -126,10 +126,10 @@ def test_add_soft_constraint_and_dictionary():
 
 
 def test_marked_parameters_are_found_in_dictionary():
-    """Occupancies and cell lengths are not in the table of
-    transfer_cif_names_to_dict_names: their ways are found in the
-    dictionary of the data block (the refinement failed with
-    'The constrained parameter ... is not refined')."""
+    """Occupancies and cell lengths were not in the old table of names of
+    the dictionary: their ways are found in the dictionary of the data
+    block (the refinement failed with 'The constrained parameter ... is
+    not refined')."""
     s_cont = read_text(F_NAME)
     s_cont = s_cont.replace("Te1     Te   0.000000   0.928930   0.250000   1.0",
                             "Te1     Te   0.000000   0.928930   0.250000   0.79()occ1")
@@ -309,3 +309,16 @@ def test_punishment_function_with_not_refined_mark_is_told():
     with pytest.warns(cryspy.CrysPyWarning, match="b"):
         d_obj = obj.get_dictionary()
     assert "punishment_function" not in d_obj
+
+
+def test_punishment_function_takes_the_values_of_the_object():
+    """The marks of _punishment_function are the values of the rcif file,
+    as in the soft constraints: an angle in degrees (90.5), not the radians
+    of the dictionary (1.5795)."""
+    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_punishement_function
+    text = RCIF_PUNISHMENT.format(expression="al").replace(
+        "_cell_angle_alpha 90", "_cell_angle_alpha 90.5()al").replace('"P m -3 m"', '"P 1"')
+    obj = cryspy.str_to_globaln(text)
+    # the slope pi/180 of the map of units has 8 significant digits
+    # (find_changed_dict_entry): 3e-8 relative
+    assert calc_punishement_function(obj.get_dictionary()) == pytest.approx(90.5, rel=1e-7)
