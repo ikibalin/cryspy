@@ -18,9 +18,9 @@ class PdBackground(ItemN):
     ATTR_MANDATORY_TYPES = (float, float)
     ATTR_MANDATORY_CIF = ("2theta", "intensity")
 
-    ATTR_OPTIONAL_NAMES = ()
-    ATTR_OPTIONAL_TYPES = ()
-    ATTR_OPTIONAL_CIF = ()
+    ATTR_OPTIONAL_NAMES = ("id", )
+    ATTR_OPTIONAL_TYPES = (str, )
+    ATTR_OPTIONAL_CIF = ("id", )
 
     ATTR_NAMES = ATTR_MANDATORY_NAMES + ATTR_OPTIONAL_NAMES
     ATTR_TYPES = ATTR_MANDATORY_TYPES + ATTR_OPTIONAL_TYPES
@@ -71,7 +71,11 @@ class PdBackgroundL(BackgroundPointsLoop, LoopN):
     """Background points in powder 1d experiment.
     """
     ITEM_CLASS = PdBackground
-    ATTR_INDEX = "ttheta"
+    # the key of the points is their id (two points may have the same
+    # position while it is being refined or typed); the position is ttheta
+    ATTR_INDEX = "id"
+    FLAG_GIVE_MISSING_IDS = True
+    ATTR_POSITION = "ttheta"
 
     def define_points(self, pd_meas: PdMeasL, step_ttheta: float = 10.) -> None:
         """Define the background points from a measured profile.
@@ -113,6 +117,7 @@ class PdBackgroundL(BackgroundPointsLoop, LoopN):
         self.numpy_intensity = intensity_bkg[index]
         self.items = []
         self.numpy_to_items()
+        self.form_missing_ids()
         return
 
     def get_dictionary(self):

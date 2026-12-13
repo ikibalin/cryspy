@@ -110,7 +110,7 @@ def iterate_items(cryspy_object) -> Iterator[tuple[str, ItemN]]:
     elif isinstance(cryspy_object, LoopN):
         name = cryspy_object.get_name()
         for index, item in enumerate(cryspy_object.items):
-            yield f"{name:}[{take_item_label(item, index):}]", item
+            yield f"{name:}[{take_item_label(cryspy_object, item, index):}]", item
     elif isinstance(cryspy_object, ItemN):
         yield cryspy_object.get_name(), cryspy_object
 

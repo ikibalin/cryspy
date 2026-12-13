@@ -22,7 +22,9 @@ superspace group: equal symbols are equal parameters, ``0`` is zero. These
 are the tags of the Bilbao MAGNDATA database:
 ``_atom_site_moment_Fourier.atom_site_label``, ``.axis``,
 ``.wave_vector_seq_id`` and ``_atom_site_moment_Fourier_param.cos``,
-``.sin``, ``.cos_symmform``, ``.sin_symmform``.
+``.sin``, ``.cos_symmform``, ``.sin_symmform``. The rows are told apart by
+``_atom_site_moment_Fourier.id`` (an atom has a row per axis and wave
+vector): rows without it get the ids 1, 2, ... on reading.
 
 The label must match the label in the atom_site loop, and the magnetic form
 factor is taken from the atom_site_scat loop.
@@ -84,7 +86,10 @@ See AtomSiteMomentFourier for the convention.
     """
 
     ITEM_CLASS = AtomSiteMomentFourier
-    ATTR_INDEX = None
+    # an atom has a row per axis and wave vector: the rows are told apart
+    # by their id (the key of the category in msCIF)
+    ATTR_INDEX = "id"
+    FLAG_GIVE_MISSING_IDS = True
 
     def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()

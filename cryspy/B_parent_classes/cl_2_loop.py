@@ -34,6 +34,12 @@ class LoopN:
     You should use it only to create your own classes.
     """
 
+    # the attribute of the items which is the key of the rows (unique in the
+    # loop, used in paths and loop[key]); None for a loop without a key
+    ATTR_INDEX: str | None = None
+    # rows read or made without their key (an id) get 1, 2, ...
+    FLAG_GIVE_MISSING_IDS: bool = False
+
     def __repr__(self):
         """
         Magic method print() is redefined.
@@ -304,6 +310,8 @@ class LoopN:
                         pass
 
                 obj.items = items
+                if obj.FLAG_GIVE_MISSING_IDS:
+                    obj.form_missing_ids()
                 warn_repeated_keys(obj)
                 break
 
@@ -438,6 +446,21 @@ class LoopN:
         with open(file_name, "w") as fid:
             fid.write(s_cont)
         """
+
+    def form_missing_ids(self) -> None:
+        """Give the rows without their key (ATTR_INDEX, an id) the smallest
+        unused ids 1, 2, ... in their order."""
+        attr_index = self.ATTR_INDEX
+        l_id = {str(getattr(item, attr_index)) for item in self.items
+                if item.is_attribute(attr_index)}
+        number = 0
+        for item in self.items:
+            if item.is_attribute(attr_index):
+                continue
+            number += 1
+            while str(number) in l_id:
+                number += 1
+            setattr(item, attr_index, str(number))
 
     def __getitem__(self, name):
         """
@@ -710,7 +733,9 @@ def make_loop_class(item_class: type) -> type:
         "IS_GENERIC": True,
         "REBUILD": (make_loop_class, (item_class, )),
         "ITEM_CLASS": item_class,
-        "ATTR_INDEX": None,
+        # the key of the rows: the column label (also a column without a
+        # name), else id; rows of a loop without them are found by position
+        "ATTR_INDEX": next((name for name in ("label", "id") if name in item_class.ATTR_NAMES), None),
     }
     loop_class = GenericCategoryType(
         item_class.__name__.replace("ItemN_", "LoopN_", 1), (LoopN,), namespace)

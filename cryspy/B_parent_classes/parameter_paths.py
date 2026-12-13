@@ -7,11 +7,13 @@ A refinable parameter has two addresses:
 
       crystal_fe.cell.length_a
       crystal_fe.atom_site[Fe1].fract_x
-      pd_exp.pd_background[3].intensity
+      pd_exp.pd_background[20.0].intensity
 
-  The first part is the data block name, then the item (loop rows get their
-  label, atom_label or id in brackets, or their index when there is no
-  label), then the attribute name as in ATTR_REF;
+  The first part is the data block name, then the item (a row of a loop is
+  named in brackets by the value of the key its loop declares, ATTR_INDEX,
+  unique in the loop: the label of atom_site, the 2theta of pd_background;
+  by its position in a loop without a key), then the attribute name as in
+  ATTR_REF;
 - its way in the dictionary of the object (``GlobalN.get_dictionary``) used
   by the refinement: ``(block name, key, index)``, e.g.
   ``("crystal_fe", "atom_fract_xyz", (0, 0))``, with the linear map of the
@@ -30,8 +32,6 @@ from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
 from cryspy.B_parent_classes.cl_3_data import DataN
 from cryspy.B_parent_classes.cl_4_global import GlobalN, find_changed_dict_entry
-
-L_LABEL_ATTRIBUTES = ("label", "atom_label", "id")
 
 
 class ParameterRecord:
@@ -84,13 +84,15 @@ class DictEntry(NamedTuple):
     offset: float
 
 
-def take_item_label(item: ItemN, index: int) -> str:
-    """Label of a row of a loop: its label, atom_label or id, else its index."""
-    for attribute in L_LABEL_ATTRIBUTES:
-        if attribute in item.ATTR_NAMES and item.is_attribute(attribute):
-            label = getattr(item, attribute)
-            if label is not None:
-                return str(label)
+def take_item_label(loop, item: ItemN, index: int) -> str:
+    """Label of a row in the paths: the value of the key declared by its
+    loop (class or object, ATTR_INDEX, unique in the loop), else the
+    position of the row (a loop without a key, a row without its key)."""
+    attr_index = loop.ATTR_INDEX
+    if attr_index is not None and item.is_attribute(attr_index):
+        label = getattr(item, attr_index)
+        if label is not None:
+            return str(label)
     return str(index)
 
 
@@ -113,7 +115,7 @@ def form_block_records(block, prefix: str) -> list[ParameterRecord]:
     if isinstance(block, LoopN):
         name = f"{prefix:}.{block.get_name():}".strip(".")
         for index, item in enumerate(block.items):
-            l_record.extend(form_item_records(item, f"{name:}[{take_item_label(item, index):}]"))
+            l_record.extend(form_item_records(item, f"{name:}[{take_item_label(block, item, index):}]"))
     elif isinstance(block, ItemN):
         name = f"{prefix:}.{block.get_name():}".strip(".")
         l_record.extend(form_item_records(block, name))

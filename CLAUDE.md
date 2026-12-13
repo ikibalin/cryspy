@@ -102,6 +102,13 @@ public function gets a numpydoc docstring with every parameter
   the missing rows of the required categories, the known values, and one
   round of questions with options for the values in doubt. Give a new
   category these definitions instead of writing a method to add it.
+- Every loop declares the key of its rows, `ATTR_INDEX`, an attribute
+  unique in the loop; paths (`crystal_fe.atom_site[Fe1].fract_x`) and
+  `loop[key]` name a row only by it (`B_parent_classes/parameter_paths.py`,
+  no other attribute is guessed). Where no column is unique by nature
+  (several rows per atom, background points), the loop is keyed by an `id`
+  with `FLAG_GIVE_MISSING_IDS = True`: rows read or made without it get
+  1, 2, ... A repeated key gives a `CrysPyWarning` on reading.
 - A category that records the analysis (the report `_report_md` of R@R)
   and describes neither the experiment nor the model sets
   `FLAG_HIDDEN_FROM_ASSISTANT = True` (default `False`, also for unknown

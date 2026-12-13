@@ -78,7 +78,8 @@ class TextureL(LoopN):
 
     """
     ITEM_CLASS = Texture
-    ATTR_INDEX = None
+    # one row per phase: the label is the label of the phase
+    ATTR_INDEX = "label"
     def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)

@@ -196,14 +196,18 @@ def add_item(cryspy_object, category: str, values: dict, block: str = "") -> tup
         container = item
     else:
         loop = container if isinstance(container, LoopN) else None
-        label = take_item_label(item, len(getattr(loop, "items", [])))
+        label = take_item_label(loop_class, item, len(getattr(loop, "items", [])))
         if loop is None:
             loop = loop_class()
             data.items.append(loop)
-        elif label in [take_item_label(row, index) for index, row in enumerate(loop.items)]:
+        elif item.is_attribute(str(loop.ATTR_INDEX)) and \
+                label in [take_item_label(loop, row, index) for index, row in enumerate(loop.items)]:
             raise ValueError(f"{path:}[{label:}] exists already; change its values with set_attribute.")
         fill_columns(loop, item)
         loop.items.append(item)
+        if loop.FLAG_GIVE_MISSING_IDS:
+            loop.form_missing_ids()
+            label = take_item_label(loop, item, len(loop.items) - 1)
         container = loop
         path = f"{path:}[{label:}]"
     if hasattr(data, "apply_constraints"):
@@ -237,7 +241,7 @@ def remove_item(cryspy_object, path: str) -> str:
         raise ValueError(f"'{path:}' is not in a data block.")
     if loop is not None:
         index = next(index for index, row in enumerate(loop.items) if row is block)
-        label = take_item_label(block, index)
+        label = take_item_label(loop, block, index)
         loop.items.pop(index)
         if len(loop.items) > 0:
             return f"{data.get_name():}.{loop.get_name():}[{label:}]"

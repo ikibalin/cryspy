@@ -836,6 +836,7 @@ def form_fourier_items(rows: list):
                 sin_refinement=bool(flags[3 + i_axis])))
     loop = AtomSiteMomentFourierL()
     loop.items = l_item
+    loop.form_missing_ids()
     return loop
 
 

@@ -5,11 +5,12 @@ language model can refer to it without knowing the internal tuple names:
 
     ho2ti2o7.cell.length_a
     ho2ti2o7.atom_site[Ho].fract_x
-    exp_1.pd_background[3].intensity
+    exp_1.pd_background[20.0].intensity
 
-The first part is the data block name, then the item (loop items get the
-label, atom_label or id in brackets, or their index when there is no
-label), then the attribute name as in ATTR_REF.
+The first part is the data block name, then the item (a row of a loop is
+named in brackets by the value of the key its loop declares, ATTR_INDEX:
+the label of atom_site, the 2theta of pd_background; by its position in a
+loop without a key), then the attribute name as in ATTR_REF.
 """
 import difflib
 import re
@@ -20,7 +21,6 @@ from cryspy.B_parent_classes.cl_4_global import GlobalN
 # records and paths are in B_parent_classes (also used by the refinement);
 # their names stay available here
 from cryspy.B_parent_classes.parameter_paths import (  # noqa: F401
-    L_LABEL_ATTRIBUTES,
     DictEntry,
     ParameterRecord,
     form_block_records,

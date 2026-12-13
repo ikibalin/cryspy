@@ -103,8 +103,8 @@ def simulate_powder(
     rcif_pd.range.ttheta_max = float(ttheta_max)
     background = float(numpy.mean(rcif_pd.pd_background.intensity))
     loop_background = PdBackgroundL()
-    loop_background.items = [PdBackground(ttheta=float(ttheta), intensity=background)
-                             for ttheta in (ttheta_min, ttheta_max)]
+    loop_background.items = [PdBackground(id=str(number + 1), ttheta=float(ttheta), intensity=background)
+                             for number, ttheta in enumerate((ttheta_min, ttheta_max))]
     rcif_pd.pd_background = loop_background
     loop_phase = PhaseL()
     loop_phase.items = [Phase(label=name, scale=1.) for name in l_name]
