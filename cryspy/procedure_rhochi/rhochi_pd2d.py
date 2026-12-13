@@ -114,9 +114,7 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     """
     if dict_in_out is None:
         flag_use_precalculated_data = False
-        dict_in_out_keys = []
-    else:
-        dict_in_out_keys = dict_in_out.keys()
+        dict_in_out = {}
     dict_pd_keys = dict_pd.keys()
 
     phase_name = [hh["name"].lower() for hh in dict_crystals]
@@ -321,8 +319,9 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         u, v, w, p_ig, x, y, p_1, p_2, p_3, p_4 = form_cw_profile_parameters(
             take_cw_profile(dict_pd, p_resolution, p_ig))
 
-        flag_profile_pv = flag_rp or flag_asymmetry_parameters or flag_p_phi
-        if flag_use_precalculated_data and ("profile_pv" in dict_in_out_keys) and not(flag_profile_pv):
+        # the profile is kept for the phase (dict_in_out_phase), IG of the phase changes it too
+        flag_profile_pv = flag_rp or flags_p_ig or flag_asymmetry_parameters or flag_p_phi
+        if flag_use_precalculated_data and ("profile_pv" in dict_in_out_phase_keys) and not(flag_profile_pv):
             profile_pv = dict_in_out_phase["profile_pv"]
         else:
             profile_pv, dder_pv = calc_profile_pseudo_voight_2d(ttheta_zs, phi_zs, ttheta_hkl, u, v, w, p_ig, x, y,
