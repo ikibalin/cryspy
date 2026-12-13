@@ -33,6 +33,36 @@ DIR = os.path.dirname(__file__)
 N_POINT_MAX = 100000
 
 
+def find_example_file(file_name: str) -> str:
+    """Full name of an example rcif file of CrysPy.
+
+    The files are the crystals and experiments the simulation starts from
+    (crystal_Ho2Ti2O7.rcif, diffrn_sc.rcif, ...); programs take them by this
+    function, not by the folders of the package, which may change.
+
+    Parameters
+    ----------
+    file_name : str
+        Name of the file, such as "crystal_Ho2Ti2O7.rcif".
+
+    Returns
+    -------
+    str
+        The full name of the file.
+
+    Raises
+    ------
+    FileNotFoundError
+        There is no example file of this name; the message lists them.
+    """
+    f_name = os.path.join(DIR, os.path.basename(file_name))
+    if not os.path.isfile(f_name):
+        l_file = sorted(name for name in os.listdir(DIR) if name.endswith(".rcif"))
+        raise FileNotFoundError(
+            f"CrysPy has no example file '{file_name:}': {', '.join(l_file):}.")
+    return f_name
+
+
 def simulation_paramagnetic_crystal(cryspy_object: GlobalN):
     """Add example of paramagnetic crystal to the cryspy object
 

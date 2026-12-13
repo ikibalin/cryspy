@@ -1,7 +1,6 @@
 """Categories with FLAG_HIDDEN_FROM_ASSISTANT (the report of the analysis
 _report_md) are not seen by the tools of AI assistants; every other
 category, also an unknown one, is seen."""
-import os
 
 import pytest
 
@@ -15,8 +14,7 @@ from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.categories.atom_site_susceptibility import AtomSiteSusceptibility
 from cryspy.cif.categories.report_md import ReportMd
 
-F_CRYSTAL = os.path.join(os.path.dirname(cryspy.__file__), "simulation",
-                         "crystal_Ho2Ti2O7.rcif")
+F_CRYSTAL = cryspy.find_example_file("crystal_Ho2Ti2O7.rcif")
 REPORT_TEXT = "conclusion of an earlier session"
 
 

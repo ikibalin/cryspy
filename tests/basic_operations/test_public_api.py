@@ -79,7 +79,7 @@ def test_public_functions_have_numpydoc_docstrings():
 # public, so that the subpackages can be renamed without breaking it.
 NAMES_USED_BY_CRYSPY_EDITOR = {
     cryspy: {
-        "GlobalN", "L_DATA_CLASS", "calc_chi_sq_by_signal",
+        "GlobalN", "L_DATA_CLASS", "calc_chi_sq_by_signal", "find_example_file",
         "calc_equivalent_reflections", "calc_index_hkl_multiplicity_in_range",
         "calc_sthovl_by_unit_cell_parameters", "mempy_cycle_with_parameters",
     },

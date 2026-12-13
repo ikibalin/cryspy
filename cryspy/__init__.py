@@ -341,6 +341,7 @@ from cryspy.refinement.texture import (
     report_texture_spherical_harmonics,
 )
 from cryspy.simulation.simulation import (
+    find_example_file,
     simulation_current_experiments,
     simulation_fliping_ratio,
     simulation_magnetic_crystal,
@@ -515,6 +516,7 @@ __all__ = [
     "set_document_folder",
     "set_parameter_marks",
     "set_user_recipe_folder",
+    "find_example_file",
     "simulation_current_experiments",
     "simulation_fliping_ratio",
     "simulation_magnetic_crystal",
