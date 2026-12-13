@@ -15,8 +15,8 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.C_item_loop_classes.cl_1_jana_twin import JanaTwin, JanaTwinL
-from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+from cryspy.cif.categories.jana_twin import JanaTwin, JanaTwinL
+from cryspy.cif.functions.magnetic_k import (
     calc_magnetic_domain_matrices,
 )
 

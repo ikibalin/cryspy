@@ -1,8 +1,8 @@
-"""Peak profiles of the powder experiments (procedure_rhochi.rhochi_powder_profile)."""
+"""Peak profiles of the powder experiments (refinement.stages.profile)."""
 import numpy
 import pytest
 
-from cryspy.procedure_rhochi.rhochi_powder_profile import (
+from cryspy.refinement.stages.profile import (
     calc_cw_profile,
     calc_ttheta_shift,
     form_cw_profile_parameters,

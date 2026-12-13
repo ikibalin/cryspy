@@ -1,6 +1,6 @@
 import numpy
 
-from cryspy.A_functions_base.magnetic_form_factor import (
+from cryspy.numerics.scattering.magnetic_form_factor import (
     calc_form_factor,
     calc_j0,
     calc_j2,

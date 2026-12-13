@@ -5,8 +5,8 @@ import os
 import numpy
 
 import cryspy
-from cryspy.A_functions_base.mempy import calc_mem_chi
-from cryspy.A_functions_base.structure_factor_magnetic import calc_bulk_susceptibility_by_dictionary
+from cryspy.numerics.mem.mempy import calc_mem_chi
+from cryspy.numerics.scattering.structure_factor_magnetic import calc_bulk_susceptibility_by_dictionary
 
 DIR = os.path.dirname(__file__)
 

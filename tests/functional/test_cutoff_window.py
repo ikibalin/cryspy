@@ -9,15 +9,15 @@ They check, on small arrays, that a positive ``cutoff_fwhm``:
 """
 import numpy
 
-from cryspy.A_functions_base import powder_diffraction_tof as tof
-from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
+from cryspy.numerics.profiles import powder_diffraction_tof as tof
+from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
     calc_h_g,
     calc_h_l,
     calc_h_pv,
     calc_profile_pseudo_voigt,
 )
-from cryspy.A_functions_base.powder_diffraction_cutoff import cutoff_select
-from cryspy.A_functions_base.powder_diffraction_tof import (
+from cryspy.numerics.profiles.powder_diffraction_cutoff import cutoff_select
+from cryspy.numerics.profiles.powder_diffraction_tof import (
     calc_hpv_eta,
     tof_Jorgensen,
     tof_Jorgensen_VonDreele,

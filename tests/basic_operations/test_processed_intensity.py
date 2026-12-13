@@ -3,8 +3,8 @@ tof_proc."""
 import numpy
 import pytest
 
-from cryspy.C_item_loop_classes.cl_1_pd_proc import PdProc, PdProcL
-from cryspy.C_item_loop_classes.cl_1_tof_proc import TOFProc, TOFProcL
+from cryspy.cif.categories.pd_proc import PdProc, PdProcL
+from cryspy.cif.categories.tof_proc import TOFProc, TOFProcL
 
 
 @pytest.mark.parametrize("item_class, loop_class, index", [(PdProc, PdProcL, "ttheta"), (TOFProc, TOFProcL, "time")])

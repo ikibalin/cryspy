@@ -6,10 +6,10 @@ import copy
 import pickle
 
 import cryspy
-from cryspy.B_parent_classes.attributes import take_item_classes
-from cryspy.B_parent_classes.cif_attributes import CifValue
-from cryspy.B_parent_classes.cl_1_item import ItemN, is_generic, make_item_class
-from cryspy.B_parent_classes.cl_2_loop import LoopN, make_loop_class
+from cryspy.cif.base.attributes import take_item_classes
+from cryspy.cif.base.cif_attributes import CifValue
+from cryspy.cif.base.itemn import ItemN, is_generic, make_item_class
+from cryspy.cif.base.loopn import LoopN, make_loop_class
 
 LOOP = """loop_
 _publ_author_name

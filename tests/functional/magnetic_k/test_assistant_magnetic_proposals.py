@@ -128,7 +128,7 @@ def test_simulation_adds_a_second_k():
 
 def test_points_of_the_brillouin_zone():
     """k of TbTe3 are the points S and Z of the C-centred orthorhombic zone."""
-    from cryspy.procedure_rhochi.rhochi_magnetic_irreps import name_special_k_point
+    from cryspy.refinement.magnetic_irreps import name_special_k_point
     crystal = cryspy.str_to_globaln(CRYSTAL).crystal_tbte3
     assert name_special_k_point(crystal, (0.5, -0.5, 0.)) == "S"
     assert name_special_k_point(crystal, (0., 0., 0.5)) == "Z"

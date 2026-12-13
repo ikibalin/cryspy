@@ -3,7 +3,7 @@ import warnings
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.function_1_deprecation import deprecated
+from cryspy.numerics.deprecation import deprecated
 
 
 def test_deprecated_function_warns_and_returns_value():

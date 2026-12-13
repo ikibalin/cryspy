@@ -9,11 +9,11 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
+from cryspy.exceptions import CrysPyError
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     calc_f_m_perp_k_by_dictionary,
     warn_not_satellites,
 )
-from cryspy.exceptions import CrysPyError
 
 DIR = os.path.join(os.path.dirname(__file__), "magndata")
 
@@ -126,7 +126,7 @@ def test_rounded_satellite_index_warns():
 def test_fraction_of_k_and_superposition():
     """'1/3' as k by the assistant, 0.3333 snapped to 1/3, Γ1⊕Γ2 keeps the
     operations with equal characters (half of the group of k of Pnma)."""
-    from cryspy.procedure_assistant.tools import convert_argument
+    from cryspy.assistant.tools import convert_argument
     assert convert_argument("1/3", {"type": "number"}) == pytest.approx(1. / 3.)
     crystal = form_crystal("P n m a", (5, 6, 7, 90, 90, 90), [("Mn", "Mn", 0.1, 0.2, 0.3)])
     report = crystal.report_irreps_of_k(0, 0.3333, 0, "Mn")

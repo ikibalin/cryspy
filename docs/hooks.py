@@ -1,6 +1,6 @@
 """MkDocs hooks: pages generated from the package at build time.
 
-- guides/: the help pages of cryspy/procedure_assistant/help_pages
+- guides/: the help pages of cryspy/assistant/help_pages
   (the same texts that cryspy.get_help shows);
 - examples/: one page per folder of examples/;
 - rcif-categories.md: all rcif categories with their tags, from the classes;
@@ -14,7 +14,7 @@ from mkdocs.structure.files import File
 
 DIR_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR_PACKAGE = os.path.join(DIR_ROOT, "cryspy")
-DIR_HELP = os.path.join(DIR_PACKAGE, "procedure_assistant", "help_pages")
+DIR_HELP = os.path.join(DIR_PACKAGE, "assistant", "help_pages")
 DIR_EXAMPLES = os.path.join(DIR_ROOT, "examples")
 URL_TREE = "https://github.com/ikibalin/cryspy/tree/develop/examples"
 
@@ -44,22 +44,27 @@ EXAMPLES = {
 }
 
 API_PAGES = [
-    ("procedure_rhochi", "Refinement (RhoChi)"),
-    ("procedure_mempy", "MEM reconstruction (MEMPy)"),
-    ("procedure_simulation", "Simulation"),
-    ("procedure_assistant", "Help and assistant tools"),
-    ("E_data_classes", "Data blocks"),
-    ("C_item_loop_classes", "Categories (items and loops)"),
-    ("B_parent_classes", "Parent classes"),
-    ("D_functions_item_loop", "Functions on items and loops"),
-    ("F_functions_data", "Functions on data blocks"),
-    ("H_functions_global", "Reading and writing rcif"),
-    ("A_functions_base", "Numerical functions"),
+    ("refinement", "Refinement (RhoChi)"),
+    ("refinement.stages", "Refinement: stages of chi_sq"),
+    ("refinement.experiments", "Refinement: experiments"),
+    ("mem", "MEM reconstruction (MEMPy)"),
+    ("simulation", "Simulation"),
+    ("assistant", "Help and assistant tools"),
+    ("model", "Data blocks"),
+    ("cif.categories", "Categories (items and loops)"),
+    ("cif.base", "Parent classes"),
+    ("cif.functions", "Functions on items and loops"),
+    ("io", "Reading and writing rcif"),
+    ("numerics", "Numerical functions"),
+    ("numerics.crystallography", "Numerical functions: crystallography"),
+    ("numerics.scattering", "Numerical functions: scattering"),
+    ("numerics.profiles", "Numerical functions: powder profiles"),
+    ("numerics.mem", "Numerical functions: MEM"),
     ("exceptions", "Exceptions"),
 ]
 # pages of modules that exist in this checkout
 API_PAGES = [(package, title) for package, title in API_PAGES
-             if os.path.exists(os.path.join(DIR_PACKAGE, package))
+             if os.path.exists(os.path.join(DIR_PACKAGE, *package.split(".")))
              or os.path.exists(os.path.join(DIR_PACKAGE, package + ".py"))]
 
 EXAMPLE_TITLES = {
@@ -157,7 +162,7 @@ def _type_name(val_type):
 
 def _categories_page():
     import cryspy  # noqa: F401  (registers all classes)
-    from cryspy.H_functions_global.function_1_cryspy_objects import (
+    from cryspy.io.cryspy_objects import (
         L_DATA_CLASS,
         L_ITEM_CLASS,
         L_LOOP_CLASS,
@@ -213,7 +218,7 @@ def _categories_page():
 def _api_page(package, title):
     if package == "exceptions":
         return f"# {title}\n\n::: cryspy.exceptions\n    options:\n      show_root_heading: false\n"
-    dir_package = os.path.join(DIR_PACKAGE, package)
+    dir_package = os.path.join(DIR_PACKAGE, *package.split("."))
     ls_out = [f"# {title}", "", f"`cryspy.{package}`", ""]
     for f_name in sorted(os.listdir(dir_package)):
         if f_name.endswith(".py") and not f_name.startswith("__"):

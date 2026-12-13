@@ -3,7 +3,7 @@ import os
 import numpy
 
 import cryspy
-from cryspy.A_functions_base.structure_factor import (
+from cryspy.numerics.scattering.structure_factor import (
     calc_f_m_perp_ordered_by_dictionary,
 )
 

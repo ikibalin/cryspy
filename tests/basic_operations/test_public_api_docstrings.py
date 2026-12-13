@@ -8,7 +8,7 @@ import inspect
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant.procedures import take_procedures
+from cryspy.assistant.procedures import take_procedures
 
 
 def take_public_callables() -> list:

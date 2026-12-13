@@ -11,7 +11,7 @@ import copy
 import pickle
 
 import cryspy
-from cryspy.B_parent_classes.cl_1_item import is_generic
+from cryspy.cif.base.itemn import is_generic
 
 CIF = """data_la2cuo4
 loop_

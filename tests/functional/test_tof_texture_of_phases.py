@@ -8,7 +8,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi_tof import calc_chi_sq_for_tof_by_dictionary
+from cryspy.refinement.experiments.tof import calc_chi_sq_for_tof_by_dictionary
 
 FILE_CECUAL = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "examples",

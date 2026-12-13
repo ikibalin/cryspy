@@ -15,10 +15,10 @@ import pytest
 from magnetic_k_reference import calc_f_m_perp
 
 import cryspy
-from cryspy.A_functions_base.structure_factor_magnetic import (
+from cryspy.numerics.scattering.structure_factor_magnetic import (
     calc_f_m_perp_ordered_by_dictionary,
 )
-from cryspy.A_functions_base.structure_factor_magnetic_k import parse_operation_xyz
+from cryspy.numerics.scattering.structure_factor_magnetic_k import parse_operation_xyz
 
 ATOMS = [("Fe1", (0.1, 0.2, 0.3), (1.5, -0.7, 2.1)),
          ("Fe2", (0.6, 0.7, 0.1), (-0.4, 1.9, 0.5))]

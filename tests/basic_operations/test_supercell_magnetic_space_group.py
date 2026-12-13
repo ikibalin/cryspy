@@ -1,6 +1,6 @@
 import numpy
 
-from cryspy.A_functions_base.magnetic_k_symmetry import (
+from cryspy.numerics.crystallography.magnetic_k_symmetry import (
     calc_supercell_magnetic_space_group,
 )
 

@@ -4,8 +4,8 @@ import warnings
 
 import pytest
 
-from cryspy.H_functions_global.fullprof import FullProfFormatError
-from cryspy.H_functions_global.fullprof_multi_pattern import (
+from cryspy.io.fullprof import FullProfFormatError
+from cryspy.io.fullprof_multi_pattern import (
     is_multi_pattern,
     read_fullprof_multi_pcr,
 )

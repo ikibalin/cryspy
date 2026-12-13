@@ -10,8 +10,8 @@ import warnings
 import numpy
 
 import cryspy
-from cryspy.procedure_mempy import mempy_by_dictionary
-from cryspy.procedure_mempy.mempy import take_mem_dictionaries
+from cryspy.mem import by_dictionary as mempy_by_dictionary
+from cryspy.mem.mempy import take_mem_dictionaries
 
 F_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "mempy_spin_density_YTiO3", "mempy_spin_density_YTiO3.rcif")

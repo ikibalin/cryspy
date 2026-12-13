@@ -8,16 +8,16 @@ import numpy
 import pytest
 import scipy.integrate
 
-from cryspy.A_functions_base.powder_diffraction_tof import (
+from cryspy.cif.categories.tof_profile import TOFProfile
+from cryspy.numerics.profiles.powder_diffraction_tof import (
     calc_hpv_eta,
     calc_peak_shape_function,
     inv_8ln2,
 )
-from cryspy.A_functions_base.powder_diffraction_tof_ikeda_carpenter import (
+from cryspy.numerics.profiles.powder_diffraction_tof_ikeda_carpenter import (
     calc_ikeda_carpenter_alpha_beta_r,
     tof_ikeda_carpenter,
 )
-from cryspy.C_item_loop_classes.cl_1_tof_profile import TOFProfile
 
 
 def ikeda_carpenter(tau, alpha, beta, r):

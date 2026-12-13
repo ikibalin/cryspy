@@ -6,10 +6,10 @@ import warnings
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.function_1_deprecation import deprecated
-from cryspy.procedure_assistant import recipes
-from cryspy.procedure_assistant.methods import take_methods
-from cryspy.procedure_assistant.procedures import parse_docstring
+from cryspy.assistant import recipes
+from cryspy.assistant.methods import take_methods
+from cryspy.assistant.procedures import parse_docstring
+from cryspy.numerics.deprecation import deprecated
 
 DIR_EXAMPLE = os.path.join(os.path.dirname(__file__), "..", "..", "examples",
                            "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T")
@@ -139,7 +139,7 @@ def test_list_methods_never_empty_and_asks_when_unsure(powder):
 def test_methods_matching_a_request_are_found(powder):
     """A small model answered "cannot convert to superspace" without
     looking at the methods; they are given with the request."""
-    from cryspy.procedure_assistant.methods import form_matching_methods_text
+    from cryspy.assistant.methods import form_matching_methods_text
     text = form_matching_methods_text(powder, "Define the background points")
     assert "define_background_points" in text
     assert "call_method" in text
@@ -171,7 +171,7 @@ def test_procedures_matching_a_request_are_found(powder):
     add_propagation_vector (by 'add' and 'description'), and the model
     answered that texture cannot be added: the procedure must be given and
     a generic verb of a name must not select a method."""
-    from cryspy.procedure_assistant.methods import form_matching_methods_text
+    from cryspy.assistant.methods import form_matching_methods_text
     text = form_matching_methods_text(
         powder, "Add spherical texture description into powder experiment")
     assert text.startswith("Procedures that may do this (action run_procedure):")
@@ -213,8 +213,8 @@ def test_category_of_a_request_is_found():
     asked for the propagation vector: the category atom_rho_multipole
     (action add_item) must be given, and common words ('add', 'magnetic',
     'atom') or the Parameters section must not select a method."""
-    from cryspy.procedure_assistant.methods import form_matching_methods_text
-    from cryspy.procedure_assistant.tools import form_matching_tools_text
+    from cryspy.assistant.methods import form_matching_methods_text
+    from cryspy.assistant.tools import form_matching_tools_text
     crystal = cryspy.str_to_globaln(LA2CUO4)
     request = "Add description of magnetic form factor through multipoles for Cu atom in cula2o4 crystal"
     text = form_matching_methods_text(crystal, request)
@@ -236,7 +236,7 @@ def test_request_with_a_data_block_of_no_known_type():
     keeps its classes on the object, not on the class: the categories of a
     request were taken from the class and failed with AttributeError
     (CrysPy Editor tests with cryspy 0.21.0)."""
-    from cryspy.procedure_assistant.methods import (
+    from cryspy.assistant.methods import (
         form_matching_methods_text,
         take_block_categories,
     )
@@ -253,7 +253,7 @@ def test_request_with_a_data_block_of_no_known_type():
 
 
 def test_description_without_numpydoc_sections():
-    from cryspy.procedure_assistant.methods import take_description
+    from cryspy.assistant.methods import take_description
 
     def function(magnetic_ion: str = ""):
         """Give the crystal a magnetic model.
@@ -269,7 +269,7 @@ def test_description_without_numpydoc_sections():
 
 
 def test_report_for_a_question_operation_for_an_order():
-    from cryspy.procedure_assistant.methods import (
+    from cryspy.assistant.methods import (
         asks_for_report,
         find_matching_procedures,
     )
@@ -287,7 +287,7 @@ def test_annotation_types_of_both_union_notations():
     same classes: the procedures may use the notation of Python 3.10."""
     from typing import Optional, Union
 
-    from cryspy.procedure_assistant.procedures import take_annotation_types
+    from cryspy.assistant.procedures import take_annotation_types
     assert take_annotation_types(Optional[float]) == (float, type(None))  # noqa: UP045 (the old notation is tested)
     assert take_annotation_types(float | None) == (float, type(None))
     assert take_annotation_types(Union[int, str]) == take_annotation_types(int | str) == (int, str)  # noqa: UP007 (the old notation is tested)

@@ -5,8 +5,8 @@ import math
 import numpy
 import pytest
 
-from cryspy.C_item_loop_classes.cl_1_pd2d_instr_reflex_asymmetry import Pd2dInstrReflexAsymmetry
-from cryspy.C_item_loop_classes.cl_1_pd_instr_reflex_asymmetry import PdInstrReflexAsymmetry
+from cryspy.cif.categories.pd2d_instr_reflex_asymmetry import Pd2dInstrReflexAsymmetry
+from cryspy.cif.categories.pd_instr_reflex_asymmetry import PdInstrReflexAsymmetry
 
 
 @pytest.mark.parametrize("item_class", [PdInstrReflexAsymmetry, Pd2dInstrReflexAsymmetry])

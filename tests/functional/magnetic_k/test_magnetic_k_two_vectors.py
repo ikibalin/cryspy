@@ -12,7 +12,7 @@ import pytest
 from magnetic_k_reference import calc_f_m_perp, generate_moments_multi_k
 
 import cryspy
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     calc_f_m_perp_k_by_dictionary,
     calc_moment_modulation_by_dictionary,
     calc_moments_at_positions,
@@ -151,7 +151,7 @@ def test_supercell_and_report_of_two_propagation_vectors():
 
 
 def test_operation_exchanging_propagation_vectors_is_refused():
-    from cryspy.A_functions_base.structure_factor_magnetic_k import parse_ssg_operation
+    from cryspy.numerics.scattering.structure_factor_magnetic_k import parse_ssg_operation
     with pytest.raises(ValueError, match="exchange"):
         parse_ssg_operation("x2,x1,x3,x5,x4,+1")
 
@@ -159,7 +159,7 @@ def test_operation_exchanging_propagation_vectors_is_refused():
 def take_waves(crystal, n_wave, rng=None):
     """{label: (position, Fourier (n_wave, 3, 2))} of the crystal; with rng,
     random values of the free symmform symbols (per atom and wave)."""
-    from cryspy.A_functions_base.magnetic_k_symmetry import parse_symmform
+    from cryspy.numerics.crystallography.magnetic_k_symmetry import parse_symmform
     d_symbol, atoms = {}, {}
     for atom in crystal.atom_site.items:
         fourier = numpy.zeros((n_wave, 3, 2))

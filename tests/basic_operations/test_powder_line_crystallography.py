@@ -4,14 +4,14 @@ indices of a sin(theta)/lambda limit, the cell of a reciprocal metric and
 the reflection conditions of the lattice centrings."""
 import numpy
 
-from cryspy.A_functions_base.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta, calc_ttheta_by_sthovl
-from cryspy.A_functions_base.powder_indexing import calc_centring_flags
-from cryspy.A_functions_base.unit_cell import (
+from cryspy.numerics.crystallography.unit_cell import (
     calc_index_hkl_in_box,
     calc_m_reciprocal_g_by_unit_cell_parameters,
     calc_sthovl_by_unit_cell_parameters,
     calc_unit_cell_parameters_by_m_reciprocal_g,
 )
+from cryspy.numerics.profiles.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta, calc_ttheta_by_sthovl
+from cryspy.numerics.profiles.powder_indexing import calc_centring_flags
 
 
 def test_bragg_law_of_a_known_reflection():

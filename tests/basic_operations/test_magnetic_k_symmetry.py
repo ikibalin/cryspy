@@ -1,10 +1,10 @@
 """Group of k, one-dimensional representations, superspace groups, allowed
 Fourier components (symmform), orbit splitting and magnetic domains
-(A_functions_base.magnetic_k_symmetry)."""
+(numerics.crystallography.magnetic_k_symmetry)."""
 import numpy
 import pytest
 
-from cryspy.A_functions_base.magnetic_k_symmetry import (
+from cryspy.numerics.crystallography.magnetic_k_symmetry import (
     calc_axial_moment_matrix,
     calc_domain_matrices,
     calc_fourier_site_projector,
@@ -21,7 +21,7 @@ from cryspy.A_functions_base.magnetic_k_symmetry import (
     parse_symmform,
     split_atom_orbit,
 )
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     calc_superspace_operation_arrays,
     parse_operation_xyz,
 )
@@ -215,7 +215,7 @@ def test_split_atom_orbit():
 
 
 def test_snap_k_vector():
-    from cryspy.A_functions_base.magnetic_k_symmetry import snap_k_vector
+    from cryspy.numerics.crystallography.magnetic_k_symmetry import snap_k_vector
     k_vector, l_note = snap_k_vector([0.3333, 0.28, 0.5])
     numpy.testing.assert_allclose(k_vector, [1. / 3., 0.28, 0.5])
     assert l_note == ["0.3333 → 1/3"]
@@ -224,7 +224,7 @@ def test_snap_k_vector():
 
 
 def test_irrep_numbers_and_superposition():
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+    from cryspy.cif.functions.magnetic_k import (
         form_irrep_name,
         take_irrep_numbers,
     )
@@ -241,7 +241,7 @@ def test_irrep_numbers_and_superposition():
 def test_classify_moment_modulation():
     """M = Re(A exp(-i t)): A real is collinear, A = (1, -i, 0) rotates in
     the ab plane: a helix for k || c, a cycloid for k || a."""
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+    from cryspy.cif.functions.magnetic_k import (
         classify_moment_modulation,
     )
     cell = numpy.array([4., 4., 4., 0.5 * numpy.pi, 0.5 * numpy.pi, 0.5 * numpy.pi])
@@ -261,8 +261,8 @@ def test_classify_moment_modulation():
 
 
 def take_group_of_k(name_hm, k_vector):
-    from cryspy.C_item_loop_classes.cl_2_space_group import SpaceGroup
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import take_k_group
+    from cryspy.cif.categories.space_group import SpaceGroup
+    from cryspy.cif.functions.magnetic_k import take_k_group
     space_group = SpaceGroup(name_hm_alt=name_hm)
     space_group.form_object()
     return take_k_group(space_group, numpy.array(k_vector, dtype=float))

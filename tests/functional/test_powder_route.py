@@ -7,8 +7,8 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi import rhochi_no_refinement
-from cryspy.procedure_rhochi.rhochi_magnetic_irreps import find_propagation_vectors, take_propagation_vectors
+from cryspy.refinement.magnetic_irreps import find_propagation_vectors, take_propagation_vectors
+from cryspy.refinement.rhochi import rhochi_no_refinement
 
 FILE_PBSO4 = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "examples",
                           "rhochi_unpolarized_powder_1d_PbSO4", "rhochi_unpolarized_powder_1d_PbSO4.rcif")
@@ -130,7 +130,7 @@ def test_diagnosis_names_the_next_step_of_the_route():
     """diagnose_fit of a 1D powder pattern ends with NEXT: the profile
     first when it misfits, the peaks the model does not explain, the
     indexing without a crystal."""
-    from cryspy.procedure_assistant.tools import tool_diagnose_fit
+    from cryspy.assistant.tools import tool_diagnose_fit
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         obj = cryspy.load_file(FILE_PBSO4)

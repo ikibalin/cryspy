@@ -1,9 +1,9 @@
 """Recipes and the history of refinements for AI assistants."""
 import cryspy
-from cryspy.procedure_assistant import history
-from cryspy.procedure_assistant.parameters import take_parameter_record
-from cryspy.procedure_assistant.recipes import check_recipe, take_recipe, take_recipes
-from cryspy.procedure_assistant.tools import take_assistant_tool
+from cryspy.assistant import history
+from cryspy.assistant.parameters import take_parameter_record
+from cryspy.assistant.recipes import check_recipe, take_recipe, take_recipes
+from cryspy.assistant.tools import take_assistant_tool
 
 RCIF = """global_
 
@@ -51,7 +51,7 @@ def test_every_recipe_file_of_cryspy_is_read_and_used():
     import glob
     import os
 
-    from cryspy.procedure_assistant import recipes
+    from cryspy.assistant import recipes
     folder = os.path.join(os.path.dirname(recipes.__file__), "recipe_files")
     l_name = {recipe.name for recipe in take_recipes()}
     for path in glob.glob(os.path.join(folder, "*.txt")):
@@ -205,7 +205,7 @@ def test_run_recipe_reports_each_step():
 
 
 def test_condition_with_kinds_of_experiments():
-    from cryspy.procedure_assistant.recipes import (
+    from cryspy.assistant.recipes import (
         check_condition_kinds,
         take_condition_kinds,
     )
@@ -230,7 +230,7 @@ def test_set_start_values_only_for_zero_parameters():
 
 
 def test_parameters_stuck_at_zero_are_named():
-    from cryspy.procedure_assistant.history import find_stuck_at_zero
+    from cryspy.assistant.history import find_stuck_at_zero
     obj = cryspy.str_to_globaln(RCIF)
     cryspy.call_assistant_tool(obj, "set_parameter", {"path": "atom_site[O].b_iso_or_equiv", "value": 0.})
     cryspy.call_assistant_tool(obj, "refine_parameters", {"pattern": "b_iso"})

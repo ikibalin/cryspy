@@ -8,7 +8,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.flip_ratio import calc_iint
+from cryspy.numerics.scattering.flip_ratio import calc_iint
 
 F_NUCL = numpy.array([
         25.32575171+1.71321270e-14j,   6.46451557+4.27787562e-15j,

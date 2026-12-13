@@ -3,13 +3,13 @@ with known errors (shift, width, scale, background, a missing peak,
 extinction)."""
 import numpy
 
-from cryspy.A_functions_base.fit_diagnostics import (
+from cryspy.numerics.fit_diagnostics import (
     diagnose_flip_ratios,
     diagnose_powder_profile,
     diagnose_single_crystal,
     find_unexplained_peaks,
 )
-from cryspy.A_functions_base.powder_peaks import find_pattern_peaks
+from cryspy.numerics.profiles.powder_peaks import find_pattern_peaks
 
 TTHETA = numpy.linspace(10., 120., 5501)
 PEAKS = numpy.linspace(15., 115., 21)
@@ -184,7 +184,7 @@ def test_single_crystal_integer_reflections_without_intensity_point_to_k_zero():
 
 def test_centring_forbidden_reflections():
     """C: h + k odd is forbidden; R (hexagonal axes): -h + k + l not 3n."""
-    from cryspy.A_functions_base.magnetic_k_symmetry import flag_centring_forbidden
+    from cryspy.numerics.crystallography.magnetic_k_symmetry import flag_centring_forbidden
     shift_c = [(0., 0., 0.), (0.5, 0.5, 0.)]
     index_hkl = numpy.array([[1, 0, 0], [1, 1, 0], [0, 0, 1], [0.5, 0, 0]]).transpose()
     assert list(flag_centring_forbidden(index_hkl, shift_c)) == [True, False, False, False]
@@ -213,7 +213,7 @@ def test_no_intensity_forbidden_by_the_centring_is_not_k_zero():
 def test_integer_k_of_the_reflections_forbidden_by_the_centring():
     """R (hexagonal axes): every forbidden reflection belongs to k = (0, 0, 1)
     or -k; C: to (0, 1, 0); fractional and allowed ones give 0."""
-    from cryspy.A_functions_base.magnetic_k_symmetry import take_centring_k
+    from cryspy.numerics.crystallography.magnetic_k_symmetry import take_centring_k
     shift_r = [(0., 0., 0.), (2 / 3, 1 / 3, 1 / 3), (1 / 3, 2 / 3, 2 / 3)]
     index_hkl = numpy.array([[0, 0, 1], [0, 0, 2], [1, 0, 0], [0, 0, 3], [0, 0, 0.5]]).transpose()
     assert take_centring_k(index_hkl, shift_r).transpose().tolist() == [

@@ -1,7 +1,7 @@
 """The report of the analysis in Markdown (_report_md, class ReportMd): the
 text survives load - change - save - load of the rcif file unchanged."""
 import cryspy
-from cryspy.A_functions_base.function_1_strings import (
+from cryspy.numerics.strings import (
     form_prefixed_text_lines,
     take_prefixed_text,
 )

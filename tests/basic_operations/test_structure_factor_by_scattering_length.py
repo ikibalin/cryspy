@@ -2,7 +2,7 @@
 (structure_factor.calc_f_by_scattering_length, calc_f_nucl, calc_f_charge)."""
 import numpy
 
-from cryspy.A_functions_base.structure_factor import calc_f_charge, calc_f_nucl
+from cryspy.numerics.scattering.structure_factor import calc_f_charge, calc_f_nucl
 
 # P1: the identity only; one atom at (0.25, 0, 0) in a cubic cell a = 4 Å
 D_ARGUMENT = {

@@ -1,7 +1,7 @@
 import math
 
 import cryspy
-from cryspy.B_parent_classes.cl_3_hkl_cell import calc_d_sthovl_for_hkl
+from cryspy.cif.base.hkl_cell import calc_d_sthovl_for_hkl
 
 s_cont_l = """
  loop_

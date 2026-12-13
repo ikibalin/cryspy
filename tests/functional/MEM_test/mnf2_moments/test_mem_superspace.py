@@ -9,7 +9,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_mempy.mempy_by_dictionary import form_mem_crystal_dictionary
+from cryspy.mem.by_dictionary import form_mem_crystal_dictionary
 
 F_NAME = os.path.join(os.path.dirname(__file__), "main.rcif")
 

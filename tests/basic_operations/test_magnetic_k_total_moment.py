@@ -2,7 +2,7 @@
 import numpy
 import pytest
 
-from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+from cryspy.cif.functions.magnetic_k import (
     calc_total_moment_range,
     report_total_moments,
 )

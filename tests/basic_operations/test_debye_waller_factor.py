@@ -1,7 +1,7 @@
 import numpy
 
 from cryspy import AtomSiteAnisoL, AtomSiteL, Cell, Crystal, SpaceGroup
-from cryspy.A_functions_base.debye_waller_factor import (
+from cryspy.numerics.crystallography.debye_waller_factor import (
     calc_b_iso_beta,
     calc_beta_by_u_ij,
     calc_dwf,

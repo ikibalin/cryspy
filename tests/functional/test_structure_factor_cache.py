@@ -7,8 +7,8 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.structure_factor import calc_f_nucl_by_dictionary
-from cryspy.procedure_rhochi.rhochi_by_dictionary import rhochi_calc_chi_sq_by_dictionary
+from cryspy.numerics.scattering.structure_factor import calc_f_nucl_by_dictionary
+from cryspy.refinement.by_dictionary import rhochi_calc_chi_sq_by_dictionary
 
 DIR_EXAMPLES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "examples")
 FILE_PBSO4 = os.path.join(DIR_EXAMPLES, "rhochi_unpolarized_powder_1d_PbSO4", "rhochi_unpolarized_powder_1d_PbSO4.rcif")

@@ -100,7 +100,7 @@ filterwarnings = [
 # Types (roadmap, section 0): checked by mypy in CI (.github/workflows/lint.yml),
 # the job fails on an error; the other subpackages are added when they are clean.
 [tool.mypy]
-files = ['cryspy/A_functions_base', 'cryspy/procedure_assistant']
+files = ['cryspy/numerics', 'cryspy/assistant']
 python_version = '3.10'
 ignore_missing_imports = true
 follow_imports = 'silent'
@@ -139,19 +139,19 @@ max-statements = 50
 convention = 'numpy'
 
 [tool.ruff.lint.per-file-ignores]
-'!cryspy/{__init__,assistant}.py' = ['D']
+'!cryspy/{__init__.py,assistant/__init__.py}' = ['D']
 # the package namespace re-exports the public API
 '**/__init__.py' = ['F401']
 # the logger of the package gets its handler before the submodules are imported
 'cryspy/__init__.py' = ['F401', 'E402']
 # formulas of 3x3 matrices written out by computer algebra
-'cryspy/A_functions_base/matrix_operations.py' = ['E501']
+'cryspy/numerics/matrix_operations.py' = ['E501']
 # tests read an attribute to check the exception it raises; they check with
 # assert, copy objects by pickle and run the console of cryspy
 'tests/**' = ['B018', 'S101', 'S301', 'S603']
 # the extinction is a closure called within the same iteration of the loop
-'cryspy/A_functions_base/mempy.py' = ['B023']
-'cryspy/procedure_mempy/mempy_by_dictionary.py' = ['B023']
+'cryspy/numerics/mem/mempy.py' = ['B023']
+'cryspy/mem/by_dictionary.py' = ['B023']
 
 [tool.ruff.lint.isort]
 known-first-party = ['cryspy']

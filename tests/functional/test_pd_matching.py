@@ -5,7 +5,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.C_item_loop_classes.cl_1_pd_peak import PdPeakL
+from cryspy.cif.categories.pd_peak import PdPeakL
 
 DIR = os.path.dirname(__file__)
 F_PBSO4 = os.path.join(DIR, "PbSO4_unpol_powder_test", "main.rcif")

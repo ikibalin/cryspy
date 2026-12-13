@@ -8,7 +8,7 @@ import os
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant.attributes import PATH_RULE, explain_class_name
+from cryspy.assistant.attributes import PATH_RULE, explain_class_name
 
 DIR_EXAMPLE = os.path.join(os.path.dirname(__file__), "..", "..", "examples",
                            "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T")

@@ -32,8 +32,8 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.powder_indexing import index_powder_lines
-from cryspy.procedure_rhochi.rhochi_by_dictionary import rhochi_calc_chi_sq_by_dictionary
+from cryspy.numerics.profiles.powder_indexing import index_powder_lines
+from cryspy.refinement.by_dictionary import rhochi_calc_chi_sq_by_dictionary
 
 DIR_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FILE_PINNED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pinned_results.json")
@@ -152,7 +152,7 @@ def remove_ho2banio5_moments():
 def form_lines(cell, flag_allowed) -> numpy.ndarray:
     """2theta (degrees, wavelength 1.5 Å) of the reflections of a cell
     (Å, degrees) allowed by its centring, between 5 and 70 degrees."""
-    from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
+    from cryspy.numerics.crystallography.unit_cell import calc_sthovl_by_unit_cell_parameters
     grid = numpy.array(numpy.meshgrid(*[numpy.arange(-8, 9)] * 3, indexing="ij")).reshape(3, -1)
     grid = grid[:, numpy.any(grid != 0, axis=0) & flag_allowed(grid)]
     # the angles of unit_cell in radians
@@ -164,8 +164,8 @@ def form_lines(cell, flag_allowed) -> numpy.ndarray:
 
 def compute_procedure_results() -> dict:
     """The procedures of the powder route on the examples."""
-    from cryspy.procedure_assistant.tools import tool_diagnose_fit
-    from cryspy.procedure_rhochi.rhochi_magnetic_irreps import take_propagation_vectors
+    from cryspy.assistant.tools import tool_diagnose_fit
+    from cryspy.refinement.magnetic_irreps import take_propagation_vectors
     d_out = {}
     d_out["index_powder_pattern_pbso4"] = cryspy.index_powder_pattern(remove_pbso4_crystal())
     d_found = take_propagation_vectors(remove_ho2banio5_moments())

@@ -20,7 +20,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.B_parent_classes.parameter_paths import (
+from cryspy.cif.base.parameter_paths import (
     take_parameter_entries,
     take_parameter_records,
 )

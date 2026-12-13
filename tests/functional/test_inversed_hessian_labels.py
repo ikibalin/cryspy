@@ -7,8 +7,8 @@ optimal parameters ('diffrn_t1p8nuc.phase.scale').
 import os
 
 import cryspy
-from cryspy.procedure_assistant.parameters import take_parameter_records
-from cryspy.procedure_rhochi.rhochi import rhochi_inversed_hessian
+from cryspy.assistant.parameters import take_parameter_records
+from cryspy.refinement.rhochi import rhochi_inversed_hessian
 
 F_NAME = os.path.join(os.path.dirname(__file__), "twin_tbte3", "main.rcif")
 
@@ -44,7 +44,7 @@ def test_inversed_hessian_report_html():
 
 
 def test_numerical_correlation_follows_the_result_order():
-    from cryspy.procedure_assistant.tools import take_numerical_correlation
+    from cryspy.assistant.tools import take_numerical_correlation
     inv_hessian = cryspy.InversedHessian(
         with_labels="b.y 4.0 1.0 0.0\na.x 1.0 1.0 0.0\nc.z 0.0 0.0 9.0")
     inv_hessian.form_object()

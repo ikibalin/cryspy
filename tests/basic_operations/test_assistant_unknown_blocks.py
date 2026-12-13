@@ -3,8 +3,8 @@ closest data class, the mandatory categories it lacks and the categories
 that class does not have (explain_unknown_data_block); the AI assistant
 sees it in summarize_object and after a failed tool."""
 import cryspy
-from cryspy.B_parent_classes.attributes import explain_unknown_data_block
-from cryspy.procedure_assistant.tools import call_assistant_tool
+from cryspy.assistant.tools import call_assistant_tool
+from cryspy.cif.base.attributes import explain_unknown_data_block
 
 MEASURED_ALONE = """global_
 

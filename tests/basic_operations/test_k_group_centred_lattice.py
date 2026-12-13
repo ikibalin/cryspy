@@ -3,8 +3,8 @@ reciprocal lattice of the centred cell (h + k even for C), not only integer."""
 import numpy
 
 import cryspy
-from cryspy.A_functions_base.magnetic_k_symmetry import calc_k_group_flags
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
+from cryspy.numerics.crystallography.magnetic_k_symmetry import calc_k_group_flags
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     calc_satellite_index_hkl,
     is_k_equivalent_to_minus_k,
 )

@@ -2,7 +2,7 @@
 import numpy
 import pytest
 
-from cryspy.procedure_rhochi.rhochi_pd_matching import (
+from cryspy.refinement.experiments.pd_matching import (
     MatchingPhase,
     calc_matching_signal,
     fit_matching_intensities,

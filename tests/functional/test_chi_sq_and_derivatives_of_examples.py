@@ -18,7 +18,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi_by_dictionary import rhochi_calc_chi_sq_by_dictionary
+from cryspy.refinement.by_dictionary import rhochi_calc_chi_sq_by_dictionary
 
 DIR_EXAMPLES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "examples")
 

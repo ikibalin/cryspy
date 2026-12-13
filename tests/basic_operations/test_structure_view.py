@@ -6,7 +6,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.structure_scene import (
+from cryspy.numerics.crystallography.structure_scene import (
     calc_adp_probability_factor,
     calc_atoms_in_cells,
     calc_atoms_in_unit_cell,
@@ -316,7 +316,7 @@ def take_density_function(fract):
 
 
 def test_density_grid_from_asymmetric_points():
-    from cryspy.A_functions_base.function_3_den_file import (
+    from cryspy.numerics.mem.den_file import (
         calc_density_grid_by_den_data,
     )
     n_abc = numpy.array([8, 6, 4])
@@ -353,7 +353,7 @@ def test_density_grid_from_asymmetric_points():
 
 
 def test_cube_text_of_density():
-    from cryspy.A_functions_base.structure_scene import BOHR_IN_ANGSTROM, form_cube_text
+    from cryspy.numerics.crystallography.structure_scene import BOHR_IN_ANGSTROM, form_cube_text
     grid = numpy.arange(24, dtype=float).reshape(4, 3, 2)
     text = form_cube_text(numpy.diag([4., 3., 2.]), grid, n_cells=(2, 1, 1))
     lines = text.splitlines()

@@ -9,12 +9,12 @@ from fractions import Fraction
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.function_1_strings import transform_string_to_r_b
-from cryspy.A_functions_base.function_2_space_group import (
+from cryspy.numerics.crystallography.space_group import (
     REFERENCE_TABLE_IT_NUMBER_IT_COORDINATE_SYSTEM_CODE_NAME_HALL,
     get_it_number_it_coordinate_system_code_by_name_hall,
     get_it_number_it_coordinate_system_code_by_name_hm,
 )
+from cryspy.numerics.strings import transform_string_to_r_b
 
 
 def normalize_operators(operators):

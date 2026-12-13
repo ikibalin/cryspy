@@ -3,8 +3,8 @@ formats of .int files, magnetic form factors and the extinction."""
 import numpy
 import pytest
 
-from cryspy.H_functions_global.fullprof import FullProfFormatError
-from cryspy.H_functions_global.fullprof_single_crystal import (
+from cryspy.io.fullprof import FullProfFormatError
+from cryspy.io.fullprof_single_crystal import (
     FullProfSingleCrystalPhase,
     calc_metric_reciprocal,
     form_extinction_rcif,

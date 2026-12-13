@@ -2,7 +2,7 @@
 import numpy
 import pytest
 
-from cryspy.A_functions_base.magnetic_broadening import (
+from cryspy.numerics.profiles.magnetic_broadening import (
     calc_aniso_by_isotropic_width,
     calc_aniso_from_independent,
     calc_independent_aniso_components,
@@ -11,7 +11,7 @@ from cryspy.A_functions_base.magnetic_broadening import (
     calc_y_mag_by_width,
     symmetrize_aniso,
 )
-from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
+from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
     calc_profile_pseudo_voigt,
     calc_profile_pseudo_voigt_extra_lorentz,
 )

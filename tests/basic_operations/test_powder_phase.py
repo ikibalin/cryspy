@@ -1,9 +1,9 @@
 """Steps shared by the powder experiments pd, pd2d and tof from a phase to
-the intensities of its reflections (procedure_rhochi.rhochi_powder_phase)."""
+the intensities of its reflections (refinement.stages.phase)."""
 import numpy
 import pytest
 
-from cryspy.procedure_rhochi.rhochi_powder_phase import (
+from cryspy.refinement.stages.phase import (
     calc_powder_iint_2d_of_phase,
     choose_texture_correction,
     take_unit_cell_of_phase,

@@ -1,11 +1,11 @@
-"""Structures from COD (cryspy.H_functions_global.cod), without network."""
+"""Structures from COD (cryspy.io.cod), without network."""
 import json
 
 import numpy
 import pytest
 
 import cryspy
-from cryspy.H_functions_global import cod
+from cryspy.io import cod
 
 CIF_COD = """#------------------------------------------------------------------------------
 data_9008460

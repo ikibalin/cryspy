@@ -4,12 +4,12 @@ every class: faster, and the text values are kept as they are."""
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.function_2_space_group import (
+from cryspy.cif.base.itemn import ItemN
+from cryspy.cif.base.loopn import LoopN
+from cryspy.cif.categories.cell import Cell
+from cryspy.numerics.crystallography.space_group import (
     get_symop_pcentr_multiplicity_letter_site_symmetry_coords_xyz_2,
 )
-from cryspy.B_parent_classes.cl_1_item import ItemN
-from cryspy.B_parent_classes.cl_2_loop import LoopN
-from cryspy.C_item_loop_classes.cl_1_cell import Cell
 
 COD = """data_x
 _journal_name_full 'Physica C'

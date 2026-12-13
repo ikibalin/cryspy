@@ -1,11 +1,11 @@
 """Measured values and nuclear prior density of the MEM (mempy_by_dictionary)."""
 import numpy
 
-from cryspy.A_functions_base.mempy import get_uniform_density_ani_2
-from cryspy.procedure_mempy.mempy_by_dictionary import (
+from cryspy.mem.by_dictionary import (
     calc_prior_density_nucl,
     take_measured_value_sigma,
 )
+from cryspy.numerics.mem.mempy import get_uniform_density_ani_2
 
 
 def test_measured_flip_ratios_and_asymmetries():

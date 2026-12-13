@@ -4,8 +4,8 @@ import os
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant import history, recipes
-from cryspy.procedure_assistant.parameters import take_parameter_record
+from cryspy.assistant import history, recipes
+from cryspy.assistant.parameters import take_parameter_record
 
 RCIF_MAGNETIC_ATOM = """global_
 

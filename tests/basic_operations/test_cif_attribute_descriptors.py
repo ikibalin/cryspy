@@ -1,5 +1,5 @@
 """Attributes of the CIF item classes are descriptors made from the ATTR_*
-tuples (cryspy/B_parent_classes/cif_attributes.py)."""
+tuples (cryspy/cif/base/cif_attributes.py)."""
 import copy
 import pickle
 import warnings
@@ -8,14 +8,14 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.B_parent_classes.cif_attributes import (
+from cryspy.cif.base.cif_attributes import (
     CifFlag,
     CifMark,
     CifPlain,
     CifSigma,
     CifValue,
 )
-from cryspy.B_parent_classes.cl_1_item import ItemN
+from cryspy.cif.base.itemn import ItemN
 from cryspy.exceptions import CrysPyWarning, RcifFormatError
 
 

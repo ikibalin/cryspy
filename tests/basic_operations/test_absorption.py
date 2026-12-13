@@ -5,7 +5,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.absorption import (
+from cryspy.numerics.scattering.absorption import (
     calc_absorption_coefficients_by_composition,
     calc_absorption_coefficients_by_dictionary,
     calc_beam_directions_by_angles,
@@ -17,7 +17,7 @@ from cryspy.A_functions_base.absorption import (
     calc_transmission_sphere_zero_angle,
     take_neutron_cross_sections,
 )
-from cryspy.procedure_rhochi.rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
+from cryspy.refinement.experiments.diffrn import calc_chi_sq_for_diffrn_by_dictionary
 
 DIR_FUNCTIONAL = os.path.join(os.path.dirname(os.path.dirname(__file__)), "functional")
 F_TBTE3 = os.path.join(DIR_FUNCTIONAL, "twin_tbte3", "main.rcif")
@@ -294,7 +294,7 @@ def test_mu_from_the_phase_of_the_experiment():
     assert cryspy.rhochi_no_refinement(obj)["chi_sq"] == pytest.approx(chi_sq_phase, rel=1e-8)
     assert take_transmission(obj, diffrn).min() == pytest.approx(t_min, rel=1e-8)
     # an element starting with D is not deuterium
-    from cryspy.procedure_rhochi.rhochi_absorption import (
+    from cryspy.refinement.absorption import (
         calc_absorption_coefficient_of_crystal,
     )
     crystal = obj.crystal_tbte3
@@ -338,7 +338,7 @@ def test_twins_of_the_laue_class_keep_equivalents():
     tetragonal orthorhombic crystal, a rotation of 90 degrees about b, a
     cyclic permutation) map the class mmm onto itself, so the equivalents
     stay equivalent; a shear does not."""
-    from cryspy.procedure_rhochi.rhochi_absorption import are_twins_laue_invariant
+    from cryspy.refinement.absorption import are_twins_laue_invariant
     l_sign = [numpy.diag([sx, sy, sz]) for sx in (1, -1) for sy in (1, -1) for sz in (1, -1)]
     rotations = numpy.array(l_sign, dtype=float)
     swap_ac = numpy.array([[0, 0, 1], [0, 1, 0], [1, 0, 0]], dtype=float)

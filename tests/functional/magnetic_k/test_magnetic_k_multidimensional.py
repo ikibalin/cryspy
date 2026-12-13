@@ -15,8 +15,8 @@ import pytest
 from magnetic_k_reference import generate_moments
 from test_magnetic_k_crystal_tools import form_crystal
 
-from cryspy.A_functions_base.magnetic_k_symmetry import parse_symmform
-from cryspy.A_functions_base.structure_factor_magnetic_k import parse_operation_xyz
+from cryspy.numerics.crystallography.magnetic_k_symmetry import parse_symmform
+from cryspy.numerics.scattering.structure_factor_magnetic_k import parse_operation_xyz
 
 K_VECTOR = (0.5, 0., 0.)
 N_CELL = numpy.array([2, 1, 1])

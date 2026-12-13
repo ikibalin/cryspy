@@ -12,7 +12,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_rhochi import rhochi_pd2d
+from cryspy.refinement.experiments import pd2d as rhochi_pd2d
 
 F_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "Fe3O4_150K_6T_powder_2d_test", "Fe3O4_150K_6.0T.rcif")

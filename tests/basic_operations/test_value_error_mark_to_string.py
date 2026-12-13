@@ -6,7 +6,7 @@ read -> to_cif cycle could lower the last digit of a refined value.
 """
 import pytest
 
-from cryspy.A_functions_base.function_1_strings import (
+from cryspy.numerics.strings import (
     string_to_value_error_mark,
     value_error_mark_to_string,
 )

@@ -1,8 +1,8 @@
 """Propagation vectors that explain the unexplained peaks of a powder
-pattern (A_functions_base.powder_k_search)."""
+pattern (numerics.profiles.powder_k_search)."""
 import numpy
 
-from cryspy.A_functions_base.powder_k_search import (
+from cryspy.numerics.profiles.powder_k_search import (
     calc_lattice_points,
     calc_satellite_ttheta,
     form_commensurate_k_candidates,

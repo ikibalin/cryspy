@@ -6,7 +6,7 @@ import inspect
 import numpy
 import pytest
 
-from cryspy.A_functions_base import unit_cell
+from cryspy.numerics.crystallography import unit_cell
 
 UNIT_CELL_PARAMETERS = numpy.array([5.1, 6.3, 7.7, *numpy.radians([81.0, 97.5, 104.0])])
 INDEX_HKL = numpy.array([[1, 0, 2], [0, 1, 1], [0, 0, -2]])

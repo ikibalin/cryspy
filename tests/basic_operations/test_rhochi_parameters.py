@@ -1,12 +1,12 @@
-"""Parts of chi_sq shared by the experiments (procedure_rhochi.rhochi_parameters)."""
+"""Parts of chi_sq shared by the experiments (refinement.stages.chi_sq)."""
 import numpy
 import pytest
 
-from cryspy.A_functions_base.function_1_agreement_factors import (
+from cryspy.numerics.agreement_factors import (
     calc_chi_sq_by_signal,
     calc_chi_sq_derivatives_by_model_derivatives,
 )
-from cryspy.procedure_rhochi.rhochi_parameters import (
+from cryspy.refinement.stages.chi_sq import (
     calc_chi_sq_of_difference,
     calc_chi_sq_of_pattern,
     collect_parameter_derivatives,
@@ -142,8 +142,8 @@ def test_registry_of_the_experiments(monkeypatch):
     chi_sq and parameters are summed; the single crystal finds the crystal
     of its phase."""
     from cryspy.exceptions import RefinementError
-    from cryspy.procedure_rhochi import rhochi_by_dictionary
-    from cryspy.procedure_rhochi.rhochi_pd import calc_chi_sq_for_pd_by_dictionary
+    from cryspy.refinement import by_dictionary as rhochi_by_dictionary
+    from cryspy.refinement.experiments.pd import calc_chi_sq_for_pd_by_dictionary
     assert [prefix for prefix, _ in rhochi_by_dictionary.EXPERIMENTS] == ["diffrn_", "pd_", "pd2d_", "tof_"]
     assert rhochi_by_dictionary.EXPERIMENTS[1][1] is calc_chi_sq_for_pd_by_dictionary
 

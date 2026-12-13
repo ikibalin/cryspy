@@ -4,14 +4,14 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.magnetic_form_factor import (
-    calc_magnetic_form_factor_with_multipoles_by_dictionary,
-)
-from cryspy.D_functions_item_loop.function_1_multipoles import (
+from cryspy.cif.functions.multipoles import (
     parse_multipole_coefficients,
     take_orbital_of_ion,
 )
 from cryspy.exceptions import CrysPyError
+from cryspy.numerics.scattering.magnetic_form_factor import (
+    calc_magnetic_form_factor_with_multipoles_by_dictionary,
+)
 
 RCIF = """global_
 
@@ -105,7 +105,7 @@ def test_mixed_atoms_form_factor_shape():
 
 
 def test_assistant_finds_and_calls_the_method():
-    from cryspy.procedure_assistant.methods import find_matching_methods
+    from cryspy.assistant.methods import find_matching_methods
     obj = cryspy.str_to_globaln(RCIF)
     l_method = find_matching_methods(
         obj, "Add description of magnetic form factor through multipoles for Cu atom")

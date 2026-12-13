@@ -15,14 +15,14 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+from cryspy.cif.functions.magnetic_k import (
     take_supercell_multipliers,
 )
-from cryspy.procedure_mempy.mempy_by_dictionary import (
+from cryspy.mem.by_dictionary import (
     calc_preliminary_information_by_dictionary,
     mempy_reconstruction_by_dictionary,
 )
-from cryspy.procedure_rhochi.rhochi_by_dictionary import (
+from cryspy.refinement.by_dictionary import (
     rhochi_calc_chi_sq_by_dictionary,
 )
 
