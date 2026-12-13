@@ -40,42 +40,60 @@ def find_changed_dict_entry(block, block_name: str, d_before: dict, set_value, v
     -------
     (way, slope, offset) or None
     """
-    # both directions: a value at its limit (occupancy 1) cannot grow
+    entry = None
+    # both directions: a value at its limit (occupancy 1) cannot grow, and a
+    # step of a coordinate near 1 goes out of the cell, which the dictionary
+    # brings back: such a step gives a map with a large offset
     for sign in (1., -1.):
-        delta = sign * 0.01 * (abs(value) + 1.)
-        try:
-            set_value(value + delta)
-            d_after = block.get_dictionary()
-        finally:
-            set_value(value)
-        # the refined entries first; a parameter which is not refined has
-        # the flag False
-        l_pass = (True, ) if flag_only_refined else (True, False)
-        for flag_refined in l_pass:
-            for key, flags in d_before.items():
-                if not key.startswith("flags_") or key[len("flags_"):] not in d_before:
-                    continue
-                key_value = key[len("flags_"):]
-                try:
-                    array_before = numpy.asarray(d_before[key_value], dtype=float)
-                    array_after = numpy.asarray(d_after[key_value], dtype=float)
-                    flag_changed = array_before != array_after
-                    if flag_refined:
-                        flag_changed = numpy.logical_and(
-                            numpy.asarray(flags, dtype=bool), flag_changed)
-                except (KeyError, TypeError, ValueError):
-                    continue
-                l_index = numpy.argwhere(flag_changed)
-                if len(l_index) > 0:
-                    index = tuple(int(hh) for hh in l_index[0])
-                    value_before = float(array_before[index])
-                    # rounding errors of the finite difference are removed:
-                    # the maps are linear (1, 8 pi^2, pi/180)
-                    slope = float(f"{(float(array_after[index]) - value_before) / delta:.8g}")
-                    offset = value_before - slope * float(value)
-                    if abs(offset) <= 1e-7 * (abs(value_before) + 1.):
-                        offset = 0.
-                    return (block_name, key_value, index), slope, offset
+        entry_sign = take_dict_entry_by_step(
+            block, block_name, d_before, set_value, value, sign * 0.01 * (abs(value) + 1.),
+            flag_only_refined)
+        if entry_sign is None:
+            continue
+        if entry is None or abs(entry_sign[2]) < abs(entry[2]):
+            entry = entry_sign
+        if entry[2] == 0.:
+            break
+    return entry
+
+
+def take_dict_entry_by_step(block, block_name: str, d_before: dict, set_value, value: float,
+                            delta: float, flag_only_refined: bool):
+    """(way, slope, offset) of find_changed_dict_entry from one step delta
+    of the value, None if no entry of the dictionary changes."""
+    try:
+        set_value(value + delta)
+        d_after = block.get_dictionary()
+    finally:
+        set_value(value)
+    # the refined entries first; a parameter which is not refined has
+    # the flag False
+    l_pass = (True, ) if flag_only_refined else (True, False)
+    for flag_refined in l_pass:
+        for key, flags in d_before.items():
+            if not key.startswith("flags_") or key[len("flags_"):] not in d_before:
+                continue
+            key_value = key[len("flags_"):]
+            try:
+                array_before = numpy.asarray(d_before[key_value], dtype=float)
+                array_after = numpy.asarray(d_after[key_value], dtype=float)
+                flag_changed = array_before != array_after
+                if flag_refined:
+                    flag_changed = numpy.logical_and(
+                        numpy.asarray(flags, dtype=bool), flag_changed)
+            except (KeyError, TypeError, ValueError):
+                continue
+            l_index = numpy.argwhere(flag_changed)
+            if len(l_index) > 0:
+                index = tuple(int(hh) for hh in l_index[0])
+                value_before = float(array_before[index])
+                # rounding errors of the finite difference are removed:
+                # the maps are linear (1, 8 pi^2, pi/180)
+                slope = float(f"{(float(array_after[index]) - value_before) / delta:.8g}")
+                offset = value_before - slope * float(value)
+                if abs(offset) <= 1e-7 * (abs(value_before) + 1.):
+                    offset = 0.
+                return (block_name, key_value, index), slope, offset
     return None
 
 
