@@ -25,7 +25,8 @@ D_RANK = {
     "procedure_mempy": 8,
     "procedure_simulation": 9,
     "procedure_assistant": 10,
-    "cryspy": 11,
+    "assistant": 11,  # cryspy/assistant.py, the public interface of the assistant
+    "cryspy": 12,
 }
 
 # (importing module, imported layer): known exceptions with the reason; to

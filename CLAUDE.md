@@ -51,7 +51,11 @@ objects are converted to plain dicts (`crystal_*`, `pd_*`, `diffrn_*`, ...) and
 the numerical core works on those dicts. New physics goes into `A_functions_base`
 first, then gets wired into the dict pipeline, then into the CIF classes.
 
-Public API is re-exported from `cryspy/__init__.py`.
+Public API is re-exported from `cryspy/__init__.py` and named in its `__all__`;
+programs that run the AI assistant (CrysPy Editor, PyColl5) import it from
+`cryspy/assistant.py`, not from the modules of `procedure_assistant`. A new
+public function gets a numpydoc docstring with every parameter
+(`tests/basic_operations/test_public_api.py`).
 
 ## Code conventions
 
