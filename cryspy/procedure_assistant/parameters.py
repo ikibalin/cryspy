@@ -145,7 +145,13 @@ def form_block_records(block, prefix: str) -> list[ParameterRecord]:
 
 
 def take_parameter_records(cryspy_object) -> list[ParameterRecord]:
-    """All refinable parameters which have a value in the object."""
+    """All refinable parameters which have a value in the object.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN or DataN
+        The object.
+    """
     l_record = []
     if isinstance(cryspy_object, (GlobalN, DataN)):
         if isinstance(cryspy_object, DataN):
@@ -166,6 +172,13 @@ def take_parameter_records(cryspy_object) -> list[ParameterRecord]:
 
 
 def is_number(value) -> bool:
+    """True for an int or a float (also of numpy), not for a bool.
+
+    Parameters
+    ----------
+    value : object
+        The value.
+    """
     return isinstance(value, (int, float, numpy.integer, numpy.floating)) and \
         not isinstance(value, bool)
 

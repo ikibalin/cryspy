@@ -435,9 +435,16 @@ D_DOCUMENTS: dict[str, Any] = {"folder": None, "cache_folder": None, "index": No
 
 
 def set_document_folder(folder: str | None, cache_folder: str | None = None):
-    """Folder with the documents of the user (PDF, txt, md); None: no
-    documents. cache_folder keeps the index (default: the cache folder of
-    the user, see take_default_cache_folder)."""
+    """Set the folder with the documents of the user (PDF, txt, md).
+
+    Parameters
+    ----------
+    folder : str or None
+        The folder; None: no documents.
+    cache_folder : str, optional
+        Folder that keeps the index (default: the cache folder of the user,
+        see take_default_cache_folder).
+    """
     if folder is not None:
         folder = os.path.abspath(os.path.expanduser(str(folder)))
     if folder != D_DOCUMENTS["folder"] or cache_folder != D_DOCUMENTS["cache_folder"]:
@@ -447,18 +454,28 @@ def set_document_folder(folder: str | None, cache_folder: str | None = None):
 
 
 def take_document_folder() -> str | None:
+    """Folder with the documents of the user (None when it is not set)."""
     return D_DOCUMENTS["folder"]
 
 
 def set_document_embedding(embed: Callable | None, name: str = "",
                            embed_query: Callable | None = None):
-    """Function of the program that turns texts into vectors for the
-    search by meaning; None: BM25 only.
+    """Set the function of the program that turns texts into vectors.
 
-    embed(list of texts) -> array (n_text, n_dimension) for the fragments,
-    embed_query the same for the question (default: embed; models such as
-    nomic-embed-text or e5 want different prefixes for them). name names
-    the model: vectors of different models are kept apart."""
+    The vectors are for the search by meaning; without the function the
+    search is by words only (BM25).
+
+    Parameters
+    ----------
+    embed : Callable or None
+        embed(list of texts) -> array (n_text, n_dimension) for the
+        fragments; None: BM25 only.
+    name : str
+        Name of the model: vectors of different models are kept apart.
+    embed_query : Callable, optional
+        The same for the question (default: embed; models such as
+        nomic-embed-text or e5 want different prefixes for them).
+    """
     index = D_DOCUMENTS["index"]
     if index is not None:
         index.save_vectors()

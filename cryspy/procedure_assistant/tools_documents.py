@@ -95,6 +95,27 @@ def tool_list_documents(cryspy_object, folder: str = "") -> str:
 
 def tool_index_documents(cryspy_object, folder: str = "", *,
                          progress: Callable | None = None) -> str:
+    """Index the documents of the user for the search.
+
+    The folder is set if it is given and asked (ArgumentsNeeded) when none
+    is known.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object of the user (not used: the documents are not in it).
+    folder : str
+        Folder with the documents ("": the folder set before).
+    progress : Callable, optional
+        progress(info) before every file is read (DocumentIndex.update);
+        returning False stops the indexing.
+
+    Returns
+    -------
+    str
+        Numbers of the files and fragments, with the files that could not
+        be read.
+    """
     path = take_folder(folder)
     d_summary = documents.update_document_index(progress=progress)
     ls_out = [f"Documents of {path:}: {d_summary['n_files']:} files, {d_summary['n_chunks']:} fragments "

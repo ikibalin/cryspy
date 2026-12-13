@@ -584,11 +584,23 @@ def take_summary(text: str) -> str:
 
 
 def form_matching_methods_text(cryspy_object, request: str, max_methods: int = 3) -> str:
-    """Text of :func:`find_matching_procedures`,
-    :func:`find_matching_methods` and :func:`find_matching_categories` for
-    the prompt of a language model ('' when nothing fits). Only the
+    """Text of the procedures, methods and categories that fit a request.
+
+    The text of :func:`find_matching_procedures`,
+    :func:`find_matching_methods` and :func:`find_matching_categories` is
+    for the prompt of a language model ('' when nothing fits). Only the
     candidates close to the best one are given (the weak ones confuse a
-    small model), the group of the best one first."""
+    small model), the group of the best one first.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object of the user.
+    request : str
+        The request of the user.
+    max_methods : int
+        Maximal number of candidates.
+    """
     d_group = {
         "procedure": find_matching_procedures(request, max_methods),
         "method": find_matching_methods(cryspy_object, request, max_methods),

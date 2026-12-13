@@ -113,7 +113,7 @@ extend-exclude = ['*.ipynb']
 line-length = 120
 
 [tool.ruff.lint]
-select = ['F', 'E', 'BLE', 'B', 'UP', 'I', 'S', 'NPY', 'W', 'C901', 'PLR0912', 'PLR0913', 'PLR0915']
+select = ['F', 'E', 'BLE', 'B', 'UP', 'I', 'S', 'NPY', 'W', 'C901', 'PLR0912', 'PLR0913', 'PLR0915', 'D']
 # zip(..., strict=True) would raise where lengths differ: to be decided
 # call by call, not by a fix of all 299 at once
 # warnings of the input are attributed to cryspy (stacklevel 1): pytest
@@ -133,7 +133,13 @@ max-args = 10
 max-branches = 12
 max-statements = 50
 
+# Docstrings (D, numpydoc) of the modules of the public API only: the
+# functions they re-export are checked by tests/basic_operations/test_public_api.py.
+[tool.ruff.lint.pydocstyle]
+convention = 'numpy'
+
 [tool.ruff.lint.per-file-ignores]
+'!cryspy/{__init__,assistant}.py' = ['D']
 # the package namespace re-exports the public API
 '**/__init__.py' = ['F401']
 # the logger of the package gets its handler before the submodules are imported

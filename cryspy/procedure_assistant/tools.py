@@ -926,12 +926,23 @@ L_SIMULATION_REQUESTS = (
 
 
 def suggest_assistant_requests(cryspy_object=None) -> list[dict]:
-    """Requests proposed to the user as buttons (an empty chat, after an
-    answer), made from the object, not by a model.
+    """Requests proposed to the user as buttons, made from the object.
 
-    Returns [{"label": text of the button, "request": what is sent when
-    it is clicked}] with at most MAX_USER_OPTIONS items; requests starting
-    with '@' are commands (a recipe or a tool) that run without a model."""
+    The buttons are shown in an empty chat and after an answer; they are
+    made from the object, not by a model.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN, optional
+        The object of the user; None: the requests without an object.
+
+    Returns
+    -------
+    list of dict
+        [{"label": text of the button, "request": what is sent when it is
+        clicked}] with at most MAX_USER_OPTIONS items; requests starting
+        with '@' are commands (a recipe or a tool) that run without a model.
+    """
     l_request = []
     d_recipe = take_suggested_recipes(cryspy_object) if cryspy_object is not None else {}
     for recipe_name, l_name in d_recipe.items():
@@ -2289,8 +2300,17 @@ def form_tool_signature(tool: AssistantTool) -> str:
 
 
 def form_matching_tools_text(request: str, max_tools: int = N_MATCHING_TOOLS) -> str:
-    """Text of find_matching_tools for the prompt of a language model, given
-    with the request ('' when no special tool fits)."""
+    """Text of find_matching_tools for the prompt of a language model.
+
+    The text is given with the request; it is '' when no special tool fits.
+
+    Parameters
+    ----------
+    request : str
+        The request of the user.
+    max_tools : int
+        Maximal number of tools.
+    """
     l_tool = find_matching_tools(request, max_tools)
     if len(l_tool) == 0:
         return ""
@@ -2398,9 +2418,18 @@ def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
 
 
 def convert_assistant_answer(d_missing: dict, text: str):
-    """Value of the answer of the user to a question of 'missing' (see
-    call_assistant_tool). Raises ValueError with a message for the user
-    when the answer does not fit."""
+    """Value of the answer of the user to a question of 'missing'.
+
+    Raises ValueError with a message for the user when the answer does not
+    fit.
+
+    Parameters
+    ----------
+    d_missing : dict
+        The question, an item of 'missing' of call_assistant_tool.
+    text : str
+        The answer of the user.
+    """
     try:
         return convert_argument(text.strip(), d_missing)
     except (TypeError, ValueError) as error:
@@ -2434,29 +2463,41 @@ def call_assistant_tool(cryspy_object, name: str,
                         progress: Callable | None = None) -> dict:
     """Run a tool by name with arguments from a chat model.
 
-    ask_required: the user called the tool (not a model), so every
-    required argument that is not given is asked ('missing'), not only
-    those with "question".
-
-    progress: optional progress(info) of long tools (refine: after every
-    iteration, info as in rhochi_rietveld_refinement); returning False
-    stops the tool, which reports that it was stopped.
-
     Never raises: errors are returned as text, so that the model can read
     them and correct the call.
 
-    Returns dict with keys 'text', 'flag_object_changed', 'flag_error'
-    (True if the tool did not do what was asked: the text starts with
-    "Error"; a chat program must not report such a call as done) and
-    'missing' (the arguments to ask the user, see the module docstring;
-    an empty list when nothing is missing), 'metrics' (numbers of the
-    result: "chi_sq", "n_point", "chi_sq_per_n", "chi_sq_per_n_previous",
-    "chi_sq_per_n_change", "r_f2" and "r_f2_previous" ({data block: R_F2}
-    of single crystals), "n_refined", "max_correlation", "warnings"; see
-    history.form_metrics; empty for tools without numbers) and, when the
-    tool raised an exception, 'error_type' (its class name). Other keys
-    of a tool's result are passed on as they are; the text always says
-    everything the model needs.
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object the tool works on.
+    name : str
+        Name of the tool (L_ASSISTANT_TOOLS).
+    arguments : dict, optional
+        Arguments of the tool as given by the model.
+    ask_required : bool
+        The user called the tool (not a model), so every required argument
+        that is not given is asked ('missing'), not only those with
+        "question".
+    progress : Callable, optional
+        progress(info) of long tools (refine: after every iteration, info as
+        in rhochi_rietveld_refinement); returning False stops the tool,
+        which reports that it was stopped.
+
+    Returns
+    -------
+    dict
+        Keys 'text', 'flag_object_changed', 'flag_error' (True if the tool
+        did not do what was asked: the text starts with "Error"; a chat
+        program must not report such a call as done) and 'missing' (the
+        arguments to ask the user, see the module docstring; an empty list
+        when nothing is missing), 'metrics' (numbers of the result:
+        "chi_sq", "n_point", "chi_sq_per_n", "chi_sq_per_n_previous",
+        "chi_sq_per_n_change", "r_f2" and "r_f2_previous" ({data block:
+        R_F2} of single crystals), "n_refined", "max_correlation",
+        "warnings"; see history.form_metrics; empty for tools without
+        numbers) and, when the tool raised an exception, 'error_type' (its
+        class name). Other keys of a tool's result are passed on as they
+        are; the text always says everything the model needs.
     """
     result = run_assistant_tool(cryspy_object, name, arguments, ask_required=ask_required,
                                 progress=progress)
