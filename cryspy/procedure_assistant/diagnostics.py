@@ -161,7 +161,8 @@ def form_magnetic_note(cryspy_object, block) -> str:
     if not l_magnetic:
         return " No atom of the crystal is potentially magnetic: no magnetic parameter is refined."
     s_polarized = (" For polarized data describe the difference first by the susceptibility of these atoms, "
-                   "then think of an ordered magnetic structure." if experiments.flag_polarized_data(block) else
+                   "then think of an ordered magnetic structure."
+                   if "polarized" in experiments.take_experiment_kinds(cryspy_object, block) else
                    " When the nuclear model does not describe some peaks, think of a magnetic phase "
                    "(find_propagation_vectors).")
     return f" Magnetic parameters only for the potentially magnetic atoms {', '.join(l_magnetic)}.{s_polarized}"
