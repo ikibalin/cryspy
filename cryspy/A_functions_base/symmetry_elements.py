@@ -257,6 +257,27 @@ def calc_full_symm_elems_by_reduced(reduced_symm_elems, centrosymmetry, centrosy
 
 
 def calc_equivalent_reflections(index_hkl, reduced_symm_elems, centrosymmetry: bool = False):
+    """Calculate the reflections equivalent to the given ones by symmetry.
+
+    Every reflection h is transformed as h R by the rotation part R of each
+    symmetry element (the translations change only the phase).
+
+    Parameters
+    ----------
+    index_hkl : numpy.ndarray
+        Miller indices, shape (3, n_hkl).
+    reduced_symm_elems : numpy.ndarray
+        Symmetry elements, shape (13, n_symm): b_1, b_2, b_3,
+        b_denominator, r_11, ..., r_33; only the rotation part is used.
+    centrosymmetry : bool, optional
+        Add -h R for the inversion centre. The default is False.
+
+    Returns
+    -------
+    index_hkl_equivalent : numpy.ndarray
+        Equivalent reflections, shape (3, n_hkl, n_symm), or
+        (3, n_hkl, 2 n_symm) with centrosymmetry (the inverted ones last).
+    """
     r_11, r_12, r_13 = (
         numpy.expand_dims(reduced_symm_elems[4], axis=0),
         numpy.expand_dims(reduced_symm_elems[5], axis=0),

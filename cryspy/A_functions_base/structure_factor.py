@@ -818,33 +818,40 @@ def calc_index_hkl_multiplicity_in_range(
     centrosymmetry: bool,
     flag_only_nuclear: bool = False,
 ):
-    """
-    Caclulate the list of hkl for powder diffraction and multiplicity of the peak.
+    """Calculate the reflections of a powder pattern and their multiplicities.
+
+    One reflection of every set of symmetry-equivalent reflections is kept
+    when sin(theta)/lambda is within [sthovl_min, sthovl_max] and the
+    reflection is not extinct by the lattice centring; the reflections are
+    sorted by sin(theta)/lambda.
 
     Parameters
     ----------
-    sthovl_min : TYPE
-        DESCRIPTION.
-    sthovl_max : TYPE
-        DESCRIPTION.
-    unit_cell_parameters : TYPE
-        DESCRIPTION.
-    reduced_symm_elems : TYPE
-        DESCRIPTION.
-    translation_elems : TYPE
-        DESCRIPTION.
+    sthovl_min : float
+        Smallest sin(theta)/lambda, in inverse angstroms.
+    sthovl_max : float
+        Largest sin(theta)/lambda, in inverse angstroms.
+    unit_cell_parameters : numpy.ndarray
+        a, b, c in angstroms and alpha, beta, gamma in radians, shape (6,).
+    reduced_symm_elems : numpy.ndarray
+        Symmetry elements without the centring and the inversion, shape
+        (13, n_symm): b_1, b_2, b_3, b_denominator, r_11, ..., r_33.
+    translation_elems : numpy.ndarray
+        Centring translations, shape (4, n_trans): t_1, t_2, t_3,
+        t_denominator.
     centrosymmetry : bool
-        DESCRIPTION.
+        The space group has an inversion centre (Friedel pairs are one
+        reflection).
     flag_only_nuclear : bool, optional
-        Caclulate list of hkl only in F_nuclear structure factor is zero.
-        The default is False.
+        Leave out the reflections extinct for the nuclear structure factor
+        by the screw axes and glide planes. The default is False.
 
     Returns
     -------
-    index_hkl_out : TYPE
-        DESCRIPTION.
-    counts_out : TYPE
-        DESCRIPTION.
+    index_hkl_out : numpy.ndarray
+        Miller indices, shape (3, n_hkl), int.
+    counts_out : numpy.ndarray
+        Multiplicities of the reflections, shape (n_hkl,), int.
     """
     a, b, c = (
         unit_cell_parameters[0],

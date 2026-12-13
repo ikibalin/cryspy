@@ -179,3 +179,30 @@ def test_known_undocumented_are_still_undocumented():
     d_function = take_public_functions()
     assert sorted(name for name in KNOWN_UNDOCUMENTED
                   if name not in d_function or not take_undocumented_parameters(d_function[name])) == []
+
+
+# Names that CrysPy Editor takes from CrysPy (December 2026); they must stay
+# public, so that the subpackages can be renamed without breaking it.
+NAMES_USED_BY_CRYSPY_EDITOR = {
+    cryspy: {
+        "GlobalN", "L_DATA_CLASS", "calc_chi_sq_by_signal",
+        "calc_equivalent_reflections", "calc_index_hkl_multiplicity_in_range",
+        "calc_sthovl_by_unit_cell_parameters", "mempy_cycle_with_parameters",
+    },
+    assistant: {
+        "AssistantTool", "L_ASSISTANT_TOOLS", "MAX_RECIPE_DEPTH",
+        "S_RECIPE_FORMAT", "S_TEMPLATE", "check_recipe", "check_recipe_text",
+        "delete_user_recipe", "describe_procedure", "explain_unknown_data_block",
+        "find_cif_objects", "find_steps_not_done", "form_matching_methods_text",
+        "form_matching_tools_text", "is_number", "list_recipe_files",
+        "parse_docstring", "parse_recipe", "recipes_as_text", "save_user_recipe",
+        "set_user_recipe_folder", "take_document_folder", "take_parameter_records",
+        "take_procedure_parameters", "take_recipe", "take_recipes",
+        "tool_index_documents",
+    },
+}
+
+
+@pytest.mark.parametrize("module", [cryspy, assistant], ids=["cryspy", "assistant"])
+def test_names_used_by_cryspy_editor_are_public(module):
+    assert sorted(NAMES_USED_BY_CRYSPY_EDITOR[module] - set(module.__all__)) == []

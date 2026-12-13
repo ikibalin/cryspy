@@ -668,12 +668,30 @@ def is_action_done(action: tuple[str, dict], l_done: list[tuple[str, dict]]) -> 
 
 def find_steps_not_done(recipe: Recipe, l_done: list[tuple[str, dict]],
                         cryspy_object=None) -> tuple[list[str], list[str]]:
-    """Steps of the recipe none of whose actions was done: (names of the
-    steps that apply, names of the steps with a condition 'When' in words),
-    so that an end of the work before the last step is told, not claimed
-    as done. A condition written with the kinds of experiments is checked
-    on the object (check_condition_kinds); steps without actions (a choice,
-    a jump) are not judged."""
+    """Find the steps of a recipe none of whose actions was done.
+
+    An end of the work before the last step is then told, not claimed as
+    done. A condition written with the kinds of experiments is checked on
+    the object (check_condition_kinds); steps without actions (a choice, a
+    jump) are not judged.
+
+    Parameters
+    ----------
+    recipe : Recipe
+        The recipe that was run.
+    l_done : list[tuple[str, dict]]
+        The actions done, as (name of the action, its arguments).
+    cryspy_object : GlobalN, optional
+        The object the recipe worked on, to check the conditions written
+        with the kinds of experiments.
+
+    Returns
+    -------
+    l_always : list[str]
+        Names of the steps that apply and were not done.
+    l_condition : list[str]
+        Names of the steps not done whose condition 'When' is in words.
+    """
     l_always, l_condition = [], []
     for step in recipe.steps:
         if not step.actions or any(is_action_done(action, l_done) for action in step.actions):

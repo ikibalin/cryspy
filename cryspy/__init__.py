@@ -69,6 +69,7 @@ _logging.getLogger("cryspy").addHandler(_logging.NullHandler())
 # Progress lines (one per iteration) carry progress=True, so that a program
 # can replace the previous one: logger.info(text, extra=PROGRESS).
 from cryspy import assistant
+from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_by_signal
 from cryspy.A_functions_base.function_1_algebra import (
     calc_modulus_sq_by_complex_vector,
     calc_scalar_product_by_complex_vectors,
@@ -187,9 +188,14 @@ from cryspy.A_functions_base.powder_diffraction_tof import (
     tof_non_convoluted_pseudo_voigt,
 )
 from cryspy.A_functions_base.progress import PROGRESS, is_progress_record
+from cryspy.A_functions_base.structure_factor import (
+    calc_index_hkl_multiplicity_in_range,
+)
 from cryspy.A_functions_base.symmetry_elements import (
     calc_asymmetric_unit_cell_indexes,
+    calc_equivalent_reflections,
 )
+from cryspy.A_functions_base.unit_cell import calc_sthovl_by_unit_cell_parameters
 from cryspy.B_parent_classes.attributes import (
     describe_attributes,
     next_value_choice,
@@ -376,8 +382,10 @@ __all__ = [
     "calc_asymmetric_unit_cell_indexes",
     "calc_beta_by_u",
     "calc_chi_sq",
+    "calc_chi_sq_by_signal",
     "calc_d_sthovl_for_hkl",
     "calc_determinant_matrix_ij",
+    "calc_equivalent_reflections",
     "calc_euler_angles_by_rotation_matrix_ij",
     "calc_extinction",
     "calc_extinction_2",
@@ -387,6 +395,7 @@ __all__ = [
     "calc_flip_ratio",
     "calc_fract_by_sym_elem",
     "calc_index_atom_symmetry_closest_to_fract_xyz",
+    "calc_index_hkl_multiplicity_in_range",
     "calc_inverse_d_by_hkl_abc_angles",
     "calc_inverse_d_by_hkl_abc_cosines",
     "calc_inverse_matrix_ij",
@@ -407,6 +416,7 @@ __all__ = [
     "calc_section_from_density_point",
     "calc_sthovl_by_hkl_abc_angles",
     "calc_sthovl_by_hkl_abc_cosines",
+    "calc_sthovl_by_unit_cell_parameters",
     "calc_vector_angle",
     "calc_vector_product",
     "calc_volume_uc_by_abc_angles",
