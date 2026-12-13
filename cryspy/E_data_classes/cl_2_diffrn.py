@@ -691,6 +691,13 @@ class Diffrn(DataN):
             self.extinction.radius = ddict_diffrn["extinction_radius"]
         if "phase_scale" in keys:
             self.phase.scale = ddict_diffrn["phase_scale"]
+        # only the dictionary of the model (with the flags) holds the fractions
+        # of the items: dict_in_out of MEM has the fractions of all domains
+        for name, key in (("jana_twin", "twin_fraction"),
+                          ("magnetic_domain", "magnetic_domain_fraction")):
+            if f"flags_{key:}" in keys and self.is_attribute(name):
+                for item, fraction in zip(getattr(self, name).items, ddict_diffrn[key]):
+                    item.fraction = float(fraction)
         if "c_lambda2" in keys and self.is_attribute("setup"):
             ratio_lambdaover2 = float(numpy.atleast_1d(ddict_diffrn["c_lambda2"])[0])
             # NaN stands for a ratio not given in the setup ("."): keep it undefined
@@ -726,17 +733,9 @@ class Diffrn(DataN):
                 if name[0] == "c_lambda2":
                     self.setup.ratio_lambdaover2_sigma = float(sigma)
                 if name[0] == "twin_fraction":
-                    self.jana_twin.items[name[1][0]].fraction_sigma = float(
-                        sigma
-                    )
-                    self.jana_twin.items[name[1][0]].fraction = float(
-                        ddict_diffrn["twin_fraction"][name[1][0]]
-                    )
+                    self.jana_twin.items[name[1][0]].fraction_sigma = float(sigma)
                 if name[0] == "magnetic_domain_fraction":
-                    item = self.magnetic_domain.items[name[1][0]]
-                    item.fraction_sigma = float(sigma)
-                    item.fraction = float(
-                        ddict_diffrn["magnetic_domain_fraction"][name[1][0]])
+                    self.magnetic_domain.items[name[1][0]].fraction_sigma = float(sigma)
 
         for name in ("exptl_absorpt", "exptl_crystal"):
             if self.is_attribute(name):
