@@ -185,8 +185,9 @@ def take_measured_value_sigma(dict_diffrn: dict, flag_asymmetry: bool) -> numpy.
 
     The values are the flip ratios (polarized data) or the integrated
     intensities (unpolarized data). With ``flag_asymmetry`` they are the
-    asymmetries (R - 1) / (R + 1) or the square roots of the intensities,
-    with the sigmas propagated to first order.
+    asymmetries (R - 1) / (R + 1) or the square roots of the intensities.
+    The sigma of the square root is propagated to first order; the sigma
+    of the asymmetry is the geometric sum of its derivatives over R.
 
     Parameters
     ----------
@@ -213,6 +214,8 @@ def take_measured_value_sigma(dict_diffrn: dict, flag_asymmetry: bool) -> numpy.
             asymmetry_e = (flip_ratio_es[0] - 1.0) / (
                 flip_ratio_es[0] + 1.0
             )
+            # the convention of MEMPy, kept on purpose: the geometric sum of
+            # the derivatives of the asymmetry over R, not 2 sigma_R / (R + 1)^2
             asymmetry_s = (
                 numpy.sqrt(2.0)
                 * flip_ratio_es[1]
@@ -1523,6 +1526,8 @@ def mempy_parameters_refinement(  # noqa: PLR0915
 
         if flag_asymmetry:
             asymmetry_e = (flip_ratio_es[0] - 1.0) / (flip_ratio_es[0] + 1.0)
+            # the convention of MEMPy, kept on purpose: the geometric sum of
+            # the derivatives of the asymmetry over R, not 2 sigma_R / (R + 1)^2
             asymmetry_s = (
                 numpy.sqrt(2.0)
                 * flip_ratio_es[1]
