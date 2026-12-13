@@ -17,10 +17,8 @@ from cryspy.C_item_loop_classes.cl_1_inversed_hessian import (
     inversed_hessian_to_correlation,
 )
 from cryspy.E_data_classes.cl_1_crystal import Crystal
-from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.E_data_classes.cl_2_pd import Pd
-from cryspy.E_data_classes.cl_2_pd2d import Pd2d
-from cryspy.E_data_classes.cl_2_tof import TOF
+from cryspy.E_data_classes.experiment_classes import EXPERIMENT_CLASSES
 from cryspy.exceptions import RefinementError
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
     calc_punishement_function,
@@ -47,7 +45,7 @@ def rhochi_check_items(cryspy_object: GlobalN):
         raise RefinementError("Incorrect type of object: GlobalN is expected")
 
     cl_crysts = (Crystal, ) #cryspy.MagCrystal
-    cl_exps = (Diffrn, Pd, Pd2d, TOF)
+    cl_exps = EXPERIMENT_CLASSES
     for item in cryspy_object.items:
 
         if isinstance(item, cl_crysts):

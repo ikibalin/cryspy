@@ -9,9 +9,7 @@ from cryspy.A_functions_base.unit_cell import calc_volume_uc_by_unit_cell_parame
 from cryspy.B_parent_classes.cl_4_global import GlobalN
 from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.E_data_classes.cl_2_diffrn import Diffrn
-from cryspy.E_data_classes.cl_2_pd import Pd
-from cryspy.E_data_classes.cl_2_pd2d import Pd2d
-from cryspy.E_data_classes.cl_2_tof import TOF
+from cryspy.E_data_classes.experiment_classes import POWDER_CLASSES
 
 COEFF_N_A_MU_B = 6.022*0.927*1000.
 
@@ -37,7 +35,7 @@ def report_powder_experiments(rcif_object: GlobalN):  # noqa: PLR0915
     l_crystal_name = [item.data_name.lower() for item in l_crystal]
 
     for item in rcif_object.items:
-        f_powder = isinstance(item, (Pd, Pd2d, TOF))
+        f_powder = isinstance(item, POWDER_CLASSES)
         f_single = isinstance(item, (Diffrn, ))
         if f_powder or f_single:
             phase = item.phase

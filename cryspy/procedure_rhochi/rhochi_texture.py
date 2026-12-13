@@ -31,9 +31,7 @@ from cryspy.C_item_loop_classes.cl_1_texture_sh import (
     TextureShL,
 )
 from cryspy.E_data_classes.cl_1_crystal import Crystal
-from cryspy.E_data_classes.cl_2_pd import Pd
-from cryspy.E_data_classes.cl_2_pd2d import Pd2d
-from cryspy.E_data_classes.cl_2_tof import TOF
+from cryspy.E_data_classes.experiment_classes import POWDER_CLASSES
 from cryspy.procedure_rhochi.rhochi_absorption import calc_laue_rotations
 
 logger = logging.getLogger(__name__)
@@ -199,7 +197,7 @@ def calc_texture_sh_for_phase(
 def take_powder_experiments(rcif_object: GlobalN, experiment: str = "") -> list:
     """Powder experiments (pd, pd2d, tof), or the one with the given name."""
     name = experiment.strip().lower()
-    return [item for item in rcif_object.items if isinstance(item, (Pd, Pd2d, TOF))
+    return [item for item in rcif_object.items if isinstance(item, POWDER_CLASSES)
             and (name == "" or item.data_name.lower() == name)]
 
 

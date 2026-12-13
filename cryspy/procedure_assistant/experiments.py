@@ -32,7 +32,7 @@ from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.E_data_classes.cl_2_pd import Pd
 from cryspy.E_data_classes.cl_2_pd2d import Pd2d
-from cryspy.E_data_classes.cl_2_tof import TOF
+from cryspy.E_data_classes.experiment_classes import EXPERIMENT_CLASSES
 
 KINDS = ("single_crystal", "powder", "powder_1d", "powder_2d", "tof",
          "polarized", "unpolarized", "flip_ratio", "nuclear", "magnetic", "satellites")
@@ -49,7 +49,7 @@ def take_crystals(cryspy_object) -> list[Crystal]:
 
 def take_experiments(cryspy_object) -> list[DataN]:
     return [item for item in getattr(cryspy_object, "items", [])
-            if isinstance(item, (Diffrn, Pd, Pd2d, TOF))]
+            if isinstance(item, EXPERIMENT_CLASSES)]
 
 
 def take_phase_labels(experiment: DataN) -> list[str]:
