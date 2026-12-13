@@ -1,5 +1,4 @@
 """MagneticDomain and MagneticDomainL classes (category magnetic_domain)."""
-from typing import NoReturn
 
 import numpy
 
@@ -83,7 +82,7 @@ Fraction is a refined parameter.
 
     PREFIX = "magnetic_domain"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -110,7 +109,7 @@ refined volume fraction. The first domain has 1 - sum of the fractions.
     ITEM_CLASS = MagneticDomain
     ATTR_INDEX = "id"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

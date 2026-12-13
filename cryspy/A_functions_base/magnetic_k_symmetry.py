@@ -494,7 +494,8 @@ def parse_symmform(text: str) -> dict:
     from fractions import Fraction as _Fraction
     pattern = re.compile(SYMBOL_TERM)
     text = str(text).replace(" ", "")
-    d_out, position = {}, 0
+    d_out: dict = {}
+    position = 0
     while position < len(text):
         match = pattern.match(text, position)
         if match is None or match.end() == position:
@@ -672,7 +673,7 @@ def form_fourier_symmform(projector, tolerance: float = 1e-6):
         i_row += 1
     l_symmform = []
     for i_comp in range(6):
-        terms = []
+        terms: list = []
         for i_basis, i_pivot in enumerate(pivots):
             coefficient = matrix[i_basis, i_comp]
             if abs(coefficient) < tolerance:
@@ -769,7 +770,7 @@ def form_superspace_group(
             numpy.asarray(minus_rotation, dtype=float).reshape(3, 3),
             numpy.asarray(minus_translation, dtype=float), -1, 0., 1))
 
-    group = {}
+    group: dict = {}
     queue = list(generators)
     while queue:
         matrix, translation, theta = queue.pop()
@@ -947,7 +948,8 @@ def calc_small_irreps(op_rotation, op_translation, centring_translations,
     commutant = numpy.einsum("sij,jk,slk->il", regular, random_matrix, regular.conj())
     commutant = commutant + commutant.conj().transpose()
     eigenvalue, eigenvector = numpy.linalg.eigh(commutant)
-    l_irrep, l_character = [], []
+    l_irrep: list = []
+    l_character: list = []
     start = 0
     scale = max(1., float(numpy.abs(eigenvalue).max()))
     while start < n_s:
@@ -1039,7 +1041,7 @@ def calc_isotropy_subgroups(op_rotation, op_translation, centring_translations,
     l_subgroup |= {_generate_subgroup(index, [g, h])
                    for g in range(1, n_s) for h in range(g + 1, n_s)}
     rng = numpy.random.default_rng(seed)
-    l_found = []
+    l_found: list = []
     for subgroup in sorted(l_subgroup, key=len, reverse=True):
         elements = sorted(subgroup)
         for chi in calc_one_dimensional_irreps(
@@ -1062,7 +1064,7 @@ def calc_isotropy_subgroups(op_rotation, op_translation, centring_translations,
             l_found.append({"flags": flags, "eigen": eigen, "order_parameter": eta,
                             "dimension": n_null})
     # one subgroup per class of domains: eta and D(g) eta are domains of each other
-    l_class = []
+    l_class: list = []
     for found in sorted(l_found, key=lambda d: (-int(d["flags"].sum()), d["dimension"])):
         flag_new = True
         for other in l_class:
@@ -1147,7 +1149,7 @@ def combine_superspace_groups(l_operation_1, l_centring_1, l_operation_2, l_cent
         return tuple(numpy.round(matrix[:3, :3]).astype(int).flatten()) + tuple(
             numpy.round(numpy.mod(translation[:3] + tolerance, 1.) - tolerance, 5) + 0.)
 
-    d_element_1 = {}
+    d_element_1: dict = {}
     for element in l_element_1:
         d_element_1.setdefault(key_3d(element[0], element[1]), []).append(element)
     d_group, l_order = {}, []
@@ -1248,7 +1250,10 @@ def calc_supercell_magnetic_space_group(
         cell_lengths, dtype=float)[:, na]
     lattice = numpy.stack(numpy.meshgrid(
         *[numpy.arange(int(n)) for n in n_cell], indexing="ij"), axis=0).reshape(3, -1)
-    l_rotation, l_translation, l_theta, l_image = [], [], [], []
+    l_rotation: list = []
+    l_translation: list = []
+    l_theta: list = []
+    l_image: list = []
     for i_op in range(op_rotation.shape[1]):
         rotation = op_rotation[:, i_op].reshape(3, 3)
         rotation_s = rotation * n_cell[na, :] / n_cell[:, na]

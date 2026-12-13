@@ -7,23 +7,21 @@ from cryspy.A_functions_base.function_1_inversed_hessian import (
 )
 from cryspy.A_functions_base.progress import PROGRESS
 from cryspy.B_parent_classes.cl_4_global import GlobalN
+from cryspy.B_parent_classes.parameter_paths import (
+    is_number,
+    take_dict_paths,
+    take_parameter_records,
+)
 from cryspy.C_item_loop_classes.cl_1_inversed_hessian import (
     InversedHessian,
     inversed_hessian_to_correlation,
 )
 from cryspy.E_data_classes.cl_1_crystal import Crystal
-from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.E_data_classes.cl_2_pd import Pd
-from cryspy.E_data_classes.cl_2_pd2d import Pd2d
-from cryspy.E_data_classes.cl_2_tof import TOF
+from cryspy.E_data_classes.experiment_classes import EXPERIMENT_CLASSES
 from cryspy.exceptions import RefinementError
-from cryspy.procedure_assistant.parameters import (
-    is_number,
-    take_dict_paths,
-    take_parameter_records,
-)
 from cryspy.procedure_rhochi.rhochi_by_dictionary import (
-    calc_punishement_function,
+    calc_punishment_function,
     rhochi_calc_chi_sq_by_dictionary,
     rhochi_lsq_by_dictionary,
     rhochi_rietveld_refinement_by_dictionary,
@@ -47,7 +45,7 @@ def rhochi_check_items(cryspy_object: GlobalN):
         raise RefinementError("Incorrect type of object: GlobalN is expected")
 
     cl_crysts = (Crystal, ) #cryspy.MagCrystal
-    cl_exps = (Diffrn, Pd, Pd2d, TOF)
+    cl_exps = EXPERIMENT_CLASSES
     for item in cryspy_object.items:
 
         if isinstance(item, cl_crysts):
@@ -427,7 +425,7 @@ def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dicti
             flag_use_precalculated_data=flag_use_precalculated_data,
             flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)[0]
         # restraints narrow the errors as they narrow the minimum
-        return chi_sq + calc_punishement_function(global_dict)
+        return chi_sq + calc_punishment_function(global_dict)
 
     hess_inv, np_first_der = estimate_inversed_hessian_matrix(tempfunc, param_0)
     if (hess_inv is None) or numpy.all(hess_inv == numpy.zeros_like(hess_inv)):

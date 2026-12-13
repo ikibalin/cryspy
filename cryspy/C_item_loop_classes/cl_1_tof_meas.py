@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 from cryspy.B_parent_classes.cl_1_item import ItemN
 from cryspy.B_parent_classes.cl_2_loop import LoopN
@@ -62,7 +61,7 @@ class TOFMeas(MeasuredIntensityItem, ItemN):
 
     PREFIX = "tof_meas"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters

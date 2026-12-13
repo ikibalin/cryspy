@@ -2,7 +2,6 @@
 categories restr_distance, restr_angle, restr_torsion): restraints of the
 geometry (soft constraints, SHELX DFIX/DANG style) for the refinement.
 """
-from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
@@ -49,7 +48,7 @@ the chain (to the middle atom for an angle).
 
     PREFIX = "restr_distance"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {"target_weight_param": 0.}
         self.__dict__["D_MAX"] = {}
@@ -73,7 +72,7 @@ class RestrDistanceL(LoopN):
     ITEM_CLASS = RestrDistance
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
@@ -131,7 +130,7 @@ the chain (to the middle atom for an angle).
 
     PREFIX = "restr_angle"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {"target_weight_param": 0.}
         self.__dict__["D_MAX"] = {}
@@ -155,7 +154,7 @@ class RestrAngleL(LoopN):
     ITEM_CLASS = RestrAngle
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
@@ -222,7 +221,7 @@ the chain (to the middle atom for an angle).
 
     PREFIX = "restr_torsion"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {"target_weight_param": 0.}
         self.__dict__["D_MAX"] = {}
@@ -246,7 +245,7 @@ class RestrTorsionL(LoopN):
     ITEM_CLASS = RestrTorsion
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
@@ -291,7 +290,7 @@ SHELX.
 
     PREFIX = "restr_weight"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {"factor": 0.}
         self.__dict__["D_MAX"] = {}

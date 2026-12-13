@@ -49,6 +49,7 @@ vectors of the crystal axes a, b, c (as ``_atom_site_moment.crystalaxis_x``),
 and the Cartesian system x || a*, z || c for the output structure factor.
 Angles of ``unit_cell_parameters`` are in radians.
 """
+import math
 import warnings
 from fractions import Fraction
 
@@ -1107,7 +1108,7 @@ def calc_magnetic_space_group_of_k0_by_dictionary(dict_crystal, tolerance: float
             / (numpy.linalg.det(matrix) * (rotation[:, i_op] ** 2).sum())))
         fractions = [Fraction(float(hh)).limit_denominator(24) % 1
                      for hh in translation[:, i_op]]
-        denominator = int(numpy.lcm.reduce([fr.denominator for fr in fractions]))
+        denominator = math.lcm(*[fr.denominator for fr in fractions])
         elem = [int(fr * denominator) for fr in fractions] + [denominator] + [
             int(round(hh)) for hh in rotation[:, i_op]] + [sign * theta]
         if elem not in l_elems:

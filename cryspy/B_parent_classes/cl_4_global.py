@@ -2,7 +2,6 @@
 import logging
 import os
 import os.path
-from typing import NoReturn
 from warnings import warn
 
 import numpy
@@ -25,7 +24,6 @@ from cryspy.exceptions import CrysPyWarning, RcifFileNotFoundError, RcifFormatEr
 logger = logging.getLogger(__name__)
 
 
-
 def find_changed_dict_entry(block, block_name: str, d_before: dict, set_value, value: float,
                             flag_only_refined: bool = True):
     """Way (block name, key, index) of a parameter of the data block in its
@@ -42,42 +40,60 @@ def find_changed_dict_entry(block, block_name: str, d_before: dict, set_value, v
     -------
     (way, slope, offset) or None
     """
-    # both directions: a value at its limit (occupancy 1) cannot grow
+    entry = None
+    # both directions: a value at its limit (occupancy 1) cannot grow, and a
+    # step of a coordinate near 1 goes out of the cell, which the dictionary
+    # brings back: such a step gives a map with a large offset
     for sign in (1., -1.):
-        delta = sign * 0.01 * (abs(value) + 1.)
-        try:
-            set_value(value + delta)
-            d_after = block.get_dictionary()
-        finally:
-            set_value(value)
-        # the refined entries first; a parameter which is not refined has
-        # the flag False
-        l_pass = (True, ) if flag_only_refined else (True, False)
-        for flag_refined in l_pass:
-            for key, flags in d_before.items():
-                if not key.startswith("flags_") or key[len("flags_"):] not in d_before:
-                    continue
-                key_value = key[len("flags_"):]
-                try:
-                    array_before = numpy.asarray(d_before[key_value], dtype=float)
-                    array_after = numpy.asarray(d_after[key_value], dtype=float)
-                    flag_changed = array_before != array_after
-                    if flag_refined:
-                        flag_changed = numpy.logical_and(
-                            numpy.asarray(flags, dtype=bool), flag_changed)
-                except (KeyError, TypeError, ValueError):
-                    continue
-                l_index = numpy.argwhere(flag_changed)
-                if len(l_index) > 0:
-                    index = tuple(int(hh) for hh in l_index[0])
-                    value_before = float(array_before[index])
-                    # rounding errors of the finite difference are removed:
-                    # the maps are linear (1, 8 pi^2, pi/180)
-                    slope = float(f"{(float(array_after[index]) - value_before) / delta:.8g}")
-                    offset = value_before - slope * float(value)
-                    if abs(offset) <= 1e-7 * (abs(value_before) + 1.):
-                        offset = 0.
-                    return (block_name, key_value, index), slope, offset
+        entry_sign = take_dict_entry_by_step(
+            block, block_name, d_before, set_value, value, sign * 0.01 * (abs(value) + 1.),
+            flag_only_refined)
+        if entry_sign is None:
+            continue
+        if entry is None or abs(entry_sign[2]) < abs(entry[2]):
+            entry = entry_sign
+        if entry[2] == 0.:
+            break
+    return entry
+
+
+def take_dict_entry_by_step(block, block_name: str, d_before: dict, set_value, value: float,
+                            delta: float, flag_only_refined: bool):
+    """(way, slope, offset) of find_changed_dict_entry from one step delta
+    of the value, None if no entry of the dictionary changes."""
+    try:
+        set_value(value + delta)
+        d_after = block.get_dictionary()
+    finally:
+        set_value(value)
+    # the refined entries first; a parameter which is not refined has
+    # the flag False
+    l_pass = (True, ) if flag_only_refined else (True, False)
+    for flag_refined in l_pass:
+        for key, flags in d_before.items():
+            if not key.startswith("flags_") or key[len("flags_"):] not in d_before:
+                continue
+            key_value = key[len("flags_"):]
+            try:
+                array_before = numpy.asarray(d_before[key_value], dtype=float)
+                array_after = numpy.asarray(d_after[key_value], dtype=float)
+                flag_changed = array_before != array_after
+                if flag_refined:
+                    flag_changed = numpy.logical_and(
+                        numpy.asarray(flags, dtype=bool), flag_changed)
+            except (KeyError, TypeError, ValueError):
+                continue
+            l_index = numpy.argwhere(flag_changed)
+            if len(l_index) > 0:
+                index = tuple(int(hh) for hh in l_index[0])
+                value_before = float(array_before[index])
+                # rounding errors of the finite difference are removed:
+                # the maps are linear (1, 8 pi^2, pi/180)
+                slope = float(f"{(float(array_after[index]) - value_before) / delta:.8g}")
+                offset = value_before - slope * float(value)
+                if abs(offset) <= 1e-7 * (abs(value_before) + 1.):
+                    offset = 0.
+                return (block_name, key_value, index), slope, offset
     return None
 
 
@@ -338,7 +354,7 @@ class GlobalN:
                 f"There is no data block or item '{name:}'")
         return item
 
-    def __setattr__(self, name, value) -> NoReturn:
+    def __setattr__(self, name, value) -> None:
         """
         Rules to set attribute.
 
@@ -351,7 +367,7 @@ class GlobalN:
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """
@@ -547,7 +563,7 @@ class GlobalN:
                     return res
         return None
 
-    def set_variable_by_name(self, name: tuple, value) -> NoReturn:
+    def set_variable_by_name(self, name: tuple, value) -> None:
         """
         Set value to variable given by name.
 
@@ -560,7 +576,7 @@ class GlobalN:
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """
@@ -777,25 +793,15 @@ class GlobalN:
                 name = item.get_name()
                 dict_out[name] = item.get_dictionary()
 
-        variable_names = self.get_variable_names()
-        dict_names = transfer_cif_names_to_dict_names(variable_names)
-
-        # the table of transfer_cif_names_to_dict_names does not know every
-        # parameter (occupancy, cell lengths, ...) and the dictionary keeps
-        # some of them in other units (b_iso = 8 pi^2 u_iso, angles in
-        # radians): marked parameters, refined or not, are found in the
-        # dictionary of their data block together with the units
+        # marked parameters, refined or not, are found in the dictionary of
+        # their data block together with the units (b_iso = 8 pi^2 u_iso,
+        # angles in radians)
         l_marked = []
         for variable_name, mark, flag_refinement in take_marked_variable_names(self):
             entry = self.find_dict_entry(variable_name, dict_out, flag_only_refined=flag_refinement)
             l_marked.append(MarkedParameter(
                 variable_name, mark, flag_refinement, entry,
                 self.get_variable_by_name(variable_name)))
-        d_marked = {marked.variable_name: marked for marked in l_marked}
-        for ind, variable_name in enumerate(variable_names):
-            marked = d_marked.get(variable_name)
-            if marked is not None and marked.entry is not None:
-                dict_names[ind] = marked.entry[0]
 
         # equal and opposite values: marks a, a-
         l_refined = [marked for marked in l_marked if marked.flag_refinement]
@@ -833,14 +839,18 @@ class GlobalN:
                       for restraint in item.get_restraints()]
         if len(restraints) > 0:
             dict_out["restraints"] = restraints
-        punishment_function = self.form_punishment_function(variable_names, dict_names)
+        punishment_function = self.form_punishment_function(l_marked)
         if punishment_function is not None:
             dict_out["punishment_function"] = punishment_function
         return dict_out
 
-    def form_punishment_function(self, variable_names, dict_names):
-        """(expression, {mark: way in the dictionary}) of _punishment_function,
-        None without it or when it uses marks of parameters not refined."""
+    def form_punishment_function(self, l_marked: list):
+        """(expression, {mark: (way, slope, offset)}) of _punishment_function,
+        None without it or when it uses marks of parameters not refined.
+
+        The value of a mark is the value of the object,
+        ``(value_dict - offset) / slope``, as in the soft constraints.
+        """
         if not self.is_attribute("punishment"):
             return None
         expression = getattr(self.punishment, "function", None)
@@ -850,12 +860,8 @@ class GlobalN:
             marks = parse_formula(str(expression))[1]
         except ValueError as error:
             raise RcifFormatError(f"_punishment_function {expression!r}: {error}") from None
-        d_mark_dict_name = {}
-        for rcif_name, dict_name in zip(variable_names, dict_names):
-            rcif_name_mark = rcif_name[:-1]+ ((rcif_name[-1][0]+"_mark", rcif_name[-1][1]),)
-            mark = self.get_variable_by_name(rcif_name_mark)
-            if mark != "":
-                d_mark_dict_name[mark] = dict_name
+        d_mark_dict_name = {marked.mark: marked.entry for marked in l_marked
+                            if marked.flag_refinement and marked.entry is not None}
         l_unknown = sorted(marks - set(d_mark_dict_name))
         if len(l_unknown) > 0:
             warn(f"_punishment_function {expression!r} is not used: the marks "
@@ -1044,67 +1050,3 @@ class GlobalN:
                 )
 
 
-def transfer_cif_names_to_dict_names(variable_names):  # noqa: C901, PLR0912, PLR0915
-    dict_names = []
-    for cif_name in variable_names:
-        data_block = f"{cif_name[1][0]:}_{cif_name[1][1]:}"
-        name = cif_name[-1][0]
-        index = cif_name[-1][1]
-        if index is None:
-            index = (0,)
-        if name == "polarization":
-            name = "beam_polarization"
-        elif name == "scale":
-            name = "phase_scale"
-        elif name == "efficiency":
-            name = "flipper_efficiency"
-        elif name == "radius":
-            name = "extinction_radius"
-        elif name == "mosaicity":
-            name = "extinction_mosaicity"
-        elif name == "chi_11":
-            name = "atom_para_susceptibility"
-            index = (0, index)
-        elif name == "chi_22":
-            name = "atom_para_susceptibility"
-            index = (1, index)
-        elif name == "chi_33":
-            name = "atom_para_susceptibility"
-            index = (2, index)
-        elif name == "chi_12":
-            name = "atom_para_susceptibility"
-            index = (3, index)
-        elif name == "chi_13":
-            name = "atom_para_susceptibility"
-            index = (4, index)
-        elif name == "chi_23":
-            name = "atom_para_susceptibility"
-            index = (5, index)
-        elif name == "u":
-            name = "resolution_parameters"
-            index = (0, )
-        elif name == "v":
-            name = "resolution_parameters"
-            index = (1, )
-        elif name == "w":
-            name = "resolution_parameters"
-            index = (2, )
-        elif name == "x":
-            name = "resolution_parameters"
-            index = (3, )
-        elif name == "y":
-            name = "resolution_parameters"
-            index = (4, )
-        elif name == "fract_x":
-            name = "atom_fract_xyz"
-            index = (0, index)
-        elif name == "fract_y":
-            name = "atom_fract_xyz"
-            index = (1, index)
-        elif name == "fract_z":
-            name = "atom_fract_xyz"
-            index = (2, index)
-        if isinstance(index, int):
-            index = (index, )
-        dict_names.append((data_block.lower(), name.lower(), index))
-    return dict_names

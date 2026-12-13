@@ -7,6 +7,7 @@ equation ``sum_i c_i * p_i = b`` that holds exactly; a soft constraint
 ``((f - g) / sigma)**2`` to chi-square.
 """
 import ast
+from collections.abc import Callable
 
 import numpy
 
@@ -74,7 +75,8 @@ def parse_linear_constraint(expression: str) -> tuple[dict[str, float], float]:
     l_part = expression.split("=")
     if len(l_part) > 2:
         raise ValueError(f"constraint '{expression:}' has more than one '='")
-    d_coeff, const = {}, 0.
+    d_coeff: dict = {}
+    const = 0.
     for sign, part in zip((1., -1.), l_part):
         if part.strip() == "":
             raise ValueError(f"constraint '{expression:}' has an empty side")
@@ -171,13 +173,13 @@ def form_linear_system(
     return matrix_a, vector_b
 
 
-D_SOFT_FUNCTIONS = {
+D_SOFT_FUNCTIONS: dict[str, Callable] = {
     "sqrt": numpy.sqrt, "exp": numpy.exp, "log": numpy.log, "abs": numpy.abs,
     "sin": numpy.sin, "cos": numpy.cos, "tan": numpy.tan,
     "sind": lambda x: numpy.sin(numpy.radians(x)),
     "cosd": lambda x: numpy.cos(numpy.radians(x)),
 }
-D_SOFT_OPERATIONS = {
+D_SOFT_OPERATIONS: dict[type, Callable] = {
     ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b,
     ast.Mult: lambda a, b: a * b, ast.Div: lambda a, b: a / b,
     ast.Pow: lambda a, b: a ** b}
@@ -286,7 +288,7 @@ def calc_formula_value(node, d_value: dict) -> float:
 
 
 def _calc_soft_node(node, d_value: dict) -> float:
-    if isinstance(node, ast.Constant):
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
         return float(node.value)
     if isinstance(node, ast.Name):
         return d_value[node.id]

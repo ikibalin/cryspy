@@ -16,30 +16,31 @@ def get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol(ion_name: str):
     """
     ion_name_sh = ion_name.strip().lower()
     flag_isotope, flag_charge = False, False
-    isotope_number = ""
-    charge_position = None
+    s_isotope = ""
+    charge_position = 0
 
     for i_letter, letter in enumerate(ion_name_sh):
         if letter.isdigit():
-            if i_letter == len(isotope_number):
-                isotope_number += letter
+            if i_letter == len(s_isotope):
+                s_isotope += letter
                 flag_isotope = True
             else:
                 flag_charge = True
                 charge_position = i_letter
                 break
 
+    isotope_number: int | None
     if flag_isotope:
-        isotope_position = len(isotope_number)
-        isotope_number = int(isotope_number)
+        isotope_position = len(s_isotope)
+        isotope_number = int(s_isotope)
     else:
         isotope_position = 0
         isotope_number = None
 
     if flag_charge:
         atom_name = ion_name_sh[isotope_position:(charge_position+isotope_position)].capitalize()
-        ion_charge = ion_name_sh[(charge_position+isotope_position):]
-        ion_charge = int(f"{ion_charge[-1]:}{ion_charge[:-1]:}")
+        s_charge = ion_name_sh[(charge_position+isotope_position):]
+        ion_charge = int(f"{s_charge[-1]:}{s_charge[:-1]:}")
     else:
         atom_name = ion_name_sh[isotope_position:].capitalize()
         ion_charge = 0

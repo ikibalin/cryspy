@@ -1,12 +1,10 @@
-from .cl_3_data import DataN
+"""Deprecated: take_items_by_class is in cryspy.B_parent_classes.cl_3_data."""
+import warnings
 
+from cryspy.B_parent_classes.cl_3_data import take_items_by_class
 
-def take_items_by_class(global_obj, l_class) -> list:
-    l_res = []
-    for item in global_obj.items:
-        if isinstance(item, l_class):
-            l_res.append(item)
-        elif isinstance(item, DataN):
-            l_res_data = take_items_by_class(item, l_class)
-            l_res.extend(l_res_data)
-    return l_res
+__all__ = ["take_items_by_class"]
+
+warnings.warn(
+    "cryspy.B_parent_classes.preocedures is deprecated: import take_items_by_class "
+    "from cryspy.B_parent_classes.cl_3_data", DeprecationWarning, stacklevel=2)

@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -80,7 +79,7 @@ All other parameters can be calculated.
 
     PREFIX = "atom_site"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -295,7 +294,7 @@ All other parameters can be calculated.
     ITEM_CLASS = AtomSite
     ATTR_INDEX = "label"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

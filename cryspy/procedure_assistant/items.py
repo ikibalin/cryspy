@@ -38,7 +38,7 @@ def take_data_blocks(cryspy_object) -> list[DataN]:
     return [cryspy_object] if isinstance(cryspy_object, DataN) else []
 
 
-def take_loop_class(data: DataN, item_class: type) -> type | None:
+def take_loop_class(data: DataN, item_class: type[ItemN]) -> type[LoopN] | None:
     """Class of the loop of the data block whose rows are item_class."""
     for block_class in data.CLASSES:
         if issubclass(block_class, LoopN) and getattr(block_class, "ITEM_CLASS", None) is item_class:
@@ -46,12 +46,12 @@ def take_loop_class(data: DataN, item_class: type) -> type | None:
     return None
 
 
-def accepts(data: DataN, item_class: type) -> bool:
+def accepts(data: DataN, item_class: type[ItemN]) -> bool:
     """True when the data block may have the item (or a loop of them)."""
     return item_class in data.CLASSES or take_loop_class(data, item_class) is not None
 
 
-def take_category_class(category: str) -> type:
+def take_category_class(category: str) -> type[ItemN]:
     """ItemN class of the category ('atom_rho_multipole', 'AtomRhoMultipole',
     '_atom_rho_multipole'). Raises ValueError with the explanation."""
     l_class = find_item_classes(category.strip().lstrip("_"))
@@ -64,7 +64,7 @@ def take_category_class(category: str) -> type:
     return l_class[0]
 
 
-def take_attribute_name(item_class: type, key: str) -> str | None:
+def take_attribute_name(item_class: type[ItemN], key: str) -> str | None:
     """Attribute of the class given by its name, its CIF name or its CIF
     tag ('coeff_P1m1', 'coeff_P1-1', '_atom_rho_multipole_coeff_P1-1')."""
     key_sh = key.strip().lstrip("_")
@@ -80,7 +80,7 @@ def take_attribute_name(item_class: type, key: str) -> str | None:
     return None
 
 
-def form_item(item_class: type, path: str, values: dict) -> tuple[ItemN, list[str]]:
+def form_item(item_class: type[ItemN], path: str, values: dict) -> tuple[ItemN, list[str]]:
     """Item with the values (converted to the types of the attributes) and
     the names of the mandatory attributes without a value."""
     item = item_class()
@@ -135,7 +135,7 @@ def fill_columns(loop: LoopN, item: ItemN):
                 setattr(row, name, value)
 
 
-def choose_data_block(cryspy_object, item_class: type, block: str = "") -> DataN:
+def choose_data_block(cryspy_object, item_class: type[ItemN], block: str = "") -> DataN:
     """Data block of the object that gets the item: the named one, or the
     only one that may have it. Raises ValueError, BlockNeeded."""
     l_data = [data for data in take_data_blocks(cryspy_object) if accepts(data, item_class)]
@@ -155,7 +155,7 @@ def choose_data_block(cryspy_object, item_class: type, block: str = "") -> DataN
     return data
 
 
-def add_item(cryspy_object, category: str, values: dict, block: str = "") -> tuple[str, object]:
+def add_item(cryspy_object, category: str, values: dict, block: str = "") -> tuple[str, ItemN | LoopN]:
     """Add an item of the category to a data block; for a loop category the
     item is a new row (the loop is created when there is none).
 
@@ -195,14 +195,20 @@ def add_item(cryspy_object, category: str, values: dict, block: str = "") -> tup
         data.items.append(item)
         container = item
     else:
-        label = take_item_label(item, len(getattr(container, "items", [])))
-        if container is None:
-            container = loop_class()
-            data.items.append(container)
-        elif label in [take_item_label(row, index) for index, row in enumerate(container.items)]:
+        loop = container if isinstance(container, LoopN) else None
+        label = take_item_label(loop_class, item, len(getattr(loop, "items", [])))
+        if loop is None:
+            loop = loop_class()
+            data.items.append(loop)
+        elif item.is_attribute(str(loop.ATTR_INDEX)) and \
+                label in [take_item_label(loop, row, index) for index, row in enumerate(loop.items)]:
             raise ValueError(f"{path:}[{label:}] exists already; change its values with set_attribute.")
-        fill_columns(container, item)
-        container.items.append(item)
+        fill_columns(loop, item)
+        loop.items.append(item)
+        if loop.FLAG_GIVE_MISSING_IDS:
+            loop.form_missing_ids()
+            label = take_item_label(loop, item, len(loop.items) - 1)
+        container = loop
         path = f"{path:}[{label:}]"
     if hasattr(data, "apply_constraints"):
         data.apply_constraints()
@@ -235,7 +241,7 @@ def remove_item(cryspy_object, path: str) -> str:
         raise ValueError(f"'{path:}' is not in a data block.")
     if loop is not None:
         index = next(index for index, row in enumerate(loop.items) if row is block)
-        label = take_item_label(block, index)
+        label = take_item_label(loop, block, index)
         loop.items.pop(index)
         if len(loop.items) > 0:
             return f"{data.get_name():}.{loop.get_name():}[{label:}]"

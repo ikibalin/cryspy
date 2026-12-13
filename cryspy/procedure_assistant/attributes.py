@@ -110,7 +110,7 @@ def iterate_items(cryspy_object) -> Iterator[tuple[str, ItemN]]:
     elif isinstance(cryspy_object, LoopN):
         name = cryspy_object.get_name()
         for index, item in enumerate(cryspy_object.items):
-            yield f"{name:}[{take_item_label(item, index):}]", item
+            yield f"{name:}[{take_item_label(cryspy_object, item, index):}]", item
     elif isinstance(cryspy_object, ItemN):
         yield cryspy_object.get_name(), cryspy_object
 
@@ -227,7 +227,7 @@ def explain_class_name(cryspy_object, name: str) -> str:
     return f"'{name_sh:}' is a class name, not a path; the object has no block of this class."
 
 
-def take_assistant_item_classes() -> list[type]:
+def take_assistant_item_classes() -> list[type[ItemN]]:
     """Classes of the categories that AI assistants see (take_item_classes
     without those hidden from them)."""
     return [item_class for item_class in take_item_classes()
@@ -248,7 +248,7 @@ def take_visible_view(cryspy_object):
     return view
 
 
-def find_item_classes(name: str) -> list[type]:
+def find_item_classes(name: str) -> list[type[ItemN]]:
     """ItemN classes (also of loops) whose PREFIX or class name is the
     name, or contains it when no name is equal."""
     name_sh = re.sub(r"[\s\-\.]+", "_", name.strip().lower()).strip("_")
@@ -284,7 +284,7 @@ def explain_allowed_value(word: str) -> str:
             "set it with set_attribute.")
 
 
-def describe_item_class(item_class: type) -> str:
+def describe_item_class(item_class: type[ItemN]) -> str:
     """Text description of a category: first line of the docstring and the
     attributes with types and allowed values."""
     s_doc = (item_class.__doc__ or "").strip()
@@ -307,7 +307,7 @@ def describe_item_class(item_class: type) -> str:
     return "\n".join(ls_out)
 
 
-def take_object_item_classes(cryspy_object) -> list[type]:
+def take_object_item_classes(cryspy_object) -> list[type[ItemN]]:
     l_class = []
     for _, block in iterate_blocks(cryspy_object):
         item_class = take_item_class(block)

@@ -7,7 +7,6 @@ symmetry operation (centring included) as Crystal.report_distances_and_angles li
 it in the loop _space_group_symop, k, l, m are 5 + the lattice translation
 along a, b, c; '.' is the atom of atom_site itself.
 """
-from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
@@ -50,7 +49,7 @@ of the refinement.
 
     PREFIX = "geom_bond"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
@@ -66,7 +65,7 @@ class GeomBondL(LoopN):
     ITEM_CLASS = GeomBond
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
@@ -111,7 +110,7 @@ of the refinement.
 
     PREFIX = "geom_angle"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
@@ -127,7 +126,7 @@ class GeomAngleL(LoopN):
     ITEM_CLASS = GeomAngle
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
@@ -172,7 +171,7 @@ of the refinement.
 
     PREFIX = "geom_torsion"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
@@ -188,7 +187,7 @@ class GeomTorsionL(LoopN):
     ITEM_CLASS = GeomTorsion
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name
@@ -234,7 +233,7 @@ with their standard uncertainties. Calculated from the structure by
 
     PREFIX = "geom_hbond"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
@@ -250,7 +249,7 @@ class GeomHbondL(LoopN):
     ITEM_CLASS = GeomHbond
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

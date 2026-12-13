@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -16,9 +15,9 @@ class TOFBackgroundPoint(ItemN):
     ATTR_MANDATORY_TYPES = (float, float)
     ATTR_MANDATORY_CIF = ("time", "intensity")
 
-    ATTR_OPTIONAL_NAMES = ()
-    ATTR_OPTIONAL_TYPES = ()
-    ATTR_OPTIONAL_CIF = ()
+    ATTR_OPTIONAL_NAMES = ("id", )
+    ATTR_OPTIONAL_TYPES = (str, )
+    ATTR_OPTIONAL_CIF = ("id", )
 
     ATTR_NAMES = ATTR_MANDATORY_NAMES + ATTR_OPTIONAL_NAMES
     ATTR_TYPES = ATTR_MANDATORY_TYPES + ATTR_OPTIONAL_TYPES
@@ -48,7 +47,7 @@ class TOFBackgroundPoint(ItemN):
 
     PREFIX = "tof_backgroundpoint"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -69,7 +68,11 @@ class TOFBackgroundPointL(BackgroundPointsLoop, LoopN):
     """Background points in powder 1d experiment.
     """
     ITEM_CLASS = TOFBackgroundPoint
-    ATTR_INDEX = "time"
+    # the key of the points is their id (two points may have the same
+    # position while it is being refined or typed); the position is time
+    ATTR_INDEX = "id"
+    FLAG_GIVE_MISSING_IDS = True
+    ATTR_POSITION = "time"
 
     def get_dictionary(self):
         res = {}

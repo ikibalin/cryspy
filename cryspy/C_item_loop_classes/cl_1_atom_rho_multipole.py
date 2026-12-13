@@ -1,7 +1,6 @@
 
 
 import logging
-from typing import NoReturn
 
 import numpy
 
@@ -225,7 +224,7 @@ It should be noted that used parameters in this block are different from paramet
             d_out["orbital"] = propose_orbital_of_ion(ion)
         return d_out
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -333,7 +332,7 @@ It should be noted that used parameters in this block are different from paramet
     """
     ITEM_CLASS = AtomRhoMultipole
     ATTR_INDEX = "atom_label"
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

@@ -36,6 +36,7 @@ import logging
 import os
 import re
 from collections.abc import Callable
+from typing import Any
 
 import numpy
 
@@ -138,7 +139,7 @@ def read_pdf_pages(path: str) -> list[str]:
 def read_document_chunks(path: str, file_name: str) -> list[DocumentChunk]:
     """Fragments of one document; file_name is kept in them."""
     if path.lower().endswith(SUFFIX_PDF):
-        l_chunk = []
+        l_chunk: list = []
         for ind_page, text in enumerate(read_pdf_pages(path)):
             l_chunk.extend(DocumentChunk(file_name, ind_page + 1, 0, chunk)
                            for _, chunk in split_text_chunks(text))
@@ -188,11 +189,11 @@ class Bm25Index:
     is in and how many times (sorted by word, as a sparse matrix)."""
 
     def __init__(self, l_text: list[str]):
-        d_word = {}
+        d_word: dict = {}
         l_word_id, l_chunk_id, l_count = [], [], []
         length = numpy.zeros(len(l_text), dtype=float)
         for ind_chunk, text in enumerate(l_text):
-            d_count = {}
+            d_count: dict = {}
             l_word = split_index_words(text)
             length[ind_chunk] = len(l_word)
             for word in l_word:
@@ -243,7 +244,7 @@ class DocumentIndex:
         self.d_vector: dict[str, numpy.ndarray] = {}  # {hash of the text: vector}
         self.embedding_name = ""
         self.flag_vectors_changed = False
-        self.vector_matrix = (None, [], None)
+        self.vector_matrix: tuple = (None, [], None)
         self.load()
 
     # files on disk
@@ -429,14 +430,21 @@ def take_unit_vectors(vectors) -> numpy.ndarray:
     return matrix / numpy.where(norm > 0, norm, 1.)
 
 
-D_DOCUMENTS = {"folder": None, "cache_folder": None, "index": None,
-               "embed": None, "embed_query": None, "embedding_name": ""}
+D_DOCUMENTS: dict[str, Any] = {"folder": None, "cache_folder": None, "index": None,
+                               "embed": None, "embed_query": None, "embedding_name": ""}
 
 
 def set_document_folder(folder: str | None, cache_folder: str | None = None):
-    """Folder with the documents of the user (PDF, txt, md); None: no
-    documents. cache_folder keeps the index (default: the cache folder of
-    the user, see take_default_cache_folder)."""
+    """Set the folder with the documents of the user (PDF, txt, md).
+
+    Parameters
+    ----------
+    folder : str or None
+        The folder; None: no documents.
+    cache_folder : str, optional
+        Folder that keeps the index (default: the cache folder of the user,
+        see take_default_cache_folder).
+    """
     if folder is not None:
         folder = os.path.abspath(os.path.expanduser(str(folder)))
     if folder != D_DOCUMENTS["folder"] or cache_folder != D_DOCUMENTS["cache_folder"]:
@@ -446,18 +454,28 @@ def set_document_folder(folder: str | None, cache_folder: str | None = None):
 
 
 def take_document_folder() -> str | None:
+    """Folder with the documents of the user (None when it is not set)."""
     return D_DOCUMENTS["folder"]
 
 
 def set_document_embedding(embed: Callable | None, name: str = "",
                            embed_query: Callable | None = None):
-    """Function of the program that turns texts into vectors for the
-    search by meaning; None: BM25 only.
+    """Set the function of the program that turns texts into vectors.
 
-    embed(list of texts) -> array (n_text, n_dimension) for the fragments,
-    embed_query the same for the question (default: embed; models such as
-    nomic-embed-text or e5 want different prefixes for them). name names
-    the model: vectors of different models are kept apart."""
+    The vectors are for the search by meaning; without the function the
+    search is by words only (BM25).
+
+    Parameters
+    ----------
+    embed : Callable or None
+        embed(list of texts) -> array (n_text, n_dimension) for the
+        fragments; None: BM25 only.
+    name : str
+        Name of the model: vectors of different models are kept apart.
+    embed_query : Callable, optional
+        The same for the question (default: embed; models such as
+        nomic-embed-text or e5 want different prefixes for them).
+    """
     index = D_DOCUMENTS["index"]
     if index is not None:
         index.save_vectors()
@@ -466,7 +484,7 @@ def set_document_embedding(embed: Callable | None, name: str = "",
     D_DOCUMENTS["embedding_name"] = name if embed is not None else ""
 
 
-def take_document_embedding_name() -> str:
+def take_document_embedding_name() -> str | None:
     return D_DOCUMENTS["embedding_name"]
 
 

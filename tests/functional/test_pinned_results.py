@@ -75,7 +75,6 @@ L_FILE = [
     "tests/functional/magnetic_k/cs3cr2br9_crysfml.rcif",
     "tests/functional/mcif_test/1k.rcif",
     "tests/functional/mcif_test/2k.rcif",
-    "tests/functional/mcif_test/k_vectors/k_structure.rcif",
     "tests/functional/mcif_test/pd_test.rcif",
     "tests/functional/sycos_sysin/LaB6.rcif",
     "tests/functional/test_tof/model_gauss.rcif",

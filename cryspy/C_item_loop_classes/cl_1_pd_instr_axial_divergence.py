@@ -6,7 +6,6 @@ _pd_instr_axial_divergence_ttheta_max 60.
 
 See cryspy/A_functions_base/powder_diffraction_axial_divergence.py.
 """
-from typing import NoReturn
 
 import numpy
 
@@ -69,7 +68,7 @@ class PdInstrAxialDivergence(ItemN):
 
     PREFIX = "pd_instr_axial_divergence"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {"s_l": 0., "d_l": 0., "ttheta_max": 0.}
         self.__dict__["D_MAX"] = {"ttheta_max": 180.}

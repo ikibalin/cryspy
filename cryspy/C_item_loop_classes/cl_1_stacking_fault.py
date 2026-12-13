@@ -24,7 +24,6 @@ _stacking_fault_probability_repeat
 _stacking_fault_layer_cut
 Pbcn  0 0 2  0.0 0.5 0.0  0.19(1) 0.40(10) .
 """
-from typing import NoReturn
 
 import numpy
 
@@ -93,7 +92,7 @@ class StackingFault(ItemN):
 
     PREFIX = "stacking_fault"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {"probability": 0., "probability_repeat": 0.}
         self.__dict__["D_MAX"] = {"probability": 1., "probability_repeat": 1.}
@@ -124,7 +123,7 @@ class StackingFaultL(LoopN):
     ITEM_CLASS = StackingFault
     ATTR_INDEX = "phase_label"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

@@ -103,7 +103,8 @@ def group_functions(
     """({menu: names}, names out of the menus) in the order of d_function,
     without the hidden functions. A menu set in the docstring is always
     there; a menu by the first word of the names needs min_functions."""
-    d_menu, d_word = {}, {}
+    d_menu: dict = {}
+    d_word: dict = {}
     for name, function in d_function.items():
         menu = take_menu(function)
         if menu == "":
@@ -146,7 +147,7 @@ def group_methods_for_menu(
     else:
         d_function = take_own_methods(methods if isinstance(methods, type) else type(methods))
     d_menu, l_alone = group_functions(d_function, min_methods)
-    l_out = [(menu, d_menu[menu]) for menu in sorted(d_menu)]
+    l_out: list[tuple[str | None, list[str]]] = [(menu, d_menu[menu]) for menu in sorted(d_menu)]
     if l_alone:
         l_out.append((None, l_alone))
     return l_out
@@ -164,7 +165,7 @@ def group_procedures_for_menu(
     if functions is None:
         from cryspy.procedure_assistant.procedures import take_procedures
         functions = list(take_procedures().values())
-    d_function = {}
+    d_function: dict = {}
     for function in functions:
         d_function.setdefault(function.__name__, function)
     d_menu, l_alone = group_functions(d_function, min_procedures)

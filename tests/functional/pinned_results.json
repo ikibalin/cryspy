@@ -1094,32 +1094,6 @@
    "parameters_analytical": [],
    "chi_sq_shifted": []
   },
-  "tests/functional/mcif_test/k_vectors/k_structure.rcif": {
-   "chi_sq": 10316.421394925608,
-   "n_point": 4,
-   "chi_sq_precalculated": 10316.421394925608,
-   "chi_sq_analytical": 10316.421394925608,
-   "parameters": [
-    "crystal_testmcif.atom_ordered_moment_crystalaxis_dn[2, 0]",
-    "crystal_testmcif.atom_ordered_moment_crystalaxis_dn[2, 1]"
-   ],
-   "der_chi_sq": [
-    NaN,
-    NaN
-   ],
-   "dder_chi_sq_diagonal": [
-    NaN,
-    NaN
-   ],
-   "parameters_analytical": [
-    "crystal_testmcif.atom_ordered_moment_crystalaxis_dn[2, 0]",
-    "crystal_testmcif.atom_ordered_moment_crystalaxis_dn[2, 1]"
-   ],
-   "chi_sq_shifted": [
-    10311.652497294315,
-    10315.268329038186
-   ]
-  },
   "tests/functional/mcif_test/pd_test.rcif": {
    "chi_sq": 2171.1988106500776,
    "n_point": 4901,

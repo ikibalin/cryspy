@@ -3,7 +3,7 @@ import numpy
 from cryspy.A_functions_base.function_1_agreement_factors import calc_chi_sq_derivatives_by_model_derivatives
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_lorentz_factor,
-    calc_profile_pseudo_voight_2d,
+    calc_profile_pseudo_voigt_2d,
     calc_sthovl_by_ttheta,
     calc_ttheta_by_sthovl,
     calc_ttheta_phi_by_gamma_nu,
@@ -324,7 +324,7 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         if flag_use_precalculated_data and ("profile_pv" in dict_in_out_phase_keys) and not(flag_profile_pv):
             profile_pv = dict_in_out_phase["profile_pv"]
         else:
-            profile_pv, dder_pv = calc_profile_pseudo_voight_2d(ttheta_zs, phi_zs, ttheta_hkl, u, v, w, p_ig, x, y,
+            profile_pv, dder_pv = calc_profile_pseudo_voigt_2d(ttheta_zs, phi_zs, ttheta_hkl, u, v, w, p_ig, x, y,
                 p_1, p_2, p_3, p_4,
                 p_phi,
                 flag_ttheta=flag_ttheta, flag_ttheta_hkl=flag_ttheta_hkl, flag_u=flag_rp,

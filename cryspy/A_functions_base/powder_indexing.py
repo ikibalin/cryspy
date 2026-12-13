@@ -311,7 +311,7 @@ def search_system(system: str, q_obs, q_tolerance, q_derivative, max_out: int = 
             if not numpy.any(flag):
                 continue
             param = numpy.linalg.solve(matrix[flag], numpy.broadcast_to(
-                q_obs[list(l_line)], (numpy.count_nonzero(flag), n_param))[..., numpy.newaxis])[..., 0]
+                q_obs[list(l_line)], (int(numpy.count_nonzero(flag)), n_param))[..., numpy.newaxis])[..., 0]
             positive = numpy.all(param[:, :min(n_param, 3)] > 0., axis=1)
             if system == "monoclinic":
                 positive &= param[:, 0] * param[:, 2] > 0.25 * numpy.square(param[:, 3])
@@ -389,7 +389,7 @@ def index_powder_lines(ttheta, wavelength: float, tolerance_ttheta=0.03, l_syste
         l_cell.extend(search_systems(ttheta - zero_start, wavelength, tolerance_ttheta, l_system, min_m20_to_stop,
                                      flag_zero_shift, zero_start))
     relative_tolerance = 2. * float(numpy.median(q_tolerance / q_obs))
-    l_kept = []
+    l_kept: list = []
     # the highest symmetry first: the same lattice found in a lower symmetry
     # (the F cubic one as I tetragonal or R hexagonal) fits the errors of
     # the lines a little better with more parameters, but is the same
@@ -429,7 +429,7 @@ def search_systems(ttheta, wavelength: float, tolerance_ttheta, l_system, min_m2
     q_tolerance = calc_q_tolerance(ttheta, wavelength, tolerance_ttheta)
     # dQ/d(2theta), Å^-2 per degree: the zero shift is refined
     q_derivative = calc_q_tolerance(ttheta, wavelength, 1.) if flag_zero_shift else None
-    l_cell = []
+    l_cell: list = []
     for system in l_system:
         if system == "monoclinic" and any(d_cell["m20"] > min_m20_to_stop for d_cell in l_cell):
             continue

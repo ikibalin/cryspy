@@ -5,7 +5,6 @@ __version__ = "2020_08_19"
 import dataclasses
 import logging
 import warnings
-from typing import NoReturn
 
 import numpy
 
@@ -255,7 +254,7 @@ class Crystal(DataN):
     # default values for the parameters
     D_DEFAULT = {}
 
-    def __init__(self, data_name=None, **kwargs) -> NoReturn:
+    def __init__(self, data_name=None, **kwargs) -> None:
         super().__init__()
 
         self.__dict__["items"] = []
@@ -266,17 +265,17 @@ class Crystal(DataN):
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def form_object(self) -> NoReturn:
+    def form_object(self) -> None:
         """Redefined method of DataN."""
         self.apply_constraints()
 
-    def apply_constraints(self) -> NoReturn:
+    def apply_constraints(self) -> None:
         """
         Symmetry constraints on parameters.
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """

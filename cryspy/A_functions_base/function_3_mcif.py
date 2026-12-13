@@ -635,7 +635,7 @@ def calc_multiplicity(sym_elems, fract_xyz):
     return multiplicity
 
 
-def calc_hkl_in_range(sym_elems, unit_cell_parameters: tuple[float],
+def calc_hkl_in_range(sym_elems, unit_cell_parameters: tuple[float, ...],
                       sthovl_min: float, sthovl_max: float):
     """Give index_hkl and their multiplicity in the range sthovl.
 
@@ -658,11 +658,13 @@ def calc_hkl_in_range(sym_elems, unit_cell_parameters: tuple[float],
     r_21, r_22, r_23 = sym_elems[7], sym_elems[8], sym_elems[9]
     r_31, r_32, r_33 = sym_elems[10], sym_elems[11], sym_elems[12]
 
+    index_h: numpy.ndarray
+    index_k: numpy.ndarray
+    index_l: numpy.ndarray
     index_h, index_k, index_l = numpy.meshgrid(
         range(hmin, hmax+1, 1), range(kmin, kmax+1, 1),
         range(lmin, lmax+1, 1), indexing="ij")
-    index_h, index_k = index_h.flatten(), index_k.flatten()
-    index_l = index_l.flatten()
+    index_h, index_k, index_l = index_h.ravel(), index_k.ravel(), index_l.ravel()
 
     n_a = numpy.newaxis
     index_h_new = r_11[n_a, :]*index_h[:, n_a] + \

@@ -1,5 +1,4 @@
 """ParentSpaceGroup class (mCIF category parent_space_group)."""
-from typing import NoReturn
 
 from cryspy.B_parent_classes.cl_1_item import ItemN
 
@@ -47,7 +46,7 @@ class ParentSpaceGroup(ItemN):
 
     PREFIX = "parent_space_group"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}

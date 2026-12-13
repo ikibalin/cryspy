@@ -30,13 +30,13 @@ def take_dictionaries():
 def test_profile_taken_from_cache(monkeypatch):
     dict_pd2d, dict_crystals = take_dictionaries()
     n_call = []
-    calc_profile = rhochi_pd2d.calc_profile_pseudo_voight_2d
+    calc_profile = rhochi_pd2d.calc_profile_pseudo_voigt_2d
 
     def counted(*args, **kwargs):
         n_call.append(1)
         return calc_profile(*args, **kwargs)
 
-    monkeypatch.setattr(rhochi_pd2d, "calc_profile_pseudo_voight_2d", counted)
+    monkeypatch.setattr(rhochi_pd2d, "calc_profile_pseudo_voigt_2d", counted)
     dict_in_out = {}
     chi_sq_1 = rhochi_pd2d.calc_chi_sq_for_pd2d_by_dictionary(
         dict_pd2d, dict_crystals, dict_in_out=dict_in_out)[0]

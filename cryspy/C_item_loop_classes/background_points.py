@@ -9,7 +9,10 @@ from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 
 
 class BackgroundPointsLoop:
-    """Points of the background; ATTR_INDEX is their position."""
+    """Points of the background; ATTR_POSITION is their position (2theta,
+    time), ATTR_INDEX their id."""
+
+    ATTR_POSITION: str
 
     def __init__(self, loop_name: str = None, **kwargs):
         super().__init__()
@@ -20,7 +23,7 @@ class BackgroundPointsLoop:
         """Background at the positions (n_point,) of the pattern, in the
         units of the points: linear between the points, constant outside,
         zero without points."""
-        l_position = getattr(self, self.ATTR_INDEX)
+        l_position = getattr(self, self.ATTR_POSITION)
         if len(l_position) == 0:
             return numpy.zeros(numpy.size(position), dtype=float)
         return numpy.interp(position, numpy.array(l_position, dtype=float),

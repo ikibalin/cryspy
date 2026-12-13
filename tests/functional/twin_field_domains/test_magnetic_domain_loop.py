@@ -151,3 +151,21 @@ def test_define_magnetic_domains_k0_mnf2():
     assert diffrn.magnetic_domain.operation_xyz == ["x,y,z,-1"]
     assert diffrn.magnetic_domain.fraction == [0.5]
     assert "Magnetic domains: 2" in obj.crystal_mnf2.report_magnetic_domains()
+
+
+def test_fractions_written_back_without_sigmas():
+    """The twin and magnetic domain fractions of the dictionary come back to
+    the object also without the names and sigmas of the refined parameters,
+    as after a refinement stopped by the user."""
+    crystal = form_crystal_ordered(MOMENT)
+    text = "\n".join([
+        form_experiment("exp", matrix_ub_first_domain(), INDEX_HKL),
+        form_jana_twin([(STRUCTURAL_LAW, 0.2, 1)]),
+        form_magnetic_domain(f"{OPERATION_ROTATION},-1", 0.3)])
+    global_object = cryspy.str_to_globaln(crystal + "\n" + text)
+    d_global = global_object.get_dictionary()
+    d_global["diffrn_exp"]["twin_fraction"] = numpy.array([0.25])
+    d_global["diffrn_exp"]["magnetic_domain_fraction"] = numpy.array([0.35])
+    global_object.take_parameters_from_dictionary(d_global)
+    assert global_object.diffrn_exp.jana_twin.items[0].fraction == pytest.approx(0.25)
+    assert global_object.diffrn_exp.magnetic_domain.items[0].fraction == pytest.approx(0.35)

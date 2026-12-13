@@ -58,11 +58,21 @@ def take_annotation_types(annotation) -> tuple:
 
 
 def take_procedure_parameters(function: Callable) -> list[tuple] | None:
-    """(name, kind, types, default) of the parameters of a CrysPy function,
-    None if it cannot be run as a procedure. kind: "global" (the object),
-    "basic" (number, integer, boolean, string), "cif" (an item, loop or
-    data block of the object), "skip" (keyword with a default: callback,
-    d_info)."""
+    """Parameters of a CrysPy function run as a procedure.
+
+    Parameters
+    ----------
+    function : Callable
+        The function.
+
+    Returns
+    -------
+    list of tuple or None
+        (name, kind, types, default) of the parameters, None if it cannot be
+        run as a procedure. kind: "global" (the object), "basic" (number,
+        integer, boolean, string), "cif" (an item, loop or data block of the
+        object), "skip" (keyword with a default: callback, d_info).
+    """
     try:
         signature = inspect.signature(function)
     except (TypeError, ValueError):
@@ -107,20 +117,30 @@ def take_procedures() -> dict[str, Callable]:
     return {name: d_procedure[name] for name in sorted(d_procedure)}
 
 
-def parse_docstring(doc: str) -> dict:
-    """Summary, description, parameters and returns of a docstring in the
-    numpydoc format (sections "Parameters" and "Returns" underlined with
-    "-"); a docstring without sections is the summary and description.
+def parse_docstring(doc: str | None) -> dict:
+    """Summary, description, parameters and returns of a numpydoc docstring.
 
-    Returns {"summary": str, "description": str, "returns": str,
-    "parameters": {name: {"type": str, "optional": bool,
-    "description": str}}, "menu": str or None, "needs": list, "adds":
-    list}; "menu" is the text of the line "Menu: ..." (menus.py), which is
-    not in the summary and description; "needs" and "adds" are the CIF
-    categories of the sections "Needs" and "Adds" (parse_requirement_lines)."""
+    The sections "Parameters" and "Returns" are underlined with "-"; a
+    docstring without sections is the summary and description.
+
+    Parameters
+    ----------
+    doc : str or None
+        The docstring.
+
+    Returns
+    -------
+    dict
+        {"summary": str, "description": str, "returns": str, "parameters":
+        {name: {"type": str, "optional": bool, "description": str}}, "menu":
+        str or None, "needs": list, "adds": list}; "menu" is the text of the
+        line "Menu: ..." (menus.py), which is not in the summary and
+        description; "needs" and "adds" are the CIF categories of the
+        sections "Needs" and "Adds" (parse_requirement_lines).
+    """
     doc, menu = split_menu_line(doc)
     l_line = inspect.cleandoc(doc or "").splitlines()
-    d_section = {"": []}
+    d_section: dict[str, list[str]] = {"": []}
     section = ""
     i_line = 0
     while i_line < len(l_line):
@@ -160,8 +180,8 @@ def parse_docstring(doc: str) -> dict:
             text = d_parameter[name]["description"]
             d_parameter[name]["description"] = f"{text:} {line.strip():}".strip()
     returns = "\n".join(next((d_section[key] for key in RETURN_HEADERS if key in d_section), [])).strip()
-    d_out = {"summary": summary, "description": description,
-             "parameters": d_parameter, "returns": returns, "menu": menu}
+    d_out: dict[str, typing.Any] = {"summary": summary, "description": description,
+                                    "parameters": d_parameter, "returns": returns, "menu": menu}
     for key in REQUIREMENT_HEADERS:
         d_out[key] = parse_requirement_lines(d_section.get(key, []))
     return d_out
@@ -216,15 +236,24 @@ def form_question(description: str, default_text: str) -> str:
 
 
 def describe_procedure(function: Callable) -> dict | None:
-    """Description of a procedure from its signature and its docstring;
-    None if it cannot be run as a procedure.
+    """Description of a procedure from its signature and its docstring.
 
-    Returns {"name", "title", "group" (menu: "Menu:" of the docstring or
-    the first word of the title), "hidden_in_menu" (for "Menu: -"),
-    "summary", "description", "returns", "parameters": [{"name", "kind"
-    ("global", "basic", "cif"), "type" (JSON schema type for "basic"),
-    "classes" (class names for "cif"), "default" (when there is one),
-    "description", "question"}, ...]}."""
+    Parameters
+    ----------
+    function : Callable
+        The procedure.
+
+    Returns
+    -------
+    dict or None
+        None if it cannot be run as a procedure, else {"name", "title",
+        "group" (menu: "Menu:" of the docstring or the first word of the
+        title), "hidden_in_menu" (for "Menu: -"), "summary", "description",
+        "returns", "parameters": [{"name", "kind" ("global", "basic",
+        "cif"), "type" (JSON schema type for "basic"), "classes" (class
+        names for "cif"), "default" (when there is one), "description",
+        "question"}, ...]}.
+    """
     l_param = take_procedure_parameters(function)
     if l_param is None:
         return None
@@ -260,13 +289,26 @@ def describe_procedure(function: Callable) -> dict | None:
 def describe_procedures() -> list[dict]:
     """Descriptions of all procedures (describe_procedure), e.g. to build
     the menus of a program."""
-    return [describe_procedure(function) for function in take_procedures().values()]
+    l_description = [describe_procedure(function) for function in take_procedures().values()]
+    return [d_description for d_description in l_description if d_description is not None]
 
 
 def find_cif_objects(cryspy_object, types: tuple) -> dict[str, object]:
-    """{label: object} of the items, loops and data blocks of the object
-    of the given classes; labels as 'crystal_name.cell'."""
-    d_found = {}
+    """Items, loops and data blocks of the object of the given classes.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object.
+    types : tuple
+        The classes.
+
+    Returns
+    -------
+    dict
+        {label: object}, labels as 'crystal_name.cell'.
+    """
+    d_found: dict = {}
     if cryspy_object is None:
         return d_found
     for item in cryspy_object.items:

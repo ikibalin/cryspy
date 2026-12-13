@@ -7,7 +7,7 @@ import copyreg
 import os
 import os.path
 import re
-from typing import NoReturn
+from typing import TYPE_CHECKING, Any
 
 from pycifstar import Data, to_data
 
@@ -118,9 +118,33 @@ class ItemN:
     # - D_PROPOSALS: attribute -> "category.column" of the row with the
     #   same key whose value is proposed, or a value proposed as it is
     #   ({"atom_type_symbol": "atom_site_scat.type_symbol", "coeff_P00": 1.}).
-    D_REFERENCES = {}
-    REQUIRED_CATEGORIES = ()
-    D_PROPOSALS = {}
+    D_REFERENCES: dict = {}
+    REQUIRED_CATEGORIES: tuple = ()
+    D_PROPOSALS: dict = {}
+
+    # The description of the category that every concrete class gives
+    # (declared here, without values, for the type checker): its name in
+    # the file, the attributes and their CIF names, types, defaults and the
+    # refinable ones with their flags.
+    PREFIX: str
+    ATTR_MANDATORY_NAMES: tuple
+    ATTR_OPTIONAL_NAMES: tuple
+    ATTR_NAMES: tuple
+    ATTR_CIF: tuple
+    ATTR_TYPES: tuple
+    ATTR_REF: tuple
+    ATTR_REF_FLAG: tuple
+    ATTR_SIGMA: tuple
+    ATTR_CONSTR_FLAG: tuple
+    ATTR_CONSTR_MARK: tuple
+    D_DEFAULT: dict
+
+    if TYPE_CHECKING:
+        # The attributes of ATTR_NAMES (and their sigmas, flags, marks) are
+        # made for every class at run time: any of them may be read or set.
+        def __getattr__(self, name: str) -> Any: ...
+
+        def __setattr__(self, name: str, value: Any) -> None: ...
 
     # True for a category that records the analysis (the report of the
     # AI assistant) and describes neither the experiment nor the model:
@@ -294,13 +318,13 @@ class ItemN:
                         break
         return flag
 
-    def form_object(self) -> NoReturn:
+    def form_object(self) -> None:
         """
         Calculate internal parameters for the object.
 
         Returns
         -------
-        NoReturn
+        None
         """
         pass
 
@@ -431,7 +455,7 @@ class ItemN:
         attr_name = attr_t[0]
         return getattr(self, attr_name)
 
-    def set_variable_by_name(self, name: tuple, value) -> NoReturn:
+    def set_variable_by_name(self, name: tuple, value) -> None:
         """
         Set value to variable given by name.
 
@@ -444,7 +468,7 @@ class ItemN:
 
         Returns
         -------
-        NoReturn
+        None
 
         """
         prefix_t, attr_t = name

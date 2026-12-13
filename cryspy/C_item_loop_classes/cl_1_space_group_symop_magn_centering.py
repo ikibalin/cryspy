@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 
@@ -51,7 +50,7 @@ Use together with space_group_symop_magn_operation to define magnetic space grou
 
     PREFIX = "space_group_symop_magn_centering"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -67,7 +66,7 @@ Use together with space_group_symop_magn_operation to define magnetic space grou
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def form_object(self) -> NoReturn:
+    def form_object(self) -> None:
         """Form object."""
         xyz = self.xyz
         if xyz is None:
@@ -139,7 +138,7 @@ a "black and white" lattice of centerings and anti-centerings.
     ITEM_CLASS = SpaceGroupSymopMagnCentering
     ATTR_INDEX = "id"
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

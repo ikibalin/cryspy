@@ -95,7 +95,7 @@ def calc_sc_chi(symm_elems, unit_cell_parameters, flag_unit_cell_parameters: boo
     mm = (res).sum(axis=2)/res.shape[2]
 
     sc_chi = numpy.stack([mm[0,:], mm[4,:], mm[8,:], mm[1,:], mm[2,:], mm[5,:]], axis=0)
-    dder_sc_chi = {}
+    dder_sc_chi: dict = {}
     return sc_chi, dder_sc_chi
 
 
@@ -115,7 +115,7 @@ def calc_sc_chi_full(symm_elems, unit_cell_parameters, flag_unit_cell_parameters
 
     # [9, 9, ]
     sc_chi_full = (res).sum(axis=2)/res.shape[2]
-    dder_sc_chi_full = {}
+    dder_sc_chi_full: dict = {}
     return sc_chi_full, dder_sc_chi_full
 
 
@@ -143,6 +143,6 @@ def calc_sc_ordered(mag_symm_elems, unit_cell_parameters, flag_unit_cell_paramet
     sc_ordered_xyz = (theta_s * r_ccs * det_r_ccs).sum(axis=1)/r_ccs.shape[1]
     m_m_norm_inv =calc_m_inv_m_norm_by_unit_cell_parameters(unit_cell_parameters)[0]
     sc_ordered_dn = calc_m1_m2_inv_m1(m_m_norm_inv, sc_ordered_xyz, flag_m1=False, flag_m2=False)[0]
-    dder_sc_ordered = {}
+    dder_sc_ordered: dict = {}
 
     return sc_ordered_dn, dder_sc_ordered

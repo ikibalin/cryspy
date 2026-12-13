@@ -14,7 +14,7 @@ from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_h_g,
     calc_h_l,
     calc_h_pv,
-    calc_profile_pseudo_voight,
+    calc_profile_pseudo_voigt,
 )
 from cryspy.A_functions_base.powder_diffraction_cutoff import cutoff_select
 from cryspy.A_functions_base.powder_diffraction_tof import (
@@ -94,7 +94,7 @@ def test_cwl_pseudo_voigt_cutoff_equals_full_truncated():
     mask = numpy.abs(z) <= 30.
 
     def func(cf):
-        return calc_profile_pseudo_voight(
+        return calc_profile_pseudo_voigt(
             ttheta, ttheta_hkl, u, v, w, i_g, x, y, *p, cutoff_fwhm=cf)[0]
 
     full = func(0.)

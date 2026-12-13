@@ -50,7 +50,7 @@ class Database(Mapping):
 
     def __init__(self, f_name: str = F_DATABASE):
         self.f_name = f_name
-        self._tables = None
+        self._tables: dict | None = None
 
     def take_tables(self) -> dict:
         if self._tables is None:

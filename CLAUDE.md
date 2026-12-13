@@ -27,6 +27,8 @@ pixi run test              # all of the above
 
 Without pixi: `pip install -e .[dev]`, then `python -m pytest <path>`.
 Run a single test with `python -m pytest tests/path/test_x.py::test_name -v`.
+CI also runs `ruff check .` and `mypy` (the subpackages of `[tool.mypy]` in
+`pyproject.toml`); both fail the build on an error.
 
 ## Architecture
 
@@ -49,7 +51,11 @@ objects are converted to plain dicts (`crystal_*`, `pd_*`, `diffrn_*`, ...) and
 the numerical core works on those dicts. New physics goes into `A_functions_base`
 first, then gets wired into the dict pipeline, then into the CIF classes.
 
-Public API is re-exported from `cryspy/__init__.py`.
+Public API is re-exported from `cryspy/__init__.py` and named in its `__all__`;
+programs that run the AI assistant (CrysPy Editor, PyColl5) import it from
+`cryspy/assistant.py`, not from the modules of `procedure_assistant`. A new
+public function gets a numpydoc docstring with every parameter
+(`tests/basic_operations/test_public_api.py`).
 
 ## Code conventions
 
@@ -96,6 +102,13 @@ Public API is re-exported from `cryspy/__init__.py`.
   the missing rows of the required categories, the known values, and one
   round of questions with options for the values in doubt. Give a new
   category these definitions instead of writing a method to add it.
+- Every loop declares the key of its rows, `ATTR_INDEX`, an attribute
+  unique in the loop; paths (`crystal_fe.atom_site[Fe1].fract_x`) and
+  `loop[key]` name a row only by it (`B_parent_classes/parameter_paths.py`,
+  no other attribute is guessed). Where no column is unique by nature
+  (several rows per atom, background points), the loop is keyed by an `id`
+  with `FLAG_GIVE_MISSING_IDS = True`: rows read or made without it get
+  1, 2, ... A repeated key gives a `CrysPyWarning` on reading.
 - A category that records the analysis (the report `_report_md` of R@R)
   and describes neither the experiment nor the model sets
   `FLAG_HIDDEN_FROM_ASSISTANT = True` (default `False`, also for unknown

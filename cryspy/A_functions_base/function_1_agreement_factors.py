@@ -10,8 +10,8 @@ na = numpy.newaxis
 
 def calc_chi_sq_by_signal(
         signal_exp: numpy.ndarray, signal_sigma: numpy.ndarray,
-        signal_model: numpy.ndarray, included_points: numpy.ndarray = None,
-        residual_max: float = None, flag_skip_nan: bool = False,
+        signal_model: numpy.ndarray, included_points: numpy.ndarray | None = None,
+        residual_max: float | None = None, flag_skip_nan: bool = False,
         flag_signal_model: bool = False):
     """Chi-square of a signal: sum of ((exp - model)/sigma)^2.
 
@@ -106,7 +106,7 @@ def calc_chi_sq_derivatives_by_model_derivatives(
 
 def calc_agreement_factors(
         signal_exp: numpy.ndarray, signal_sigma: numpy.ndarray,
-        signal_calc: numpy.ndarray, flag_in: numpy.ndarray = None) -> dict:
+        signal_calc: numpy.ndarray, flag_in: numpy.ndarray | None = None) -> dict:
     """Calculate chi_sq, R-factors of a profile.
 
     Parameters
@@ -153,7 +153,7 @@ def calc_agreement_factors(
 
 
 def report_powder_agreement(
-        dict_signal: dict, flag_sum: bool = True, flag_diff: bool = None) -> str:
+        dict_signal: dict, flag_sum: bool = True, flag_diff: bool | None = None) -> str:
     """Report (markdown) on agreement of powder profiles with the model.
 
     Parameters

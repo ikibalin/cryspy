@@ -21,6 +21,7 @@ to atom 3, the bond 1-2 has to be turned clockwise to eclipse the bond 3-4
 (International Tables for Crystallography, Vol. C, 9.4; Klyne & Prelog,
 Experientia 16, 521 (1960)).
 """
+from collections.abc import Callable
 from fractions import Fraction
 
 import numpy
@@ -100,15 +101,15 @@ def calc_images_near_position(
     distance, symm_index = distance[flag], symm_index[flag]
 
     order = numpy.lexsort((symm_index, distance))
-    l_kept = []
+    l_kept: list = []
     for i_pos in order:  # one position made by several symmetry elements
         if not any(numpy.linalg.norm(m_m @ (fract[:, i_pos] - fract[:, i_kept]))
                    < TOLERANCE_DISTANCE for i_kept in l_kept):
             l_kept.append(i_pos)
-    l_kept = numpy.array(l_kept, dtype=int)
-    return {"fract": fract[:, l_kept], "distance": distance[l_kept],
-            "symm_index": symm_index[l_kept],
-            "translation": numpy.round(translation[:, l_kept]).astype(int)}
+    i_kept = numpy.array(l_kept, dtype=int)
+    return {"fract": fract[:, i_kept], "distance": distance[i_kept],
+            "symm_index": symm_index[i_kept],
+            "translation": numpy.round(translation[:, i_kept]).astype(int)}
 
 
 def calc_nearest_image(unit_cell_parameters, full_symm_elems, fract_atom,
@@ -175,7 +176,7 @@ def calc_torsion_xyz(p_1, p_2, p_3, p_4) -> float:
     return float(numpy.degrees(numpy.arctan2(numpy.dot(m_1, n_2), numpy.dot(n_1, n_2))))
 
 
-GEOMETRY_FUNCTIONS = {2: calc_distance_xyz, 3: calc_angle_xyz, 4: calc_torsion_xyz}
+GEOMETRY_FUNCTIONS: dict[int, Callable] = {2: calc_distance_xyz, 3: calc_angle_xyz, 4: calc_torsion_xyz}
 
 
 def calc_geometry_value(unit_cell_parameters, atom_fract_xyz, l_position) -> float:
@@ -241,7 +242,7 @@ def find_chain_positions(unit_cell_parameters, full_symm_elems, atom_fract_xyz,
     fract = numpy.asarray(atom_fract_xyz, dtype=float)
     i_identity = identity_index(full_symm_elems)
     zero = numpy.zeros(3, dtype=int)
-    l_used = []
+    l_used: list = []
 
     def nearest(i_atom, center):
         image = calc_nearest_image(unit_cell_parameters, full_symm_elems,

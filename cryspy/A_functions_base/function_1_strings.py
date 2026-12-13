@@ -75,7 +75,7 @@ def common_string(*argv) -> str:
 
 
 
-def string_to_value_error_mark(string: str) -> tuple[float, float | None, str]:
+def string_to_value_error_mark(string: str) -> tuple[float | None, float | None, str]:
     """
     Convert string to float and error.
 

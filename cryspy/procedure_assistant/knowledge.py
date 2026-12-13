@@ -17,6 +17,7 @@ Ion Tb3+ (Tb); Usual yes; ..."), so that a question about one ion finds its
 row.
 """
 import os
+from typing import Any
 
 from cryspy.A_functions_base.knowledge_tables import (
     DIR_KNOWLEDGE,
@@ -26,7 +27,7 @@ from cryspy.A_functions_base.knowledge_tables import (
 from cryspy.procedure_assistant import documents
 from cryspy.procedure_assistant.help import split_front_matter
 
-D_KNOWLEDGE = {"index": None}
+D_KNOWLEDGE: dict[str, Any] = {"index": None}
 
 
 def form_row_text(title: str, l_column: list[str], l_cell: list[str]) -> str:

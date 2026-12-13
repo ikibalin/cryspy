@@ -5,7 +5,7 @@ It should be used ass parent to describe new loop classes.
 """
 import os
 import os.path
-from typing import NoReturn
+import warnings
 
 from pycifstar import Data, to_data
 
@@ -24,7 +24,7 @@ from cryspy.B_parent_classes.cl_1_item import (
     take_value_type,
     value_error_mark_from_cif,
 )
-from cryspy.exceptions import RcifFileNotFoundError
+from cryspy.exceptions import CrysPyWarning, RcifFileNotFoundError
 
 
 class LoopN:
@@ -33,6 +33,12 @@ class LoopN:
     It is internal class of cryspy library.
     You should use it only to create your own classes.
     """
+
+    # the attribute of the items which is the key of the rows (unique in the
+    # loop, used in paths and loop[key]); None for a loop without a key
+    ATTR_INDEX: str | None = None
+    # rows read or made without their key (an id) get 1, 2, ...
+    FLAG_GIVE_MISSING_IDS: bool = False
 
     def __repr__(self):
         """
@@ -130,13 +136,13 @@ class LoopN:
         flag = all([item.is_attribute(name) for item in self.items])
         return flag
 
-    def numpy_to_items(self) -> NoReturn:
+    def numpy_to_items(self) -> None:
         """
         Transform all internal numpy arrays to elements of items.
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """
@@ -304,6 +310,9 @@ class LoopN:
                         pass
 
                 obj.items = items
+                if obj.FLAG_GIVE_MISSING_IDS:
+                    obj.form_missing_ids()
+                warn_repeated_keys(obj)
                 break
 
         return obj
@@ -410,7 +419,7 @@ class LoopN:
         return " ".join(ls_html)
 
     def save_to_csv(self, file_name: str = "output.csv", delimiter: str = ";")\
-            -> NoReturn:
+            -> None:
         """
         Save loop into csv format.
 
@@ -423,7 +432,7 @@ class LoopN:
 
         Returns
         -------
-        NoReturn
+        None
 
         """
         """
@@ -437,6 +446,21 @@ class LoopN:
         with open(file_name, "w") as fid:
             fid.write(s_cont)
         """
+
+    def form_missing_ids(self) -> None:
+        """Give the rows without their key (ATTR_INDEX, an id) the smallest
+        unused ids 1, 2, ... in their order."""
+        attr_index = self.ATTR_INDEX
+        l_id = {str(getattr(item, attr_index)) for item in self.items
+                if item.is_attribute(attr_index)}
+        number = 0
+        for item in self.items:
+            if item.is_attribute(attr_index):
+                continue
+            number += 1
+            while str(number) in l_id:
+                number += 1
+            setattr(item, attr_index, str(number))
 
     def __getitem__(self, name):
         """
@@ -547,7 +571,7 @@ class LoopN:
             return self.items[item_index]
         return getattr(self.items[item_index], attr_name)
 
-    def set_variable_by_name(self, name: tuple, value) -> NoReturn:
+    def set_variable_by_name(self, name: tuple, value) -> None:
         """
         Set value to variable given by name.
 
@@ -560,7 +584,7 @@ class LoopN:
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """
@@ -660,6 +684,23 @@ class LoopN:
         pass
         return None
 
+def warn_repeated_keys(loop: LoopN) -> None:
+    """Warn when the key of the loop (ATTR_INDEX) is given to several rows:
+    the rows are found by their key (paths, loop[key]), so only the first
+    of such rows can be reached."""
+    attr_index = loop.ATTR_INDEX
+    if attr_index is None:
+        return
+    l_key = [str(getattr(item, attr_index)) for item in loop.items
+             if item.is_attribute(attr_index)]
+    l_repeated = sorted({key for key in l_key if l_key.count(key) > 1})
+    if len(l_repeated) > 0:
+        warnings.warn(
+            f"Loop _{loop.ITEM_CLASS.PREFIX:}: the key '{attr_index:}' must be unique, but "
+            f"{', '.join(l_repeated):} is given to several rows; only the first of them "
+            "is found by its key.", CrysPyWarning, stacklevel=2)
+
+
 def get_prefix_of_loop(item: LoopN):
     """PREFIX of the items of the loop (the CIF category, e.g. "atom_site");
     "" when item is not a loop.
@@ -692,7 +733,9 @@ def make_loop_class(item_class: type) -> type:
         "IS_GENERIC": True,
         "REBUILD": (make_loop_class, (item_class, )),
         "ITEM_CLASS": item_class,
-        "ATTR_INDEX": None,
+        # the key of the rows: the column label (also a column without a
+        # name), else id; rows of a loop without them are found by position
+        "ATTR_INDEX": next((name for name in ("label", "id") if name in item_class.ATTR_NAMES), None),
     }
     loop_class = GenericCategoryType(
         item_class.__name__.replace("ItemN_", "LoopN_", 1), (LoopN,), namespace)

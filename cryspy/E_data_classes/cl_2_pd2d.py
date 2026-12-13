@@ -1,15 +1,13 @@
 """Description of Pd2d class."""
 __author__ = 'ikibalin'
 __version__ = "2020_08_19"
-from typing import NoReturn
 
 import numpy
 
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
     calc_ttheta_phi_by_gamma_nu,
 )
-from cryspy.B_parent_classes.cl_3_data import DataN
-from cryspy.B_parent_classes.preocedures import take_items_by_class
+from cryspy.B_parent_classes.cl_3_data import DataN, take_items_by_class
 from cryspy.C_item_loop_classes.cl_1_chi2 import Chi2
 from cryspy.C_item_loop_classes.cl_1_diffrn_radiation import DiffrnRadiation
 from cryspy.C_item_loop_classes.cl_1_exclude import ExcludeL
@@ -102,7 +100,7 @@ class Pd2d(DataN):
     # default values for the parameters
     D_DEFAULT = {}
 
-    def __init__(self, data_name=None, **kwargs) -> NoReturn:
+    def __init__(self, data_name=None, **kwargs) -> None:
         super().__init__()
 
         self.__dict__["items"] = []

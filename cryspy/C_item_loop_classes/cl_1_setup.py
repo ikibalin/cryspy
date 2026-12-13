@@ -1,6 +1,5 @@
 """Setup and SetupL classes."""
 
-from typing import NoReturn
 
 import numpy
 
@@ -134,7 +133,7 @@ class Setup(ItemN):
 
     PREFIX = "setup"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -224,7 +223,7 @@ class SetupL(LoopN):
     ITEM_CLASS = Setup
     ATTR_INDEX = None
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(
             self.ITEM_CLASS, kwargs

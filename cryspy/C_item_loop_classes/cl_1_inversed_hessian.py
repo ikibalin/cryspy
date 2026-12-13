@@ -1,6 +1,5 @@
 """InversedHessian class."""
 import html
-from typing import NoReturn
 
 import numpy
 
@@ -76,7 +75,7 @@ class InversedHessian(ItemN):
 
     PREFIX = "inversed_hessian"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -112,20 +111,20 @@ class InversedHessian(ItemN):
         self.set_correlation_matrix(np_correlation_matrix)
         self.set_sigmas(np_sigma)
 
-    def set_labels(self, labels) -> NoReturn:
+    def set_labels(self, labels) -> None:
         """Form 2theta_phi_intensity from internal attributes."""
         np_label = numpy.array(labels, dtype=str)
         self.__dict__["label"] = np_label
 
-    def set_inversed_hessian(self, matrix) -> NoReturn:
+    def set_inversed_hessian(self, matrix) -> None:
         """Form 2theta_phi_intensity from internal attributes."""
         self.__dict__["matrix"] = matrix
 
-    def set_correlation_matrix(self, matrix) -> NoReturn:
+    def set_correlation_matrix(self, matrix) -> None:
         """Form 2theta_phi_intensity from internal attributes."""
         self.__dict__["correlation_matrix"] = matrix
 
-    def set_sigmas(self, sigmas) -> NoReturn:
+    def set_sigmas(self, sigmas) -> None:
         """Form 2theta_phi_intensity from internal attributes."""
         self.__dict__["sigma"] = sigmas
 

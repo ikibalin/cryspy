@@ -772,9 +772,25 @@ def calc_inv_d_by_unit_cell_parameters(
 
 def calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters,
         flag_unit_cell_parameters: bool = False):
-    """
-    Calculate sin(theta)/lambda for given reflections h, k, l
-    and unit cell parameters defined as a, b, c, cos(alpha), cos(beta), cos(gamma).
+    """Calculate sin(theta)/lambda = 1/(2 d) of reflections by the unit cell.
+
+    Parameters
+    ----------
+    index_hkl : numpy.ndarray
+        Miller indices, shape (3, n_hkl).
+    unit_cell_parameters : numpy.ndarray
+        a, b, c in angstroms and alpha, beta, gamma in radians, shape (6,).
+    flag_unit_cell_parameters : bool, optional
+        Calculate the derivatives over the unit cell parameters. The
+        default is False.
+
+    Returns
+    -------
+    sthovl : numpy.ndarray
+        sin(theta)/lambda in inverse angstroms, shape (n_hkl,).
+    dder : dict
+        With flag_unit_cell_parameters, "unit_cell_parameters" holds the
+        derivatives, shape (6, n_hkl).
     """
     inv_d, dder_inv_d = calc_inv_d_by_unit_cell_parameters(
         index_hkl, unit_cell_parameters,

@@ -1,7 +1,6 @@
 """Parent class DataN."""
 import os
 import os.path
-from typing import NoReturn
 from warnings import warn
 
 from pycifstar import Data, to_data
@@ -18,6 +17,13 @@ from cryspy.exceptions import CrysPyWarning, RcifFileNotFoundError
 
 class DataN:
     """Data container of loops and items."""
+
+    # Given by every concrete class (declared here for the type checker):
+    # the prefix of its name in the file and the classes of its items and
+    # loops.
+    PREFIX: str
+    CLASSES_MANDATORY: tuple
+    CLASSES_OPTIONAL: tuple
 
     def __repr__(self):
         """
@@ -141,7 +147,7 @@ class DataN:
                 return True
         return False
 
-    def __setattr__(self, name, value) -> NoReturn:
+    def __setattr__(self, name, value) -> None:
         """
         Rules to set attribute.
 
@@ -154,7 +160,7 @@ class DataN:
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """
@@ -348,7 +354,7 @@ class DataN:
                     return res
         return None
 
-    def set_variable_by_name(self, name: tuple, value) -> NoReturn:
+    def set_variable_by_name(self, name: tuple, value) -> None:
         """
         Set value to variable given by name.
 
@@ -361,7 +367,7 @@ class DataN:
 
         Returns
         -------
-        NoReturn
+        None
             DESCRIPTION.
 
         """
@@ -598,3 +604,15 @@ class DataN:
             if isinstance(item, (LoopN, ItemN)):
                 item.take_parameters_from_dictionary(ddict_diffrn, l_parameter_name=l_parameter_name, l_sigma=l_sigma)
         return None
+
+
+def take_items_by_class(global_obj, l_class) -> list:
+    """Items and loops of the classes l_class in the object global_obj and
+    in its data blocks, in their order."""
+    l_res = []
+    for item in global_obj.items:
+        if isinstance(item, l_class):
+            l_res.append(item)
+        elif isinstance(item, DataN):
+            l_res.extend(take_items_by_class(item, l_class))
+    return l_res

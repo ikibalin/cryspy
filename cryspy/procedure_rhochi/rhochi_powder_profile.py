@@ -10,14 +10,14 @@ intensities, the sum over the reflections) are the same:
   of the experiment.
 
 The 2D pattern (pd2d) takes the parameters of take_cw_profile and its own
-profile in 2theta and phi (calc_profile_pseudo_voight_2d).
+profile in 2theta and phi (calc_profile_pseudo_voigt_2d).
 """
 import numpy
 
 from cryspy.A_functions_base.powder_diffraction_axial_divergence import take_axial_divergence_by_dictionary
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
-    calc_profile_pseudo_voight,
-    calc_profile_pseudo_voight_extra_lorentz,
+    calc_profile_pseudo_voigt,
+    calc_profile_pseudo_voigt_extra_lorentz,
 )
 from cryspy.A_functions_base.powder_diffraction_tof import calc_peak_shape_function
 from cryspy.A_functions_base.powder_diffraction_tof_zcode import calc_profile_by_zcode_parameters
@@ -64,7 +64,7 @@ def take_cw_profile(dict_pd: dict, p_resolution=0., p_ig=0.) -> dict:
 
 def form_cw_profile_parameters(profile: dict) -> tuple:
     """(u, v, w, i_g, x, y, p_1, p_2, p_3, p_4): the positional parameters of
-    calc_profile_pseudo_voight."""
+    calc_profile_pseudo_voigt."""
     return tuple(profile[name] for name in ("u", "v", "w", "i_g", "x", "y", "p_1", "p_2", "p_3", "p_4"))
 
 
@@ -80,14 +80,14 @@ def calc_cw_profile(profile: dict, ttheta, ttheta_hkl, y_hkl=None):
         (n_point,) and (n_hkl,) 2theta in radians.
     y_hkl : numpy.ndarray, optional
         (n_hkl,) extra Lorentzian width of every reflection (degrees, as Y;
-        calc_profile_pseudo_voight_extra_lorentz); None for none.
+        calc_profile_pseudo_voigt_extra_lorentz); None for none.
     """
     if y_hkl is None:
-        return calc_profile_pseudo_voight(
+        return calc_profile_pseudo_voigt(
             ttheta, ttheta_hkl, *form_cw_profile_parameters(profile), cutoff_fwhm=profile["cutoff_fwhm"],
             axial_divergence=profile["axial_divergence"])[0]
     u, v, w, i_g, x, y, p_1, p_2, p_3, p_4 = form_cw_profile_parameters(profile)
-    return calc_profile_pseudo_voight_extra_lorentz(
+    return calc_profile_pseudo_voigt_extra_lorentz(
         ttheta, ttheta_hkl, u, v, w, i_g, x, y, y_hkl, p_1, p_2, p_3, p_4, cutoff_fwhm=profile["cutoff_fwhm"],
         axial_divergence=profile["axial_divergence"])[0]
 

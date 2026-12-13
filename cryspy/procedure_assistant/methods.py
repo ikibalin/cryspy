@@ -27,6 +27,7 @@ import inspect
 import math
 import re
 from collections.abc import Callable, Iterator
+from typing import Any
 
 from cryspy.B_parent_classes.attributes import is_hidden_from_assistant, take_visible_items
 from cryspy.B_parent_classes.cl_1_item import ItemN
@@ -123,7 +124,8 @@ def describe_method(function: Callable) -> dict:
     "default" (when there is one), "description", "question"}]}."""
     d_doc = parse_docstring(function.__doc__)
     l_param = []
-    for param, kind, types, default in take_method_parameters(function):
+    # only methods that take_method_parameters describes are offered
+    for param, kind, types, default in take_method_parameters(function) or []:
         description = d_doc["parameters"].get(param, {}).get("description", "")
         d_param = {"name": param, "kind": kind, "description": description}
         if kind == "basic":
@@ -301,19 +303,19 @@ def take_description(function: Callable) -> str:
     return re.split(r"\n[^\n]+\n-{3,}[ \t]*(?:\n|$)", "\n" + doc, maxsplit=1)[0].strip()
 
 
-def take_category_text(item_class: type) -> str:
+def take_category_text(item_class: type[ItemN]) -> str:
     """Description of a category: the docstring of its item class."""
     return inspect.getdoc(item_class) or ""
 
 
-def take_category_classes() -> list[type]:
+def take_category_classes() -> list[type[ItemN]]:
     """Classes of the categories (items and rows of loops) of CrysPy seen
     by AI assistants."""
     from cryspy.procedure_assistant.attributes import take_assistant_item_classes
     return take_assistant_item_classes()
 
 
-_FREQUENCY_CACHE = {}
+_FREQUENCY_CACHE: dict = {}
 # constants of the BM25 ranking of text search: saturation of the number
 # of words and the part of the length normalization
 BM25_K1, BM25_B = 1.2, 0.75
@@ -338,7 +340,7 @@ def take_word_frequencies() -> tuple[int, dict, float]:
                        for name, function in d_method.items())
         l_stems.extend(take_stems(item_class.PREFIX, take_category_text(item_class))
                        for item_class in take_category_classes())
-        d_frequency = {}
+        d_frequency: dict[str, int] = {}
         for stems in l_stems:
             for stem in stems:
                 d_frequency[stem] = d_frequency.get(stem, 0) + 1
@@ -457,7 +459,7 @@ def find_matching_procedures(request: str, max_procedures: int = 3) -> list[dict
         return []
     d_weight = take_word_weights(l_word)
     flag_report = asks_for_report(request)
-    l_found = []
+    l_found: list[dict[str, Any]] = []
     for name, function in take_procedures().items():
         doc = (inspect.getdoc(function) or "").strip()
         score = score_candidate(name, take_description(function), l_word, d_weight, flag_report)
@@ -487,7 +489,7 @@ def find_matching_methods(cryspy_object, request: str, max_methods: int = 3) -> 
         return []
     d_weight = take_word_weights(l_word)
     flag_report = asks_for_report(request)
-    d_found = {}
+    d_found: dict[str, dict[str, Any]] = {}
     for block_path, block in iterate_method_blocks(cryspy_object):
         for name, function in take_methods(type(block)).items():
             if name in d_found:
@@ -522,7 +524,7 @@ def find_matching_categories(cryspy_object, request: str, max_categories: int = 
         return []
     d_weight = take_word_weights(l_word)
     flag_report = asks_for_report(request)
-    d_found = {}
+    d_found: dict[str, dict[str, Any]] = {}
     for block in iterate_data_blocks(cryspy_object):
         for item_class in take_block_categories(block):
             name = item_class.PREFIX
@@ -551,7 +553,7 @@ def iterate_data_blocks(cryspy_object) -> Iterator[DataN]:
         yield cryspy_object
 
 
-def take_block_categories(data) -> list[type]:
+def take_block_categories(data) -> list[type[ItemN]]:
     """Item classes of the items and of the rows of the loops that a data
     block may have, except those hidden from AI assistants.
 
@@ -582,11 +584,23 @@ def take_summary(text: str) -> str:
 
 
 def form_matching_methods_text(cryspy_object, request: str, max_methods: int = 3) -> str:
-    """Text of :func:`find_matching_procedures`,
-    :func:`find_matching_methods` and :func:`find_matching_categories` for
-    the prompt of a language model ('' when nothing fits). Only the
+    """Text of the procedures, methods and categories that fit a request.
+
+    The text of :func:`find_matching_procedures`,
+    :func:`find_matching_methods` and :func:`find_matching_categories` is
+    for the prompt of a language model ('' when nothing fits). Only the
     candidates close to the best one are given (the weak ones confuse a
-    small model), the group of the best one first."""
+    small model), the group of the best one first.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object of the user.
+    request : str
+        The request of the user.
+    max_methods : int
+        Maximal number of candidates.
+    """
     d_group = {
         "procedure": find_matching_procedures(request, max_methods),
         "method": find_matching_methods(cryspy_object, request, max_methods),

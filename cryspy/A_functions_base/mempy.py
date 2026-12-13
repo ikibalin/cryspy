@@ -85,11 +85,14 @@ def calc_phase_by_index_hkl_fract(index_hkl, fract_s):
 
 
 def take_eq_ccs_and_point_multiplicity(index_hkl, unit_cell_parameters, full_symm_elems, symm_elem_points,  # noqa: PLR0913
-                                       point_multiplicity, dict_in_out: dict, flag_use_precalculated_data: bool):
+                                       point_multiplicity, dict_in_out: dict | None,
+                                       flag_use_precalculated_data: bool):
     """Unit vectors of the scattering vectors (3, n_hkl; Cartesian x || a*,
     z || c) and the multiplicity of the points (n_point,), kept in
     dict_in_out for the next call with the same reflections. A given
     point_multiplicity is used and kept."""
+    if dict_in_out is None:
+        dict_in_out = {}
     dict_in_out_keys = dict_in_out.keys()
     if ("index_hkl" in dict_in_out_keys) and flag_use_precalculated_data:
         if numpy.any(dict_in_out["index_hkl"] != index_hkl):
@@ -153,7 +156,7 @@ def calc_mem_col(  # noqa: PLR0912, PLR0913
     number_unit_cell,
     full_symm_theta=None,
     point_multiplicity=None,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_use_precalculated_data: bool = False,
 ):
     eq_ccs, point_multiplicity = take_eq_ccs_and_point_multiplicity(
@@ -170,6 +173,7 @@ def calc_mem_col(  # noqa: PLR0912, PLR0913
     r_ccs = calc_m1_m2_inv_m1(m_m, r_direct)[0]
 
     det_r = calc_det_m(r_ccs)[0]
+    coeff: float | numpy.ndarray
     if full_symm_theta is None:
         coeff = 1.0
     else:
@@ -233,7 +237,7 @@ def calc_mem_m(
     volume_unit_cell,
     number_unit_cell,
     point_multiplicity=None,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_use_precalculated_data: bool = False,
 ):
     """
@@ -320,7 +324,7 @@ def calc_mem_chi(  # noqa: PLR0913
     volume_unit_cell,
     number_unit_cell,
     point_multiplicity=None,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_use_precalculated_data: bool = False,
 ):
     """
@@ -409,7 +413,7 @@ def calc_mem_nucl(
     number_unit_cell,
     scattering_amplitude,
     point_multiplicity=None,
-    dict_in_out: dict = None,
+    dict_in_out: dict | None = None,
     flag_use_precalculated_data: bool = False,
 ):
     eq_ccs, point_multiplicity = take_eq_ccs_and_point_multiplicity(

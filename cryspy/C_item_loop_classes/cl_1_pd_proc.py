@@ -1,4 +1,3 @@
-from typing import NoReturn
 
 import numpy
 import scipy
@@ -80,7 +79,7 @@ class PdProc(ItemN):
 
     PREFIX = "pd_proc"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters

@@ -1,6 +1,5 @@
 import copy
 from fractions import Fraction
-from typing import NoReturn
 
 import numpy
 
@@ -61,7 +60,7 @@ class SpaceGroupSymop(ItemN):
 
     PREFIX = "space_group_symop"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
 
         # defined for any integer and float parameters
@@ -77,7 +76,7 @@ class SpaceGroupSymop(ItemN):
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def form_object(self) -> NoReturn:
+    def form_object(self) -> None:
         operation_xyz = self.operation_xyz
         if operation_xyz is None:
             return False
@@ -182,7 +181,7 @@ class SpaceGroupSymopL(LoopN):
     """
     ITEM_CLASS = SpaceGroupSymop
     ATTR_INDEX = "id"
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

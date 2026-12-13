@@ -1,5 +1,4 @@
 """ReportMd class: the report of the analysis in Markdown (_report_md)."""
-from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_strings import (
     form_prefixed_text_lines,
@@ -66,7 +65,7 @@ class ReportMd(ItemN):
     # assistant does not read its old conclusions as facts of the data
     FLAG_HIDDEN_FROM_ASSISTANT = True
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}

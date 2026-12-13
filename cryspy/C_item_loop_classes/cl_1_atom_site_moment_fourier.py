@@ -1,5 +1,4 @@
 """AtomSiteMomentFourier, AtomSiteMomentFourierL classes are given."""
-from typing import NoReturn
 
 from cryspy.A_functions_base.function_1_objects import form_items_by_dictionary
 from cryspy.B_parent_classes.cl_1_item import ItemN
@@ -23,7 +22,9 @@ superspace group: equal symbols are equal parameters, ``0`` is zero. These
 are the tags of the Bilbao MAGNDATA database:
 ``_atom_site_moment_Fourier.atom_site_label``, ``.axis``,
 ``.wave_vector_seq_id`` and ``_atom_site_moment_Fourier_param.cos``,
-``.sin``, ``.cos_symmform``, ``.sin_symmform``.
+``.sin``, ``.cos_symmform``, ``.sin_symmform``. The rows are told apart by
+``_atom_site_moment_Fourier.id`` (an atom has a row per axis and wave
+vector): rows without it get the ids 1, 2, ... on reading.
 
 The label must match the label in the atom_site loop, and the magnetic form
 factor is taken from the atom_site_scat loop.
@@ -68,7 +69,7 @@ factor is taken from the atom_site_scat loop.
 
     PREFIX = "atom_site_moment_fourier"
 
-    def __init__(self, **kwargs) -> NoReturn:
+    def __init__(self, **kwargs) -> None:
         super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
@@ -85,9 +86,12 @@ See AtomSiteMomentFourier for the convention.
     """
 
     ITEM_CLASS = AtomSiteMomentFourier
-    ATTR_INDEX = None
+    # an atom has a row per axis and wave vector: the rows are told apart
+    # by their id (the key of the category in msCIF)
+    ATTR_INDEX = "id"
+    FLAG_GIVE_MISSING_IDS = True
 
-    def __init__(self, loop_name: str = None, **kwargs) -> NoReturn:
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
         super().__init__()
         self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
         self.__dict__["loop_name"] = loop_name

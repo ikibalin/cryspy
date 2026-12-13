@@ -55,6 +55,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from cryspy.procedure_assistant.experiments import KINDS
 
@@ -94,7 +95,7 @@ RE_TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 USE_RECIPE = "use_recipe"  # the action of a step that does the steps of another recipe
 MAX_RECIPE_DEPTH = 5  # recipes used inside recipes inside ...
 
-D_USER_FOLDER = {"path": None}
+D_USER_FOLDER: dict[str, str | None] = {"path": None}
 
 
 @dataclass
@@ -187,7 +188,7 @@ def parse_actions(text: str) -> tuple[tuple[str, dict], ...]:
         position = match.end()
         while position < len(text) and text[position] in " \t":
             position += 1
-        arguments = {}
+        arguments: dict = {}
         if position < len(text) and text[position] == "{":
             try:
                 arguments, position = decoder.raw_decode(text, position)
@@ -209,11 +210,23 @@ def form_name(words: str) -> str:
     return re.sub(r"[\s\-]+", "_", words).strip("_").lower()
 
 
-def parse_recipe(text: str, path: str = "") -> Recipe:  # noqa: PLR0912
-    """The recipe of the text (the format is in the module docstring);
-    raises ValueError with the number of the wrong line."""
-    recipe, d_step, s_field, d_field = None, None, "", None
-    l_step = []
+def parse_recipe(text: str, path: str = "") -> Recipe:  # noqa: PLR0912, PLR0915
+    """The recipe of the text (the format is in the module docstring).
+
+    Raises ValueError with the number of the wrong line.
+
+    Parameters
+    ----------
+    text : str
+        Text of the recipe.
+    path : str
+        File of the recipe, kept in the recipe ("" for a text).
+    """
+    recipe: dict[str, Any] | None = None
+    d_step: dict[str, Any] | None = None
+    d_field: dict[str, Any] = {}  # the recipe or the step of the field read last
+    s_field = ""
+    l_step: list[dict[str, Any]] = []
     for number, line in enumerate(text.splitlines(), start=1):
         if line.strip() == "" or line.strip().startswith("#"):
             continue
@@ -273,8 +286,16 @@ def parse_recipe(text: str, path: str = "") -> Recipe:  # noqa: PLR0912
 
 
 def check_recipe(recipe: Recipe) -> list[str]:
-    """Problems of a recipe that parses: unknown tools, arguments or kinds
-    of experiments, repeated names of steps."""
+    """Problems of a recipe that parses.
+
+    The problems are unknown tools, arguments or kinds of experiments and
+    repeated names of steps.
+
+    Parameters
+    ----------
+    recipe : Recipe
+        The recipe (parse_recipe).
+    """
     from cryspy.procedure_assistant.tools import take_assistant_tool
     l_problem = []
     l_kind = [kind for kind in recipe.kinds if kind not in KINDS + (KIND_ANY, )]
@@ -363,7 +384,7 @@ def take_method_names() -> dict:
         take_classes_with_methods,
         take_methods,
     )
-    d_name = {}
+    d_name: dict = {}
     for cls in take_classes_with_methods():
         for name in take_methods(cls):
             d_name.setdefault(name, []).append(cls.__name__)
@@ -381,17 +402,24 @@ def explain_method_name(name: str) -> str:
 
 
 def set_user_recipe_folder(path: str | None):
-    """Folder of the recipes of the user (None: only the recipes of CrysPy)."""
+    """Set the folder of the recipes of the user.
+
+    Parameters
+    ----------
+    path : str or None
+        The folder; None: only the recipes of CrysPy.
+    """
     D_USER_FOLDER["path"] = path
 
 
 def take_user_recipe_folder() -> str | None:
+    """Folder of the recipes of the user (None when it is not set)."""
     return D_USER_FOLDER["path"]
 
 
 def take_recipe_paths() -> list[str]:
     """Files of the recipes: those of CrysPy, then those of the user."""
-    l_path = []
+    l_path: list = []
     for folder in (DIR_RECIPE_FILES, D_USER_FOLDER["path"]):
         if folder is None or not os.path.isdir(folder):
             continue
@@ -447,9 +475,21 @@ def take_recipes() -> list[Recipe]:
 
 
 def save_user_recipe(text: str) -> str:
-    """Check the recipe and write it to the folder of the user as
-    <name>.txt; returns the path. Raises ValueError for a wrong recipe or
-    when the folder of the user is not set."""
+    """Check the recipe and write it to the folder of the user as <name>.txt.
+
+    Raises ValueError for a wrong recipe or when the folder of the user is
+    not set.
+
+    Parameters
+    ----------
+    text : str
+        Text of the recipe.
+
+    Returns
+    -------
+    str
+        Path of the file.
+    """
     folder = D_USER_FOLDER["path"]
     if folder is None:
         raise ValueError("the folder of the recipes of the user is not set")
@@ -465,8 +505,20 @@ def save_user_recipe(text: str) -> str:
 
 
 def delete_user_recipe(name: str) -> bool:
-    """Delete the recipe of the user; the recipe of CrysPy with the same
-    name, if any, is used again. False when there is no such file."""
+    """Delete the recipe of the user.
+
+    The recipe of CrysPy with the same name, if any, is used again.
+
+    Parameters
+    ----------
+    name : str
+        Name of the recipe.
+
+    Returns
+    -------
+    bool
+        False when there is no such file.
+    """
     folder = D_USER_FOLDER["path"]
     if folder is None:
         return False
@@ -504,8 +556,19 @@ def find_recipe_advice(recipe: Recipe) -> list[str]:
 
 
 def check_recipe_text(text: str) -> str:
-    """Check the text of a recipe: 'Error: ...' (where and what is wrong)
-    or the short contents of the correct recipe with remarks."""
+    """Check the text of a recipe.
+
+    Parameters
+    ----------
+    text : str
+        Text of the recipe.
+
+    Returns
+    -------
+    str
+        'Error: ...' (where and what is wrong) or the short contents of the
+        correct recipe with remarks.
+    """
     try:
         recipe = parse_recipe(text)
     except ValueError as error:
@@ -580,6 +643,13 @@ def form_recipe_guide() -> str:
 
 
 def take_recipe(name: str) -> Recipe | None:
+    """The recipe with this name, of the user or of CrysPy (None if unknown).
+
+    Parameters
+    ----------
+    name : str
+        Name of the recipe.
+    """
     for recipe in take_recipes():
         if recipe.name == name.strip():
             return recipe
@@ -598,12 +668,30 @@ def is_action_done(action: tuple[str, dict], l_done: list[tuple[str, dict]]) -> 
 
 def find_steps_not_done(recipe: Recipe, l_done: list[tuple[str, dict]],
                         cryspy_object=None) -> tuple[list[str], list[str]]:
-    """Steps of the recipe none of whose actions was done: (names of the
-    steps that apply, names of the steps with a condition 'When' in words),
-    so that an end of the work before the last step is told, not claimed
-    as done. A condition written with the kinds of experiments is checked
-    on the object (check_condition_kinds); steps without actions (a choice,
-    a jump) are not judged."""
+    """Find the steps of a recipe none of whose actions was done.
+
+    An end of the work before the last step is then told, not claimed as
+    done. A condition written with the kinds of experiments is checked on
+    the object (check_condition_kinds); steps without actions (a choice, a
+    jump) are not judged.
+
+    Parameters
+    ----------
+    recipe : Recipe
+        The recipe that was run.
+    l_done : list[tuple[str, dict]]
+        The actions done, as (name of the action, its arguments).
+    cryspy_object : GlobalN, optional
+        The object the recipe worked on, to check the conditions written
+        with the kinds of experiments.
+
+    Returns
+    -------
+    l_always : list[str]
+        Names of the steps that apply and were not done.
+    l_condition : list[str]
+        Names of the steps not done whose condition 'When' is in words.
+    """
     l_always, l_condition = [], []
     for step in recipe.steps:
         if not step.actions or any(is_action_done(action, l_done) for action in step.actions):
@@ -715,26 +803,37 @@ def run_recipe_steps(cryspy_object, recipe: Recipe, l_step: list, l_metrics: lis
 
 
 def run_recipe(cryspy_object, name: str, *, callback=None) -> dict:
-    """Run a recipe without a language model: the actions of every step as
-    they are written; a step is skipped when its parameters are not found
-    or it has no actions, undone when its refinement gives warnings, and
-    the recipe stops when a step without undo fails. A step with the
-    action use_recipe does the steps of that recipe in its place; they are
-    reported as 'step/inner step'.
+    """Run a recipe without a language model.
 
-    callback (keyword-only, optional) is called after every step as
-    callback(name of the step, status, text of the last action), e.g. to
-    show the course of the work.
+    The actions of every step are done as they are written; a step is
+    skipped when its parameters are not found or it has no actions, undone
+    when its refinement gives warnings, and the recipe stops when a step
+    without undo fails. A step with the action use_recipe does the steps of
+    that recipe in its place; they are reported as 'step/inner step'.
 
-    Returns dict with keys 'text' (the report) and 'steps': a list of
-    (name of the step, status: 'done', 'skipped', 'undone' or 'failed',
-    text of the last action).
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object the recipe works on.
+    name : str
+        Name of the recipe.
+    callback : Callable, optional
+        Called after every step as callback(name of the step, status, text
+        of the last action), e.g. to show the course of the work.
+
+    Returns
+    -------
+    dict
+        Keys 'text' (the report) and 'steps': a list of (name of the step,
+        status: 'done', 'skipped', 'undone' or 'failed', text of the last
+        action).
     """
     recipe = take_recipe(name)
     if recipe is None:
         raise ValueError(f"Recipe '{name:}' is not known; known: "
                          + ", ".join(recipe.name for recipe in take_recipes()))
-    l_step, l_metrics = [], []
+    l_step: list = []
+    l_metrics: list = []
     run_recipe_steps(cryspy_object, recipe, l_step, l_metrics, callback)
     ls_out = [f"Recipe {recipe.name:}:"]
     ls_out.extend(f"- {name:}: {status:}" for name, status, _ in l_step)

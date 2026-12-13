@@ -32,7 +32,7 @@ from cryspy.E_data_classes.cl_1_crystal import Crystal
 from cryspy.E_data_classes.cl_2_diffrn import Diffrn
 from cryspy.E_data_classes.cl_2_pd import Pd
 from cryspy.E_data_classes.cl_2_pd2d import Pd2d
-from cryspy.E_data_classes.cl_2_tof import TOF
+from cryspy.E_data_classes.experiment_classes import EXPERIMENT_CLASSES
 
 KINDS = ("single_crystal", "powder", "powder_1d", "powder_2d", "tof",
          "polarized", "unpolarized", "flip_ratio", "nuclear", "magnetic", "satellites")
@@ -49,7 +49,7 @@ def take_crystals(cryspy_object) -> list[Crystal]:
 
 def take_experiments(cryspy_object) -> list[DataN]:
     return [item for item in getattr(cryspy_object, "items", [])
-            if isinstance(item, (Diffrn, Pd, Pd2d, TOF))]
+            if isinstance(item, EXPERIMENT_CLASSES)]
 
 
 def take_phase_labels(experiment: DataN) -> list[str]:
@@ -165,7 +165,8 @@ def take_object_kinds(cryspy_object) -> dict[str, list[str]]:
 
 def take_flip_ratio_experiments(cryspy_object, name: str = "") -> list[Diffrn]:
     l_experiment = [experiment for experiment in take_experiments(cryspy_object)
-                    if "flip_ratio" in take_experiment_kinds(cryspy_object, experiment)]
+                    if isinstance(experiment, Diffrn) and
+                    "flip_ratio" in take_experiment_kinds(cryspy_object, experiment)]
     if name.strip() != "":
         l_experiment = [experiment for experiment in l_experiment
                         if str(experiment.data_name).lower() == name.strip().lower()]
@@ -240,7 +241,7 @@ def add_susceptibility(crystal: Crystal, label: str, lande: float) -> str:
     magnetic form factor of its type with the Lande factor."""
     if label not in [str(item.label) for item in crystal.atom_site.items]:
         raise ValueError(f"atom '{label:}' is not in the crystal {crystal.data_name:}.")
-    ls_out = []
+    ls_out: list = []
     if not crystal.is_attribute("atom_site_susceptibility"):
         crystal.add_items([AtomSiteSusceptibilityL()])
     l_chi = crystal.atom_site_susceptibility.items

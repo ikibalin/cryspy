@@ -12,8 +12,8 @@ from cryspy.A_functions_base.magnetic_broadening import (
     symmetrize_aniso,
 )
 from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
-    calc_profile_pseudo_voight,
-    calc_profile_pseudo_voight_extra_lorentz,
+    calc_profile_pseudo_voigt,
+    calc_profile_pseudo_voigt_extra_lorentz,
 )
 
 RAD = numpy.pi / 180.
@@ -60,24 +60,24 @@ def test_extra_lorentz_profile_is_the_profile_with_other_y():
     u, v, w, i_g, x, y = args
     asymmetry = (0.05, 0.01, 0.02, 0.)
     for cutoff in (0., 8.):
-        profile = calc_profile_pseudo_voight(
+        profile = calc_profile_pseudo_voigt(
             ttheta, ttheta_hkl, *args, *asymmetry, cutoff_fwhm=cutoff)[0]
-        profile_0 = calc_profile_pseudo_voight_extra_lorentz(
+        profile_0 = calc_profile_pseudo_voigt_extra_lorentz(
             ttheta, ttheta_hkl, *args, numpy.zeros(3), *asymmetry, cutoff_fwhm=cutoff)[0]
         assert numpy.allclose(profile_0, profile, rtol=0., atol=1e-13)
         for y_extra in (0.2, -0.02):
-            profile_y = calc_profile_pseudo_voight(
+            profile_y = calc_profile_pseudo_voigt(
                 ttheta, ttheta_hkl, u, v, w, i_g, x, y + y_extra, *asymmetry,
                 cutoff_fwhm=cutoff)[0]
-            profile_extra = calc_profile_pseudo_voight_extra_lorentz(
+            profile_extra = calc_profile_pseudo_voigt_extra_lorentz(
                 ttheta, ttheta_hkl, *args, numpy.full(3, y_extra), *asymmetry,
                 cutoff_fwhm=cutoff)[0]
             assert numpy.allclose(profile_extra, profile_y, rtol=0., atol=1e-13)
     # different widths for the reflections
-    profile_mixed = calc_profile_pseudo_voight_extra_lorentz(
+    profile_mixed = calc_profile_pseudo_voigt_extra_lorentz(
         ttheta, ttheta_hkl, *args, numpy.array([0., 0.2, 0.]), *asymmetry)[0]
-    profile_0 = calc_profile_pseudo_voight(ttheta, ttheta_hkl, *args, *asymmetry)[0]
-    profile_y = calc_profile_pseudo_voight(
+    profile_0 = calc_profile_pseudo_voigt(ttheta, ttheta_hkl, *args, *asymmetry)[0]
+    profile_y = calc_profile_pseudo_voigt(
         ttheta, ttheta_hkl, u, v, w, i_g, x, y + 0.2, *asymmetry)[0]
     assert numpy.allclose(profile_mixed[:, 0], profile_0[:, 0])
     assert numpy.allclose(profile_mixed[:, 1], profile_y[:, 1])
@@ -87,9 +87,9 @@ def test_negative_width_removes_at_most_the_lorentzian_part():
     ttheta = numpy.linspace(30., 50., 2001) * RAD
     ttheta_hkl = numpy.array([40.]) * RAD
     args = (0., 0., 0.01, 0., 0., 0.05)
-    gauss = calc_profile_pseudo_voight(ttheta, ttheta_hkl, 0., 0., 0.01, 0., 0., 0.,
+    gauss = calc_profile_pseudo_voigt(ttheta, ttheta_hkl, 0., 0., 0.01, 0., 0., 0.,
                                        0., 0., 0., 0.)[0]
-    profile = calc_profile_pseudo_voight_extra_lorentz(
+    profile = calc_profile_pseudo_voigt_extra_lorentz(
         ttheta, ttheta_hkl, *args, numpy.array([-1.]), 0., 0., 0., 0.)[0]
     assert numpy.allclose(profile, gauss)
 
@@ -101,7 +101,7 @@ def test_half_width_in_q_is_the_width():
     ttheta_hkl = numpy.array([60. * RAD])
     ttheta = numpy.linspace(50., 70., 400001) * RAD
     y_mag = calc_y_mag_by_width(width, wavelength)
-    profile = calc_profile_pseudo_voight_extra_lorentz(
+    profile = calc_profile_pseudo_voigt_extra_lorentz(
         ttheta, ttheta_hkl, 0., 0., 1e-10, 0., 0., 0., numpy.array([y_mag]),
         0., 0., 0., 0.)[0][:, 0]
     q = 4. * numpy.pi * numpy.sin(0.5 * ttheta) / wavelength
