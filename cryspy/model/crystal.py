@@ -135,6 +135,7 @@ from cryspy.model.crystal_dictionary import (
     save_crystal_multipole_density_to_den,
     save_crystal_multipole_magnetization_density_to_den,
     take_crystal_values_not_by_paths,
+    take_site_tensor_loops,
 )
 from cryspy.numerics.crystallography.magnetic_k_symmetry import (
     calc_supercell_magnetic_space_group,
@@ -307,18 +308,9 @@ class Crystal(DataN):
                     atom_site, space_group
                 )
 
-            if self.is_attribute("atom_site_susceptibility"):
-                atom_site_susceptibility = self.atom_site_susceptibility
-                atom_site_susceptibility.apply_chi_iso_constraint(cell)
-                atom_site_susceptibility.apply_space_group_constraint(
-                    atom_site, space_group, cell
-                )
-            if self.is_attribute("atom_site_exchange"):
-                atom_site_exchange = self.atom_site_exchange
-                atom_site_exchange.apply_j_iso_constraint()
-                atom_site_exchange.apply_space_group_constraint(
-                    atom_site, space_group, cell
-                )
+            for loop in take_site_tensor_loops(self):
+                loop.apply_iso_constraint()
+                loop.apply_space_group_constraint(atom_site, space_group, cell)
 
     def _apply_fourier_constraints(self):
         """Mark the Fourier components of the moments fixed by the symmetry

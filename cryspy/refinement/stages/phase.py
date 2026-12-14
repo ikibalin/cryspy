@@ -10,6 +10,7 @@ z || c (CCS).
 """
 import numpy
 
+from cryspy.exceptions import RefinementError
 from cryspy.numerics.crystallography.unit_cell import calc_matrix_t
 from cryspy.numerics.matrix_operations import calc_m1_m2_m1t, calc_m_v
 from cryspy.numerics.profiles.integrated_intensity_powder_diffraction import (
@@ -28,6 +29,18 @@ from cryspy.numerics.scattering.structure_factor import (
     calc_sft_ccs_by_dictionary,
 )
 from cryspy.refinement.texture import calc_texture_sh_for_phase
+
+
+def take_crystal_of_phase(dict_crystals: list, phase_label: str) -> dict:
+    """The crystal dictionary whose name is the label of the phase (case
+    ignored); the first crystal for a phase without a label."""
+    phase_label = phase_label.lower()
+    for dict_crystal in dict_crystals:
+        if dict_crystal["name"].lower() == phase_label:
+            return dict_crystal
+    if phase_label == "" and len(dict_crystals) > 0:
+        return dict_crystals[0]
+    raise RefinementError(f"Phase {phase_label:} is not found")
 
 
 def take_unit_cell_of_phase(dict_crystal: dict) -> tuple:
@@ -120,6 +133,16 @@ def calc_powder_iint_1d_of_phase(d_factor: dict, beam_polarization, flipper_effi
     dict_in_out_phase["iint_plus"] = iint_plus
     dict_in_out_phase["iint_minus"] = iint_minus
     return iint_plus, iint_minus
+
+
+def take_polarization_of_experiment(dict_exp: dict) -> tuple:
+    """Polarization of the beam, efficiency of the flipper, magnetic field
+    (T) and the refinement flags of the first two of a 1D powder experiment
+    (pd, tof); zeros for an unpolarized one."""
+    if "beam_polarization" not in dict_exp:
+        return 0., 0., 0., False, False
+    return (dict_exp["beam_polarization"], dict_exp["flipper_efficiency"], dict_exp["magnetic_field"],
+            dict_exp["flags_beam_polarization"], dict_exp["flags_flipper_efficiency"])
 
 
 def calc_powder_iint_2d_of_phase(d_factor: dict, beam_polarization, flipper_efficiency, magnetic_field,  # noqa: PLR0913

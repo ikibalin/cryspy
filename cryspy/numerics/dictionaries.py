@@ -164,7 +164,7 @@ class DictCrystal(DictBlock, total=False):
     atom_para_index: Annotated[IntArray, Axes("n_atom_para")]
     """Index of the paramagnetic atoms in atom_label."""
     atom_para_susceptibility: Annotated[FloatArray, Axes(6, "n_atom_para"), Unit("μB/T")]
-    """chi_11, chi_22, chi_33, chi_12, chi_13, chi_23 along the unit vectors of a, b, c."""
+    """chi_11, chi_22, chi_33, chi_12, chi_13, chi_23, Cartesian x || a*, z || c."""
     flags_atom_para_susceptibility: Annotated[BoolArray, Axes(6, "n_atom_para")]
     """Refined susceptibilities."""
     atom_para_sc_chi: Annotated[FloatArray, Axes(6, 6, "n_atom_para")]
@@ -185,12 +185,10 @@ class DictCrystal(DictBlock, total=False):
     # exchange
     atom_exchange_label: Annotated[StrArray, Axes("n_exchange")]
     """Labels of the atoms with an exchange tensor (atom_site_exchange)."""
-    atom_exchange_type: Annotated[StrArray, Axes("n_exchange")]
-    """Types of the exchange tensors."""
     atom_exchange_index: Annotated[IntArray, Axes("n_exchange")]
     """Index of the atoms in atom_label."""
-    atom_exchange_tensor: Annotated[FloatArray, Axes(6, "n_exchange")]
-    """j_11, j_22, j_33, j_12, j_13, j_23."""
+    atom_exchange_tensor: Annotated[FloatArray, Axes(6, "n_exchange"), Unit("K")]
+    """J_11, J_22, J_33, J_12, J_13, J_23 of the molecular field, Cartesian x || a*, z || c."""
     flags_atom_exchange_tensor: Annotated[BoolArray, Axes(6, "n_exchange")]
     """Refined exchange tensors."""
     atom_sc_exchange: Annotated[FloatArray, Axes(6, 6, "n_exchange")]

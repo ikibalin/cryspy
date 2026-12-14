@@ -7,7 +7,7 @@ changed every time the constraints were applied.
 """
 import numpy
 
-from cryspy.cif.categories.atom_site_susceptibility import (
+from cryspy.cif.categories.site_tensor import (
     calc_constr_matrix,
     calc_independent_lines,
 )
@@ -51,3 +51,14 @@ def test_tetragonal_site():
     chi = numpy.array([1., 2., 5., 0.1, 0.2, 0.3])
     numpy.testing.assert_allclose(matrix @ chi, [1., 1., 5., 0., 0., 0.])
     assert calc_independent_lines(matrix) == [0, 2]
+
+
+def test_isotropic_tensor_given_by_its_component_11():
+    """An isotropic tensor (Ciso) is read from chi_11 alone: the other
+    components are set from it and not refined."""
+    from cryspy.cif.categories.atom_site_susceptibility import AtomSiteSusceptibility
+    item = AtomSiteSusceptibility(label="Ce1", chi_type="Ciso", chi_11=0.1)
+    item.apply_iso_constraint()
+    assert numpy.allclose([item.chi_11, item.chi_22, item.chi_33, item.chi_12, item.chi_13, item.chi_23],
+                          [0.1, 0.1, 0.1, 0., 0., 0.])
+    assert item.chi_22_constraint and not item.chi_11_constraint

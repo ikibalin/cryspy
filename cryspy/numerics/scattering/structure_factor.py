@@ -23,6 +23,8 @@ from cryspy.numerics.matrix_operations import (
 
 na = numpy.newaxis
 
+MAGNETIC_SCATTERING_LENGTH = 0.2695  # 10^-12 cm per μB, gamma r_0 / 2
+
 
 def get_atom_symm_elems_by_atom_fract_xyz(atom_fract_xyz):
     ones = numpy.ones_like(atom_fract_xyz[0]).astype(int)
@@ -379,7 +381,7 @@ def calc_sft_ccs_asym_a_by_pr(  # noqa: PLR0913
     The susceptibility parameters are give in mu_B
     """
     mas_constr = (
-        0.2695 * atom_para_sc_chi * atom_para_susceptibility[na, :, :]
+        MAGNETIC_SCATTERING_LENGTH * atom_para_sc_chi * atom_para_susceptibility[na, :, :]
     ).sum(axis=1)
 
     hh, dder_hh = calc_m_q_inv_m(
@@ -396,7 +398,7 @@ def calc_sft_ccs_asym_a_by_pr(  # noqa: PLR0913
     ) / pr_2.shape[-1]
     dder = {}
     if flag_atom_para_susceptibility:
-        dder_hh_2 = 0.2695 * (
+        dder_hh_2 = MAGNETIC_SCATTERING_LENGTH * (
             dder_hh["q"][:, :, na, :, :] * atom_para_sc_chi[na, :, :, na, :]
         ).sum(axis=1)
         dder["atom_para_susceptibility"] = (

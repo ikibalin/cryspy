@@ -1,227 +1,33 @@
-"""Describe AtomSiteSusceptibility, AtomSiteSusceptibilityL."""
+"""Susceptibility of the atom sites: AtomSiteSusceptibility, AtomSiteSusceptibilityL."""
 
 import numpy
 
 import cryspy.numerics.crystallography.local_susceptibility as local_susceptibility
 from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.base.loopn import LoopN
-from cryspy.numerics.objects import form_items_by_dictionary
+from cryspy.cif.categories.site_tensor import SiteTensorItem, SiteTensorLoop
 
 na = numpy.newaxis
 
-def calc_independent_lines(m):
-    """Indices of the independent components of a constraint matrix.
 
-    ``m`` is the matrix of ``calc_constr_matrix``: an independent component
-    keeps its own value (row i is the unit vector e_i).
-    """
-    n_comp = m.shape[0]
-    unity = numpy.eye(n_comp)
-    return [i for i in range(n_comp) if numpy.allclose(m[i, :], unity[i, :])]
+class AtomSiteSusceptibility(SiteTensorItem, ItemN):
+    """Magnetic susceptibility of the atoms (paramagnetic ions) in μB/T:
+the moment induced by the field is linear in it, m = chi H.
 
-
-def calc_constr_matrix(matrix):
-    """Constraint matrix that sets every component from the independent ones.
-
-    ``matrix`` is the symmetry projector P of a site (the average of the
-    tensor over the site symmetry, ``calc_sc_chi``). The independent
-    components L are the first linearly independent columns of P, and the
-    tensor allowed by the symmetry is v = P[:, L] P[L, L]^-1 v_L. The returned
-    matrix C has these columns at L and zeros elsewhere, so ``C @ v`` uses the
-    independent components only and applying it twice changes nothing
-    (the values, and the sigmas sqrt(C**2 @ sigma**2), are idempotent).
-    """
-    n_comp = matrix.shape[0]
-    l_ind = []
-    for i_comp in range(n_comp):
-        if numpy.linalg.matrix_rank(matrix[:, l_ind + [i_comp]], tol=1e-8) > len(l_ind):
-            l_ind.append(i_comp)
-    res = numpy.zeros((n_comp, n_comp), dtype=float)
-    if len(l_ind) > 0:
-        res[:, l_ind] = matrix[:, l_ind] @ numpy.linalg.inv(matrix[numpy.ix_(l_ind, l_ind)])
-    return numpy.round(res, 10)
-
-
-class AtomSiteSusceptibility(ItemN):
-    """AtomSiteSusceptibility describes paramagnetic properties of the ions that occupy the atom sites.
-Thus, the label of ion should be the same as in atom_site loop.
-
-The susceptibility is given by 3x3 matrix. It can be isotropic (type 'Ciso') or anisotropic (type 'Cani').
-In the first case, only chi_11 is considered and other parameters are calculated from it.
-In the second case, all parameters are considered as independent and only symmetry constraints are applied.
-
-The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
+One row per atom of atom_site (the same label). The tensor is given in
+the Cartesian system x || a*, z || c: isotropic (type Ciso, the value
+chi_11) or anisotropic (type Cani, the components allowed by the symmetry
+of the site).
     """
 
-    ATTR_MANDATORY_NAMES = ("label", )
-    ATTR_MANDATORY_TYPES = (str, )
-    ATTR_MANDATORY_CIF = ("label", )
-
-    ATTR_OPTIONAL_NAMES = (
-        "chi_type", "chi_11", "chi_22", "chi_33", "chi_12",
-        "chi_13", "chi_23", )
-    ATTR_OPTIONAL_TYPES = (str, float, float, float, float, float, float, )
-    ATTR_OPTIONAL_CIF = (
-        "chi_type",  "chi_11", "chi_22", "chi_33", "chi_12",
-        "chi_13", "chi_23", )
-
-    ATTR_NAMES = ATTR_MANDATORY_NAMES + ATTR_OPTIONAL_NAMES
-    ATTR_TYPES = ATTR_MANDATORY_TYPES + ATTR_OPTIONAL_TYPES
-    ATTR_CIF = ATTR_MANDATORY_CIF + ATTR_OPTIONAL_CIF
-
-    ATTR_INT_NAMES = ()
-    ATTR_INT_PROTECTED_NAMES = ()
-
-    # parameters considered are refined parameters
-    ATTR_REF = ("chi_11", "chi_22", "chi_33", "chi_12", "chi_13", "chi_23",)
-    ATTR_SIGMA = tuple([f"{_h:}_sigma" for _h in ATTR_REF])
-    ATTR_CONSTR_FLAG = tuple([f"{_h:}_constraint" for _h in ATTR_REF])
-    ATTR_REF_FLAG = tuple([f"{_h:}_refinement" for _h in ATTR_REF])
-    ATTR_CONSTR_MARK = tuple([f"{_h:}_mark" for _h in ATTR_REF])
-
-    # formats if cif format
-    D_FORMATS = {"chi_11": "{:.5f}", "chi_22": "{:.5f}", "chi_33": "{:.5f}",
-                 "chi_12": "{:.5f}", "chi_13": "{:.5f}", "chi_23": "{:.5f}",}
-
-    # constraints on the parameters
-    D_CONSTRAINTS = {"chi_type": ["Ciso", "Cani"],
-                     }
-
-    # default values for the parameters
-    D_DEFAULT = {}
-    for key in ATTR_SIGMA:
-        D_DEFAULT[key] = 0.
-    for key in (ATTR_CONSTR_FLAG + ATTR_REF_FLAG):
-        D_DEFAULT[key] = False
-    for key in ATTR_CONSTR_MARK:
-        D_DEFAULT[key] = ""
-
+    TENSOR_NAME = "chi"
+    TENSOR_CIF = "chi"
+    TYPE_VALUES = ("Ciso", "Cani")
+    D_KEYS = {"label": "atom_para_label", "index": "atom_para_index",
+              "tensor": "atom_para_susceptibility", "flags": "flags_atom_para_susceptibility",
+              "sc": "atom_para_sc_chi"}
     PREFIX = "atom_site_susceptibility"
-
-    D_REFERENCES = {"label": "atom_site.label"}
     REQUIRED_CATEGORIES = ("atom_site_scat", )
-
-    def __init__(self, **kwargs) -> None:
-        super().__init__()
-
-        # defined for any integer and float parameters
-        D_MIN = {}
-
-        # defined for ani integer and float parameters
-        D_MAX = {}
-
-        self.__dict__["D_MIN"] = D_MIN
-        self.__dict__["D_MAX"] = D_MAX
-        for key, attr in self.D_DEFAULT.items():
-            setattr(self, key, attr)
-        for key, attr in kwargs.items():
-            setattr(self, key, attr)
-
-    def apply_space_group_constraint(self, atom_site, space_group, cell):
-        """
-        Space group constraints.
-
-        According to table 1 in Peterse, Palm, Acta Cryst.(1966), 20, 147
-        """
-        label_aniso = self.label
-        label = atom_site.label
-        index = label.index(label_aniso)
-
-        item_as = atom_site.items[index]
-        sc_chi = item_as.calc_sc_chi(space_group, cell)
-        # it should be checked
-        sc_chi = calc_constr_matrix(sc_chi)
-
-
-        flag_chi = self.is_attribute("chi_type")
-        if flag_chi:
-            flag_chi = self.chi_type.lower().startswith("cani")
-
-        if flag_chi:
-            self.__dict__["chi_11_constraint"] = False
-            self.__dict__["chi_22_constraint"] = False
-            self.__dict__["chi_33_constraint"] = False
-            self.__dict__["chi_12_constraint"] = False
-            self.__dict__["chi_13_constraint"] = False
-            self.__dict__["chi_23_constraint"] = False
-
-        if flag_chi:
-            chi_i = numpy.array([
-                self.chi_11, self.chi_22, self.chi_33,
-                self.chi_12, self.chi_13, self.chi_23], dtype=float)
-
-            chi_sigma_i = numpy.array([
-                self.chi_11_sigma, self.chi_22_sigma, self.chi_33_sigma,
-                self.chi_12_sigma, self.chi_13_sigma, self.chi_23_sigma], dtype=float)
-
-            chi_ref_i = numpy.array([
-                self.chi_11_refinement, self.chi_22_refinement, self.chi_33_refinement,
-                self.chi_12_refinement, self.chi_13_refinement, self.chi_23_refinement], dtype=bool)
-
-            chi_i_c = sc_chi.dot(chi_i)
-            chi_sigma_i_c = numpy.sqrt(numpy.square(sc_chi).dot(numpy.square(chi_sigma_i)))
-            l_ind_independent = calc_independent_lines(sc_chi)
-
-            chi_con_i_c = numpy.ones(chi_i_c.shape, dtype=bool)
-            chi_con_i_c[l_ind_independent] = False
-            sc_chi_bool = numpy.logical_not(numpy.isclose(numpy.round(sc_chi, decimals=5), 0.))
-            # a refined component refines the independent one it follows
-            chi_ref_i_c = sc_chi_bool.T.dot(chi_ref_i) * numpy.logical_not(chi_con_i_c)
-
-            self.__dict__["chi_11"], self.__dict__["chi_22"], \
-                self.__dict__["chi_33"], self.__dict__["chi_12"], \
-                self.__dict__["chi_13"], self.__dict__["chi_23"] = \
-                    chi_i_c[0], chi_i_c[1], chi_i_c[2], chi_i_c[3], chi_i_c[4], chi_i_c[5]
-
-            self.__dict__["chi_11_sigma"], self.__dict__["chi_22_sigma"], \
-                self.__dict__["chi_33_sigma"], self.__dict__["chi_12_sigma"], \
-                self.__dict__["chi_13_sigma"], self.__dict__["chi_23_sigma"] =\
-                chi_sigma_i_c[0], chi_sigma_i_c[1], chi_sigma_i_c[2], chi_sigma_i_c[3], \
-                chi_sigma_i_c[4], chi_sigma_i_c[5]
-
-            self.__dict__["chi_11_refinement"], \
-                self.__dict__["chi_22_refinement"], \
-                self.__dict__["chi_33_refinement"], \
-                self.__dict__["chi_12_refinement"], \
-                self.__dict__["chi_13_refinement"], \
-                self.__dict__["chi_23_refinement"] = chi_ref_i_c[0], chi_ref_i_c[1], chi_ref_i_c[2],\
-                    chi_ref_i_c[3], chi_ref_i_c[4], chi_ref_i_c[5]
-
-            self.__dict__["chi_11_constraint"], \
-                self.__dict__["chi_22_constraint"], \
-                self.__dict__["chi_33_constraint"], \
-                self.__dict__["chi_12_constraint"], \
-                self.__dict__["chi_13_constraint"], \
-                self.__dict__["chi_23_constraint"] = chi_con_i_c[0], chi_con_i_c[1], chi_con_i_c[2],\
-                    chi_con_i_c[3], chi_con_i_c[4], chi_con_i_c[5]
-
-    def apply_chi_iso_constraint(self, cell):
-        """Isotropic constraint on susceptibility."""
-        # not sure, it is better to check
-        if not(self.is_attribute("chi_type")):
-            return
-        chi_type = self.chi_type
-        if chi_type.lower().startswith("ciso"):
-            self.__dict__["chi_22"] = self.chi_11
-            self.__dict__["chi_33"] = self.chi_11
-            self.__dict__["chi_12"] = 0. # self.chi_11*c_ig
-            self.__dict__["chi_13"] = 0. # self.chi_11*c_ib
-            self.__dict__["chi_23"] = 0. # self.chi_11*(c_ib*c_ig-s_ib*s_ig*c_a)
-            self.__dict__["chi_22_sigma"] = self.chi_11_sigma
-            self.__dict__["chi_33_sigma"] = self.chi_11_sigma
-            self.__dict__["chi_12_sigma"] = 0. # self.chi_11_sigma * c_ig
-            self.__dict__["chi_13_sigma"] = 0. # self.chi_11_sigma * c_ib
-            self.__dict__["chi_23_sigma"] = 0. # self.chi_11_sigma * (c_ib*c_ig-s_ib*s_ig*c_a)
-            self.__dict__["chi_22_refinement"] = False
-            self.__dict__["chi_33_refinement"] = False
-            self.__dict__["chi_12_refinement"] = False
-            self.__dict__["chi_13_refinement"] = False
-            self.__dict__["chi_23_refinement"] = False
-            self.__dict__["chi_22_constraint"] = True
-            self.__dict__["chi_33_constraint"] = True
-            self.__dict__["chi_12_constraint"] = True
-            self.__dict__["chi_13_constraint"] = True
-            self.__dict__["chi_23_constraint"] = True
 
     def calc_main_axes_of_magnetization_ellipsoid(self, cell):
         """Susceptibility along the main axes of magnetization ellipsoid.
@@ -259,43 +65,18 @@ The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
         moments_sigma = numpy.zeros_like(moments)
         return moments, moments_sigma, eig_fields, eig_moments
 
-    def get_flags_susceptibility(self):
-        res = numpy.array([
-            self.chi_11_refinement, self.chi_22_refinement, self.chi_33_refinement,
-            self.chi_12_refinement, self.chi_13_refinement, self.chi_23_refinement], dtype=bool)
-        return res
 
+class AtomSiteSusceptibilityL(SiteTensorLoop, LoopN):
+    """Magnetic susceptibility of the atoms (paramagnetic ions) in μB/T:
+the moment induced by the field is linear in it, m = chi H.
 
-
-class AtomSiteSusceptibilityL(LoopN):
-    """AtomSiteSusceptibility describes paramagnetic properties of the ions that occupy the atom sites.
-Thus, the label of ion should be the same as in atom_site loop.
-
-The susceptibility is given by 3x3 matrix. It can be isotropic (type 'Ciso') or anisotropic (type 'Cani').
-In the first case, only chi_11 is considered and other parameters are calculated from it.
-In the second case, all parameters are considered as independent and only symmetry constraints are applied.
-
-The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
+One row per atom of atom_site (the same label). The tensor is given in
+the Cartesian system x || a*, z || c: isotropic (type Ciso, the value
+chi_11) or anisotropic (type Cani, the components allowed by the symmetry
+of the site).
     """
 
     ITEM_CLASS = AtomSiteSusceptibility
-    ATTR_INDEX = "label"
-
-    def __init__(self, loop_name: str = None, **kwargs) -> None:
-        super().__init__()
-        self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
-        self.__dict__["loop_name"] = loop_name
-
-    def apply_space_group_constraint(self, atom_site, space_group, cell):
-        """Apply space group constraint."""
-        for item in self.items:
-            item.apply_space_group_constraint(atom_site, space_group, cell)
-
-    def apply_chi_iso_constraint(self, cell):
-        """Apply isotropic constraint on susceptibility."""
-        for item in self.items:
-            item.apply_chi_iso_constraint(cell)
-
 
     def calc_main_axes_of_magnetization_ellipsoid(self, cell):
         """Susceptibility along the main axes of magnetization ellipsoid.
@@ -325,21 +106,3 @@ The susceptibility tensor is given in Cartezian coordinate system (x||a*, z||c).
             l_eig_fields.append(eig_fields)
             l_eig_moments.append(eig_moments)
         return l_moments, l_moments_sigma, l_eig_fields, l_eig_moments
-
-
-    def get_flags_susceptibility(self):
-        flags_susceptibility = numpy.stack([item.get_flags_susceptibility() for item in self.items], axis=0).transpose()
-        return flags_susceptibility
-
-    def get_dictionary(self):
-        d_out = super().get_dictionary()
-        atom_para_label = numpy.array(self.label, dtype=str)
-        atom_para_susceptibility = numpy.array([
-            self.chi_11, self.chi_22,
-            self.chi_33, self.chi_12,
-            self.chi_13, self.chi_23],
-            dtype=float)
-        d_out["atom_para_label"] = atom_para_label
-        d_out["atom_para_susceptibility"] = atom_para_susceptibility
-        d_out["flags_atom_para_susceptibility"] = self.get_flags_susceptibility()
-        return d_out

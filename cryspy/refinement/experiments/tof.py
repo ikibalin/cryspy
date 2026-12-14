@@ -21,6 +21,7 @@ from cryspy.refinement.stages.phase import (
     calc_phase_structure_factors,
     calc_powder_iint_1d_of_phase,
     calc_texture_correction_of_phase,
+    take_polarization_of_experiment,
     take_reflections_of_phase,
     take_texture_of_phase,
     take_unit_cell_of_phase,
@@ -160,14 +161,8 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
         dict_crystal, dict_in_out_phase, index_hkl, unit_cell_parameters,
         flag_unit_cell_parameters=flag_unit_cell_parameters,
         flag_use_precalculated_data=flag_use_precalculated_data)
-    beam_polarization, flipper_efficiency, magnetic_field = 0., 0., 0.
-    flags_beam_polarization, flags_flipper_efficiency = False, False
-    if "beam_polarization" in dict_tof.keys():
-        beam_polarization = dict_tof["beam_polarization"]
-        flipper_efficiency = dict_tof["flipper_efficiency"]
-        magnetic_field = dict_tof["magnetic_field"]
-        flags_beam_polarization = dict_tof["flags_beam_polarization"]
-        flags_flipper_efficiency = dict_tof["flags_flipper_efficiency"]
+    beam_polarization, flipper_efficiency, magnetic_field, flags_beam_polarization, \
+        flags_flipper_efficiency = take_polarization_of_experiment(dict_tof)
     iint_plus, iint_minus = calc_powder_iint_1d_of_phase(
         d_factor, beam_polarization, flipper_efficiency, magnetic_field, dict_in_out_phase,
         flag_use_precalculated_data=flag_use_precalculated_data,

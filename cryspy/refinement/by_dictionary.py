@@ -25,7 +25,7 @@ from cryspy.refinement.experiments.pd import calc_chi_sq_for_pd_by_dictionary
 from cryspy.refinement.experiments.pd2d import calc_chi_sq_for_pd2d_by_dictionary
 from cryspy.refinement.experiments.tof import calc_chi_sq_for_tof_by_dictionary
 from cryspy.refinement.results import ChiSqResult, RefinementResult
-from cryspy.refinement.stages.phase import take_unit_cell_of_phase
+from cryspy.refinement.stages.phase import take_crystal_of_phase, take_unit_cell_of_phase
 
 logger = logging.getLogger(__name__)
 
@@ -403,14 +403,9 @@ def calc_chi_sq_for_diffrn_by_crystals(
     """chi_sq of a single-crystal experiment (diffrn) with the crystal of its
     phase among dict_crystals (the first crystal for a phase without a
     name), with the arguments and returns of the other experiments."""
-    phase_label = dict_diffrn["phase_name"][0].lower()
-    l_crystal = [dict_crystal for dict_crystal in dict_crystals if dict_crystal["name"].lower() == phase_label]
-    if len(l_crystal) == 0 and phase_label == "" and len(dict_crystals) > 0:
-        l_crystal = dict_crystals[:1]
-    if len(l_crystal) == 0:
-        raise RefinementError(f"Phase {phase_label:} is not found")
     return calc_chi_sq_for_diffrn_by_dictionary(
-        dict_diffrn, l_crystal[0], dict_in_out=dict_in_out, flag_use_precalculated_data=flag_use_precalculated_data,
+        dict_diffrn, take_crystal_of_phase(dict_crystals, dict_diffrn["phase_name"][0]),
+        dict_in_out=dict_in_out, flag_use_precalculated_data=flag_use_precalculated_data,
         flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
 
 
