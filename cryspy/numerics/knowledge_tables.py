@@ -77,9 +77,10 @@ def split_ion(ion: str):
 @cache
 def take_magnetic_ions() -> dict[str, dict]:
     """{ion: {"ion", "element", "charge", "usual" (bool), "configuration",
-    "lande" (None when the ion has no moment), "moment" (free-ion moment in
-    μB: g_J·J of a 4f ion, g·S of a 3d ion), "notes", "file"}} of the
-    tables of magnetic_ions_*.md."""
+    "ground_term" (4f ions), "spin" (S of the other ions), "lande" (None
+    when the ion has no moment), "moment" (free-ion moment in μB: g_J·J of
+    a 4f ion, g·S of a 3d ion), "notes", "file"}} of the tables of
+    magnetic_ions_*.md."""
     d_ion = {}
     for file_name in MAGNETIC_ION_FILES:
         for l_row in read_markdown_tables(os.path.join(DIR_KNOWLEDGE, file_name)):
@@ -93,6 +94,7 @@ def take_magnetic_ions() -> dict[str, dict]:
                     "usual": row.get("Usual", "").lower() == "yes",
                     "configuration": row.get("Configuration", ""),
                     "ground_term": row.get("Ground term", ""),
+                    "spin": read_number(row.get("Spin S", "")),
                     "lande": read_number(row.get("Lande g", "")),
                     "moment": read_number(row.get("Moment (μB)", "")) or 0.,
                     "notes": row.get("Notes", ""), "file": file_name}
@@ -129,6 +131,27 @@ def take_lande_factor(ion: str) -> float:
     if d_ion is None or d_ion["lande"] is None:
         return 2.
     return d_ion["lande"]
+
+
+def take_multiplet_of_ion(ion: str) -> tuple[float, float]:
+    """Angular momentum and Lande factor of the multiplet of the spin
+    Hamiltonian of an ion: J of the ground term and g_J of a rare-earth ion
+    (Ho3+: 8, 5/4), S and g of a 3d ion (Ni2+: 1, 2).
+
+    Raises ValueError for an ion that is not in these tables or has no
+    moment; the multiplets of the 4d, 5d and 5f ions (spin-orbit coupling)
+    are not in the tables.
+    """
+    d_ion = take_magnetic_ions().get(ion.strip())
+    if d_ion is None or d_ion["file"] not in MAGNETIC_ION_FILES[:2]:
+        raise ValueError(
+            f"The multiplet of the ion {ion:} is not known: the spin Hamiltonian takes the rare-earth (4f) "
+            "and 3d ions of the tables of magnetic ions (cryspy/knowledge), given as 'Ho3+'.")
+    match = re.match(r"^\d+[A-Z](\d+(?:/\d+)?)$", d_ion["ground_term"])
+    j_total = read_number(match.group(1)) if match is not None else d_ion["spin"]
+    if not j_total or d_ion["lande"] is None:
+        raise ValueError(f"The ion {ion:} has no moment.")
+    return j_total, d_ion["lande"]
 
 
 @cache

@@ -30,6 +30,7 @@ from cryspy.cif.categories.atom_site_aniso import (
     AtomSiteAniso,
     AtomSiteAnisoL,
 )
+from cryspy.cif.categories.atom_site_crystal_field import AtomSiteCrystalField, AtomSiteCrystalFieldL
 from cryspy.cif.categories.atom_site_exchange import (
     AtomSiteExchange,
     AtomSiteExchangeL,
@@ -225,7 +226,7 @@ L_ITEM_CLASS.extend([
     AtomElectronConfiguration, AtomLocalAxes, AtomRhoOrbitalRadialSlater,
     AtomSite, AtomSiteAniso, AtomSiteMoment, AtomSiteScat,
     AtomSiteSusceptibility, AtomSiteExchange, AtomSiteGTensor, AtomSiteMomentTable,
-    AtomSiteMomentTableScale, AtomType, AtomTypeScat,
+    AtomSiteMomentTableScale, AtomSiteCrystalField, AtomType, AtomTypeScat,
     Cell, ChannelAni, ChannelCol, Chi2, Constraint,
     DensityPoint, DiffrnRadiation, DiffrnOrientMatrix, DiffrnRefln,
     Exclude, Extinction, ExptlAbsorpt, ExptlCrystal, MEMParameters, InversedHessian,
@@ -272,7 +273,7 @@ L_LOOP_CLASS.extend([
     AtomLocalAxesL, AtomElectronConfigurationL, AtomRhoOrbitalRadialSlaterL,
     AtomSiteL, AtomSiteAnisoL, AtomSiteMomentL, AtomSiteScatL,
     AtomSiteSusceptibilityL, AtomSiteExchangeL, AtomSiteGTensorL, AtomSiteMomentTableL,
-    AtomSiteMomentTableScaleL, AtomTypeL, AtomTypeScatL,
+    AtomSiteMomentTableScaleL, AtomSiteCrystalFieldL, AtomTypeL, AtomTypeScatL,
     CellL, ChannelAniL, ChannelColL, Chi2L, ConstraintL,
     DensityPointL, DiffrnRadiationL, DiffrnOrientMatrixL, DiffrnReflnL,
     ExtinctionL, ExptlAbsorptL, ExptlCrystalL, ExcludeL, MEMParametersL,

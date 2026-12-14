@@ -69,6 +69,7 @@ from cryspy.numerics.crystallography.unit_cell import (
     calc_m_m_by_unit_cell_parameters,
     calc_reciprocal_by_unit_cell_parameters,
 )
+from cryspy.numerics.knowledge_tables import take_multiplet_of_ion
 from cryspy.numerics.matrix_operations import (
     calc_m_v,
 )
@@ -376,6 +377,28 @@ def form_atom_site_moment_table_dictionary(ddict) -> None:
         raise RcifFormatError(
             f"The atoms {', '.join(ddict['atom_table_label'][flag_empty])} have no rows in "
             "atom_site_moment_table.")
+
+
+def form_atom_site_crystal_field_dictionary(ddict) -> None:
+    """Atoms with a crystal field (atom_site_crystal_field): their indices
+    in atom_label, J and g of their ions (tables of magnetic ions) and the
+    axes of their Stevens parameters (9, n_atom; rows x, y, z in the
+    Cartesian system x || a*, z || c): the local axes of the atom
+    (atom_local_axes) or x, y, z themselves."""
+    ddict["atom_cef_index"] = take_index_by_labels(
+        ddict["atom_label"], ddict["atom_cef_label"], "atom_site", "atom_site_crystal_field")
+    try:
+        l_multiplet = [take_multiplet_of_ion(str(ion)) for ion in ddict["atom_cef_ion"]]
+    except ValueError as error:
+        raise RcifFormatError(f"atom_site_crystal_field: {error}") from error
+    ddict["atom_cef_j"] = numpy.array([multiplet[0] for multiplet in l_multiplet], dtype=float)
+    ddict["atom_cef_g"] = numpy.array([multiplet[1] for multiplet in l_multiplet], dtype=float)
+    axes = numpy.repeat(numpy.eye(3, dtype=float).reshape((9, 1)), ddict["atom_cef_label"].size, axis=1)
+    l_local_label = list(ddict.get("atom_local_axes_label", []))
+    for i_atom, label in enumerate(ddict["atom_cef_label"]):
+        if label in l_local_label:
+            axes[:, i_atom] = ddict["atom_local_axes_matrix"][:, l_local_label.index(label)]
+    ddict["atom_cef_axes"] = axes
 
 
 def form_site_tensor_dictionary(ddict, loop) -> None:
@@ -756,6 +779,8 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
     form_atom_electron_configuration_dictionary(ddict, atom_electron_configuration, atom_site)
 
     form_atom_local_axes_dictionary(ddict, atom_local_axes, atom_fract_xyz)
+    if "atom_cef_label" in ddict and "atom_label" in ddict:
+        form_atom_site_crystal_field_dictionary(ddict)
 
     if atom_rho_multipole is not None:
         pass

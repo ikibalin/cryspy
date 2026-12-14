@@ -1,0 +1,24 @@
+# Crystal field of Ho3+ in Ho2Ti2O7 by the Stevens parameters (meV) allowed by
+# the site symmetry -3m: illustrative values, not fitted ones, which give the
+# Ising ground doublet (9.85 μB along the 3-fold axis at 1 T and 2 K) and the
+# first excited level at 23 meV. Local axes: z along the bond Ho-O2 (the
+# 3-fold axis), x in the mirror plane y = z of the site.
+loop_
+_atom_local_axes_atom_label
+_atom_local_axes_atom0
+_atom_local_axes_ax1
+_atom_local_axes_atom1
+_atom_local_axes_atom2
+_atom_local_axes_ax2
+  Ho   O2   Z   Ho   O1   X
+
+loop_
+_atom_site_crystal_field_label
+_atom_site_crystal_field_ion
+_atom_site_crystal_field_b_2_0
+_atom_site_crystal_field_b_4_0
+_atom_site_crystal_field_b_4_3
+_atom_site_crystal_field_b_6_0
+_atom_site_crystal_field_b_6_3
+_atom_site_crystal_field_b_6_6
+  Ho   Ho3+   -7.6000e-02   -1.1000e-03   8.0000e-03   -6.0000e-06   -9.0000e-05   -1.0000e-04

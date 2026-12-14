@@ -1,7 +1,8 @@
 """Moments induced by a magnetic field on the atoms of a crystal and on
 their copies made by the symmetry elements.
 
-The model of an atom (susceptibility, g-tensor, table of moments) is given
+The model of an atom (susceptibility, g-tensor, table of moments, crystal
+field) is given
 for the atom of atom_site in the Cartesian system x || a*, z || c. A
 symmetry element with the rotation R (Cartesian, R = M r M^-1 of the
 fractional r) moves the atom and turns its axial vectors with
@@ -11,6 +12,7 @@ known R chi R^-1 H.
 """
 import numpy
 
+from cryspy.numerics.magnetism.crystal_field import calc_moment_by_crystal_field
 from cryspy.numerics.magnetism.moment_models import (
     calc_moment_by_g_tensor,
     calc_moment_by_g_tensor_exchange,
@@ -22,7 +24,9 @@ na = numpy.newaxis
 
 # models of the induced moments: the keys of the crystal dictionary of the
 # atoms (index in atom_label) of every model
-MODEL_INDEX_KEYS = ("atom_para_index", "atom_g_index", "atom_table_index")
+MODEL_INDEX_KEYS = ("atom_para_index", "atom_g_index", "atom_table_index", "atom_cef_index")
+# models whose ions take the molecular field of the exchange (atom_site_exchange)
+EXCHANGE_MODEL_INDEX_KEYS = ("atom_g_index", "atom_cef_index")
 
 
 def calc_axial_rotations(rotations_ccs):
@@ -52,16 +56,17 @@ def rotate_local_moments(moment_local, axial_rotations):
 
 def has_induced_moments(dict_crystal: dict, flag_susceptibility: bool = True) -> bool:
     """The crystal has atoms with a moment induced by the field: with the
-    g-tensor or the table of moments, and (flag_susceptibility) with the
-    susceptibility."""
+    g-tensor, the table of moments or the crystal field, and
+    (flag_susceptibility) with the susceptibility."""
     keys = MODEL_INDEX_KEYS if flag_susceptibility else MODEL_INDEX_KEYS[1:]
     return any(key in dict_crystal for key in keys)
 
 
 def has_nonlinear_moments(dict_crystal: dict) -> bool:
     """The crystal has atoms whose moment is not linear in the field (the
-    g-tensor or a table of moments): the analytical averaging over the
-    powder, linear in the susceptibility, does not apply to them."""
+    g-tensor, a table of moments or the crystal field): the analytical
+    averaging over the powder, linear in the susceptibility, does not apply
+    to them."""
     return has_induced_moments(dict_crystal, flag_susceptibility=False)
 
 
@@ -90,11 +95,13 @@ def calc_induced_moments_by_dictionary(
     ----------
     dict_crystal : dict
         Crystal dictionary with the models: susceptibility (atom_para_*),
-        g-tensor (atom_g_*) and the table of moments (atom_table_*).
+        g-tensor (atom_g_*), the table of moments (atom_table_*) and the
+        crystal field (atom_cef_*).
     field_ccs : numpy.ndarray
         Magnetic field in T, shape (3, n_field), Cartesian x || a*, z || c.
     temperature : float or numpy.ndarray
-        Temperature in K, scalar or (n_field,); needed by the g-tensor.
+        Temperature in K, scalar or (n_field,); needed by the g-tensor and
+        the crystal field.
     axial_rotations : numpy.ndarray
         R' = det(R) R (9, n_symm) of the symmetry elements
         (calc_axial_rotations).
@@ -113,16 +120,9 @@ def calc_induced_moments_by_dictionary(
         chi = calc_m_by_q(take_model_tensors(dict_crystal, "atom_para_susceptibility", "atom_para_sc_chi"))
         l_moment.append(calc_m_v(chi[:, na, na, :], field_local[..., na])[0])
     if "atom_g_index" in dict_crystal:
-        # NaN: a point without a temperature
-        if temperature is None or not numpy.all(numpy.asarray(temperature, dtype=float) > 0.):
-            raise ValueError(
-                "The moments of the g-tensor need the temperature (K, > 0) of the experiment: "
-                "give _setup_temperature.")
+        temperature_field = take_temperature_of_fields(temperature, "g-tensor")
         g_tensor = take_model_tensors(dict_crystal, "atom_g_tensor", "atom_sc_g_tensor")
-        temperature_field = numpy.asarray(temperature, dtype=float)
-        if temperature_field.ndim == 1:
-            temperature_field = temperature_field[:, na, na]
-        exchange_tensor = take_g_atom_exchange_tensors(dict_crystal)
+        exchange_tensor = take_model_exchange_tensors(dict_crystal, "atom_g_index")
         if exchange_tensor is None:
             l_moment.append(calc_moment_by_g_tensor(
                 field_local[..., na], g_tensor[:, na, na, :], temperature_field)[0])
@@ -132,26 +132,71 @@ def calc_induced_moments_by_dictionary(
                 temperature_field))
     if "atom_table_index" in dict_crystal:
         l_moment.append(calc_moments_by_table_by_dictionary(dict_crystal, field_local))
+    if "atom_cef_index" in dict_crystal:
+        l_moment.append(calc_moments_by_crystal_field_by_dictionary(
+            dict_crystal, field_local, take_temperature_of_fields(temperature, "crystal field")))
     if len(l_moment) == 0:
         return numpy.zeros(field_local.shape + (0,), dtype=float)
     return rotate_local_moments(numpy.concatenate(l_moment, axis=-1), axial_rotations)
 
 
-def take_g_atom_exchange_tensors(dict_crystal: dict):
-    """Tensors (6, n_atom_g) of the molecular field of the atoms with the
-    g-tensor (zero for an atom without atom_site_exchange), or None
-    without exchange. The exchange is a part of the g-tensor model only."""
+def take_temperature_of_fields(temperature, model_name: str):
+    """Temperature (K) of the fields (3, n_field, n_symm) of a model that
+    needs it: a scalar, or (n_field, 1, 1) of the points of an experiment."""
+    # NaN: a point without a temperature
+    if temperature is None or not numpy.all(numpy.asarray(temperature, dtype=float) > 0.):
+        raise ValueError(
+            f"The moments of the {model_name:} need the temperature (K, > 0) of the experiment: "
+            "give _setup_temperature.")
+    temperature_field = numpy.asarray(temperature, dtype=float)
+    if temperature_field.ndim == 1:
+        temperature_field = temperature_field[:, na, na]
+    return temperature_field
+
+
+def calc_moments_by_crystal_field_by_dictionary(dict_crystal: dict, field_local, temperature_field):
+    """Moments (3, n_field, n_symm, n_atom_cef) of the atoms with a crystal
+    field (atom_cef_*) in the local fields (3, n_field, n_symm): the field
+    and the tensor of the exchange are turned into the axes of the Stevens
+    parameters (rows of atom_cef_axes) and the moment back."""
+    exchange_tensor = take_model_exchange_tensors(dict_crystal, "atom_cef_index")
+    # the temperature is shaped for an axis of the atoms after the fields
+    temperature_atom = numpy.broadcast_to(temperature_field, field_local[..., na].shape[1:])[..., 0]
+    l_moment = []
+    for i_atom in range(dict_crystal["atom_cef_index"].size):
+        axes = dict_crystal["atom_cef_axes"][:, i_atom].reshape((3, 3))
+        field_axes = numpy.tensordot(axes, field_local, axes=(1, 0))
+        exchange_axes = None
+        if exchange_tensor is not None and numpy.any(exchange_tensor[:, i_atom] != 0.):
+            matrix_axes = axes @ calc_m_by_q(exchange_tensor[:, i_atom]).reshape((3, 3)) @ axes.transpose()
+            exchange_axes = matrix_axes[(0, 1, 2, 0, 0, 1), (0, 1, 2, 1, 2, 2)]
+        moment_axes = calc_moment_by_crystal_field(
+            field_axes, dict_crystal["atom_cef_j"][i_atom], dict_crystal["atom_cef_g"][i_atom],
+            dict_crystal["atom_cef_parameters"][:, i_atom], temperature_atom, exchange_tensor=exchange_axes)
+        l_moment.append(numpy.tensordot(axes.transpose(), moment_axes, axes=(1, 0)))
+    return numpy.stack(l_moment, axis=-1)
+
+
+def take_model_exchange_tensors(dict_crystal: dict, index_key: str):
+    """Tensors (6, n_atom_model) of the molecular field of the atoms of a
+    model, the g-tensor (index_key atom_g_index) or the crystal field
+    (atom_cef_index), zero for an atom without atom_site_exchange; None
+    when no atom of the model has exchange. The exchange is a part of these
+    models only."""
     if "atom_exchange_index" not in dict_crystal:
         return None
-    atom_g_index = dict_crystal["atom_g_index"]
     exchange_index = dict_crystal["atom_exchange_index"]
-    flag_2d = exchange_index[:, na] == atom_g_index[na, :]
-    flag_without_g = numpy.logical_not(numpy.any(flag_2d, axis=1))
-    if numpy.any(flag_without_g):
-        labels = ", ".join(dict_crystal["atom_exchange_label"][flag_without_g])
+    model_index = numpy.concatenate([dict_crystal[key] for key in EXCHANGE_MODEL_INDEX_KEYS if key in dict_crystal]
+                                    + [numpy.zeros((0,), dtype=int)])
+    flag_without_model = numpy.logical_not(numpy.isin(exchange_index, model_index))
+    if numpy.any(flag_without_model):
+        labels = ", ".join(dict_crystal["atom_exchange_label"][flag_without_model])
         raise ValueError(
-            f"The exchange (atom_site_exchange) of {labels:} is a part of the g-tensor model: "
-            "give their g-tensors (atom_site_g_tensor).")
+            f"The exchange (atom_site_exchange) of {labels:} acts on the g-tensor or the crystal field: "
+            "give their g-tensors (atom_site_g_tensor) or crystal fields (atom_site_crystal_field).")
+    flag_2d = exchange_index[:, na] == dict_crystal[index_key][na, :]
+    if not numpy.any(flag_2d):
+        return None
     exchange_tensor = take_model_tensors(dict_crystal, "atom_exchange_tensor", "atom_sc_exchange")
     return (exchange_tensor[:, :, na] * flag_2d[na, :, :]).sum(axis=1)
 
