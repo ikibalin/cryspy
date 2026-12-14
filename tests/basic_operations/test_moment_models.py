@@ -226,7 +226,7 @@ def test_induced_moments_of_susceptibility_give_tensor_structure_factor():
     field = numpy.array([0.3, -0.5, 1.1])
     sft_ccs = calc_sft_ccs_by_dictionary(dict_crystal, {"index_hkl": INDEX_HKL})[0]
     f_m_tensor = numpy.einsum("ijh,j->ih", sft_ccs.reshape(3, 3, -1), field)
-    f_m_moments = calc_f_m_by_induced_moments_by_dictionary(dict_crystal, {}, INDEX_HKL, field, None)
+    f_m_moments = calc_f_m_by_induced_moments_by_dictionary(dict_crystal, {}, INDEX_HKL, field, None)[0]
     assert numpy.abs(f_m_tensor).max() > 0.01
     assert numpy.allclose(f_m_moments, f_m_tensor, rtol=1e-12, atol=1e-12)
 
@@ -240,8 +240,8 @@ def test_g_tensor_in_weak_field_is_its_curie_susceptibility():
     dict_chi = take_crystal_dictionary(CRYSTAL + CHI_LOOP.format(
         chi_11=chi[0, 0], chi_22=chi[1, 1], chi_33=chi[2, 2], chi_12=chi[0, 1]))
     field = numpy.array([0.003, -0.005, 0.011])
-    f_m_g = calc_f_m_by_induced_moments_by_dictionary(dict_g, {}, INDEX_HKL, field, temperature)
-    f_m_chi = calc_f_m_by_induced_moments_by_dictionary(dict_chi, {}, INDEX_HKL, field, None)
+    f_m_g = calc_f_m_by_induced_moments_by_dictionary(dict_g, {}, INDEX_HKL, field, temperature)[0]
+    f_m_chi = calc_f_m_by_induced_moments_by_dictionary(dict_chi, {}, INDEX_HKL, field, None)[0]
     # x = mu_B |g B| / (2 k_B T) ~ 1e-3: tanh x / x - 1 ~ 1e-6 of F ~ 1e-4
     assert numpy.allclose(f_m_g, f_m_chi, rtol=1e-5, atol=1e-9)
 
@@ -255,7 +255,7 @@ def test_g_tensor_needs_the_temperature():
 def test_magnetization_of_susceptibility_is_bulk_susceptibility():
     dict_crystal = take_crystal_dictionary(CRYSTAL + CHI_LOOP.format(chi_11=0.4, chi_22=0.4, chi_33=0.1, chi_12=0.2))
     field = numpy.array([[0.3, -0.5, 1.1], [1., 0., 0.]]).transpose()
-    magnetization = calc_magnetization_by_dictionary(dict_crystal, field, None)
+    magnetization = calc_magnetization_by_dictionary(dict_crystal, field, None)[0]
     chi_bulk = calc_bulk_susceptibility_by_dictionary(dict_crystal, {})[0].reshape(3, 3)
     mass = calc_unit_cell_mass(dict_crystal["atom_type_symbol"], dict_crystal["atom_multiplicity"],
                                dict_crystal["atom_occupancy"])
@@ -266,7 +266,7 @@ def test_magnetization_of_susceptibility_is_bulk_susceptibility():
 
 def test_g_tensor_magnetization_saturates():
     dict_crystal = take_crystal_dictionary(CRYSTAL + G_LOOP.format(g_11=3.0, g_22=3.0, g_33=1.5, g_12=0.8))
-    magnetization = calc_magnetization_by_dictionary(dict_crystal, numpy.array([[0., 0., 1e4]]).transpose(), 1.)
+    magnetization = calc_magnetization_by_dictionary(dict_crystal, numpy.array([[0., 0., 1e4]]).transpose(), 1.)[0]
     # two Yb of |g_33|/2 = 0.75 μB along c per cell
     mass = calc_unit_cell_mass(dict_crystal["atom_type_symbol"], dict_crystal["atom_multiplicity"],
                                dict_crystal["atom_occupancy"])

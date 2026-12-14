@@ -18,7 +18,7 @@ from cryspy.numerics.crystallography.unit_cell import (
     calc_volume_uc_by_unit_cell_parameters,
 )
 from cryspy.numerics.magnetism.induced_moments import has_nonlinear_moments
-from cryspy.numerics.matrix_operations import calc_m_v, calc_vector_product_v1_v2_v1
+from cryspy.numerics.matrix_operations import calc_m_v, calc_vector_product_v1_v2_v1, calc_vv_as_v1_v2_v1
 from cryspy.numerics.scattering.absorption import (
     L_ABSORPTION_PARAMETERS,
     calc_transmission_by_dictionary,
@@ -206,22 +206,50 @@ def form_extinction_by_dictionary(  # noqa: C901, PLR0913, PLR0915
 
 
 
-def calc_f_m_perp_of_nonlinear_moments(dict_crystal: dict, dict_in_out_crystal: dict, index_hkl, magnetic_field,
-                                        temperature, eq_ccs, flag_use_precalculated_data: bool = False):
+def calc_f_m_perp_of_nonlinear_moments(  # noqa: PLR0913
+        dict_crystal: dict, dict_in_out_crystal: dict, index_hkl, magnetic_field, temperature, eq_ccs,
+        flag_use_precalculated_data: bool = False, flag_atom_cef_parameters: bool = False):
     """Magnetic structure factor perpendicular to the scattering vector (CCS,
     10^-12 cm) of the moments induced by the field that are not linear in it
-    (g-tensor, table of moments); the susceptibility is in the tensor
-    sft_ccs. magnetic_field is (3,) or (3, n_hkl) with the twin domains."""
-    f_m = calc_f_m_by_induced_moments_by_dictionary(
+    (g-tensor, table of moments, crystal field); the susceptibility is in
+    the tensor sft_ccs. magnetic_field is (3,) or (3, n_hkl) with the twin
+    domains.
+
+    Returns the structure factor (3, n_hkl) and the dictionary of its
+    derivatives: "atom_cef_parameters" (3, n_hkl, 27, n_atom_cef) with
+    flag_atom_cef_parameters and refined Stevens parameters."""
+    f_m, dder_f_m = calc_f_m_by_induced_moments_by_dictionary(
         dict_crystal, dict_in_out_crystal.setdefault("induced_factors", {}), index_hkl, magnetic_field, temperature,
-        flag_susceptibility=False, flag_use_precalculated_data=flag_use_precalculated_data)
-    return calc_vector_product_v1_v2_v1(eq_ccs, f_m)[0]
+        flag_susceptibility=False, flag_use_precalculated_data=flag_use_precalculated_data,
+        flag_atom_cef_parameters=flag_atom_cef_parameters)
+    # v1 x v2 x v1 = (v1.v1) v2 - (v1.v2) v1, linear in v2
+    projection = calc_vv_as_v1_v2_v1(eq_ccs)[0]
+    dder = {key: numpy.einsum("ijh,jh...->ih...", projection, value) for key, value in dder_f_m.items()}
+    return calc_vector_product_v1_v2_v1(eq_ccs, f_m)[0], dder
+
+
+def calc_stevens_derivatives_of_intensity(dder_intensity: dict, dder_f_m_perp, dder_f_m_perp_2hkl):
+    """Derivatives (27, n_atom_cef, n_point) of an intensity over the
+    Stevens parameters from its derivatives over the perpendicular magnetic
+    structure factors (dder_intensity: "f_m_perp_real", "f_m_perp_imag"
+    (3, n_point) and those of the reflections 2h) and the derivatives of
+    these (3, n_point, 27, n_atom_cef), complex; dder_f_m_perp_2hkl is None
+    without the lambda/2 contamination. The points are on the last axis, as
+    in the other derivatives of the intensities, so that the twin domains
+    add them."""
+    der = (dder_intensity["f_m_perp_real"][:, :, na, na] * dder_f_m_perp.real +
+           dder_intensity["f_m_perp_imag"][:, :, na, na] * dder_f_m_perp.imag).sum(axis=0)
+    if dder_f_m_perp_2hkl is not None:
+        der = der + (dder_intensity["f_m_perp_2hkl_real"][:, :, na, na] * dder_f_m_perp_2hkl.real +
+                     dder_intensity["f_m_perp_2hkl_imag"][:, :, na, na] * dder_f_m_perp_2hkl.imag).sum(axis=0)
+    return numpy.moveaxis(der, 0, -1)
 
 
 def calc_structure_factors_at_2hkl(  # noqa: C901, PLR0912, PLR0913, PLR0915
         dict_crystal: dict, dict_in_out: dict, c_lambda2, index_2hkl, unit_cell_parameters, magnetic_field, eq_ccs,
         moment_sign, flag_para: bool, flag_ordered: bool, flag_magnetic_k: bool, flag_magnetic_field: bool,
-        flag_eq_ccs: bool, flag_f_m_perp: bool, flag_use_precalculated_data: bool, temperature=None) -> dict:
+        flag_eq_ccs: bool, flag_f_m_perp: bool, flag_use_precalculated_data: bool, temperature=None,
+        flag_atom_cef_parameters: bool = False) -> dict:
     """Structure factors at the reflections 2H of the lambda/2 contamination
     of a single crystal experiment: the nuclear one and the magnetic one
     perpendicular to the scattering vector (CCS) of the paramagnetic,
@@ -235,11 +263,13 @@ def calc_structure_factors_at_2hkl(  # noqa: C901, PLR0912, PLR0913, PLR0915
         "c_lambda2" (float or None), "flag_c_lambda", "f_nucl_2hkl",
         "flag_f_nucl_2hkl", "f_m_perp_2hkl", "flag_f_m_perp_2hkl" (None and
         False without the contamination), "dder_sft_ccs_2hkl",
-        "dder_f_m_perp_2hkl" (for the derivatives over the susceptibilities).
+        "dder_f_m_perp_2hkl" (for the derivatives over the susceptibilities),
+        "dder_f_m_perp_cef_2hkl" (3, n_hkl, 27, n_atom_cef) over the Stevens
+        parameters (with flag_atom_cef_parameters, None else).
     """
     dict_in_out_keys = dict_in_out.keys()
     flag_dict = True
-    dder_sft_ccs_2hkl, dder_f_m_perp_2hkl = None, None
+    dder_sft_ccs_2hkl, dder_f_m_perp_2hkl, dder_f_m_perp_cef_2hkl = None, None, None
     # c_lambda2 is None without the lambda/2 contamination
     flag_c_lambda = False
     if c_lambda2 is not None and numpy.size(c_lambda2) == 1:
@@ -283,7 +313,9 @@ def calc_structure_factors_at_2hkl(  # noqa: C901, PLR0912, PLR0913, PLR0915
             if flag_dict:
                 dict_in_out["f_m_perp_o_ccs_2hkl"] = f_m_perp_o_ccs_2hkl
 
-        flag_f_m_perp_2hkl = flag_sft_ccs_2hkl or flag_magnetic_field or flag_eq_ccs or flag_f_m_perp_o_ccs_2hkl
+        # the moments not linear in the field are calculated again every time
+        flag_f_m_perp_2hkl = flag_sft_ccs_2hkl or flag_magnetic_field or flag_eq_ccs or flag_f_m_perp_o_ccs_2hkl or \
+            has_nonlinear_moments(dict_crystal)
         if (flag_use_precalculated_data and not(flag_f_m_perp) and "f_m_perp_2hkl" in dict_in_out_keys):
             f_m_perp_2hkl = dict_in_out["f_m_perp_2hkl"]
         else:
@@ -301,9 +333,14 @@ def calc_structure_factors_at_2hkl(  # noqa: C901, PLR0912, PLR0913, PLR0915
             if flag_ordered:
                 f_m_perp_2hkl += f_m_perp_o_ccs_2hkl * moment_sign
             if has_nonlinear_moments(dict_crystal):
-                f_m_perp_2hkl = f_m_perp_2hkl + calc_f_m_perp_of_nonlinear_moments(
+                f_m_perp_nonlinear, dder_nonlinear = calc_f_m_perp_of_nonlinear_moments(
                     dict_crystal, dict_in_out_crystal_2hkl, index_2hkl, magnetic_field, temperature, eq_ccs,
-                    flag_use_precalculated_data=flag_use_precalculated_data)
+                    flag_use_precalculated_data=flag_use_precalculated_data,
+                    flag_atom_cef_parameters=flag_atom_cef_parameters)
+                f_m_perp_2hkl = f_m_perp_2hkl + f_m_perp_nonlinear
+                if "atom_cef_parameters" in dder_nonlinear:
+                    dder_f_m_perp_cef_2hkl = dder_nonlinear["atom_cef_parameters"] * \
+                        flag_integer_2hkl[na, :, na, na]
             f_m_perp_2hkl = f_m_perp_2hkl * flag_integer_2hkl
             if flag_magnetic_k:
                 flag_satellite_2hkl = numpy.zeros(index_2hkl.shape[1], dtype=bool)
@@ -328,7 +365,7 @@ def calc_structure_factors_at_2hkl(  # noqa: C901, PLR0912, PLR0913, PLR0915
     return {"c_lambda2": c_lambda2, "flag_c_lambda": flag_c_lambda, "f_nucl_2hkl": f_nucl_2hkl,
             "flag_f_nucl_2hkl": flag_f_nucl_2hkl, "f_m_perp_2hkl": f_m_perp_2hkl,
             "flag_f_m_perp_2hkl": flag_f_m_perp_2hkl, "dder_sft_ccs_2hkl": dder_sft_ccs_2hkl,
-            "dder_f_m_perp_2hkl": dder_f_m_perp_2hkl}
+            "dder_f_m_perp_2hkl": dder_f_m_perp_2hkl, "dder_f_m_perp_cef_2hkl": dder_f_m_perp_cef_2hkl}
 
 
 
@@ -616,6 +653,8 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     flag_f_m_perp = flag_sft_ccs or flag_magnetic_field or flag_eq_ccs or flag_f_m_perp_o_ccs or \
         flag_f_m_perp_k or flag_nonlinear
 
+    # derivatives of f_m_perp over the Stevens parameters (3, n_hkl, 27, n_atom_cef)
+    dder_f_m_perp_cef = None
     if (flag_use_precalculated_data and not(flag_f_m_perp) and "f_m_perp" in dict_in_out_keys):
         f_m_perp = dict_in_out["f_m_perp"]
     else:
@@ -636,11 +675,16 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             f_m_perp += f_m_perp_o_ccs * moment_sign
             dder_f_m_perp.update(dder_f_m_perp_o_ccs)
         if flag_nonlinear:
-            f_m_perp = f_m_perp + calc_f_m_perp_of_nonlinear_moments(
+            f_m_perp_nonlinear, dder_nonlinear = calc_f_m_perp_of_nonlinear_moments(
                 dict_crystal, dict_in_out_crystal_hkl, index_hkl, magnetic_field, temperature, eq_ccs,
-                flag_use_precalculated_data=flag_use_precalculated_data)
+                flag_use_precalculated_data=flag_use_precalculated_data,
+                flag_atom_cef_parameters=flag_calc_analytical_derivatives)
+            f_m_perp = f_m_perp + f_m_perp_nonlinear
+            dder_f_m_perp_cef = dder_nonlinear.get("atom_cef_parameters")
         if not numpy.all(flag_integer_hkl):
             f_m_perp = f_m_perp * flag_integer_hkl
+            if dder_f_m_perp_cef is not None:
+                dder_f_m_perp_cef = dder_f_m_perp_cef * flag_integer_hkl[na, :, na, na]
         if flag_magnetic_k:
             f_m_perp = f_m_perp + calc_f_m_perp_k_by_dictionary(
                 dict_crystal, index_hkl, unit_cell_parameters) * moment_sign
@@ -650,7 +694,8 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     d_2hkl = calc_structure_factors_at_2hkl(
         dict_crystal, dict_in_out, c_lambda2, index_2hkl, unit_cell_parameters, magnetic_field, eq_ccs, moment_sign,
         flag_para, flag_ordered, flag_magnetic_k, flag_magnetic_field, flag_eq_ccs, flag_f_m_perp,
-        flag_use_precalculated_data, temperature=temperature)
+        flag_use_precalculated_data, temperature=temperature,
+        flag_atom_cef_parameters=dder_f_m_perp_cef is not None)
     c_lambda2, flag_c_lambda = d_2hkl["c_lambda2"], d_2hkl["flag_c_lambda"]
     f_nucl_2hkl, flag_f_nucl_2hkl = d_2hkl["f_nucl_2hkl"], d_2hkl["flag_f_nucl_2hkl"]
     f_m_perp_2hkl, flag_f_m_perp_2hkl = d_2hkl["f_m_perp_2hkl"], d_2hkl["flag_f_m_perp_2hkl"]
@@ -683,6 +728,10 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             flag_c_lambda2=flags_c_lambda2,
             flag_f_nucl_2hkl=flag_f_nucl_2hkl, flag_f_m_perp_2hkl=flag_f_m_perp_2hkl,
             dict_in_out=dict_in_out)
+        if dder_f_m_perp_cef is not None:
+            for dder_intensity in (dder_plus, dder_minus):
+                dder_intensity["atom_cef_parameters"] = calc_stevens_derivatives_of_intensity(
+                    dder_intensity, dder_f_m_perp_cef, d_2hkl["dder_f_m_perp_cef_2hkl"])
         if flag_twin:
             iint_plus_twin = iint_plus.reshape((n_hkl, -1), order='F')
             iint_minus_twin = iint_minus.reshape((n_hkl, -1), order='F')
@@ -776,6 +825,11 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
          dder_minus_crystal["mag_atom_susceptibility"]) = calc_susceptibility_derivatives_of_intensity(
             dder_plus, dder_minus, dder_f_m_perp, dder_sft_ccs, dder_f_m_perp_2hkl, dder_sft_ccs_2hkl,
             c_lambda2)
+
+    if dder_f_m_perp_cef is not None:
+        # derivatives of the intensities without absorption, points first
+        dder_plus_crystal["atom_cef_parameters"] = numpy.moveaxis(dder_plus["atom_cef_parameters"], -1, 0)
+        dder_minus_crystal["atom_cef_parameters"] = numpy.moveaxis(dder_minus["atom_cef_parameters"], -1, 0)
 
     dder_plus_diffrn, dder_minus_diffrn = {}, {}
     if flags_beam_polarization:

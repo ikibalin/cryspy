@@ -120,7 +120,7 @@ def test_stevens_operators_closed_forms(j_total):
 def test_moment_is_the_one_of_pycrystalfield(ion, temperature):
     j_total, g_factor = take_multiplet_of_ion(ion)
     moment = calc_moment_by_crystal_field(FIELDS, j_total, g_factor, take_parameters(INVENTED_PARAMETERS),
-                                          temperature)
+                                          temperature)[0]
     # PyCrystalField takes older values of mu_B and k_B (relative 1e-7)
     assert numpy.allclose(moment.transpose(), REFERENCE_MOMENTS[(ion, temperature)], atol=1e-5)
 
@@ -131,7 +131,7 @@ def test_free_ion_gives_brillouin_function(j_total, g_factor):
     field_value = numpy.array([0.2, 1., 5., 20.])
     direction = numpy.array([0.3, -0.5, 0.8]) / numpy.sqrt(0.98)
     field = direction[:, numpy.newaxis] * field_value
-    moment = calc_moment_by_crystal_field(field, j_total, g_factor, numpy.zeros(27), temperature)
+    moment = calc_moment_by_crystal_field(field, j_total, g_factor, numpy.zeros(27), temperature)[0]
     x = g_factor * MU_B_MEV_PER_T * j_total * field_value / (K_B_MEV_PER_K * temperature)
     assert numpy.allclose(moment, direction[:, numpy.newaxis] * g_factor * j_total * calc_brillouin(j_total, x))
 
@@ -160,8 +160,8 @@ def test_local_axes_turn_the_field_and_the_moment():
                     "atom_cef_g": numpy.array([8. / 7.]), "atom_cef_parameters": parameters[:, numpy.newaxis],
                     "atom_cef_axes": rotation.reshape((9, 1))}
     field_local = FIELDS[:, :, numpy.newaxis]
-    moment = calc_moments_by_crystal_field_by_dictionary(dict_crystal, field_local, 2.)[:, :, 0, 0]
-    moment_axes = calc_moment_by_crystal_field(rotation @ FIELDS, 3.5, 8. / 7., parameters, 2.)
+    moment = calc_moments_by_crystal_field_by_dictionary(dict_crystal, field_local, 2.)[0][:, :, 0, 0]
+    moment_axes = calc_moment_by_crystal_field(rotation @ FIELDS, 3.5, 8. / 7., parameters, 2.)[0]
     assert numpy.allclose(moment, rotation.transpose() @ moment_axes)
 
 
@@ -170,7 +170,7 @@ def test_magnetization_of_free_ions_in_the_crystal():
         "global_syn\n" + CRYSTAL + CEF_LOOP.format(b_2_0=0., b_4_0=0.)).items[0].get_dictionary()
     temperature = numpy.array([2., 10.])
     field = numpy.array([[0., 0., 3.], [2., 1., 0.]]).transpose()
-    magnetization = calc_magnetization_by_dictionary(dict_crystal, field, temperature)
+    magnetization = calc_magnetization_by_dictionary(dict_crystal, field, temperature)[0]
     mass = calc_unit_cell_mass(dict_crystal["atom_type_symbol"], dict_crystal["atom_multiplicity"],
                                dict_crystal["atom_occupancy"])
     field_value = numpy.linalg.norm(field, axis=0)
@@ -194,7 +194,7 @@ def test_exchange_of_free_multiplet_gives_curie_weiss_law(exchange):
     j_total, g_factor, temperature = 3.5, 8. / 7., 30.
     field = numpy.array([[0., 0., 1e-3]]).transpose()
     moment = calc_moment_by_crystal_field(field, j_total, g_factor, numpy.zeros(27), temperature,
-                                          exchange_tensor=numpy.array([exchange, exchange, exchange, 0., 0., 0.]))
+                                          exchange_tensor=numpy.array([exchange, exchange, exchange, 0., 0., 0.]))[0]
     curie = g_factor**2 * MU_B_MEV_PER_T * j_total * (j_total + 1.) / (3. * K_B_MEV_PER_K)
     theta = -exchange * j_total * (j_total + 1.) / 3.
     assert moment[2, 0] == pytest.approx(curie * 1e-3 / (temperature - theta), rel=1e-5)
@@ -207,14 +207,14 @@ def test_exchange_is_self_consistent_in_the_crystal_field():
     parameters = take_parameters(INVENTED_PARAMETERS)
     exchange = numpy.array([1.2, 0.8, 1.0, 0.1, 0., -0.2])
     moment = calc_moment_by_crystal_field(FIELDS, j_total, g_factor, parameters, temperature,
-                                          exchange_tensor=exchange)
+                                          exchange_tensor=exchange)[0]
     j_mean = -moment / g_factor
     matrix_j = numpy.array([[1.2, 0.1, 0.], [0.1, 0.8, -0.2], [0., -0.2, 1.0]])
     zeeman_field = g_factor * MU_B_MEV_PER_T / K_B_MEV_PER_K * FIELDS
     j_again = calc_angular_momentum_by_crystal_field(zeeman_field + matrix_j @ j_mean, j_total, parameters,
-                                                     temperature)
+                                                     temperature)[0]
     assert numpy.allclose(j_again, j_mean, atol=1e-8)
-    without = calc_moment_by_crystal_field(FIELDS, j_total, g_factor, parameters, temperature)
+    without = calc_moment_by_crystal_field(FIELDS, j_total, g_factor, parameters, temperature)[0]
     # the antiferromagnetic exchange lowers the moments
     assert numpy.all(numpy.linalg.norm(moment, axis=0) < numpy.linalg.norm(without, axis=0))
 
@@ -238,12 +238,13 @@ def test_jacobian_of_crystal_field_is_its_derivative(j_total, d_parameter, tempe
     from cryspy.numerics.magnetism.crystal_field import calc_angular_momentum_by_crystal_field
     parameters = take_parameters(ISING_PARAMETERS if d_parameter is None else d_parameter)
     field = numpy.array([[0.3, 0.2, 1.], [1., 0., 0.05], [-2., 1., 0.3], [0., 0., 0.]]).transpose()
-    j_mean, jacobian = calc_angular_momentum_by_crystal_field(field, j_total, parameters, temperature,
-                                                              flag_jacobian=True)
-    assert numpy.allclose(j_mean, calc_angular_momentum_by_crystal_field(field, j_total, parameters, temperature),
+    j_mean, dder = calc_angular_momentum_by_crystal_field(field, j_total, parameters, temperature,
+                                                          flag_zeeman_field=True)
+    jacobian = dder["zeeman_field"]
+    assert numpy.allclose(j_mean, calc_angular_momentum_by_crystal_field(field, j_total, parameters, temperature)[0],
                           atol=1e-12)
     expected = calc_jacobian_by_finite_differences(
-        lambda h, t: calc_angular_momentum_by_crystal_field(h, j_total, parameters, t), field, temperature)
+        lambda h, t: calc_angular_momentum_by_crystal_field(h, j_total, parameters, t)[0], field, temperature)
     assert numpy.allclose(jacobian, expected, rtol=1e-5, atol=1e-7)
     if not d_parameter and d_parameter is not None:
         # Curie law of the free ion at zero field: <J> = -J(J+1) h / (3 T)
@@ -267,11 +268,12 @@ def calc_ising_residual(exchange: float, temperature: float):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         moment = calc_moment_by_crystal_field(ISING_FIELDS, 8., g_factor, parameters, temperature,
-                                              exchange_tensor=numpy.array([exchange] * 3 + [0.] * 3))
+                                              exchange_tensor=numpy.array([exchange] * 3 + [0.] * 3))[0]
     j_mean = -moment / g_factor
     field = g_factor * MU_B_MEV_PER_T / K_B_MEV_PER_K * ISING_FIELDS + exchange * j_mean
-    j_again, jacobian = calc_angular_momentum_by_crystal_field(field, 8., parameters, temperature,
-                                                               flag_jacobian=True)
+    j_again, dder = calc_angular_momentum_by_crystal_field(field, 8., parameters, temperature,
+                                                           flag_zeeman_field=True)
+    jacobian = dder["zeeman_field"]
     eigenvalues = numpy.linalg.eigvals(exchange * jacobian.transpose(2, 0, 1)).real
     return j_mean, j_again - j_mean, eigenvalues.max()
 
@@ -314,7 +316,7 @@ def test_exchange_of_crystal_field_in_the_crystal():
         "global_syn\n" + CRYSTAL + CEF_LOOP.format(b_2_0=0., b_4_0=0.)
         + EXCHANGE_LOOP.format(label="Yb1", exchange=exchange)).items[0].get_dictionary()
     field = numpy.array([[0., 0., 1e-3]]).transpose()
-    magnetization = calc_magnetization_by_dictionary(dict_crystal, field, temperature)
+    magnetization = calc_magnetization_by_dictionary(dict_crystal, field, temperature)[0]
     mass = calc_unit_cell_mass(dict_crystal["atom_type_symbol"], dict_crystal["atom_multiplicity"],
                                dict_crystal["atom_occupancy"])
     curie = (8. / 7.)**2 * MU_B_MEV_PER_T * 3.5 * 4.5 / (3. * K_B_MEV_PER_K)
@@ -337,6 +339,74 @@ Yb1 Ciso 0.1
         calc_moments_by_crystal_field_by_dictionary(dict_crystal, FIELDS[:, :, numpy.newaxis], 2.)
 
 
+def calc_stevens_derivatives_by_finite_differences(calc_moment, parameters, index_parameter, relative_step=1e-6):
+    """Central differences dm/dB_n^m (3, n_parameter, n) of the parameters
+    index_parameter."""
+    l_derivative = []
+    for i_parameter in index_parameter:
+        step = relative_step * abs(parameters[i_parameter])
+        shift = numpy.zeros_like(parameters)
+        shift[i_parameter] = step
+        l_derivative.append((calc_moment(parameters + shift) - calc_moment(parameters - shift)) / (2. * step))
+    return numpy.stack(l_derivative, axis=1)
+
+
+@pytest.mark.parametrize(("exchange", "temperature"), [
+    (None, 2.),
+    (None, 20.),
+    # antiferromagnetic and anisotropic
+    (numpy.array([0.3, 0.1, 0.5, 0.05, 0., -0.02]), 2.),
+    # ferromagnetic below the ordering temperature: the ordered solution
+    (numpy.array([-0.13, -0.13, -0.13, 0., 0., 0.]), 5.),
+])
+def test_stevens_derivatives_of_moment_are_its_derivatives(exchange, temperature):
+    """dm/dB_n^m by the linear response of the levels (and of the mean
+    field) against central differences, for the Ising Ho3+; the parameters
+    not asked have zero derivatives."""
+    parameters = take_parameters(ISING_PARAMETERS)
+    flags = parameters != 0.
+    index_parameter = numpy.flatnonzero(flags)
+
+    def calc_moment(stevens_parameters):
+        return calc_moment_by_crystal_field(ISING_FIELDS, 8., 1.25, stevens_parameters, temperature,
+                                            exchange_tensor=exchange)[0]
+
+    moment, dder = calc_moment_by_crystal_field(ISING_FIELDS, 8., 1.25, parameters, temperature,
+                                                exchange_tensor=exchange, flag_stevens_parameters=flags)
+    assert numpy.allclose(moment, calc_moment(parameters), atol=1e-9)
+    expected = calc_stevens_derivatives_by_finite_differences(calc_moment, parameters, index_parameter)
+    derivative = dder["stevens_parameters"]
+    assert derivative.shape == (3, 27, ISING_FIELDS.shape[1])
+    # finite differences of a relative step 1e-6: relative errors about 1e-7
+    assert numpy.allclose(derivative[:, index_parameter], expected, rtol=1e-5, atol=1e-5 * numpy.abs(expected).max())
+    assert numpy.all(derivative[:, ~flags] == 0.)
+
+
+def test_stevens_derivatives_of_magnetization_of_the_crystal():
+    """d magnetization / dB_n^m of the crystal (the copies of Yb1 turned by
+    the symmetry, two per cell) against central differences."""
+    dict_crystal = cryspy.str_to_globaln(
+        "global_syn\n" + CRYSTAL + CEF_LOOP.format(b_2_0=-0.3, b_4_0=0.002)).items[0].get_dictionary()
+    dict_crystal["flags_atom_cef_parameters"] = dict_crystal["atom_cef_parameters"] != 0.
+    field = numpy.array([[0.3, 0.2, 1.], [2., 1., -0.5]]).transpose()
+    temperature = numpy.array([2., 10.])
+    magnetization, dder = calc_magnetization_by_dictionary(dict_crystal, field, temperature,
+                                                           flag_atom_cef_parameters=True)
+    parameters = dict_crystal["atom_cef_parameters"][:, 0].copy()
+
+    def calc_magnetization(stevens_parameters):
+        dict_crystal["atom_cef_parameters"] = stevens_parameters[:, numpy.newaxis]
+        return calc_magnetization_by_dictionary(dict_crystal, field, temperature)[0]
+
+    index_parameter = numpy.flatnonzero(parameters)
+    expected = calc_stevens_derivatives_by_finite_differences(calc_magnetization, parameters, index_parameter)
+    derivative = dder["atom_cef_parameters"]
+    assert derivative.shape == (3, 2, 27, 1)
+    assert numpy.allclose(derivative[:, :, index_parameter, 0], expected.transpose(0, 2, 1), rtol=1e-5,
+                          atol=1e-5 * numpy.abs(expected).max())
+    assert numpy.allclose(magnetization, calc_magnetization(parameters))
+
+
 def test_equal_fields_are_calculated_once_with_the_same_moments():
     """calc_induced_moments_by_dictionary merges bitwise equal fields (the
     field of a single crystal at every reflection) but not equal fields at
@@ -349,7 +419,8 @@ def test_equal_fields_are_calculated_once_with_the_same_moments():
     parameters = take_parameters(INVENTED_PARAMETERS)
     dict_crystal = {"atom_cef_index": numpy.array([0]), "atom_cef_j": numpy.array([3.5]),
                     "atom_cef_g": numpy.array([8. / 7.]), "atom_cef_parameters": parameters[:, numpy.newaxis],
-                    "atom_cef_axes": numpy.eye(3).reshape((9, 1))}
+                    "atom_cef_axes": numpy.eye(3).reshape((9, 1)),
+                    "flags_atom_cef_parameters": (parameters != 0.)[:, numpy.newaxis]}
     rotations = numpy.stack([numpy.eye(3).reshape(9), numpy.diag([-1., -1., 1.]).reshape(9)], axis=1)
     field = FIELDS[:, [0, 1, 0, 0, 2, 1]]
     temperature = numpy.array([2., 2., 2., 5., 2., 2.])
@@ -365,12 +436,15 @@ def test_equal_fields_are_calculated_once_with_the_same_moments():
 
     crystal_field.calc_angular_momentum_by_crystal_field = counted
     try:
-        moment = calc_induced_moments_by_dictionary(dict_crystal, field, temperature, rotations)
+        moment, dder = calc_induced_moments_by_dictionary(dict_crystal, field, temperature, rotations,
+                                                          flag_atom_cef_parameters=True)
     finally:
         crystal_field.calc_angular_momentum_by_crystal_field = calc
     # 4 distinct fields x 2 symmetry elements
     assert n_call == [8]
     for i_field in range(field.shape[1]):
-        moment_one = calc_induced_moments_by_dictionary(
-            dict_crystal, field[:, i_field:i_field + 1], temperature[i_field:i_field + 1], rotations)
+        moment_one, dder_one = calc_induced_moments_by_dictionary(
+            dict_crystal, field[:, i_field:i_field + 1], temperature[i_field:i_field + 1], rotations,
+            flag_atom_cef_parameters=True)
         assert numpy.array_equal(moment[:, i_field], moment_one[:, 0])
+        assert numpy.array_equal(dder["atom_cef_parameters"][:, i_field], dder_one["atom_cef_parameters"][:, 0])

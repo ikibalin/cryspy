@@ -53,7 +53,8 @@ def calc_moment_of_unit_cell(moments, atom_multiplicity, atom_occupancy):
     return (moments.mean(axis=2) * (atom_multiplicity * atom_occupancy)[na, na, :]).sum(axis=-1)
 
 
-def calc_magnetization_by_dictionary(dict_crystal: dict, field_ccs, temperature):
+def calc_magnetization_by_dictionary(dict_crystal: dict, field_ccs, temperature,
+                                     flag_atom_cef_parameters: bool = False):
     """Magnetization of a crystal induced by the field, in emu/g.
 
     Parameters
@@ -65,22 +66,34 @@ def calc_magnetization_by_dictionary(dict_crystal: dict, field_ccs, temperature)
         Magnetic field in T, shape (3, n_field), Cartesian x || a*, z || c.
     temperature : float or numpy.ndarray
         Temperature in K, scalar or (n_field,).
+    flag_atom_cef_parameters : bool
+        Give the derivatives over the Stevens parameters refined
+        (flags_atom_cef_parameters).
 
     Returns
     -------
-    numpy.ndarray
-        Magnetization vectors (3, n_field) in emu/g, Cartesian.
+    tuple
+        Magnetization vectors (3, n_field) in emu/g, Cartesian, and the
+        dictionary of the derivatives: "atom_cef_parameters" in emu/g/meV,
+        shape (3, n_field, 27, n_atom_cef), when they are asked and refined.
     """
     # the centring translations and the inversion do not change the moments:
     # the rotations of the reduced elements make all of them
     reduced_symm_elems = take_symmetry_elements_by_dictionary(dict_crystal)[0][:13]
     rotations = calc_m_r_inv_m(dict_crystal["unit_cell_parameters"], reduced_symm_elems)[0]
-    moments = calc_induced_moments_by_dictionary(
-        dict_crystal, field_ccs, temperature, calc_axial_rotations(rotations))
+    moments, dder_moments = calc_induced_moments_by_dictionary(
+        dict_crystal, field_ccs, temperature, calc_axial_rotations(rotations),
+        flag_atom_cef_parameters=flag_atom_cef_parameters)
     atom_index = take_induced_atom_index(dict_crystal)
+    atom_number = dict_crystal["atom_multiplicity"] * dict_crystal["atom_occupancy"]
     moment_cell = calc_moment_of_unit_cell(
         moments, dict_crystal["atom_multiplicity"][atom_index], dict_crystal["atom_occupancy"][atom_index])
     mass = calc_unit_cell_mass(
         dict_crystal["atom_type_symbol"], dict_crystal["atom_multiplicity"], dict_crystal["atom_occupancy"])
-    return EMU_PER_MOL_MU_B / mass * moment_cell
+    dder = {}
+    if "atom_cef_parameters" in dder_moments:
+        atom_number_cef = atom_number[dict_crystal["atom_cef_index"]]
+        dder["atom_cef_parameters"] = EMU_PER_MOL_MU_B / mass * (
+            dder_moments["atom_cef_parameters"].mean(axis=2) * atom_number_cef[na, na, na, :])
+    return EMU_PER_MOL_MU_B / mass * moment_cell, dder
 

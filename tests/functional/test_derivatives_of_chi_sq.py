@@ -87,3 +87,48 @@ def test_scale_of_unpolarized_intensities_has_its_derivative():
     chi_sq_minus = calc_chi_sq(global_dict)[0]
     values[0] = value_0
     assert der_chi_sq[i_scale] == pytest.approx((chi_sq_plus - chi_sq_minus) / (2. * step), rel=1e-5)
+
+
+def form_crystal_field_dictionary(exchange: float, c_lambda2: float | None):
+    """Flip ratios and magnetization of the crystal field of Ho2Ti2O7
+    simulated, then three Stevens parameters and the scale of the
+    magnetization changed by 5 % and marked as refined."""
+    from cryspy.numerics.magnetism.crystal_field import STEVENS_INDICES
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="crystal_field", exchange=exchange)
+    cryspy.simulation_fliping_ratio(cryspy_object)
+    cryspy.simulation_magnetization(cryspy_object, field_max=2., field_step=1.)
+    global_dict = cryspy_object.get_dictionary()
+    dict_crystal = global_dict["crystal_ho2ti2o7"]
+    if c_lambda2 is not None:
+        global_dict["diffrn_fr"]["c_lambda2"] = numpy.array([c_lambda2])
+        global_dict["diffrn_fr"]["flags_c_lambda2"] = numpy.array([False])
+    index_parameter = [STEVENS_INDICES.index(nm) for nm in ((2, 0), (4, 3), (6, 6))]
+    dict_crystal["atom_cef_parameters"][index_parameter, 0] *= 1.05
+    flags = numpy.zeros(dict_crystal["atom_cef_parameters"].shape, dtype=bool)
+    flags[index_parameter, 0] = True
+    dict_crystal["flags_atom_cef_parameters"] = flags
+    global_dict["magnetization_magn"]["phase_scale"] *= 1.05
+    global_dict["magnetization_magn"]["flags_phase_scale"] = numpy.ones_like(
+        global_dict["magnetization_magn"]["phase_scale"], dtype=bool)
+    return global_dict
+
+
+@pytest.mark.parametrize(("exchange", "c_lambda2"), [(0., None), (0.05, None), (0., 0.05)])
+def test_stevens_parameters_have_analytical_derivatives(exchange, c_lambda2):
+    """d chi_sq/dB_n^m of the flip ratios (with the lambda/2 contamination)
+    and of the magnetization, by the linear response of the levels, and
+    d chi_sq/d scale of the magnetization, against central differences."""
+    global_dict = form_crystal_field_dictionary(exchange, c_lambda2)
+    _, _, der_chi_sq, _, l_way = calc_chi_sq(global_dict, flag_calc_analytical_derivatives=True)
+    assert [way[1] for way in l_way] == ["atom_cef_parameters"] * 3 + ["phase_scale"]
+    for way, derivative in zip(l_way, der_chi_sq):
+        array = global_dict[way[0]][way[1]]
+        value = array[way[2]]
+        step = 1e-5 * abs(value)
+        array[way[2]] = value + step
+        chi_sq_plus = calc_chi_sq(global_dict)[0]
+        array[way[2]] = value - step
+        chi_sq_minus = calc_chi_sq(global_dict)[0]
+        array[way[2]] = value
+        assert derivative == pytest.approx((chi_sq_plus - chi_sq_minus) / (2. * step), rel=1e-5)

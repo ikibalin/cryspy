@@ -38,6 +38,7 @@ import numpy
 from scipy import constants
 
 from cryspy.numerics.magnetism.moment_models import calc_spin_by_mean_field
+from cryspy.numerics.matrix_operations import calc_m_by_q
 
 na = numpy.newaxis
 
@@ -129,8 +130,9 @@ def calc_stevens_operators(j_total: float):
     return numpy.stack(l_operator, axis=0), j_operators
 
 
-def calc_angular_momentum_by_crystal_field(zeeman_field, j_total: float, stevens_parameters, temperature,  # noqa: PLR0913
-                                           flag_jacobian: bool = False):
+def calc_angular_momentum_by_crystal_field(  # noqa: PLR0913
+        zeeman_field, j_total: float, stevens_parameters, temperature, flag_zeeman_field: bool = False,
+        flag_stevens_parameters=False):
     """Thermal average <J> of the multiplet J in its crystal field and the
     field h of the energy k_B h.J.
 
@@ -147,37 +149,51 @@ def calc_angular_momentum_by_crystal_field(zeeman_field, j_total: float, stevens
         STEVENS_INDICES.
     temperature : float or numpy.ndarray
         Temperature in K (> 0), broadcastable to zeeman_field.shape[1:].
-    flag_jacobian : bool
-        Give also the Jacobian d<J_a>/dh_b.
+    flag_zeeman_field : bool
+        Give the Jacobian d<J_a>/dh_b.
+    flag_stevens_parameters : bool or numpy.ndarray
+        Give the derivatives d<J_a>/dB_n^m: True for all the parameters or
+        a boolean array (27,) of the ones needed.
 
     Returns
     -------
-    numpy.ndarray or tuple
-        <J>, shape of zeeman_field; with flag_jacobian, also d<J_a>/dh_b in
-        1/K, shape (3, 3) + zeeman_field.shape[1:].
+    tuple
+        <J>, shape of zeeman_field, and the dictionary of the derivatives:
+        "zeeman_field" d<J_a>/dh_b in 1/K, shape (3, 3) +
+        zeeman_field.shape[1:], and "stevens_parameters" d<J_a>/dB_n^m in
+        1/meV, shape (3, 27) + zeeman_field.shape[1:] (zero for the
+        parameters not asked), when they are asked.
 
     Notes
     -----
     The thermal average counts the levels from the lowest one, so that a
     temperature much below the splitting gives the ground state. The
-    Jacobian is the linear response in the levels E_k and states |k> of the
-    same diagonalization (van Vleck):
+    derivatives are the linear response in the levels E_k and states |k>
+    of the same diagonalization (van Vleck): a term lambda P of the
+    Hamiltonian (P = k_B J_b for h_b, P = O_n^m for B_n^m) gives
 
-        d<A>/dh_b = k_B (sum_kl A_kl B_lk F_kl + <A><B> / (k_B T)),
+        d<A>/d lambda = sum_kl A_kl P_lk F_kl + <A><P> / (k_B T),
 
-    B = J_b, F_kl = (w_k - w_l) / (E_k - E_l), and -w_k / (k_B T) for
-    degenerate levels.
+    F_kl = (w_k - w_l) / (E_k - E_l), and -w_k / (k_B T) for degenerate
+    levels (calc_linear_response).
     """
     stevens_operators, j_operators = calc_stevens_operators(float(j_total))
     hamiltonian_cef = numpy.tensordot(numpy.asarray(stevens_parameters, dtype=float), stevens_operators, axes=(0, 0))
     shape = zeeman_field.shape[1:]
     field_flat = K_B_MEV_PER_K * numpy.asarray(zeeman_field, dtype=float).reshape((3, -1))
+    n_field = field_flat[0].size
     temperature_flat = numpy.broadcast_to(numpy.asarray(temperature, dtype=float), shape).reshape((-1,))
+    index_stevens = numpy.flatnonzero(numpy.broadcast_to(numpy.asarray(flag_stevens_parameters, dtype=bool),
+                                                         (len(STEVENS_INDICES),)))
     j_mean = numpy.zeros(field_flat.shape, dtype=float)
-    jacobian = numpy.zeros((3, 3, field_flat.shape[1]), dtype=float) if flag_jacobian else None
+    dder = {}
+    if flag_zeeman_field:
+        dder["zeeman_field"] = numpy.zeros((3, 3, n_field), dtype=float)
+    if index_stevens.size > 0:
+        dder["stevens_parameters"] = numpy.zeros((3, len(STEVENS_INDICES), n_field), dtype=float)
     # J_a^T as columns: sum_ij rho_ij J_a,ji
     j_operators_t = j_operators.transpose(0, 2, 1).reshape((3, -1)).transpose()
-    for i_start in range(0, field_flat[0].size, N_FIELD_BLOCK):
+    for i_start in range(0, n_field, N_FIELD_BLOCK):
         block = slice(i_start, i_start + N_FIELD_BLOCK)
         hamiltonian = hamiltonian_cef[na] + numpy.tensordot(field_flat[:, block].transpose(), j_operators,
                                                              axes=(1, 0))
@@ -185,40 +201,66 @@ def calc_angular_momentum_by_crystal_field(zeeman_field, j_total: float, stevens
         beta = 1. / (K_B_MEV_PER_K * temperature_flat[block])
         weight = numpy.exp(-(energy - energy[:, :1]) * beta[:, na])
         weight = weight / weight.sum(axis=1)[:, na]
-        if jacobian is None:
+        if len(dder) == 0:
             # <J_a> = Tr(rho J_a) with the density matrix rho = V w V^+: two
             # matrix products, 4 times faster than <k|J_a|k> of every level k
             density = (vectors * weight[:, na, :]) @ vectors.conj().transpose(0, 2, 1)
             j_mean[:, block] = (density.reshape((density.shape[0], -1)) @ j_operators_t).real.transpose()
-        else:
-            j_mean[:, block], jacobian[:, :, block] = calc_linear_response(
-                vectors, energy, weight, beta, j_operators)
-    if jacobian is not None:
-        return j_mean.reshape(zeeman_field.shape), jacobian.reshape((3, 3) + shape)
-    return j_mean.reshape(zeeman_field.shape)
+            continue
+        j_states = transform_operators_to_states(j_operators, vectors)
+        j_mean[:, block] = calc_thermal_average(j_states, weight)
+        factor = calc_response_factor(energy, weight, beta)
+        if flag_zeeman_field:
+            dder["zeeman_field"][:, :, block] = K_B_MEV_PER_K * calc_linear_response(
+                j_states, j_mean[:, block], j_states, factor, weight, beta)
+        # one operator at a time: the states of all of them take 27 times
+        # the memory of the Hamiltonians
+        for i_parameter in index_stevens:
+            stevens_states = transform_operators_to_states(stevens_operators[i_parameter:i_parameter + 1], vectors)
+            dder["stevens_parameters"][:, i_parameter, block] = calc_linear_response(
+                j_states, j_mean[:, block], stevens_states, factor, weight, beta)[:, 0]
+    dder = {key: value.reshape(value.shape[:-1] + shape) for key, value in dder.items()}
+    return j_mean.reshape(zeeman_field.shape), dder
 
 
-def calc_linear_response(vectors, energy, weight, beta, j_operators):
-    """<J_a> (3, n) and d<J_a>/dh_b (3, 3, n) in 1/K of the levels (n, d)
-    and states (n, d, d) of H = H_CEF + k_B h.J with the Boltzmann weights
-    w (n, d) at 1 / (k_B T) = beta (n,) in 1/meV."""
-    # J_a in the basis of the states: <k|J_a|l>, (3, n, d, d)
-    j_states = vectors.conj().transpose(0, 2, 1)[na] @ j_operators[:, na] @ vectors[na]
-    j_mean = numpy.einsum("ank,nk->an", j_states.diagonal(axis1=2, axis2=3).real, weight)
+def transform_operators_to_states(operators, vectors):
+    """Matrices <k|A|l> (n_operator, n, d, d) of the operators A
+    (n_operator, d, d) in the states (columns of vectors (n, d, d))."""
+    return vectors.conj().transpose(0, 2, 1)[na] @ operators[:, na] @ vectors[na]
+
+
+def calc_thermal_average(states, weight):
+    """Thermal averages (n_operator, n) of the operators given in the
+    states (n_operator, n, d, d) with the Boltzmann weights (n, d)."""
+    return numpy.einsum("ank,nk->an", states.diagonal(axis1=2, axis2=3).real, weight)
+
+
+def calc_response_factor(energy, weight, beta):
+    """F_kl = (w_k - w_l) / (E_k - E_l) (n, d, d) of the linear response of
+    the levels E (n, d) in meV with the weights w (n, d) at
+    1 / (k_B T) = beta (n,) in 1/meV."""
     energy_difference = energy[:, :, na] - energy[:, na, :]
     # levels closer than 1e-9 k_B T are degenerate: the limit -beta w
     flag_degenerate = numpy.abs(energy_difference) * beta[:, na, na] < 1e-9
-    factor = numpy.where(
+    return numpy.where(
         flag_degenerate, -0.5 * beta[:, na, na] * (weight[:, :, na] + weight[:, na, :]),
         (weight[:, :, na] - weight[:, na, :]) / numpy.where(flag_degenerate, 1., energy_difference))
-    # sum_kl A_kl B_lk F_kl, B_lk = conj(B_kl) for Hermitian B
-    response = numpy.einsum("ankl,bnkl,nkl->abn", j_states, j_states.conj(), factor).real
-    jacobian = K_B_MEV_PER_K * (response + beta[na, na] * j_mean[:, na] * j_mean[na, :])
-    return j_mean, jacobian
 
 
-def calc_moment_by_crystal_field(field, j_total: float, g_factor: float, stevens_parameters, temperature,
-                                 exchange_tensor=None):
+def calc_linear_response(a_states, a_mean, p_states, factor, weight, beta):
+    """Derivatives d<A_a>/d lambda_p (n_a, n_p, n) in 1/meV of the thermal
+    averages <A_a> (n_a, n) over the terms lambda_p P_p of the Hamiltonian;
+    A_a (n_a, n, d, d) and P_p (n_p, n, d, d) Hermitian in the states,
+    factor F_kl of calc_response_factor, weights (n, d), beta (n,) in
+    1/meV."""
+    p_mean = calc_thermal_average(p_states, weight)
+    # sum_kl A_kl P_lk F_kl, P_lk = conj(P_kl) for Hermitian P
+    response = numpy.einsum("ankl,pnkl,nkl->apn", a_states, p_states.conj(), factor).real
+    return response + beta[na, na] * a_mean[:, na] * p_mean[na, :]
+
+
+def calc_moment_by_crystal_field(field, j_total: float, g_factor: float, stevens_parameters, temperature,  # noqa: PLR0913
+                                 exchange_tensor=None, flag_stevens_parameters=False):
     """Thermal average of the moment of an ion with a spin Hamiltonian.
 
     The crystal field, the Zeeman term g mu_B J.B and, with exchange_tensor,
@@ -245,28 +287,68 @@ def calc_moment_by_crystal_field(field, j_total: float, g_factor: float, stevens
         Symmetric tensor J_ex of the molecular field (11, 22, 33, 12, 13,
         23) in K, shape (6,), in the axes of the parameters; None without
         exchange.
+    flag_stevens_parameters : bool or numpy.ndarray
+        Give the derivatives of the moment over the Stevens parameters:
+        True for all of them or a boolean array (27,) of the ones needed.
 
     Returns
     -------
-    numpy.ndarray
-        Moment -g <J> in μB, shape of field.
+    tuple
+        Moment -g <J> in μB, shape of field, and the dictionary of the
+        derivatives: "stevens_parameters" dm_a/dB_n^m in μB/meV, shape
+        (3, 27) + field.shape[1:] (zero for the parameters not asked),
+        when they are asked.
 
     Notes
     -----
-    The derivatives are not given: the parameters are refined by numerical
-    derivatives of chi_sq.
+    With the exchange the derivatives are those of the solution of the
+    mean field <J> = F(h_Z + J_ex <J>, B):
+
+        d<J>/dB = (1 - dF/dh J_ex)^-1 dF/dB,
+
+    with dF/dh and dF/dB of calc_angular_momentum_by_crystal_field at the
+    solution.
     """
     zeeman_field = g_factor * MU_B_MEV_PER_T / K_B_MEV_PER_K * numpy.asarray(field, dtype=float)
 
     def calc_angular_momentum(zeeman_field_total, temperature_field, flag_jacobian: bool = False):
-        return calc_angular_momentum_by_crystal_field(
-            zeeman_field_total, j_total, stevens_parameters, temperature_field, flag_jacobian=flag_jacobian)
+        j_mean, dder_j = calc_angular_momentum_by_crystal_field(
+            zeeman_field_total, j_total, stevens_parameters, temperature_field, flag_zeeman_field=flag_jacobian)
+        return (j_mean, dder_j["zeeman_field"]) if flag_jacobian else j_mean
 
+    flag_derivatives = bool(numpy.any(flag_stevens_parameters))
     if exchange_tensor is None:
-        j_mean = calc_angular_momentum(zeeman_field, temperature)
+        j_mean, dder_j = calc_angular_momentum_by_crystal_field(
+            zeeman_field, j_total, stevens_parameters, temperature, flag_stevens_parameters=flag_stevens_parameters)
     else:
         temperature_field = numpy.broadcast_to(numpy.asarray(temperature, dtype=float), field.shape[1:])
         exchange_field = numpy.asarray(exchange_tensor, dtype=float).reshape((6,) + (1,) * (field.ndim - 1))
         j_mean = calc_spin_by_mean_field(calc_angular_momentum, zeeman_field, exchange_field, temperature_field,
                                          float(j_total))
-    return -g_factor * j_mean
+        dder_j = {}
+        if flag_derivatives:
+            dder_j["stevens_parameters"] = calc_mean_field_derivatives(
+                zeeman_field, j_mean, j_total, stevens_parameters, temperature_field, exchange_tensor,
+                flag_stevens_parameters)
+    dder = {}
+    if flag_derivatives:
+        dder["stevens_parameters"] = -g_factor * dder_j["stevens_parameters"]
+    return -g_factor * j_mean, dder
+
+
+def calc_mean_field_derivatives(  # noqa: PLR0913
+        zeeman_field, j_mean, j_total: float, stevens_parameters, temperature, exchange_tensor,
+        flag_stevens_parameters):
+    """Derivatives d<J_a>/dB_n^m (3, 27, ...) in 1/meV of the solution <J>
+    (3, ...) of the mean field in the Zeeman fields (3, ...) in K with the
+    exchange tensor (6,) in K: (1 - dF/dh J_ex)^-1 dF/dB."""
+    matrix_j = calc_m_by_q(numpy.asarray(exchange_tensor, dtype=float)).reshape((3, 3))
+    field_total = zeeman_field + numpy.tensordot(matrix_j, j_mean, axes=(1, 0))
+    dder_j = calc_angular_momentum_by_crystal_field(
+        field_total, j_total, stevens_parameters, temperature, flag_zeeman_field=True,
+        flag_stevens_parameters=flag_stevens_parameters)[1]
+    n_field = j_mean[0].size
+    jacobian = dder_j["zeeman_field"].reshape((3, 3, n_field)).transpose(2, 0, 1)
+    der_stevens = dder_j["stevens_parameters"].reshape((3, -1, n_field)).transpose(2, 0, 1)
+    der_mean = numpy.linalg.solve(numpy.eye(3)[na] - jacobian @ matrix_j[na], der_stevens)
+    return der_mean.transpose(1, 2, 0).reshape(dder_j["stevens_parameters"].shape)
