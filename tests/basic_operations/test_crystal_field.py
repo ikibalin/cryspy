@@ -339,9 +339,15 @@ Yb1 Ciso 0.1
         calc_moments_by_crystal_field_by_dictionary(dict_crystal, FIELDS[:, :, numpy.newaxis], 2.)
 
 
-def calc_stevens_derivatives_by_finite_differences(calc_moment, parameters, index_parameter, relative_step=1e-6):
+def calc_stevens_derivatives_by_finite_differences(calc_moment, parameters, index_parameter, relative_step=1e-4):
     """Central differences dm/dB_n^m (3, n_parameter, n) of the parameters
-    index_parameter."""
+    index_parameter.
+
+    The step is relative to the parameter, and B_6^6 of the Ising Ho3+ is
+    6e-6 meV: with a relative step 1e-6 (6e-12 meV) the rounding of the
+    moment made half of the tolerance 1e-5 of the derivatives, and more
+    with another BLAS (CI). With 1e-4 the rounding and the truncation
+    error (the step squared) are both below 1 % of it."""
     l_derivative = []
     for i_parameter in index_parameter:
         step = relative_step * abs(parameters[i_parameter])
@@ -377,7 +383,7 @@ def test_stevens_derivatives_of_moment_are_its_derivatives(exchange, temperature
     expected = calc_stevens_derivatives_by_finite_differences(calc_moment, parameters, index_parameter)
     derivative = dder["stevens_parameters"]
     assert derivative.shape == (3, 27, ISING_FIELDS.shape[1])
-    # finite differences of a relative step 1e-6: relative errors about 1e-7
+    # central differences of a relative step 1e-4: errors below 1e-7 relative
     assert numpy.allclose(derivative[:, index_parameter], expected, rtol=1e-5, atol=1e-5 * numpy.abs(expected).max())
     assert numpy.all(derivative[:, ~flags] == 0.)
 
