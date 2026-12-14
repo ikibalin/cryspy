@@ -5,13 +5,19 @@ from cryspy.numerics.algebra import (
     calc_modulus_sq_by_complex_vector,
     calc_scalar_product_by_complex_vectors,
 )
+from cryspy.numerics.deprecation import deprecated
 from cryspy.numerics.scattering.extinction_isotropic import calc_extinction_2
 
 
+@deprecated
 def calc_f_plus_sq(
         f_nucl: complex, f_mag_perp_vert: complex, flag_f_nucl: bool = False,
         flag_f_mag_perp_vert: bool = False):
     """Squared structure factor for the neutron spin up: F_+^2 = |F_N + F_M,perp,z|^2.
+
+    Deprecated: use
+    numerics.scattering.flip_ratio.calc_intensities_by_structure_factors; it
+    will be removed in CrysPy 0.23.
 
     Parameters
     ----------
@@ -52,10 +58,15 @@ def calc_f_plus_sq(
     return f_plus_sq, dder
 
 
+@deprecated
 def calc_f_minus_sq(
         f_nucl: complex, f_mag_perp_vert: complex, flag_f_nucl: bool = False,
         flag_f_mag_perp_vert: bool = False):
     """Squared structure factor for the neutron spin down: F_-^2 = |F_N - F_M,perp,z|^2.
+
+    Deprecated: use
+    numerics.scattering.flip_ratio.calc_intensities_by_structure_factors; it
+    will be removed in CrysPy 0.23.
 
     Parameters
     ----------
@@ -97,6 +108,7 @@ def calc_f_minus_sq(
     return f_minus_sq, dder
 
 
+@deprecated
 def calc_flip_ratio(  # noqa: PLR0913, PLR0915
         f_nucl: float, f_mag_perp: tuple, e_up: tuple,
         beam_polarization: float, flipper_efficiency: float, radius: float,
@@ -109,6 +121,11 @@ def calc_flip_ratio(  # noqa: PLR0913, PLR0915
         flag_mosaicity: bool = False, flag_volume_unit_cell: bool = False,
         flag_sthovl: bool = False, flag_volume_wavelength: bool = False):
     """Flip ratio of reflections from the nuclear and magnetic structure factors, with extinction.
+
+    Deprecated: use
+    numerics.scattering.flip_ratio.calc_flip_ratio_by_structure_factors, which
+    also takes the chiral term i(F_M_perp* x F_M_perp).P left out here; it will
+    be removed in CrysPy 0.23.
 
     The intensities for the polarization up and down mix |F_N + F_M,perp,z|^2,
     |F_N - F_M,perp,z|^2 and |F_M,perp|^2 - |F_M,perp,z|^2 with the weights
@@ -189,9 +206,9 @@ def calc_flip_ratio(  # noqa: PLR0913, PLR0915
         f_mag_perp, e_up)[0]
     flag_f_mag_perp_vert = any([flag_f_mag_perp, flag_e_up])
 
-    f_plus_sq, dder_f_plus_sq = calc_f_plus_sq(
+    f_plus_sq, dder_f_plus_sq = calc_f_plus_sq.__wrapped__(
         f_nucl, f_mag_perp_vert, flag_f_nucl, flag_f_mag_perp_vert)
-    f_minus_sq, dder_f_minus_sq = calc_f_minus_sq(
+    f_minus_sq, dder_f_minus_sq = calc_f_minus_sq.__wrapped__(
         f_nucl, f_mag_perp_vert, flag_f_nucl, flag_f_mag_perp_vert)
     f_mag_perp_sq, dder_f_mag_perp_sq = calc_modulus_sq_by_complex_vector(
         f_mag_perp, flag_f_mag_perp)
@@ -199,13 +216,13 @@ def calc_flip_ratio(  # noqa: PLR0913, PLR0915
     f_mag_sq = f_mag_perp_sq - f_mag_perp_vert_sq
 
     # extinction correction
-    y_plus, dder_y_plus = calc_extinction_2(
+    y_plus, dder_y_plus = calc_extinction_2.__wrapped__(
         radius, mosaicity, model_extinction, f_plus_sq, volume_unit_cell,
         sthovl, wavelength)
-    y_minus, dder_y_minus = calc_extinction_2(
+    y_minus, dder_y_minus = calc_extinction_2.__wrapped__(
         radius, mosaicity, model_extinction, f_minus_sq, volume_unit_cell,
         sthovl, wavelength)
-    y_mag, dder_y_mag = calc_extinction_2(
+    y_mag, dder_y_mag = calc_extinction_2.__wrapped__(
         radius, mosaicity, model_extinction, f_mag_sq, volume_unit_cell,
         sthovl, wavelength)
 

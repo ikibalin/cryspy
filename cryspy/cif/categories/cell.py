@@ -7,8 +7,8 @@ from cryspy.exceptions import CrysPyError
 from cryspy.numerics.crystallography.atomic_vibrations import (
     apply_constraint_on_cell_by_type_cell,
 )
-from cryspy.numerics.crystallography.crystallography_base import ortogonalize_matrix
 from cryspy.numerics.crystallography.unit_cell import calc_sthovl_by_unit_cell_parameters
+from cryspy.numerics.matrices import ortogonalize_matrix
 from cryspy.numerics.objects import form_items_by_dictionary
 
 

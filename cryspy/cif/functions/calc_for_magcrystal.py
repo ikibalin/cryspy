@@ -28,11 +28,16 @@ from cryspy.numerics.crystallography.mcif import (
     calc_multiplicity,
 )
 from cryspy.numerics.crystallography.symmetry_elements import calc_full_mag_elems
+from cryspy.numerics.deprecation import deprecated
 
 
+@deprecated
 def calc_b_iso_beta(cell: Cell, atom_site: AtomSiteL,
                     atom_site_aniso: AtomSiteAnisoL):
     """Calculate b_iso and beta_ij based on atom_site and atom_sites.
+
+    Deprecated: use the method calc_b_iso_beta of the crystal; it will be
+    removed in CrysPy 0.23.
 
     For each atom defined in atom_site.
     """
@@ -77,6 +82,7 @@ def calc_b_iso_beta(cell: Cell, atom_site: AtomSiteL,
 
 
 # FIXME: full_space_group_symop is temporary slow solution.
+@deprecated
 def calc_f_nucl(
         index_hkl,
         space_group_symop_magn_operation: SpaceGroupSymopMagnOperationL,
@@ -85,6 +91,10 @@ def calc_f_nucl(
         flag_derivatives: bool = False):
     """
     Calculate nuclear structure factor. TEST.
+
+    Deprecated: use the method calc_f_nucl of the crystal
+    (numerics.scattering.structure_factor.calc_f_nucl_by_dictionary); it will
+    be removed in CrysPy 0.23.
 
     Keyword Arguments
     -----------------
@@ -140,13 +150,13 @@ def calc_f_nucl(
     b_2 = elem_symm_fs[1].astype(float)/elem_symm_fs[3].astype(float)
     b_3 = elem_symm_fs[2].astype(float)/elem_symm_fs[3].astype(float)
 
-    phase_3d = calc_phase_by_hkl_xyz_rb(
+    phase_3d = calc_phase_by_hkl_xyz_rb.__wrapped__(
         index_hkl, x, y, z, r_11, r_12, r_13, r_21, r_22,
         r_23, r_31, r_32, r_33, b_1, b_2, b_3)
 
-    b_iso, beta = calc_b_iso_beta(cell, atom_site, atom_site_aniso)
+    b_iso, beta = calc_b_iso_beta.__wrapped__(cell, atom_site, atom_site_aniso)
 
-    dwf_3d = calc_dwf(cell, index_hkl, b_iso, beta, r_11,
+    dwf_3d = calc_dwf.__wrapped__(cell, index_hkl, b_iso, beta, r_11,
                       r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33)
 
     hh = phase_3d*dwf_3d
@@ -166,6 +176,7 @@ def calc_f_nucl(
     return f_hkl_as, dder
 
 
+@deprecated
 def calc_f_mag(  # noqa: PLR0915
         index_hkl,
         space_group_symop_magn_operation: SpaceGroupSymopMagnOperationL,
@@ -174,6 +185,9 @@ def calc_f_mag(  # noqa: PLR0915
         atom_site_scat: AtomSiteScatL, atom_site_moment: AtomSiteMomentL,
         flag_derivatives: bool = False, flag_only_orbital: bool = False):
     """Calculate magnetic structure factor.
+
+    Deprecated: use the method calc_f_mag of the crystal (the same values); it
+    will be removed in CrysPy 0.23.
 
     It's given in Cartesian coordianate system x||a* z||c
     (!!!!!!it should be checked!!!!!)
@@ -211,7 +225,7 @@ def calc_f_mag(  # noqa: PLR0915
 
     fract_xyz = numpy.array([x, y, z], dtype=float)
 
-    b_iso, beta = calc_b_iso_beta(cell, atom_site_mag, atom_site_aniso)
+    b_iso, beta = calc_b_iso_beta.__wrapped__(cell, atom_site_mag, atom_site_aniso)
 
     sthovl = cell.calc_sthovl(index_h, index_k, index_l)
     form_factor = atom_site_scat.calc_form_factor(
@@ -246,11 +260,11 @@ def calc_f_mag(  # noqa: PLR0915
     # [xyz, symm, mag_at]
     moments_3d = calc_moment_by_sym_elem(elem_symm_fs, moment)
 
-    phase_3d = calc_phase_by_hkl_xyz_rb(
+    phase_3d = calc_phase_by_hkl_xyz_rb.__wrapped__(
         index_hkl, x, y, z, r_11, r_12, r_13, r_21, r_22,
         r_23, r_31, r_32, r_33, b_1, b_2, b_3)
 
-    dwf_3d = calc_dwf(cell, index_hkl, b_iso, beta, r_11,
+    dwf_3d = calc_dwf.__wrapped__(cell, index_hkl, b_iso, beta, r_11,
                       r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33)
 
     n_a = numpy.newaxis

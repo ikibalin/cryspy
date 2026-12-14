@@ -6,11 +6,16 @@ import numpy
 from cryspy.cif.categories.atom_site import AtomSiteL
 from cryspy.cif.categories.atom_site_aniso import AtomSiteAnisoL
 from cryspy.cif.categories.cell import Cell
+from cryspy.numerics.deprecation import deprecated
 
 
+@deprecated
 def calc_b_iso_beta(atom_site: AtomSiteL, atom_site_aniso: AtomSiteAnisoL, cell: Cell):
     """
     Calculate b_iso and beta_ij based on atom_site and atom_sites.
+
+    Deprecated: use the method calc_b_iso_beta of the crystal; it will be
+    removed in CrysPy 0.23.
     For each atom defined in atom_site.
     """
     a_s = atom_site

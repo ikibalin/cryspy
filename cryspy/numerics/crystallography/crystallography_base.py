@@ -284,8 +284,12 @@ def calc_phase_3d(hkl, r_ij, b_i, fract_xyz):
     return phase_3d
 
 
+@deprecated
 def calc_phase_by_hkl_xyz_rb(index_hkl, x, y, z, r_11, r_12, r_13, r_21, r_22,  # noqa: PLR0913
                              r_23, r_31, r_32, r_33, b_1, b_2, b_3):
+    """Deprecated: use numerics.scattering.structure_factor
+    (calc_f_nucl_by_dictionary); it will be removed in CrysPy 0.23.
+    """
     h, k, l = index_hkl[0], index_hkl[1], index_hkl[2]
     np_h, np_x, np_r_11 = numpy.meshgrid(h, x, r_11, indexing="ij")
     np_k, np_y, np_r_22 = numpy.meshgrid(k, y, r_22, indexing="ij")
@@ -310,9 +314,14 @@ def calc_phase_by_hkl_xyz_rb(index_hkl, x, y, z, r_11, r_12, r_13, r_21, r_22,  
     return phase_3d
 
 
+@deprecated
 def calc_power_dwf_iso(b_iso, sthovl):
     """
 isotropic harmonic Debye-Waller factor
+
+    Deprecated: use
+    numerics.crystallography.debye_waller_factor.calc_power_dwf_iso; it will be
+    removed in CrysPy 0.23.
     """
     sthovl_sq = sthovl**2
     b_iso_2d, sthovl_sq_2d = numpy.meshgrid(sthovl_sq, b_iso, indexing="ij")
@@ -320,10 +329,15 @@ isotropic harmonic Debye-Waller factor
     return power_dwf_iso_2d
 
 
+@deprecated
 def calc_power_dwf_aniso(index_hkl, beta,  # noqa: PLR0913
     r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33):
     """
 anisotropic harmonic Debye-Waller factor
+
+    Deprecated: use
+    numerics.crystallography.debye_waller_factor.calc_power_dwf_aniso; it will
+    be removed in CrysPy 0.23.
 
 h,k,l is 1D (temporary solution)
     """
@@ -351,16 +365,21 @@ h,k,l is 1D (temporary solution)
     return power_dwf_aniso
 
 
+@deprecated
 def calc_dwf(cell, index_hkl, b_iso, beta, r_11, r_12, r_13, r_21, r_22, r_23,  # noqa: PLR0913
              r_31, r_32, r_33):
-    """Calculate Debye-Waller factor."""
+    """Calculate Debye-Waller factor.
+
+    Deprecated: use numerics.crystallography.debye_waller_factor.calc_dwf; it
+    will be removed in CrysPy 0.23.
+    """
     unit_cell_parameters = cell.get_unit_cell_parameters()
     sthovl = calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters, flag_unit_cell_parameters=False)[0]
     # dimensions (hkl, atoms in assymmetric unit cell)
-    power_iso_2d = calc_power_dwf_iso(b_iso, sthovl)
+    power_iso_2d = calc_power_dwf_iso.__wrapped__(b_iso, sthovl)
 
     # dimensions (hkl, atoms in assymmetric unit cell, el.symmetry)
-    power_aniso_3d = calc_power_dwf_aniso(
+    power_aniso_3d = calc_power_dwf_aniso.__wrapped__(
         index_hkl, beta, r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33)
     power_3d = power_iso_2d[:, :, numpy.newaxis] + power_aniso_3d
     dwf_3d = numpy.exp(-power_3d)

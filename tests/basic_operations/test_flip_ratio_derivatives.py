@@ -1,5 +1,6 @@
 """Analytical derivatives of function_4_flip_ratio.calc_flip_ratio against
-central finite differences."""
+central finite differences, while it is kept (deprecated, removed in
+CrysPy 0.23)."""
 import numpy
 import pytest
 
@@ -17,10 +18,11 @@ STEP = 1e-6
 def take_flip_ratio(f_nucl=F_NUCL, f_mag_perp=F_MAG_PERP, e_up=E_UP,
                     beam_polarization=0.9, flipper_efficiency=0.95,
                     model_extinction="gauss", **kwargs):
-    return calc_flip_ratio(
-        f_nucl, f_mag_perp, e_up, beam_polarization, flipper_efficiency,
-        10., 20., model_extinction, 100., numpy.array([0.2, 0.3, 0.4]), 0.8,
-        **kwargs)
+    with pytest.deprecated_call():
+        return calc_flip_ratio(
+            f_nucl, f_mag_perp, e_up, beam_polarization, flipper_efficiency,
+            10., 20., model_extinction, 100., numpy.array([0.2, 0.3, 0.4]), 0.8,
+            **kwargs)
 
 
 def shift_component(vector, ind, delta):

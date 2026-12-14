@@ -608,6 +608,7 @@ def repr_function(function, flag_long: bool = False):  # noqa: PLR0912
     return "\n".join(ls_out)
 
 
+# deprecated functions are left out (numerics/deprecation.py)
 L_FUNCTION = [
     calc_scalar_product_by_vectors,
     calc_scalar_product_by_complex_vectors,
@@ -693,13 +694,8 @@ L_FUNCTION = [
     read_den_file,
     read_den_file_grid,
     save_to_den_file,
-    calc_extinction,
-    calc_extinction_2,
     calc_fract_by_sym_elem,
     calc_moment_by_sym_elem,
-    calc_f_plus_sq,
-    calc_f_minus_sq,
-    calc_flip_ratio,
     calc_section_from_density_point,
     str_to_globaln,
     file_to_globaln,

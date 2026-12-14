@@ -10,9 +10,11 @@ Functions
 """
 import numpy
 
+from cryspy.numerics.deprecation import deprecated
 from cryspy.numerics.scattering.extinction_isotropic import calc_extinction_2
 
 
+@deprecated
 def calc_flip_ratio(  # noqa: PLR0913
         sthovl: numpy.ndarray, wavelength: float, field_norm: float,
         u_matrix: numpy.ndarray, polarization: float,
@@ -21,9 +23,14 @@ def calc_flip_ratio(  # noqa: PLR0913
         f_nucl: numpy.array, fm_perp_loc: tuple,
         ratio_lambdaover2: float = None, f_nucl_2hkl: numpy.array = None,
         fm_perp_loc_2hkl: tuple = None):
-    """Calculate flip ratio."""
+    """Calculate flip ratio.
+
+    Deprecated: calculate the flip ratios of a Diffrn experiment by
+    rhochi_no_refinement (numerics.scattering.flip_ratio); it will be removed
+    in CrysPy 0.23.
+    """
     dder = {}
-    iint_u, iint_d, dder_iint = calc_intensity_plus_down(
+    iint_u, iint_d, dder_iint = calc_intensity_plus_down.__wrapped__(
         sthovl, wavelength, field_norm, u_matrix, polarization,
         flipper_efficiency, f_nucl, fm_perp_loc, volume_unit_cell,
         model_extinction, radius, mosaicity)
@@ -33,7 +40,7 @@ def calc_flip_ratio(  # noqa: PLR0913
         wavelength_2hkl = 0.5*wavelength
         polarization_2hkl = 0.
 
-        iint_u_2hkl, iint_d_2hkl, dder_iint_2hkl = calc_intensity_plus_down(
+        iint_u_2hkl, iint_d_2hkl, dder_iint_2hkl = calc_intensity_plus_down.__wrapped__(
             sthovl_2hkl, wavelength_2hkl, field_norm, u_matrix,
             polarization_2hkl, flipper_efficiency, f_nucl_2hkl,
             fm_perp_loc_2hkl, volume_unit_cell, model_extinction, radius,
@@ -47,20 +54,26 @@ def calc_flip_ratio(  # noqa: PLR0913
     return flip_ratio, dder
 
 
+@deprecated
 def calc_intensity_plus_down(  # noqa: PLR0913
         sthovl: numpy.ndarray, wavelength: float, field_norm: float,
         u_matrix: numpy.ndarray, polarization: float,
         flipper_efficiency: float, f_nucl: numpy.array,
         fm_perp_loc: tuple, volume_unit_cell: float,
         model_extinction: str, radius: float, mosaicity: float):
-    """Calculate integrated intensity up and down."""
+    """Calculate integrated intensity up and down.
+
+    Deprecated: use
+    numerics.scattering.flip_ratio.calc_intensities_by_structure_factors; it
+    will be removed in CrysPy 0.23.
+    """
     dder = {}
 
     p_u = polarization
     p_d = (2.*flipper_efficiency-1.)*polarization
 
     phi_d, chi_d, omega_d = 0., 0., 0.
-    e_up_loc = calc_e_up_loc(phi_d, chi_d, omega_d, u_matrix)
+    e_up_loc = calc_e_up_loc.__wrapped__(phi_d, chi_d, omega_d, u_matrix)
 
     mag_p_1, mag_p_2, mag_p_3 = fm_perp_loc
 
@@ -79,15 +92,15 @@ def calc_intensity_plus_down(  # noqa: PLR0913
 
     l_model_extinction = ["gauss", "lorentz"]
     if model_extinction.lower() in l_model_extinction:
-        yp, dder_yp = calc_extinction_2(
+        yp, dder_yp = calc_extinction_2.__wrapped__(
             radius, mosaicity, model_extinction, fp_sq, volume_unit_cell,
             sthovl, wavelength)
 
-        ym, dder_ym = calc_extinction_2(
+        ym, dder_ym = calc_extinction_2.__wrapped__(
             radius, mosaicity, model_extinction, fm_sq, volume_unit_cell,
             sthovl, wavelength)
 
-        ypm, dder_ypm = calc_extinction_2(
+        ypm, dder_ypm = calc_extinction_2.__wrapped__(
             radius, mosaicity, model_extinction, fpm_sq, volume_unit_cell,
             sthovl, wavelength)
 
@@ -104,22 +117,29 @@ def calc_intensity_plus_down(  # noqa: PLR0913
     return iint_u, iint_d, dder
 
 
+@deprecated
 def calc_e_up_loc(phi_d: float, chi_d: float, omega_d: float,
                   u_matrix: numpy.ndarray):
     """Calculate vertical direction in local Cartezian coordinate system.
 
+    Deprecated: nothing in CrysPy uses it; it will be removed in CrysPy 0.23.
+
     Local Cartezian coordinate system is defined such way that
     (x||a*), (z||c).
     """
-    m_u_rot = calc_rotated_ub(phi_d, chi_d, omega_d, u_matrix)
+    m_u_rot = calc_rotated_ub.__wrapped__(phi_d, chi_d, omega_d, u_matrix)
     e_u_vec = numpy.array([0., 0., 1.], dtype=float)
     e_u_loc = numpy.matmul(m_u_rot.transpose(), e_u_vec)
     return e_u_loc
 
 
+@deprecated
 def calc_rotated_ub(phi_d: float, chi_d: float, omega_d: float,
                     u_matrix: numpy.ndarray):
-    """Rotated U matrix by three angles."""
+    """Rotated U matrix by three angles.
+
+    Deprecated: nothing in CrysPy uses it; it will be removed in CrysPy 0.23.
+    """
     m_phi_d = numpy.array([[numpy.cos(phi_d), numpy.sin(phi_d), 0.],
                            [-numpy.sin(phi_d), numpy.cos(phi_d), 0.],
                            [0., 0., 1.]], dtype=float)

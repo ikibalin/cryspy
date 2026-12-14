@@ -8,13 +8,19 @@ from cryspy.numerics.crystallography.unit_cell import (
     calc_sthovl_by_unit_cell_parameters,
     calc_volume_uc_by_unit_cell_parameters,
 )
+from cryspy.numerics.deprecation import deprecated
 
 
+@deprecated
 def calc_extinction(radius:float, mosaicity:float, model:str,  # noqa: PLR0913
                     a:float, b:float, c:float, alpha:float, beta:float, gamma:float,
                     h:float, k:float, l:float,
                     f_sq:float, wavelength:float, flag_derivative_f_sq=False):
     """Isotropic extinction correction y, |F|^2 corrected = y |F|^2, from the cell and Miller indices.
+
+    Deprecated: use numerics.scattering.extinction.calc_extinction_sphere with
+    the volume of the cell and cos 2theta (the same values); it will be removed
+    in CrysPy 0.23.
 
     Becker-Coppens model (Acta Cryst. A30, 129 (1974)); see calc_extinction_2,
     which takes the volume of the cell and sin(theta)/lambda instead.
@@ -66,15 +72,20 @@ def calc_extinction(radius:float, mosaicity:float, model:str,  # noqa: PLR0913
     volume_unit_cell = calc_volume_uc_by_unit_cell_parameters(unit_cell_parameters)[0]
     sthovl = calc_sthovl_by_unit_cell_parameters((h, k, l), unit_cell_parameters)[0]
 
-    yext, dder  = calc_extinction_2(radius, mosaicity, model,
+    yext, dder  = calc_extinction_2.__wrapped__(radius, mosaicity, model,
                                 f_sq, volume_unit_cell, sthovl, wavelength)
     return yext, dder
 
 
+@deprecated
 def calc_extinction_2(radius:float, mosaicity:float, model:str,  # noqa: PLR0915
                     f_sq:float, volume_unit_cell:float, sthovl,
                     wavelength:float):
     """Isotropic extinction correction y, |F|^2 corrected = y |F|^2.
+
+    Deprecated: use numerics.scattering.extinction.calc_extinction_sphere with
+    cos 2theta = 1 - 2 (sthovl wavelength)^2 (the same values); it will be
+    removed in CrysPy 0.23.
 
     Becker-Coppens model (Acta Cryst. A30, 129 (1974)) of a mosaic crystal of
     type I: y = y_p y_s, the primary extinction y_p by the radius of the
