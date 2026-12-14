@@ -111,8 +111,6 @@ D_OLD_MODULE = {
     "cryspy.B_parent_classes.parameter_paths": "cryspy.cif.base.parameter_paths",
     "cryspy.B_parent_classes.preocedures": "cryspy.cif.base.datan",
     "cryspy.C_item_loop_classes.background_points": "cryspy.cif.categories.background_points",
-    "cryspy.C_item_loop_classes.cl_1_channel_ani": "cryspy.cif.categories.channel_ani",
-    "cryspy.C_item_loop_classes.cl_1_channel_col": "cryspy.cif.categories.channel_col",
     "cryspy.C_item_loop_classes.cl_1_atom_electron_configuration":
         "cryspy.cif.categories.atom_electron_configuration",
     "cryspy.C_item_loop_classes.cl_1_atom_local_axes": "cryspy.cif.categories.atom_local_axes",

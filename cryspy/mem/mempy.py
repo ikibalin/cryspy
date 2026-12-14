@@ -4,8 +4,6 @@ import warnings
 import numpy
 
 from cryspy.cif.base.globaln import GlobalN
-from cryspy.cif.categories.channel_ani import ChannelAniL
-from cryspy.cif.categories.channel_col import ChannelColL
 from cryspy.cif.categories.mem_parameters import MEMParameters
 from cryspy.cif.categories.refine_ls import RefineLs
 from cryspy.exceptions import CrysPyWarning, RefinementError
@@ -34,7 +32,7 @@ def mempy_spin_density_reconstruction(obj: GlobalN):
     -------
     dict
         Result of the reconstruction with "chi_sq"; the spin density is
-        added to the object (loop channel_col) and written to the .den file.
+        written to the .den file.
     """
     if not (obj.is_attribute("mem_parameters")):
         mem_parameters = MEMParameters(
@@ -148,57 +146,6 @@ def take_mem_dictionaries(obj: GlobalN) -> tuple:
     return form_mem_crystal_dictionary(l_dict_crystal[0]), l_dict_mem_parameters[0], l_dict_diffrn
 
 
-def add_density_channels(obj: GlobalN, crystal_name: str, dict_in_out: dict) -> None:
-    """Add the reconstructed densities to the object: the magnetic channel
-    (loop channel_ani: density, moments or susceptibilities, multiplicities)
-    and the channel plus/minus on the points of the asymmetric unit cell
-    (loop channel_col), when dict_in_out has them.
-
-    Menu: -
-    """
-    if (("symm_elem_channel_ani" in dict_in_out) and ("density_channel_ani" in dict_in_out) and
-            (("susceptibility_channel_ani" in dict_in_out) or ("moment_channel_ani" in dict_in_out)) and
-            ("atom_multiplicity_channel_ani" in dict_in_out) and ("point_multiplicity_channel_ani" in dict_in_out)):
-        symm_elem_channel_ani = dict_in_out["symm_elem_channel_ani"]
-        channel_ani = ChannelAniL(loop_name=crystal_name)
-        channel_ani.numpy_numerator_x = symm_elem_channel_ani[0]
-        channel_ani.numpy_numerator_y = symm_elem_channel_ani[1]
-        channel_ani.numpy_numerator_z = symm_elem_channel_ani[2]
-        channel_ani.numpy_denominator_xyz = symm_elem_channel_ani[3]
-        channel_ani.numpy_density = dict_in_out["density_channel_ani"]
-        channel_ani.numpy_atom_multiplicity = dict_in_out["atom_multiplicity_channel_ani"]
-        channel_ani.numpy_point_multiplicity = dict_in_out["point_multiplicity_channel_ani"]
-        if "susceptibility_channel_ani" in dict_in_out:
-            # the 9 components column by column: chi_11, chi_21, chi_31, chi_12, ...
-            susceptibility_channel_ani = dict_in_out["susceptibility_channel_ani"]
-            for i_component, name in enumerate(
-                    ("chi_11", "chi_21", "chi_31", "chi_12", "chi_22", "chi_32", "chi_13", "chi_23", "chi_33")):
-                setattr(channel_ani, f"numpy_{name:}", susceptibility_channel_ani[i_component])
-        if "moment_channel_ani" in dict_in_out:
-            moment_channel_ani = dict_in_out["moment_channel_ani"]
-            channel_ani.numpy_m_x = moment_channel_ani[0]
-            channel_ani.numpy_m_y = moment_channel_ani[1]
-            channel_ani.numpy_m_z = moment_channel_ani[2]
-        channel_ani.numpy_to_items()
-        obj.add_items([channel_ani])
-
-    if ("symm_elem_auc" in dict_in_out) and ("density_channel_col" in dict_in_out) and (
-            "point_multiplicity" in dict_in_out):
-        # the channel plus/minus is given on the points of the asymmetric unit cell
-        symm_elem_channel_col = dict_in_out["symm_elem_auc"]
-        density_channel_col = dict_in_out["density_channel_col"]
-        channel_col = ChannelColL(loop_name=crystal_name)
-        channel_col.numpy_numerator_x = symm_elem_channel_col[0]
-        channel_col.numpy_numerator_y = symm_elem_channel_col[1]
-        channel_col.numpy_numerator_z = symm_elem_channel_col[2]
-        channel_col.numpy_denominator_xyz = symm_elem_channel_col[3]
-        channel_col.numpy_density_plus = density_channel_col[0]
-        channel_col.numpy_density_minus = density_channel_col[1]
-        channel_col.numpy_point_multiplicity = dict_in_out["point_multiplicity"]
-        channel_col.numpy_to_items()
-        obj.add_items([channel_col])
-
-
 def mempy_reconstruction_with_parameters(  # noqa: PLR0915
     obj: GlobalN,
     parameter_lambda: float = 1.0e-5,
@@ -229,9 +176,8 @@ def mempy_reconstruction_with_parameters(  # noqa: PLR0915
     -------
     dict
         Result of the reconstruction with "chi_sq". The calculated flip
-        ratios are put into the experiments, the density of the channel
-        plus/minus is added to the object (loop channel_col); the
-        densities of all channels are written to the .den files.
+        ratios are put into the experiments; the densities of all channels
+        are written to the .den files.
     """
     l_diffrn = [item for item in obj.items if isinstance(item, Diffrn)]
 
@@ -275,7 +221,6 @@ def mempy_reconstruction_with_parameters(  # noqa: PLR0915
         refine_ls.number_reflns = numpy.logical_not(
             diffrn_refln.excluded
         ).sum()
-    add_density_channels(obj, dict_crystal["name"], dict_in_out)
     return res
 
 
@@ -312,8 +257,8 @@ def mempy_cycle_with_parameters(  # noqa: PLR0915
     Returns
     -------
     None
-        The density channels and the refined susceptibilities are put into
-        the object.
+        The refined susceptibilities are put into the object; the densities
+        are written to the .den files.
     """
 
     l_diffrn = [item for item in obj.items if isinstance(item, Diffrn)]
@@ -367,7 +312,6 @@ def mempy_cycle_with_parameters(  # noqa: PLR0915
         diffrn_refln.numpy_fr_calc = flip_ratio
         diffrn_refln.numpy_to_items()
 
-    add_density_channels(obj, dict_crystal["name"], dict_in_out_den)
     logger.info(70 * "*")
     logger.info("End of cycle procedure (MEMPy module)")
     logger.info(70 * "*")

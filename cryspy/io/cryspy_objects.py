@@ -69,8 +69,6 @@ from cryspy.cif.categories.cell_wave_vector import (
     CellWaveVector,
     CellWaveVectorL,
 )
-from cryspy.cif.categories.channel_ani import ChannelAni, ChannelAniL
-from cryspy.cif.categories.channel_col import ChannelCol, ChannelColL
 from cryspy.cif.categories.chi2 import Chi2, Chi2L
 from cryspy.cif.categories.constraint import Constraint, ConstraintL
 from cryspy.cif.categories.diffrn_orient_matrix import (
@@ -226,7 +224,7 @@ L_ITEM_CLASS.extend([
     AtomSite, AtomSiteAniso, AtomSiteMoment, AtomSiteScat,
     AtomSiteSusceptibility, AtomSiteExchange, AtomSiteGTensor, AtomSiteMomentTable,
     AtomSiteMomentTableScale, AtomSiteCrystalField, AtomType, AtomTypeScat,
-    Cell, ChannelAni, ChannelCol, Chi2, Constraint,
+    Cell, Chi2, Constraint,
     DiffrnRadiation, DiffrnOrientMatrix, DiffrnRefln,
     Exclude, Extinction, ExptlAbsorpt, ExptlCrystal, MEMParameters, InversedHessian,
     JanaTwin,
@@ -273,7 +271,7 @@ L_LOOP_CLASS.extend([
     AtomSiteL, AtomSiteAnisoL, AtomSiteMomentL, AtomSiteScatL,
     AtomSiteSusceptibilityL, AtomSiteExchangeL, AtomSiteGTensorL, AtomSiteMomentTableL,
     AtomSiteMomentTableScaleL, AtomSiteCrystalFieldL, AtomTypeL, AtomTypeScatL,
-    CellL, ChannelAniL, ChannelColL, Chi2L, ConstraintL,
+    CellL, Chi2L, ConstraintL,
     DiffrnRadiationL, DiffrnOrientMatrixL, DiffrnReflnL,
     ExtinctionL, ExptlAbsorptL, ExptlCrystalL, ExcludeL, MEMParametersL,
     JanaTwinL,
