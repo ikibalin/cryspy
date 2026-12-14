@@ -28,6 +28,7 @@ from cryspy.numerics.matrix_operations import (
 from cryspy.numerics.scattering.magnetic_form_factor import (
     calc_form_factor,
     calc_magnetic_form_factor_with_multipoles_by_dictionary,
+    take_radial_slater,
 )
 from cryspy.numerics.scattering.structure_factor import (
     MAGNETIC_SCATTERING_LENGTH,
@@ -100,6 +101,7 @@ def take_atom_arguments_by_dictionary(dict_crystal: dict, atom_index, mag_atom_i
         "atom_kappa": dict_crystal["mag_atom_kappa"][mag_atom_index],
         "atom_j0_parameters": dict_crystal["mag_atom_j0_parameters"][:, mag_atom_index],
         "atom_j2_parameters": dict_crystal["mag_atom_j2_parameters"][:, mag_atom_index],
+        "atom_radial_slater": take_radial_slater(dict_crystal, mag_atom_index),
         "flag_unit_cell_parameters": bool(numpy.any(dict_crystal["flags_unit_cell_parameters"])),
         "flag_atom_fract_xyz": bool(numpy.any(dict_crystal["flags_atom_fract_xyz"][:, atom_index])),
         "flag_atom_occupancy": bool(numpy.any(dict_crystal["flags_atom_occupancy"][atom_index])),
@@ -139,7 +141,7 @@ def calc_sft_ccs_by_dictionary(
         d_atom["atom_fract_xyz"], d_atom["atom_occupancy"], dict_crystal["atom_para_susceptibility"],
         d_atom["atom_b_iso"], d_atom["atom_beta"], d_atom["atom_lande_factor"], d_atom["atom_kappa"],
         d_atom["atom_j0_parameters"], d_atom["atom_j2_parameters"], dict_crystal["atom_para_sc_chi"],
-        dict_in_out=dict_in_out,
+        dict_in_out=dict_in_out, atom_para_radial_slater=d_atom["atom_radial_slater"],
         flag_only_orbital=dict_in_out.get("flag_only_orbital", False),
         flag_unit_cell_parameters=d_atom["flag_unit_cell_parameters"],
         flag_atom_para_fract_xyz=d_atom["flag_atom_fract_xyz"],
@@ -171,6 +173,7 @@ def calc_magnetic_atom_factors(  # noqa: PLR0913
     index_hkl, reduced_symm_elems, centrosymmetry, centrosymmetry_position, translation_elems,
     unit_cell_parameters, atom_fract_xyz, atom_b_iso, atom_beta, atom_lande_factor, atom_kappa,
     atom_j0_parameters, atom_j2_parameters, dict_in_out: dict | None = None,
+    atom_radial_slater=None,
     flag_only_orbital: bool = False, flag_unit_cell_parameters: bool = False,
     flag_atom_fract_xyz: bool = False, flag_atom_b_iso: bool = False, flag_atom_beta: bool = False,
     flag_atom_lande_factor: bool = False, flag_atom_kappa: bool = False,
@@ -247,7 +250,8 @@ def calc_magnetic_atom_factors(  # noqa: PLR0913
         lambda: calc_form_factor(
             sthovl[:, na], atom_lande_factor[na, :], atom_kappa[na, :], atom_j0_parameters[:, na, :],
             atom_j2_parameters[:, na, :], flag_lande_factor=flag_atom_lande_factor,
-            flag_only_orbital=flag_only_orbital, flag_sthovl=flag_sthovl, flag_kappa=flag_atom_kappa)[0],
+            flag_only_orbital=flag_only_orbital, flag_sthovl=flag_sthovl, flag_kappa=flag_atom_kappa,
+            radial_slater=atom_radial_slater)[0],
         flag_dict)
     flag_debye_waller = flag_sthovl or flag_atom_b_iso or flag_atom_beta
     # dimensions ["hkl", "reduced symmetry", "atom"]
@@ -282,6 +286,7 @@ def calc_sft_ccs(  # noqa: PLR0913
     atom_para_j2_parameters,
     atom_para_sc_chi,
     dict_in_out: dict | None = None,
+    atom_para_radial_slater=None,
     flag_only_orbital: bool = False,
     flag_unit_cell_parameters: bool = False,
     flag_atom_para_fract_xyz: bool = False,
@@ -303,6 +308,7 @@ def calc_sft_ccs(  # noqa: PLR0913
         index_hkl, reduced_symm_elems, centrosymmetry, centrosymmetry_position, translation_elems,
         unit_cell_parameters, atom_para_fract_xyz, atom_para_b_iso, atom_para_beta, atom_para_lande_factor,
         atom_para_kappa, atom_para_j0_parameters, atom_para_j2_parameters, dict_in_out=dict_in_out,
+        atom_radial_slater=atom_para_radial_slater,
         flag_only_orbital=flag_only_orbital, flag_unit_cell_parameters=flag_unit_cell_parameters,
         flag_atom_fract_xyz=flag_atom_para_fract_xyz, flag_atom_b_iso=flag_atom_para_b_iso,
         flag_atom_beta=flag_atom_para_beta, flag_atom_lande_factor=flag_atom_para_lande_factor,
@@ -437,6 +443,7 @@ def calc_f_m_by_induced_moments_by_dictionary(  # noqa: PLR0913
         dict_crystal["unit_cell_parameters"], d_atom["atom_fract_xyz"], d_atom["atom_b_iso"],
         d_atom["atom_beta"], d_atom["atom_lande_factor"], d_atom["atom_kappa"],
         d_atom["atom_j0_parameters"], d_atom["atom_j2_parameters"], dict_in_out=dict_in_out,
+        atom_radial_slater=d_atom["atom_radial_slater"],
         flag_unit_cell_parameters=d_atom["flag_unit_cell_parameters"],
         flag_atom_fract_xyz=d_atom["flag_atom_fract_xyz"], flag_atom_b_iso=d_atom["flag_atom_b_iso"],
         flag_atom_beta=d_atom["flag_atom_beta"], flag_atom_lande_factor=d_atom["flag_atom_lande_factor"],
@@ -579,6 +586,7 @@ def calc_f_m_perp_ordered_by_dictionary(  # noqa: PLR0915
     atom_ordered_j2_parameters = dict_crystal["mag_atom_j2_parameters"][
         :, mag_atom_ordered_index
     ]
+    atom_ordered_radial_slater = take_radial_slater(dict_crystal, mag_atom_ordered_index)
 
     atom_ordered_moment_crystalaxis_dn = dict_crystal[
         "atom_ordered_moment_crystalaxis_dn"
@@ -633,6 +641,7 @@ def calc_f_m_perp_ordered_by_dictionary(  # noqa: PLR0915
         flag_only_orbital=flag_only_orbital,
         flag_sthovl=flag_sthovl,
         flag_kappa=flag_atom_ordered_kappa,
+        radial_slater=atom_ordered_radial_slater,
     )
     # [N_hkl, N_symm or 1, N_atom]: multipoles replace the spherical form
     # factor of their atoms (the same function serves superspace groups)
@@ -662,6 +671,7 @@ def calc_f_m_perp_ordered_by_dictionary(  # noqa: PLR0915
         atom_ordered_j2_parameters,
         magnetic_form_factor,
         dict_in_out=dict_in_out,
+        atom_ordered_radial_slater=atom_ordered_radial_slater,
         flag_only_orbital=flag_only_orbital,
         flag_unit_cell_parameters=flag_unit_cell_parameters,
         flag_atom_ordered_fract_xyz=flag_atom_ordered_fract_xyz,
@@ -691,6 +701,7 @@ def calc_f_m_perp_ordered(  # noqa: C901, PLR0912, PLR0913, PLR0915
     atom_ordered_j2_parameters,
     magnetic_form_factor,
     dict_in_out: dict | None = None,
+    atom_ordered_radial_slater=None,
     flag_only_orbital: bool = False,
     flag_unit_cell_parameters: bool = False,
     flag_atom_ordered_fract_xyz: bool = False,
@@ -796,6 +807,7 @@ def calc_f_m_perp_ordered(  # noqa: C901, PLR0912, PLR0913, PLR0915
             flag_only_orbital=flag_only_orbital,
             flag_sthovl=flag_sthovl,
             flag_kappa=flag_atom_ordered_kappa,
+            radial_slater=atom_ordered_radial_slater,
         )
         if flag_dict:
             dict_in_out["atom_ordered_form_factor"] = atom_ordered_form_factor

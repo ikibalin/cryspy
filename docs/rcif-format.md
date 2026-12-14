@@ -168,6 +168,35 @@ Parameters fixed by symmetry (a coordinate on a mirror plane, `chi_22 =
 chi_11` in a cubic group, ...) cannot be refined; CrysPy applies these
 constraints itself.
 
+## Magnetic form factor from radial Slater functions
+
+The magnetic form factor of an atom is F = <j0> + (2/g - 1) <j2>, with the
+Landé factor g and the expansion kappa of `atom_site_scat` and <j0>, <j2>
+tabulated for the ion (International Tables C, 4.4.5). An atom gets them
+from the radial function of its magnetic orbital instead when the crystal has
+a loop `atom_rho_orbital_radial_slater` named by the label of the atom: its
+rows are normalized Slater functions `n0`, `zeta0` (Bohr⁻¹, as in the tables
+of Clementi & Roetti, 1974), its columns `coeff_<orbital>` their
+coefficients in the orbitals, `.` or 0 where an orbital does not use a
+function. The magnetic orbital is the only orbital of the loop or the open
+shell of the ion (3d of Mn2+). One loop per atom: a second loop with the same
+name is not read. The 3d functions of Mn below are those of Clementi &
+Roetti; the 4s function is only an illustration.
+
+```text
+loop_Mn1
+_atom_rho_orbital_radial_slater_n0
+_atom_rho_orbital_radial_slater_zeta0
+_atom_rho_orbital_radial_slater_coeff_3d
+_atom_rho_orbital_radial_slater_coeff_4s
+3  3.7239 0.23794 .
+3 11.1772 0.02837 .
+3  5.6157 0.29074 .
+3  2.4849 0.46502 .
+3  1.3718 0.13663 .
+4  1.0000 .       1.0
+```
+
 ## Magnetic structures with a propagation vector
 
 A magnetic structure with a propagation vector `k` is described as in msCIF

@@ -259,6 +259,10 @@ class DictCrystal(DictBlock, total=False):
     """A, a, B, b, C, c, D of <j0> (International Tables C, 4.4.5)."""
     mag_atom_j2_parameters: Annotated[FloatArray, Axes(7, "n_mag_atom")]
     """A, a, B, b, C, c, D of <j2> (International Tables C, 4.4.5)."""
+    mag_atom_radial_slater: Annotated[FloatArray, Axes(3, "n_slater_function", "n_mag_atom")]
+    """n, zeta (Bohr⁻¹) and coefficients of the Slater functions of the magnetic
+    orbitals (atom_rho_orbital_radial_slater); zero coefficients for the atoms
+    with the tabulated <j0>, <j2>."""
     mag_atom_para_index: Annotated[IntArray, Axes("n_atom_para")]
     """Index of the paramagnetic atoms in mag_atom_label."""
     mag_atom_ordered_index: Annotated[IntArray, Axes("n_atom_ordered")]

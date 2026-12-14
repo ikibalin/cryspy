@@ -16,6 +16,7 @@ from cryspy.cif.categories.atom_local_axes import AtomLocalAxesL
 from cryspy.cif.categories.atom_rho_multipole import (
     AtomRhoMultipoleL,
 )
+from cryspy.cif.categories.atom_rho_orbital_radial_slater import AtomRhoOrbitalRadialSlaterL
 from cryspy.cif.categories.atom_site import AtomSite, AtomSiteL
 from cryspy.cif.categories.atom_site_aniso import AtomSiteAnisoL
 from cryspy.cif.categories.atom_site_crystal_field import AtomSiteCrystalFieldL
@@ -239,6 +240,7 @@ class Crystal(DataN):
         SpaceGroupSymopMagnOperationL,
         SpaceGroupSymopMagnCenteringL,
         AtomRhoMultipoleL,
+        AtomRhoOrbitalRadialSlaterL,
         CellWaveVectorL,
         AtomSiteMomentFourierL,
         AtomSiteFourierWaveVectorL,

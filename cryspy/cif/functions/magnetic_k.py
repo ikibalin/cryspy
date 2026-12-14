@@ -933,8 +933,7 @@ def convert_space_group(crystal) -> tuple:
         raise CrysPyError("The crystal has neither space_group nor a magnetic "
                           "space group (space_group_symop_magn_operation).")
     l_unsupported = [name for name in (
-        "atom_site_susceptibility", "atom_site_moment", "atom_rho_orbital_radial_slater",
-        "atom_local_axes") if crystal.is_attribute(name)]
+        "atom_site_susceptibility", "atom_site_moment", "atom_local_axes") if crystal.is_attribute(name)]
     if l_unsupported:
         raise CrysPyError(
             f"{', '.join(l_unsupported)} use the space group: the superspace "

@@ -68,7 +68,8 @@ def calc_jl_per_2sthovll(sthovl, coeff, n, zeta, kappa=1, l_max = 3):
     nn_ij = numpy.expand_dims(n, axis=1) + numpy.expand_dims(n, axis=0) # FIXME: why not -2?
     zeta_ij = numpy.expand_dims(zeta_ang, axis=1) + numpy.expand_dims(zeta_ang, axis=0)
 
-    res = numpy.zeros(sthovl.shape+(l_max+1,))
+    # complex sthovl gives the derivatives by the complex step
+    res = numpy.zeros(sthovl.shape+(l_max+1,), dtype=numpy.result_type(sthovl, float))
 
     # the pair (i, j) gives the same integral as (j, i): take i <= j once
     n_coeff = c_ij.shape[0]

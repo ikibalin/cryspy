@@ -22,6 +22,11 @@ from cryspy.numerics.scattering.database import DATABASE
 from cryspy.numerics.scattering.multipoles import cartesian_to_spherical, realsphharm2df
 from cryspy.numerics.scattering.orbital_functions import calc_jl
 
+na = numpy.newaxis
+
+# step of the complex-step derivatives of <j_l>: exact to the rounding for any step this small
+COMPLEX_STEP = 1e-20
+
 
 def get_j0_j2_parameters(symbols):
     """Get <j0>, <j2> parameters by symbols."""
@@ -99,13 +104,87 @@ def calc_j2(sthovl, kappa, j2_parameters,
     return j2_av, dder
 
 
-def calc_form_factor(
+def take_radial_slater(dict_crystal: dict, mag_atom_index):
+    """Slater functions of the magnetic orbitals of the magnetic atoms
+    mag_atom_index (mag_atom_radial_slater), shape (3, n_function, n_atom);
+    None when the crystal uses only the tabulated <j0>, <j2>."""
+    radial_slater = dict_crystal.get("mag_atom_radial_slater")
+    if radial_slater is None:
+        return None
+    return radial_slater[:, :, mag_atom_index]
+
+
+def calc_j0_j2_by_radial_slater(
+        sthovl, kappa, radial_slater, flag_sthovl: bool = False, flag_kappa: bool = False):
+    r"""<j0> and <j2> of the magnetic orbitals given by radial Slater functions.
+
+    The radial function of the magnetic orbital of an atom is
+    R(r) = sum_i c_i N_i r^(n_i - 1) exp(-zeta_i r) with normalized Slater
+    functions (Clementi & Roetti, At. Data Nucl. Data Tables 14, 177 (1974)),
+    and <j_l>(s) = int R^2(r) j_l(4 pi s r) r^2 dr (International Tables C,
+    4.4.5). kappa expands the orbital as in calc_j0: <j_l>(s / kappa). The
+    integrals are analytical (orbital_functions.calc_jl); their derivatives
+    over sthovl and kappa are taken by the complex step.
+
+    Parameters
+    ----------
+    sthovl : numpy.ndarray
+        sin(theta)/lambda in Å⁻¹, broadcast with kappa to the shape
+        (n_s, n_atom).
+    kappa : numpy.ndarray
+        Expansion coefficients of the atoms, broadcast with sthovl.
+    radial_slater : numpy.ndarray, shape (3, n_basis, n_atom)
+        Principal numbers n, exponents zeta (Bohr⁻¹) and coefficients c of
+        the Slater functions of the orbital of every atom. Unused basis
+        functions have c = 0; an atom with all c = 0 has no Slater orbital
+        and gets NaN.
+    flag_sthovl, flag_kappa : bool
+        Give the derivatives over sthovl and kappa.
+
+    Returns
+    -------
+    j0_j2 : numpy.ndarray, shape (2, n_s, n_atom)
+        <j0> and <j2>.
+    dder : dict
+        "sthovl" and "kappa": derivatives of j0_j2, of the same shape.
+    """
+    sthovl, kappa = numpy.broadcast_arrays(sthovl, kappa)
+    s_over_kappa = sthovl / kappa
+    n_slater = numpy.rint(radial_slater[0]).astype(int)
+    zeta, coeff = radial_slater[1], radial_slater[2]
+    j0_j2 = numpy.full((2,) + s_over_kappa.shape, numpy.nan, dtype=float)
+    flag_derivative = flag_sthovl or flag_kappa
+    der_j0_j2 = numpy.full_like(j0_j2, numpy.nan)
+    for i_atom in numpy.flatnonzero(numpy.any(coeff != 0., axis=0)):
+        argument = s_over_kappa[:, i_atom]
+        if flag_derivative:
+            argument = argument + 1j * COMPLEX_STEP
+        j_l = calc_jl(argument, coeff[:, i_atom], n_slater[:, i_atom], zeta[:, i_atom], l_max=2)
+        j0_j2[:, :, i_atom] = j_l[:, (0, 2)].real.transpose()
+        if flag_derivative:
+            der_j0_j2[:, :, i_atom] = j_l[:, (0, 2)].imag.transpose() / COMPLEX_STEP
+    dder = {}
+    if flag_sthovl:
+        dder["sthovl"] = der_j0_j2 / kappa[na]
+    if flag_kappa:
+        dder["kappa"] = -der_j0_j2 * s_over_kappa[na] / kappa[na]
+    return j0_j2, dder
+
+
+def calc_form_factor(  # noqa: C901, PLR0912
         sthovl, lande_factor, kappa, j0_parameters, j2_parameters,
         flag_only_orbital=False,
         flag_sthovl: bool=False, flag_kappa: bool=False,
-        flag_lande_factor: bool=False):
+        flag_lande_factor: bool=False, radial_slater=None):
     r"""Calculate magnetic form factor in frame of Spherical model.
     (Int.Tabl.C.p.592)
+
+    F = <j0> + (2/g - 1) <j2>, only the orbital part (2/g - 1) <j2> with
+    flag_only_orbital. <j0> and <j2> are taken from the tabulated
+    coefficients j0_parameters, j2_parameters or, for the atoms with a
+    Slater orbital in radial_slater (shape (3, n_basis, n_atom), see
+    calc_j0_j2_by_radial_slater; the last axis of the other arguments is
+    the atom), from their radial functions.
 
     Calculation of magnetic form factor
     `<https://journals.aps.org/prb/pdf/10.1103/PhysRevB.79.140405>`
@@ -115,14 +194,26 @@ def calc_form_factor(
     j2_av, dder_j2 = calc_j2(
         sthovl, kappa, j2_parameters, flag_sthovl=flag_sthovl,
         flag_kappa=flag_kappa)
+    if not flag_only_orbital:
+        j0_av, dder_j0 = calc_j0(
+            sthovl, kappa, j0_parameters, flag_sthovl=flag_sthovl,
+            flag_kappa=flag_kappa)
+    if (radial_slater is not None) and numpy.any(radial_slater[2] != 0.):
+        flag_slater = numpy.any(radial_slater[2] != 0., axis=0)
+        j0_j2, dder_j0_j2 = calc_j0_j2_by_radial_slater(
+            sthovl, kappa, radial_slater, flag_sthovl=flag_sthovl, flag_kappa=flag_kappa)
+        j2_av = numpy.where(flag_slater, j0_j2[1], j2_av)
+        dder_j2 = {key: numpy.where(flag_slater, value[1], dder_j2[key])
+                   for key, value in dder_j0_j2.items()}
+        if not flag_only_orbital:
+            j0_av = numpy.where(flag_slater, j0_j2[0], j0_av)
+            dder_j0 = {key: numpy.where(flag_slater, value[0], dder_j0[key])
+                       for key, value in dder_j0_j2.items()}
     form_factor_orbital = (2.0/lande_factor-1.0)*j2_av
 
     if flag_only_orbital:
         form_factor = form_factor_orbital
     else:
-        j0_av, dder_j0 = calc_j0(
-            sthovl, kappa, j0_parameters, flag_sthovl=flag_sthovl,
-            flag_kappa=flag_kappa)
         form_factor = j0_av + form_factor_orbital
     dder = {}
     if flag_sthovl:
@@ -138,7 +229,6 @@ def calc_form_factor(
     if flag_lande_factor:
         dder["lande_factor"]=-2.0*j2_av/numpy.square(lande_factor)
     return form_factor, dder
-
 
 
 def calc_magnetic_form_factor_by_multipole_model(index_hkl, r_d,

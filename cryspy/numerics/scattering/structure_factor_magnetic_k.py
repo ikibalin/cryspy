@@ -63,6 +63,7 @@ from cryspy.numerics.crystallography.unit_cell import (
 from cryspy.numerics.scattering.magnetic_form_factor import (
     calc_form_factor,
     calc_magnetic_form_factor_with_multipoles_by_dictionary,
+    take_radial_slater,
 )
 from cryspy.numerics.scattering.structure_factor import MAGNETIC_SCATTERING_LENGTH
 
@@ -721,6 +722,7 @@ def _take_magnetic_k_atoms(dict_crystal):
     kappa = dict_crystal["mag_atom_kappa"][mag_index]
     j0 = dict_crystal["mag_atom_j0_parameters"][:, mag_index]
     j2 = dict_crystal["mag_atom_j2_parameters"][:, mag_index]
+    radial_slater = take_radial_slater(dict_crystal, mag_index)
     centring = dict_crystal["magnetic_k_centring"]
     # Mcos + i Msin along a, b, c of every magnetic atom (symmform constraints)
     modulation = calc_fourier_modulation_by_dictionary(dict_crystal)
@@ -741,7 +743,8 @@ def _take_magnetic_k_atoms(dict_crystal):
                 index_hkl, dict_crystal["unit_cell_parameters"])[0]
             form_factor = calc_form_factor(
                 sthovl[:, na], lande[na, flag], kappa[na, flag],
-                j0[:, na, flag], j2[:, na, flag])[0]
+                j0[:, na, flag], j2[:, na, flag],
+                radial_slater=None if radial_slater is None else radial_slater[:, :, flag])[0]
             # multipoles: the same function as for magnetic space groups
             return calc_magnetic_form_factor_with_multipoles_by_dictionary(
                 dict_crystal, index_hkl, dict_crystal["magnetic_k_op_rotation"],
