@@ -24,6 +24,7 @@ from cryspy.refinement.experiments.diffrn import calc_chi_sq_for_diffrn_by_dicti
 from cryspy.refinement.experiments.pd import calc_chi_sq_for_pd_by_dictionary
 from cryspy.refinement.experiments.pd2d import calc_chi_sq_for_pd2d_by_dictionary
 from cryspy.refinement.experiments.tof import calc_chi_sq_for_tof_by_dictionary
+from cryspy.refinement.results import ChiSqResult, RefinementResult
 from cryspy.refinement.stages.phase import take_unit_cell_of_phase
 
 logger = logging.getLogger(__name__)
@@ -220,9 +221,10 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
     Returns
     -------
-    chi_sq, parameter_names, dict_in_out, res
-        ``res`` is the result of the minimizer (``scipy.optimize.OptimizeResult``)
-        or an empty dict when nothing is refined.
+    RefinementResult
+        chi_sq, parameter_names, dict_in_out and optimize_result, the result
+        of the minimizer (``scipy.optimize.OptimizeResult``) or an empty
+        dict when nothing is refined; a named tuple, unpacked as before.
     """
     logger.info("*********************************************")
     logger.info("Rietveld refinement by CrysPy (module RhoChi)")
@@ -251,7 +253,7 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         warnings.warn(
             "Nothing is refined: mark the parameters to refine with parentheses "
             "after the value, for example 1.23()", stacklevel=2)
-        return chi_sq, parameter_names, dict_in_out, res
+        return RefinementResult(chi_sq, parameter_names, dict_in_out, res)
     logger.info(f"Number of fitting parameters {len(param_0):}")
     for name, val in zip(parameter_names_free, param_0):
         logger.info(f" - {form_parameter_name(name, parameter_paths):} {val:.5f}")
@@ -348,7 +350,7 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     )[:2]
     logger.info(f"Optimal chi_sq per n is {chi_sq/n_point:.2f}")
 
-    return chi_sq, parameter_names, dict_in_out, res
+    return RefinementResult(chi_sq, parameter_names, dict_in_out, res)
 
 def _result_of_stopped_refinement(d_progress: dict):
     return scipy.optimize.OptimizeResult(
@@ -426,8 +428,14 @@ EXPERIMENTS = (
 
 def rhochi_calc_chi_sq_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         global_dict, dict_in_out:dict=None, flag_use_precalculated_data: bool=False,
-        flag_calc_analytical_derivatives: bool = False):
-    """Calculate chi_sq.
+        flag_calc_analytical_derivatives: bool = False) -> ChiSqResult:
+    """Calculate chi_sq of all the experiments of global_dict.
+
+    Returns
+    -------
+    ChiSqResult
+        chi_sq, n_point, der_chi_sq, dder_chi_sq and parameter_names, summed
+        over the experiments; a named tuple, unpacked as before.
     """
     dict_crystals = [value for name_key, value in global_dict.items() if name_key.startswith("crystal_")]
     l_chi_sq, l_der_chi_sq, l_dder_chi_sq = [], [], []
@@ -477,4 +485,4 @@ def rhochi_calc_chi_sq_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                         ind_2 = parameter_name_sum.index(pn_2)
                         dder_chi_sq_sum[ind_1, ind_2] += ddc[i_pn_1, i_pn_2+i_pn_1+1]
                         dder_chi_sq_sum[ind_2, ind_1] += ddc[i_pn_2+i_pn_1+1, i_pn_1]
-    return chi_sq_sum, n_point_sum, der_chi_sq_sum, dder_chi_sq_sum, parameter_name_sum
+    return ChiSqResult(chi_sq_sum, n_point_sum, der_chi_sq_sum, dder_chi_sq_sum, parameter_name_sum)

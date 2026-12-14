@@ -201,7 +201,7 @@ class TOFProfile(ItemN):
             else:
                 break
         res["profile_sigmas"] = numpy.array(l_sigma, dtype=float)
-        res["flags_profile_sigmas"] = numpy.array(l_sigma_refinement, dtype=float)
+        res["flags_profile_sigmas"] = numpy.array(l_sigma_refinement, dtype=bool)
         for _nm in ("size_g", "strain_g", "size_l", "strain_l"):
             _value = getattr(self, _nm) if self.is_attribute(_nm) else None
             if _value is not None:
@@ -222,7 +222,7 @@ class TOFProfile(ItemN):
                 else:
                     break
             res["profile_gammas"] = numpy.array(l_gamma, dtype=float)
-            res["flags_profile_gammas"] = numpy.array(l_gamma_refinement, dtype=float)
+            res["flags_profile_gammas"] = numpy.array(l_gamma_refinement, dtype=bool)
         if peak_shape == "Ikeda-Carpenter":
             for key, names in (("profile_alphas", ("alpha0", "alpha1")),
                                ("profile_betas", ("beta0", )),
@@ -254,9 +254,9 @@ class TOFProfile(ItemN):
                 else:
                     break
             res["profile_alphas"] = numpy.array(l_alpha, dtype=float)
-            res["flags_profile_alphas"] = numpy.array(l_alpha_refinement, dtype=float)
+            res["flags_profile_alphas"] = numpy.array(l_alpha_refinement, dtype=bool)
             res["profile_betas"] = numpy.array(l_beta, dtype=float)
-            res["flags_profile_betas"] = numpy.array(l_beta_refinement, dtype=float)
+            res["flags_profile_betas"] = numpy.array(l_beta_refinement, dtype=bool)
         elif peak_shape in ["type0m", ]:
             profile_alphas = numpy.array([
                 self.alpha1, self.alpha2

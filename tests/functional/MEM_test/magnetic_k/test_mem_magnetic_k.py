@@ -227,7 +227,7 @@ def calc_prior_f_m_perp(dict_crystal, dict_mem, dict_diffrn):
     dict_in_out = {}
     calc_preliminary_information_by_dictionary(dict_crystal, dict_mem, [dict_diffrn], dict_in_out)
     return numpy.tensordot(
-        dict_in_out["dict_in_out_diffrn_exp1"]["mem_ani"],
+        dict_in_out["experiments"]["diffrn_exp1"]["mem_ani"],
         dict_in_out["density_prior_channel_ani"], axes=([2, 3], [0, 1]))
 
 

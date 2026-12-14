@@ -173,7 +173,7 @@ tth_hkl in degrees
         res["resolution_phi_parameter"] = numpy.array([
             self.phi,], dtype=float)
         res["flags_resolution_phi_parameter"] = numpy.array([
-            self.phi_refinement,], dtype=float)
+            self.phi_refinement,], dtype=bool)
 
         return res
 

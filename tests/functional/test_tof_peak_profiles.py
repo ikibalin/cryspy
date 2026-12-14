@@ -253,7 +253,7 @@ def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_pea
         0.5 * phase_scale * iint_minus * multiplicity *
         numpy.power(d_hkl, 4) * numpy.sin(0.5 * ttheta_bank)
     )
-    dict_phase = dict_in_out["dict_in_out_phase"]
+    dict_phase = dict_in_out["phases"]["phase"]
 
     numpy.testing.assert_allclose(
         dict_phase["iint_plus_with_factors"], expected_plus)

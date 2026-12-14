@@ -55,6 +55,11 @@ Refinement goes through the dictionary API (`refinement/by_dictionary.py`):
 objects are converted to plain dicts (`crystal_*`, `pd_*`, `diffrn_*`, ...) and
 the numerical core works on those dicts. New physics goes into `numerics`
 first, then gets wired into the dict pipeline, then into the CIF classes.
+Every key of these dicts and of the caches `dict_in_out` (the phases of an
+experiment under `"phases"`) is declared in `numerics/dictionaries.py`
+with its type, axes and unit; a new key gets its declaration there
+(`check_dictionary`, `tests/functional/test_dictionary_declarations.py`).
+Flags of refined parameters are boolean arrays of the shape of the parameter.
 
 Public API is re-exported from `cryspy/__init__.py` and named in its `__all__`;
 programs that run the AI assistant (CrysPy Editor, PyColl5) import it from

@@ -679,12 +679,7 @@ class Diffrn(DataN):
                 ]
             diffrn_refln.numpy_to_items()
 
-        l_dict_diffrn_out_keys = [
-            hh for hh in keys if hh.startswith("dict_in_out_hkl_")
-        ]
-        for dict_diffrn_out_keys in l_dict_diffrn_out_keys:
-            phase_name = dict_diffrn_out_keys[len("dict_in_out_hkl_") :]
-            dict_in_out_hkl = ddict_diffrn[dict_diffrn_out_keys]
+        for phase_name, dict_in_out_hkl in ddict_diffrn.get("phases", {}).items():
             dict_in_out_hkl_keys = dict_in_out_hkl.keys()
             l_refln = []
             if ("f_nucl" in dict_in_out_hkl_keys) and (

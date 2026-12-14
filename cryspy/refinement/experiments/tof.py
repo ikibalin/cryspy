@@ -11,6 +11,7 @@ from cryspy.numerics.profiles.powder_diffraction_tof import (
     calc_time_for_thermal_neutrons_by_d,
 )
 from cryspy.refinement.experiments.pd import calc_background
+from cryspy.refinement.results import ChiSqResult
 from cryspy.refinement.stages.chi_sq import (
     calc_chi_sq_of_pattern,
     form_unknown_derivatives,
@@ -207,7 +208,7 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
 
 def calc_chi_sq_for_tof_by_dictionary(
         dict_tof, dict_crystals, dict_in_out: dict = None, flag_use_precalculated_data: bool = False,
-        flag_calc_analytical_derivatives: bool = False):
+        flag_calc_analytical_derivatives: bool = False) -> ChiSqResult:
     """chi_sq of a time-of-flight powder pattern (thermal neutrons): the
     sum of the signals of the phases times the incident spectrum, plus the
     background. dict_in_out keeps the data of the call for the next one
@@ -235,7 +236,7 @@ def calc_chi_sq_for_tof_by_dictionary(
     total_signal_minus = numpy.zeros_like(dict_tof["time"])
     for p_name, p_scale in zip(dict_tof["phase_name"], dict_tof["phase_scale"]):
         p_name = p_name.lower()
-        dict_in_out_phase = dict_in_out.setdefault(f"dict_in_out_{p_name:}", {})
+        dict_in_out_phase = dict_in_out.setdefault("phases", {}).setdefault(p_name, {})
         signal_plus, signal_minus = calc_signal_of_phase(
             dict_tof, dict_crystals[phase_name.index(p_name)], dict_in_out_phase, p_name, p_scale, d_range,
             flag_use_precalculated_data=flag_use_precalculated_data,
@@ -254,4 +255,4 @@ def calc_chi_sq_for_tof_by_dictionary(
     # no analytical derivatives of a powder pattern yet
     der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(
         [dict_tof, *dict_crystals], flag_calc_analytical_derivatives)
-    return chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name
+    return ChiSqResult(chi_sq, n_point, der_chi_sq, dder_chi_sq, l_parameter_name)

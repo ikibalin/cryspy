@@ -377,9 +377,8 @@ class Pd(DataN):
         l_refln = []
         l_satellite = []
         for item_phase in self.phase.items:
-            s_label = f"dict_in_out_{item_phase.label.lower():}"
-            if s_label in keys:
-                dict_crystal = ddict_diffrn[s_label]
+            dict_crystal = ddict_diffrn.get("phases", {}).get(item_phase.label.lower())
+            if dict_crystal is not None:
                 dict_crystal_keys = dict_crystal.keys()
                 if "index_hkl" in dict_crystal_keys:
                     index_hkl = dict_crystal["index_hkl"]

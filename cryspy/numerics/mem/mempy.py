@@ -1069,9 +1069,7 @@ def calc_model_value_by_precalculated_data(
     )
     l_model_value = []
     for dict_diffrn in l_dict_diffrn:
-        diffrn_dict_in_out = dict_in_out[
-            "dict_in_out_" + dict_diffrn["type_name"]
-        ]
+        diffrn_dict_in_out = dict_in_out["experiments"][dict_diffrn["type_name"]]
         vp = diffrn_dict_in_out["vp"]
         chi_atoms = diffrn_dict_in_out["chi_atoms"]
 

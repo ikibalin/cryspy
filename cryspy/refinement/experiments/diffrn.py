@@ -43,6 +43,7 @@ from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     is_magnetic_k_refined,
     warn_not_satellites,
 )
+from cryspy.refinement.results import ChiSqResult
 from cryspy.refinement.stages.chi_sq import collect_parameter_derivatives
 
 na = numpy.newaxis
@@ -231,12 +232,14 @@ def calc_structure_factors_at_2hkl(  # noqa: C901, PLR0912, PLR0913, PLR0915
         c_lambda2 = float(numpy.squeeze(c_lambda2))
         flag_c_lambda = bool(not numpy.isnan(c_lambda2))
     if flag_c_lambda:
-        if (flag_use_precalculated_data and (f"dict_in_out_2hkl_{dict_crystal['name']:}" in dict_in_out_keys)):
-            dict_in_out_crystal_2hkl = dict_in_out[f"dict_in_out_2hkl_{dict_crystal['name']:}"]
+        # the reflections 2h, 2k, 2l measured with lambda/2
+        d_phase_2hkl = dict_in_out.setdefault("phases_2hkl", {})
+        if flag_use_precalculated_data and (dict_crystal["name"] in d_phase_2hkl):
+            dict_in_out_crystal_2hkl = d_phase_2hkl[dict_crystal["name"]]
             dict_in_out_crystal_2hkl["index_hkl"] = index_2hkl
         else:
             dict_in_out_crystal_2hkl = {"index_hkl": index_2hkl}
-            dict_in_out[f"dict_in_out_2hkl_{dict_crystal['name']:}"] = dict_in_out_crystal_2hkl
+            d_phase_2hkl[dict_crystal["name"]] = dict_in_out_crystal_2hkl
 
         f_nucl_2hkl, dder_f_nucl_2hkl = calc_f_nucl_by_dictionary(
             dict_crystal, dict_in_out_crystal_2hkl, flag_use_precalculated_data=flag_use_precalculated_data
@@ -425,7 +428,7 @@ def calc_susceptibility_derivatives_of_intensity(  # noqa: PLR0913
 def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_diffrn, dict_crystal, dict_in_out: dict = None,
         flag_use_precalculated_data: bool=False,
-        flag_calc_analytical_derivatives: bool = False):
+        flag_calc_analytical_derivatives: bool = False) -> ChiSqResult:
     """Calculate chi_sq for diffrn experiment.
     """
     if dict_in_out is None:
@@ -534,14 +537,13 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_diffrn, dict_in_out, index_hkl, unit_cell_parameters, volume_unit_cell, wavelength, flags_wavelength,
         flag_unit_cell_parameters, flag_volume_unit_cell, flag_use_precalculated_data)
 
-    if (flag_use_precalculated_data and (f"dict_in_out_hkl_{dict_crystal['name']:}" in dict_in_out_keys)):
-        dict_in_out_crystal_hkl = dict_in_out[f"dict_in_out_hkl_{dict_crystal['name']:}"]
+    d_phase = dict_in_out.setdefault("phases", {})
+    if flag_use_precalculated_data and (dict_crystal["name"] in d_phase):
+        dict_in_out_crystal_hkl = d_phase[dict_crystal["name"]]
         dict_in_out_crystal_hkl["index_hkl"] = index_hkl
     else:
         dict_in_out_crystal_hkl = {"index_hkl": index_hkl}
-        dict_in_out[f"dict_in_out_hkl_{dict_crystal['name']:}"] = dict_in_out_crystal_hkl
-
-    dict_in_out[f"dict_in_out_hkl_{dict_crystal['name']:}"] = dict_in_out_crystal_hkl
+        d_phase[dict_crystal["name"]] = dict_in_out_crystal_hkl
     f_nucl, dder_f_nucl = calc_f_nucl_by_dictionary(
         dict_crystal, dict_in_out_crystal_hkl, flag_use_precalculated_data=flag_use_precalculated_data
     )
@@ -850,4 +852,4 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         der_chi_sq, dder_chi_sq = calc_chi_sq_derivatives_by_model_derivatives(
             der_chi_sq_model, dder_chi_sq_model_model, der_model_p[index_true])
 
-    return chi_sq, n_hkl, der_chi_sq, dder_chi_sq, l_parameter_name
+    return ChiSqResult(chi_sq, n_hkl, der_chi_sq, dder_chi_sq, l_parameter_name)

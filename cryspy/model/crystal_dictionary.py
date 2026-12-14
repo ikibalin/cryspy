@@ -674,7 +674,7 @@ def form_atom_electron_configuration_dictionary(ddict, atom_electron_configurati
                     "core_zeta": l_zeta,
                     "core_coeff": l_coeff,
                 }
-                ddict[f"shell_{aec_label:}"] = dict_shell
+                ddict.setdefault("shells", {})[aec_label] = dict_shell
 
 
 def form_atom_local_axes_dictionary(ddict, atom_local_axes, atom_fract_xyz):

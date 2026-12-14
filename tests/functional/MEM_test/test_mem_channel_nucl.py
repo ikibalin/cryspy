@@ -32,5 +32,5 @@ def test_channel_nucl_with_several_experiments(monkeypatch):
             dict_crystal, dict_mem_parameters, l_dict_diffrn, dict_in_out, iteration_max=3)
     assert numpy.isfinite(res["chi_sq"])
     for dict_diffrn, n in zip(l_dict_diffrn, n_hkl):
-        assert dict_in_out["dict_in_out_" + dict_diffrn["type_name"]]["mem_nucl"].shape[0] == n
+        assert dict_in_out["experiments"][dict_diffrn["type_name"]]["mem_nucl"].shape[0] == n
     assert numpy.all(numpy.isfinite(dict_in_out["density_channel_nucl"]))
