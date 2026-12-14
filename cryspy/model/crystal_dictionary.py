@@ -22,6 +22,7 @@ from cryspy.cif.categories.atom_site_aniso import AtomSiteAnisoL
 from cryspy.cif.categories.atom_site_exchange import (
     AtomSiteExchangeL,
 )
+from cryspy.cif.categories.atom_site_g_tensor import AtomSiteGTensorL
 from cryspy.cif.categories.atom_site_moment import (
     AtomSiteMomentL,
 )
@@ -32,6 +33,7 @@ from cryspy.cif.categories.atom_site_susceptibility import (
 from cryspy.cif.categories.atom_type import AtomTypeL
 from cryspy.cif.categories.atom_type_scat import AtomTypeScatL
 from cryspy.cif.categories.cell import Cell
+from cryspy.cif.categories.site_tensor import SC_ISOTROPIC
 from cryspy.cif.categories.space_group import SpaceGroup
 from cryspy.cif.categories.space_group_symop_magn_centering import (
     SpaceGroupSymopMagnCenteringL,
@@ -342,131 +344,67 @@ def form_atom_site_dictionary(ddict, atom_site):  # noqa: PLR0912, PLR0915
     return atom_fract_xyz
 
 
-def form_atom_site_susceptibility_dictionary(ddict, atom_site_susceptibility, unit_cell_parameters):
-    """Paramagnetic atoms: susceptibility tensors (μB/T) with the constraints
-    of their special positions."""
-    if atom_site_susceptibility is not None:
-        atom_para_label = ddict["atom_para_label"]
-        atom_para_chi_type = numpy.array(
-            atom_site_susceptibility.chi_type, dtype=str
-        )
-        if "atom_label" in ddict.keys():
-            flag_2d = numpy.expand_dims(
-                ddict["atom_label"], axis=1
-            ) == numpy.expand_dims(atom_para_label, axis=0)
-            args = numpy.argwhere(flag_2d)
-            atom_para_index = args[args[:, 1].argsort()][:, 0]
-            ddict["atom_para_index"] = atom_para_index
-
-            if "full_mcif_elems" in ddict.keys():
-                elems_fs = ddict["full_mcif_elems"]
-            elif "full_symm_elems" in ddict.keys():
-                elems_fs = ddict["full_symm_elems"]
-            else:
-                raise AttributeError("Symmetry elements are not found.")
-            flag_2d = ddict["atom_symm_elems_flag"][:, atom_para_index]
-
-            l_sc_chi = []
-            for ind in range(atom_para_label.size):
-                if (atom_para_chi_type[ind]).lower() == "ciso":
-                    sc_chi = numpy.array(
-                        [
-                            [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                        ],
-                        dtype=float,
-                    )
-                else:
-                    sc_chi = calc_sc_chi(
-                        elems_fs[:, flag_2d[:, ind]],
-                        unit_cell_parameters=unit_cell_parameters,
-                        flag_unit_cell_parameters=False,
-                    )[0]
-                l_sc_chi.append(sc_chi)
-            atom_para_sc_chi = numpy.stack(l_sc_chi, axis=-1)
-            ddict["atom_para_sc_chi"] = atom_para_sc_chi
+def take_index_by_labels(labels, labels_of_rows, category: str, category_of_rows: str):
+    """Index in labels (of category) of every label of labels_of_rows (of
+    category_of_rows); an unknown label is an error of the file."""
+    flag_2d = numpy.asarray(labels)[:, na] == numpy.asarray(labels_of_rows)[na, :]
+    flag_missing = numpy.logical_not(numpy.any(flag_2d, axis=0))
+    if numpy.any(flag_missing):
+        raise RcifFormatError(
+            f"The labels {', '.join(numpy.asarray(labels_of_rows)[flag_missing])} of {category_of_rows} "
+            f"are not in {category}.")
+    return numpy.argmax(flag_2d, axis=0)
 
 
-def form_atom_site_exchange_dictionary(ddict, atom_site_exchange, unit_cell_parameters):
-    """Exchange-coupled atoms: their tensors with the constraints of their
-    special positions."""
-    if atom_site_exchange is not None:
-        atom_exchange_label = numpy.array(
-            atom_site_exchange.label, dtype=str
-        )
-        atom_exchange_type = numpy.array(
-            atom_site_exchange.j_type, dtype=str
-        )
-        atom_exchange_tensor = numpy.array(
-            [
-                atom_site_exchange.j_11,
-                atom_site_exchange.j_22,
-                atom_site_exchange.j_33,
-                atom_site_exchange.j_12,
-                atom_site_exchange.j_13,
-                atom_site_exchange.j_23,
-            ],
-            dtype=float,
-        )
-        flags_atom_exchange_tensor = numpy.array(
-            [
-                atom_site_exchange.j_11_refinement,
-                atom_site_exchange.j_22_refinement,
-                atom_site_exchange.j_33_refinement,
-                atom_site_exchange.j_12_refinement,
-                atom_site_exchange.j_13_refinement,
-                atom_site_exchange.j_23_refinement,
-            ],
-            dtype=bool,
-        )
-        ddict["atom_exchange_label"] = atom_exchange_label
-        ddict["atom_exchange_type"] = atom_exchange_type
-        ddict["atom_exchange_tensor"] = atom_exchange_tensor
-        ddict["flags_atom_exchange_tensor"] = flags_atom_exchange_tensor
-        if "atom_label" in ddict.keys():
+def form_atom_site_moment_table_dictionary(ddict) -> None:
+    """Atoms with a table of moments: their indices in atom_label and the
+    atom (row of atom_site_moment_table_scale) of every row of the table."""
+    if "atom_table_label" not in ddict and "atom_table_row_label" not in ddict:
+        return
+    if "atom_table_label" not in ddict or "atom_table_row_label" not in ddict:
+        raise RcifFormatError(
+            "The moments by a table need both atom_site_moment_table (the table) and "
+            "atom_site_moment_table_scale (the atoms and their scales).")
+    ddict["atom_table_index"] = take_index_by_labels(
+        ddict["atom_label"], ddict["atom_table_label"], "atom_site", "atom_site_moment_table_scale")
+    ddict["atom_table_row_atom"] = take_index_by_labels(
+        ddict["atom_table_label"], ddict["atom_table_row_label"], "atom_site_moment_table_scale",
+        "atom_site_moment_table")
+    flag_empty = numpy.logical_not(numpy.isin(numpy.arange(ddict["atom_table_label"].size),
+                                              ddict["atom_table_row_atom"]))
+    if numpy.any(flag_empty):
+        raise RcifFormatError(
+            f"The atoms {', '.join(ddict['atom_table_label'][flag_empty])} have no rows in "
+            "atom_site_moment_table.")
 
-            if "full_mcif_elems" in ddict.keys():
-                elems_fs = ddict["full_mcif_elems"]
-            elif "full_symm_elems" in ddict.keys():
-                elems_fs = ddict["full_symm_elems"]
-            else:
-                raise AttributeError("Symmetry elements are not found.")
 
-            flag_2d = numpy.expand_dims(
-                ddict["atom_label"], axis=1
-            ) == numpy.expand_dims(atom_exchange_label, axis=0)
-            args = numpy.argwhere(flag_2d)
-            atom_exchange_index = args[args[:, 1].argsort()][:, 0]
-            ddict["atom_exchange_index"] = atom_exchange_index
-
-            l_sc_exchange = []
-            flag_2d = ddict["atom_symm_elems_flag"][:, atom_exchange_index]
-            for ind in range(atom_exchange_label.size):
-                if (atom_exchange_type[ind]).lower() == "jiso":
-                    sc_exchange = numpy.array(
-                        [
-                            [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                        ],
-                        dtype=float,
-                    )
-                else:
-                    sc_exchange = calc_sc_chi(
-                        elems_fs[:, flag_2d[:, ind]],
-                        unit_cell_parameters=unit_cell_parameters,
-                        flag_unit_cell_parameters=False,
-                    )[0]
-                l_sc_exchange.append(sc_exchange)
-            atom_sc_exchange = numpy.stack(l_sc_exchange, axis=-1)
-            ddict["atom_sc_exchange"] = atom_sc_exchange
+def form_site_tensor_dictionary(ddict, loop) -> None:
+    """Indices of the atoms and the constraints of their special positions
+    (sc (6, 6, n_row)) of a loop of site tensors (susceptibility, exchange,
+    g-tensor) under its keys D_KEYS; the labels, tensors and flags come
+    from loop.get_dictionary."""
+    if loop is None or "atom_label" not in ddict:
+        return
+    d_keys = loop.ITEM_CLASS.D_KEYS
+    atom_index = take_index_by_labels(ddict["atom_label"], ddict[d_keys["label"]], "atom_site",
+                                      loop.ITEM_CLASS.PREFIX)
+    ddict[d_keys["index"]] = atom_index
+    if "full_mcif_elems" in ddict:
+        elems_fs = ddict["full_mcif_elems"]
+    elif "full_symm_elems" in ddict:
+        elems_fs = ddict["full_symm_elems"]
+    else:
+        raise AttributeError("Symmetry elements are not found.")
+    flag_site_elems = ddict["atom_symm_elems_flag"][:, atom_index]
+    l_sc = []
+    for ind, item in enumerate(loop.items):
+        if item.is_isotropic():
+            l_sc.append(SC_ISOTROPIC)
+        else:
+            l_sc.append(calc_sc_chi(elems_fs[:, flag_site_elems[:, ind]],
+                                    unit_cell_parameters=ddict["unit_cell_parameters"],
+                                    flag_unit_cell_parameters=False)[0])
+    ddict[d_keys["sc"]] = numpy.stack(l_sc, axis=-1)
 
 
 def form_atom_site_moment_dictionary(ddict, atom_site_moment, unit_cell_parameters):
@@ -718,8 +656,7 @@ def form_atom_local_axes_dictionary(ddict, atom_local_axes, atom_fract_xyz):
 def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
     """Body of Crystal.get_dictionary, see its docstring."""
     space_group, cell, atom_site = None, None, None
-    atom_site_susceptibility, atom_electron_configuration = None, None
-    atom_site_exchange = None
+    atom_electron_configuration = None
     atom_type_scat = None
     atom_type = None
     atom_site_aniso = None
@@ -758,14 +695,6 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
     if len(l_obj) > 0:
         atom_type_scat = l_obj[0]
 
-    l_obj = take_items_by_class(crystal, (AtomSiteSusceptibilityL,))
-    if len(l_obj) > 0:
-        atom_site_susceptibility = l_obj[0]
-
-    l_obj = take_items_by_class(crystal, (AtomSiteExchangeL,))
-    if len(l_obj) > 0:
-        atom_site_exchange = l_obj[0]
-
     l_obj = take_items_by_class(crystal, (AtomElectronConfigurationL,))
     if len(l_obj) > 0:
         atom_electron_configuration = l_obj[0]
@@ -798,9 +727,11 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
 
     atom_fract_xyz = form_atom_site_dictionary(ddict, atom_site)
 
-    form_atom_site_susceptibility_dictionary(ddict, atom_site_susceptibility, unit_cell_parameters)
-
-    form_atom_site_exchange_dictionary(ddict, atom_site_exchange, unit_cell_parameters)
+    for loop_class in SITE_TENSOR_LOOP_CLASSES:
+        for loop in take_items_by_class(crystal, (loop_class,))[:1]:
+            form_site_tensor_dictionary(ddict, loop)
+    if "atom_label" in ddict:
+        form_atom_site_moment_table_dictionary(ddict)
 
     form_atom_site_moment_dictionary(ddict, atom_site_moment, unit_cell_parameters)
 
@@ -1199,21 +1130,14 @@ def fill_fourier_symmform_by_symmetry(
             l_symmform[1][i_row] = symmform[3 + axis]
 
 
-TENSOR_COMPONENTS = ("11", "22", "33", "12", "13", "23")
+# loops of the symmetric tensors of the sites (cif/categories/site_tensor.py)
+SITE_TENSOR_LOOP_CLASSES = (AtomSiteSusceptibilityL, AtomSiteExchangeL, AtomSiteGTensorL)
 
 
-def take_tensor_sigma_through_constraint(item, prefix: str, column, sigma: float):
-    """Give the sigma of one refined component to every component it sets.
-
-    The symmetry constraint of a site (``atom_para_sc_chi``,
-    ``atom_sc_exchange``) is a projector: the tensor used in the calculation
-    is ``column @ refined values``, so the refined component k enters
-    component i with the weight ``column[i]`` (1/3 for chi_11 = chi_22 =
-    chi_33 on a cubic site) and its sigma is ``|column[i]| * sigma``.
-    """
-    for i_comp in numpy.flatnonzero(numpy.abs(column) > 1e-12):
-        setattr(item, f"{prefix}_{TENSOR_COMPONENTS[i_comp]}_sigma",
-                float(abs(column[i_comp]) * sigma))
+def take_site_tensor_loops(crystal) -> list:
+    """Loops of the symmetric tensors of the sites of the crystal."""
+    return [loop for loop_class in SITE_TENSOR_LOOP_CLASSES
+            for loop in take_items_by_class(crystal, (loop_class,))[:1]]
 
 
 def take_crystal_values_not_by_paths(  # noqa: C901, PLR0912, PLR0915
@@ -1235,34 +1159,9 @@ def take_crystal_values_not_by_paths(  # noqa: C901, PLR0912, PLR0915
         l_parameter_name = []
         l_sigma = []
 
-    if "atom_para_susceptibility" in keys:
-        mag_atom_susceptibility = (
-            ddict_crystal["atom_para_sc_chi"]
-            * ddict_crystal["atom_para_susceptibility"][na, :, :]
-        ).sum(axis=1)
-        for i_item, item_ass in enumerate(
-            crystal.atom_site_susceptibility.items
-        ):
-            item_ass.chi_11 = mag_atom_susceptibility[0, i_item]
-            item_ass.chi_22 = mag_atom_susceptibility[1, i_item]
-            item_ass.chi_33 = mag_atom_susceptibility[2, i_item]
-            item_ass.chi_12 = mag_atom_susceptibility[3, i_item]
-            item_ass.chi_13 = mag_atom_susceptibility[4, i_item]
-            item_ass.chi_23 = mag_atom_susceptibility[5, i_item]
-
-    if "atom_exchange_tensor" in keys:
-        j_tensor = ddict_crystal["atom_exchange_tensor"]
-        atom_sc_exchange = ddict_crystal["atom_sc_exchange"]
-        j_tensor = numpy.sum(
-            numpy.expand_dims(j_tensor, axis=0) * atom_sc_exchange, axis=1
-        )
-        for i_item, item_ase in enumerate(crystal.atom_site_exchange.items):
-            item_ase.j_11 = j_tensor[0, i_item]
-            item_ase.j_22 = j_tensor[1, i_item]
-            item_ase.j_33 = j_tensor[2, i_item]
-            item_ase.j_12 = j_tensor[3, i_item]
-            item_ase.j_13 = j_tensor[4, i_item]
-            item_ase.j_23 = j_tensor[5, i_item]
+    for loop in take_site_tensor_loops(crystal):
+        if loop.ITEM_CLASS.D_KEYS["tensor"] in keys:
+            loop.take_tensors_from_dictionary(ddict_crystal)
 
     if "atom_ordered_moment_crystalaxis_dn" in keys:
         hh = calc_m_v(
@@ -1395,15 +1294,9 @@ def take_crystal_values_not_by_paths(  # noqa: C901, PLR0912, PLR0915
 
     for name, sigma in zip(l_parameter_name, l_sigma):
         parameter_label, ind_s = name
-        if "atom_para_susceptibility" in parameter_label:
-            take_tensor_sigma_through_constraint(
-                crystal.atom_site_susceptibility.items[ind_s[1]], "chi",
-                ddict_crystal["atom_para_sc_chi"][:, ind_s[0], ind_s[1]], sigma)
-
-        if "atom_exchange_tensor" in parameter_label:
-            take_tensor_sigma_through_constraint(
-                crystal.atom_site_exchange.items[ind_s[1]], "j",
-                ddict_crystal["atom_sc_exchange"][:, ind_s[0], ind_s[1]], sigma)
+        for loop in take_site_tensor_loops(crystal):
+            if loop.ITEM_CLASS.D_KEYS["tensor"] == parameter_label:
+                loop.take_sigma_from_dictionary(ddict_crystal, ind_s[0], ind_s[1], sigma)
 
         if "atom_fract_xyz" in parameter_label:
             ind_p, ind_a = ind_s[0], ind_s[1]

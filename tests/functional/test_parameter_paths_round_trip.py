@@ -33,9 +33,10 @@ FILES_NOT_MODELS = {
     os.path.join("tests", "functional", "constraints", "input.rcif"),
 }
 
-# arrays that the write-back projects on the symmetry of the site: a change
+# tensors of the sites (susceptibility, exchange, g) that the write-back
+# projects on the symmetry of the site: a change
 # of one element comes back shared with the elements linked to it
-KEYS_PROJECTED = {"atom_para_susceptibility"}
+KEYS_PROJECTED = {"atom_para_susceptibility", "atom_exchange_tensor", "atom_g_tensor"}
 
 # the write-back keeps 5 decimals of the cell angles (degrees) and rational
 # fractional coordinates with denominators up to 10^5 (Wyckoff positions):

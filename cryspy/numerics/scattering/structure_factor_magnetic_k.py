@@ -64,10 +64,9 @@ from cryspy.numerics.scattering.magnetic_form_factor import (
     calc_form_factor,
     calc_magnetic_form_factor_with_multipoles_by_dictionary,
 )
+from cryspy.numerics.scattering.structure_factor import MAGNETIC_SCATTERING_LENGTH
 
 na = numpy.newaxis
-
-MAGNETIC_SCATTERING_LENGTH = 0.2695  # 10^-12 cm per μB, gamma r_0 / 2
 
 
 def parse_operation_xyz(operation_xyz: str):

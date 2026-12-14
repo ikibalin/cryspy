@@ -10,7 +10,9 @@ z || c (CCS).
 """
 import numpy
 
+from cryspy.exceptions import RefinementError
 from cryspy.numerics.crystallography.unit_cell import calc_matrix_t
+from cryspy.numerics.magnetism.induced_moments import has_nonlinear_moments
 from cryspy.numerics.matrix_operations import calc_m1_m2_m1t, calc_m_v
 from cryspy.numerics.profiles.integrated_intensity_powder_diffraction import (
     calc_powder_iint_1d_mix,
@@ -27,7 +29,22 @@ from cryspy.numerics.scattering.structure_factor import (
     calc_index_hkl_multiplicity_in_range,
     calc_sft_ccs_by_dictionary,
 )
+from cryspy.numerics.scattering.structure_factor_magnetic import calc_f_m_by_induced_moments_by_dictionary
 from cryspy.refinement.texture import calc_texture_sh_for_phase
+
+na = numpy.newaxis
+
+
+def take_crystal_of_phase(dict_crystals: list, phase_label: str) -> dict:
+    """The crystal dictionary whose name is the label of the phase (case
+    ignored); the first crystal for a phase without a label."""
+    phase_label = phase_label.lower()
+    for dict_crystal in dict_crystals:
+        if dict_crystal["name"].lower() == phase_label:
+            return dict_crystal
+    if phase_label == "" and len(dict_crystals) > 0:
+        return dict_crystals[0]
+    raise RefinementError(f"Phase {phase_label:} is not found")
 
 
 def take_unit_cell_of_phase(dict_crystal: dict) -> tuple:
@@ -120,6 +137,105 @@ def calc_powder_iint_1d_of_phase(d_factor: dict, beam_polarization, flipper_effi
     dict_in_out_phase["iint_plus"] = iint_plus
     dict_in_out_phase["iint_minus"] = iint_minus
     return iint_plus, iint_minus
+
+
+def take_polarization_of_experiment(dict_exp: dict) -> tuple:
+    """Polarization of the beam, efficiency of the flipper, magnetic field
+    (T) and the refinement flags of the first two of a 1D powder experiment
+    (pd, tof); zeros for an unpolarized one."""
+    if "beam_polarization" not in dict_exp:
+        return 0., 0., 0., False, False
+    return (dict_exp["beam_polarization"], dict_exp["flipper_efficiency"], dict_exp["magnetic_field"],
+            dict_exp["flags_beam_polarization"], dict_exp["flags_flipper_efficiency"])
+
+
+def take_field_averaging(dict_exp: dict, dict_crystal: dict, p_name: str) -> tuple:
+    """Method ("analytical" or "numerical") and number of directions of the
+    averaging over the field of a phase in a 1D powder (field_averaging).
+
+    The moments not linear in the field (g-tensor, table of moments) are
+    averaged numerically; asking for the analytical averaging then is an
+    error."""
+    method, n_direction = "analytical", 36
+    if "field_averaging_method" in dict_exp:
+        method = str(dict_exp["field_averaging_method"][0]).lower()
+        n_direction = int(dict_exp["field_averaging_n_directions"][0])
+    if has_nonlinear_moments(dict_crystal):
+        if "field_averaging_method" in dict_exp and method == "analytical":
+            raise RefinementError(
+                f"Phase {p_name}: the moments of the g-tensor or of a table of moments are not linear in "
+                "the field; the analytical averaging over the field applies to the susceptibility only. "
+                "Give _field_averaging_method numerical.")
+        method = "numerical"
+    return method, n_direction
+
+
+def calc_powder_iint_1d_numerical_of_phase(  # noqa: PLR0913
+        dict_crystal: dict, d_factor: dict, index_hkl, unit_cell_parameters, beam_polarization,
+        flipper_efficiency, magnetic_field, temperature, n_direction: int, dict_in_out_phase: dict,
+        flag_use_precalculated_data: bool = False) -> tuple:
+    """Integrated intensities (I+, I-) of a phase in a 1D powder in a
+    magnetic field averaged numerically over the directions of the field.
+
+    In the equatorial geometry the field h is perpendicular to the
+    scattering vector Q; in a powder its direction around Q is random. For
+    n_direction directions h = (cos phi, sin phi, 0) evenly spaced in the
+    system of Q (z || Q, calc_matrix_t) the magnetic structure factor of
+    the moments induced by the field (all models, numerics/magnetism) and
+    of the ordered moments gives
+
+        I+- = |F_N|^2 + |F_M_perp|^2 +- p 2 Re(F_N* F_M_perp.h),
+
+    averaged over the directions (p = P for I+, P(2e-1) for I-); the chiral
+    term i(F_M_perp* x F_M_perp).h is zero, F_M_perp x F_M_perp* being
+    along Q. For the susceptibility with n_direction >= 3 it is the
+    analytical average of calc_powder_iint_1d_para.
+    """
+    n_hkl = index_hkl.shape[1]
+    phi = 2. * numpy.pi * numpy.arange(n_direction) / n_direction
+    direction_q = numpy.stack([numpy.cos(phi), numpy.sin(phi), numpy.zeros_like(phi)], axis=0)
+    matrix_t = calc_matrix_t(index_hkl, unit_cell_parameters)[0].reshape((3, 3, n_hkl))
+    # the field in the Cartesian system of the crystal: T^-1 h = T^T h
+    field_ccs = magnetic_field * numpy.einsum("ijh,id->jhd", matrix_t, direction_q)
+    f_m_ccs = calc_f_m_by_induced_moments_by_dictionary(
+        dict_crystal, dict_in_out_phase.setdefault("induced_factors", {}), index_hkl, field_ccs, temperature,
+        flag_use_precalculated_data=flag_use_precalculated_data)
+    f_m_perp = numpy.einsum("ijh,jhd->ihd", matrix_t, f_m_ccs)[:2]
+    if d_factor["flag_ordered"]:
+        f_m_perp = f_m_perp + d_factor["f_m_perp_o"][:2, :, na]
+    f_nucl = d_factor["f_nucl"]
+    f_m_perp_sq = numpy.square(numpy.abs(f_m_perp)).sum(axis=0).mean(axis=-1)
+    cross_term = 2. * (numpy.conj(f_nucl)[na, :, na] * f_m_perp * direction_q[:2, na, :]).real.sum(axis=0).mean(
+        axis=-1)
+    f_nucl_sq = numpy.square(numpy.abs(f_nucl))
+    iint_plus = f_nucl_sq + f_m_perp_sq + beam_polarization * cross_term
+    iint_minus = f_nucl_sq + f_m_perp_sq - beam_polarization * (2. * flipper_efficiency - 1.) * cross_term
+    dict_in_out_phase["iint_plus"] = iint_plus
+    dict_in_out_phase["iint_minus"] = iint_minus
+    return iint_plus, iint_minus
+
+
+def calc_powder_iint_1d_in_field_of_phase(  # noqa: PLR0913
+        dict_exp: dict, dict_crystal: dict, d_factor: dict, index_hkl, unit_cell_parameters, p_name: str,
+        dict_in_out_phase: dict, flag_use_precalculated_data: bool = False) -> tuple:
+    """Integrated intensities (I+, I-) of a phase in a 1D powder experiment
+    (pd, tof), averaged over the directions of the field analytically
+    (calc_powder_iint_1d_of_phase) or numerically
+    (calc_powder_iint_1d_numerical_of_phase), as take_field_averaging
+    chooses."""
+    beam_polarization, flipper_efficiency, magnetic_field, flags_beam_polarization, flags_flipper_efficiency = \
+        take_polarization_of_experiment(dict_exp)
+    method, n_direction = take_field_averaging(dict_exp, dict_crystal, p_name)
+    if method == "numerical" and numpy.any(magnetic_field != 0.):
+        temperature = dict_exp["temperature"][0] if "temperature" in dict_exp else None
+        return calc_powder_iint_1d_numerical_of_phase(
+            dict_crystal, d_factor, index_hkl, unit_cell_parameters, beam_polarization, flipper_efficiency,
+            magnetic_field, temperature, n_direction, dict_in_out_phase,
+            flag_use_precalculated_data=flag_use_precalculated_data)
+    return calc_powder_iint_1d_of_phase(
+        d_factor, beam_polarization, flipper_efficiency, magnetic_field, dict_in_out_phase,
+        flag_use_precalculated_data=flag_use_precalculated_data,
+        flags_beam_polarization=flags_beam_polarization, flags_flipper_efficiency=flags_flipper_efficiency)
 
 
 def calc_powder_iint_2d_of_phase(d_factor: dict, beam_polarization, flipper_efficiency, magnetic_field,  # noqa: PLR0913

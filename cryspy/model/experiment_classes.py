@@ -7,10 +7,11 @@ refinement/by_dictionary.py, ``EXPERIMENTS``); a new kind of
 experiment is added here and there.
 """
 from cryspy.model.diffrn import Diffrn
+from cryspy.model.magnetization import Magnetization
 from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
 from cryspy.model.tof import TOF
 
 # powder diffraction: 1D, 2D (with the gamma angle) and time of flight
 POWDER_CLASSES = (Pd, Pd2d, TOF)
-EXPERIMENT_CLASSES = (Diffrn, ) + POWDER_CLASSES
+EXPERIMENT_CLASSES = (Diffrn, ) + POWDER_CLASSES + (Magnetization, )

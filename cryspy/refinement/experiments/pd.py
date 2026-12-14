@@ -35,7 +35,7 @@ from cryspy.refinement.stages.chi_sq import (
 from cryspy.refinement.stages.phase import (
     calc_index_hkl_multiplicity_for_phase,
     calc_phase_structure_factors,
-    calc_powder_iint_1d_of_phase,
+    calc_powder_iint_1d_in_field_of_phase,
     calc_texture_correction_of_phase,
     take_reflections_of_phase,
     take_texture_of_phase,
@@ -154,7 +154,6 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         flag_use_precalculated_data = False
     else:
         flag_dict = True
-    dict_pd_keys = dict_pd.keys()
 
     phase_name = [hh["name"].lower() for hh in dict_crystals]
 
@@ -175,16 +174,6 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     wavelength = dict_pd["wavelength"]
     flags_wavelength = dict_pd["flags_wavelength"]
     radiation = dict_pd["radiation"]
-
-    if "beam_polarization" in dict_pd_keys:
-        beam_polarization = dict_pd["beam_polarization"]
-        flipper_efficiency = dict_pd["flipper_efficiency"]
-        magnetic_field = dict_pd["magnetic_field"]
-        flags_beam_polarization = dict_pd["flags_beam_polarization"]
-        flags_flipper_efficiency = dict_pd["flags_flipper_efficiency"]
-    else:
-        beam_polarization, flipper_efficiency, magnetic_field = 0.0, 0.0, 0.0
-        flags_beam_polarization, flags_flipper_efficiency = False, False
 
     # a margin of 2 degrees of 2theta
     sthovl_min = calc_sthovl_by_ttheta(ttheta_zs.min() - numpy.pi / 45.0, numpy.max(wavelength))
@@ -297,10 +286,9 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 flag_unit_cell_parameters=flag_unit_cell_parameters,
                 flag_use_precalculated_data=flag_use_precalculated_data)
             f_nucl = d_factor["f_nucl"]
-            iint_plus, iint_minus = calc_powder_iint_1d_of_phase(
-                d_factor, beam_polarization, flipper_efficiency, magnetic_field, dict_in_out_phase,
-                flag_use_precalculated_data=flag_use_precalculated_data,
-                flags_beam_polarization=flags_beam_polarization, flags_flipper_efficiency=flags_flipper_efficiency)
+            iint_plus, iint_minus = calc_powder_iint_1d_in_field_of_phase(
+                dict_pd, dict_crystal, d_factor, index_hkl, unit_cell_parameters, p_name, dict_in_out_phase,
+                flag_use_precalculated_data=flag_use_precalculated_data)
         elif radiation[0].startswith("X-rays"):
             f_charge, dder_f_charge = calc_f_charge_by_dictionary(
                 dict_crystal,

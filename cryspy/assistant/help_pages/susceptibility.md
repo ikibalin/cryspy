@@ -1,7 +1,7 @@
 ---
 title: Paramagnetic susceptibility (local susceptibility approach)
 keywords: susceptibility, paramagnetic, chi, chi_11, local susceptibility, field, flip ratio, magnetization ellipsoid
-categories: atom_site_susceptibility, atom_site_exchange, setup
+categories: atom_site_susceptibility, setup, field_averaging
 ---
 In the paramagnetic state the induced moment of an ion is M = χ·H with a
 local susceptibility tensor χ per site. It is set by the
@@ -21,3 +21,6 @@ flipping efficiency are in `diffrn_radiation`.
 
 After refinement `report_main_axes_of_magnetization_ellipsoids` gives the main
 axes of the magnetization ellipsoids.
+
+Moments that are not linear in the field (g-tensor, a table of moments) are
+described in the help page of the moment models.

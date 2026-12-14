@@ -38,6 +38,10 @@ from cryspy.cif.categories.atom_site_fourier_wave_vector import (
     AtomSiteFourierWaveVector,
     AtomSiteFourierWaveVectorL,
 )
+from cryspy.cif.categories.atom_site_g_tensor import (
+    AtomSiteGTensor,
+    AtomSiteGTensorL,
+)
 from cryspy.cif.categories.atom_site_moment import (
     AtomSiteMoment,
     AtomSiteMomentL,
@@ -45,6 +49,12 @@ from cryspy.cif.categories.atom_site_moment import (
 from cryspy.cif.categories.atom_site_moment_fourier import (
     AtomSiteMomentFourier,
     AtomSiteMomentFourierL,
+)
+from cryspy.cif.categories.atom_site_moment_table import (
+    AtomSiteMomentTable,
+    AtomSiteMomentTableL,
+    AtomSiteMomentTableScale,
+    AtomSiteMomentTableScaleL,
 )
 from cryspy.cif.categories.atom_site_scat import AtomSiteScat, AtomSiteScatL
 from cryspy.cif.categories.atom_site_susceptibility import (
@@ -80,6 +90,7 @@ from cryspy.cif.categories.exptl_absorpt import (
     ExptlCrystalL,
 )
 from cryspy.cif.categories.extinction import Extinction, ExtinctionL
+from cryspy.cif.categories.field_averaging import FieldAveraging
 from cryspy.cif.categories.geom import (
     GeomAngle,
     GeomAngleL,
@@ -96,6 +107,7 @@ from cryspy.cif.categories.magnetic_broadening import (
     MagneticBroadening,
     MagneticBroadeningL,
 )
+from cryspy.cif.categories.magnetization_meas import MagnetizationMeas, MagnetizationMeasL
 from cryspy.cif.categories.mem_parameters import MEMParameters, MEMParametersL
 from cryspy.cif.categories.parent_space_group import ParentSpaceGroup
 from cryspy.cif.categories.pd2d_background import Pd2dBackground
@@ -196,6 +208,7 @@ from cryspy.cif.categories.tof_profile import TOFProfile, TOFProfileL
 from cryspy.exceptions import RcifFileNotFoundError, RcifFormatError
 from cryspy.model.crystal import Crystal
 from cryspy.model.diffrn import Diffrn
+from cryspy.model.magnetization import Magnetization
 from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
 from cryspy.model.tof import TOF
@@ -211,7 +224,8 @@ L_FUNCTION_ADD = []
 L_ITEM_CLASS.extend([
     AtomElectronConfiguration, AtomLocalAxes, AtomRhoOrbitalRadialSlater,
     AtomSite, AtomSiteAniso, AtomSiteMoment, AtomSiteScat,
-    AtomSiteSusceptibility, AtomSiteExchange, AtomType, AtomTypeScat,
+    AtomSiteSusceptibility, AtomSiteExchange, AtomSiteGTensor, AtomSiteMomentTable,
+    AtomSiteMomentTableScale, AtomType, AtomTypeScat,
     Cell, ChannelAni, ChannelCol, Chi2, Constraint,
     DensityPoint, DiffrnRadiation, DiffrnOrientMatrix, DiffrnRefln,
     Exclude, Extinction, ExptlAbsorpt, ExptlCrystal, MEMParameters, InversedHessian,
@@ -224,7 +238,7 @@ L_ITEM_CLASS.extend([
     Section, Setup, SpaceGroupSymopMagnCentering, SpaceGroupSymopMagnOperation,
     SpaceGroup, SpaceGroupSymop, SpaceGroupWyckoff, Texture, TextureSh, TextureShCoefficient,
     SampleGoniometer, TOFBackground,
-    TOFIntensityIncident, TOFMeas,
+    TOFIntensityIncident, TOFMeas, MagnetizationMeas, FieldAveraging,
     TOFParameters, TOFPeak, TOFProc, TOFProfile])
 
 
@@ -257,7 +271,8 @@ L_LOOP_CLASS.extend([StackingFaultL])
 L_LOOP_CLASS.extend([
     AtomLocalAxesL, AtomElectronConfigurationL, AtomRhoOrbitalRadialSlaterL,
     AtomSiteL, AtomSiteAnisoL, AtomSiteMomentL, AtomSiteScatL,
-    AtomSiteSusceptibilityL, AtomSiteExchangeL, AtomTypeL, AtomTypeScatL,
+    AtomSiteSusceptibilityL, AtomSiteExchangeL, AtomSiteGTensorL, AtomSiteMomentTableL,
+    AtomSiteMomentTableScaleL, AtomTypeL, AtomTypeScatL,
     CellL, ChannelAniL, ChannelColL, Chi2L, ConstraintL,
     DensityPointL, DiffrnRadiationL, DiffrnOrientMatrixL, DiffrnReflnL,
     ExtinctionL, ExptlAbsorptL, ExptlCrystalL, ExcludeL, MEMParametersL,
@@ -268,10 +283,10 @@ L_LOOP_CLASS.extend([
     RangeL, RefineLsL, ReflnL, ReflnSusceptibilityL,
     SectionL, SetupL, SpaceGroupSymopL, SpaceGroupSymopMagnCenteringL,
     SpaceGroupSymopMagnOperationL, SpaceGroupWyckoffL, TextureL, TextureShL, TextureShCoefficientL,
-    TOFBackgroundL, TOFIntensityIncidentL, TOFMeasL, TOFParametersL, TOFPeakL,
+    TOFBackgroundL, TOFIntensityIncidentL, TOFMeasL, MagnetizationMeasL, TOFParametersL, TOFPeakL,
     TOFProcL, TOFProfileL])
 
-L_DATA_CLASS.extend([Crystal, Diffrn, Pd, Pd2d, TOF]) # , MagCrystal
+L_DATA_CLASS.extend([Crystal, Diffrn, Pd, Pd2d, TOF, Magnetization]) # , MagCrystal
 
 L_GLOBAL_CLASS.extend([])
 
