@@ -180,7 +180,7 @@ def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_pea
     )
     monkeypatch.setattr(
         rhochi_tof,
-        "calc_powder_iint_1d_of_phase",
+        "calc_powder_iint_1d_in_field_of_phase",
         lambda *args, **kwargs: (iint_plus, iint_minus),
     )
     monkeypatch.setattr(

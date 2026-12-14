@@ -90,6 +90,7 @@ from cryspy.cif.categories.exptl_absorpt import (
     ExptlCrystalL,
 )
 from cryspy.cif.categories.extinction import Extinction, ExtinctionL
+from cryspy.cif.categories.field_averaging import FieldAveraging
 from cryspy.cif.categories.geom import (
     GeomAngle,
     GeomAngleL,
@@ -237,7 +238,7 @@ L_ITEM_CLASS.extend([
     Section, Setup, SpaceGroupSymopMagnCentering, SpaceGroupSymopMagnOperation,
     SpaceGroup, SpaceGroupSymop, SpaceGroupWyckoff, Texture, TextureSh, TextureShCoefficient,
     SampleGoniometer, TOFBackground,
-    TOFIntensityIncident, TOFMeas, MagnetizationMeas,
+    TOFIntensityIncident, TOFMeas, MagnetizationMeas, FieldAveraging,
     TOFParameters, TOFPeak, TOFProc, TOFProfile])
 
 

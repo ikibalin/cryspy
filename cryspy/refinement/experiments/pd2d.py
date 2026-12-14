@@ -6,6 +6,7 @@ from cryspy.numerics.crystallography.unit_cell import (
     calc_eq_ccs_by_unit_cell_parameters,
     calc_sthovl_by_unit_cell_parameters,
 )
+from cryspy.numerics.magnetism.induced_moments import has_nonlinear_moments
 from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
     calc_lorentz_factor,
     calc_profile_pseudo_voigt_2d,
@@ -271,6 +272,10 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         ttheta_hkl = calc_ttheta_by_sthovl(sthovl_hkl, wavelength)
         dict_in_out_phase["ttheta_hkl"] = ttheta_hkl
 
+        if has_nonlinear_moments(dict_crystal):
+            raise CrysPyError(
+                f"Phase {p_name}: the moments of the g-tensor or of a table of moments are not supported in "
+                "2D powder experiments yet. Use the 1D powder (pd, tof) or single-crystal experiments.")
         d_factor = calc_phase_structure_factors(
             dict_crystal, dict_in_out_phase, index_hkl, unit_cell_parameters,
             flag_unit_cell_parameters=flag_unit_cell_parameters,

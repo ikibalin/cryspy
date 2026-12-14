@@ -35,9 +35,8 @@ from cryspy.refinement.stages.chi_sq import (
 from cryspy.refinement.stages.phase import (
     calc_index_hkl_multiplicity_for_phase,
     calc_phase_structure_factors,
-    calc_powder_iint_1d_of_phase,
+    calc_powder_iint_1d_in_field_of_phase,
     calc_texture_correction_of_phase,
-    take_polarization_of_experiment,
     take_reflections_of_phase,
     take_texture_of_phase,
     take_unit_cell_of_phase,
@@ -287,12 +286,9 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 flag_unit_cell_parameters=flag_unit_cell_parameters,
                 flag_use_precalculated_data=flag_use_precalculated_data)
             f_nucl = d_factor["f_nucl"]
-            beam_polarization, flipper_efficiency, magnetic_field, flags_beam_polarization, \
-                flags_flipper_efficiency = take_polarization_of_experiment(dict_pd)
-            iint_plus, iint_minus = calc_powder_iint_1d_of_phase(
-                d_factor, beam_polarization, flipper_efficiency, magnetic_field, dict_in_out_phase,
-                flag_use_precalculated_data=flag_use_precalculated_data,
-                flags_beam_polarization=flags_beam_polarization, flags_flipper_efficiency=flags_flipper_efficiency)
+            iint_plus, iint_minus = calc_powder_iint_1d_in_field_of_phase(
+                dict_pd, dict_crystal, d_factor, index_hkl, unit_cell_parameters, p_name, dict_in_out_phase,
+                flag_use_precalculated_data=flag_use_precalculated_data)
         elif radiation[0].startswith("X-rays"):
             f_charge, dder_f_charge = calc_f_charge_by_dictionary(
                 dict_crystal,

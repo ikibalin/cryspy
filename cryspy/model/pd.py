@@ -11,6 +11,7 @@ from cryspy.cif.categories.chi2 import Chi2
 from cryspy.cif.categories.diffrn_radiation import DiffrnRadiation
 from cryspy.cif.categories.exclude import Exclude, ExcludeL
 from cryspy.cif.categories.extinction import Extinction
+from cryspy.cif.categories.field_averaging import FieldAveraging
 from cryspy.cif.categories.magnetic_broadening import MagneticBroadeningL
 from cryspy.cif.categories.pd_background import PdBackgroundL
 from cryspy.cif.categories.pd_instr_axial_divergence import (
@@ -128,6 +129,7 @@ class Pd(DataN):
         PdMeasL,
     )
     CLASSES_OPTIONAL = (
+        FieldAveraging,
         DiffrnRadiation,
         Chi2,
         Range,

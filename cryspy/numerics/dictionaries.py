@@ -340,6 +340,10 @@ class DictExperiment(DictBlock, total=False):
     """Magnetic field."""
     temperature: Annotated[FloatArray, Axes(1), Unit("K")]
     """Temperature."""
+    field_averaging_method: Annotated[StrArray, Axes(1)]
+    """Averaging of a 1D powder over the directions of the field: analytical or numerical."""
+    field_averaging_n_directions: Annotated[IntArray, Axes(1)]
+    """Number of the directions of the field of the numerical averaging."""
     k: Annotated[FloatArray, Axes(1)]
     """Polarization factor of the radiation K."""
     cthm: Annotated[FloatArray, Axes(1)]
