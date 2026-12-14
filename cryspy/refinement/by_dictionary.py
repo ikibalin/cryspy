@@ -21,6 +21,7 @@ from cryspy.numerics.linear_constraints import (
 )
 from cryspy.numerics.matrix_operations import calc_m_v
 from cryspy.refinement.experiments.diffrn import calc_chi_sq_for_diffrn_by_dictionary
+from cryspy.refinement.experiments.magnetization import calc_chi_sq_for_magnetization_by_dictionary
 from cryspy.refinement.experiments.pd import calc_chi_sq_for_pd_by_dictionary
 from cryspy.refinement.experiments.pd2d import calc_chi_sq_for_pd2d_by_dictionary
 from cryspy.refinement.experiments.tof import calc_chi_sq_for_tof_by_dictionary
@@ -418,6 +419,7 @@ EXPERIMENTS = (
     ("pd_", calc_chi_sq_for_pd_by_dictionary),
     ("pd2d_", calc_chi_sq_for_pd2d_by_dictionary),
     ("tof_", calc_chi_sq_for_tof_by_dictionary),
+    ("magnetization_", calc_chi_sq_for_magnetization_by_dictionary),
 )
 
 

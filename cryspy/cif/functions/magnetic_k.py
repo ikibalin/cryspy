@@ -570,7 +570,7 @@ def _reset_constraints(item):
         setattr(item, name, False)
 
 
-UNSUPPORTED_SPLIT = ("atom_site_moment", "atom_site_susceptibility",
+UNSUPPORTED_SPLIT = ("atom_site_moment", "atom_site_susceptibility", "atom_site_g_tensor",
                      "atom_site_exchange", "atom_rho_multipole", "atom_local_axes")
 
 

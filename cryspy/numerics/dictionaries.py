@@ -194,6 +194,36 @@ class DictCrystal(DictBlock, total=False):
     atom_sc_exchange: Annotated[FloatArray, Axes(6, 6, "n_exchange")]
     """Constraint of the exchange tensors by the site symmetry."""
 
+    # g-tensor of an effective spin 1/2
+    atom_g_label: Annotated[StrArray, Axes("n_atom_g")]
+    """Labels of the atoms with a g-tensor (atom_site_g_tensor)."""
+    atom_g_index: Annotated[IntArray, Axes("n_atom_g")]
+    """Index of the atoms with a g-tensor in atom_label."""
+    atom_g_tensor: Annotated[FloatArray, Axes(6, "n_atom_g")]
+    """g_11, g_22, g_33, g_12, g_13, g_23, Cartesian x || a*, z || c."""
+    flags_atom_g_tensor: Annotated[BoolArray, Axes(6, "n_atom_g")]
+    """Refined g-tensors."""
+    atom_sc_g_tensor: Annotated[FloatArray, Axes(6, 6, "n_atom_g")]
+    """Constraint of the g-tensors by the site symmetry."""
+
+    # moments by a table of moments by the direction of the field
+    atom_table_label: Annotated[StrArray, Axes("n_atom_table")]
+    """Labels of the atoms with a table of moments (atom_site_moment_table_scale)."""
+    atom_table_index: Annotated[IntArray, Axes("n_atom_table")]
+    """Index of the atoms with a table of moments in atom_label."""
+    atom_table_scale: Annotated[FloatArray, Axes("n_atom_table")]
+    """Scales of the moments of the tables."""
+    flags_atom_table_scale: Annotated[BoolArray, Axes("n_atom_table")]
+    """Refined scales."""
+    atom_table_row_label: Annotated[StrArray, Axes("n_table_row")]
+    """Atom of every row of the table (atom_site_moment_table)."""
+    atom_table_row_atom: Annotated[IntArray, Axes("n_table_row")]
+    """Index of the atom of every row in atom_table_label."""
+    atom_table_field_direction: Annotated[FloatArray, Axes(3, "n_table_row")]
+    """Unit vectors of the field directions of the rows, Cartesian x || a*, z || c."""
+    atom_table_moment: Annotated[FloatArray, Axes(3, "n_table_row"), Unit("μB")]
+    """Moments of the rows, Cartesian x || a*, z || c."""
+
     # magnetic form factors
     mag_atom_label: Annotated[StrArray, Axes("n_mag_atom")]
     """Labels of the magnetic atoms (atom_site_scat)."""
@@ -729,6 +759,10 @@ class DictInOutPhase(TypedDict, total=False):
     """Spherical harmonics of the texture at the reflections."""
     texture_sh_laue_class: str
     """Laue class of the texture of spherical harmonics."""
+    induced_factors: "DictInOutPhase"
+    """Factors of the structure factor of the atoms with moments induced by
+    the field (calc_f_m_by_induced_moments_by_dictionary), under the keys of
+    the paramagnetic atoms (atom_para_*) for these atoms."""
 
 
 class DictInOutPhasePd(DictInOutPhase, total=False):
@@ -1103,6 +1137,10 @@ def check_value(value, hint, where: str, sizes: dict) -> list:
     origin = typing.get_origin(hint)
     if hint is Any:
         return []
+    if typing.is_typeddict(hint):
+        if not isinstance(value, dict):
+            return [f"{where}: {type(value).__name__} instead of a dictionary"]
+        return check_dictionary(value, hint, f"{where}.")
     if origin is Annotated:
         return check_array(value, hint, where, sizes)
     if origin is dict:

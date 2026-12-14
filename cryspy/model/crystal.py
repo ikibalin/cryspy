@@ -24,6 +24,7 @@ from cryspy.cif.categories.atom_site_exchange import (
 from cryspy.cif.categories.atom_site_fourier_wave_vector import (
     AtomSiteFourierWaveVectorL,
 )
+from cryspy.cif.categories.atom_site_g_tensor import AtomSiteGTensorL
 from cryspy.cif.categories.atom_site_moment import (
     AtomSiteMoment,
     AtomSiteMomentL,
@@ -31,6 +32,7 @@ from cryspy.cif.categories.atom_site_moment import (
 from cryspy.cif.categories.atom_site_moment_fourier import (
     AtomSiteMomentFourierL,
 )
+from cryspy.cif.categories.atom_site_moment_table import AtomSiteMomentTableL, AtomSiteMomentTableScaleL
 from cryspy.cif.categories.atom_site_scat import AtomSiteScatL
 from cryspy.cif.categories.atom_site_susceptibility import (
     AtomSiteSusceptibilityL,
@@ -223,7 +225,10 @@ class Crystal(DataN):
         AtomTypeL,
         AtomSiteAnisoL,
         AtomSiteSusceptibilityL,
+        AtomSiteGTensorL,
         AtomSiteExchangeL,
+        AtomSiteMomentTableL,
+        AtomSiteMomentTableScaleL,
         AtomSiteScatL,
         AtomTypeScatL,
         AtomLocalAxesL,
@@ -259,7 +264,7 @@ class Crystal(DataN):
     # coordinates, cell, displacements, tensors and moments of the sites
     KEYS_NOT_BY_PATHS = (
         "atom_fract_xyz", "unit_cell_parameters", "atom_b_iso", "atom_beta",
-        "atom_para_susceptibility", "atom_exchange_tensor",
+        "atom_para_susceptibility", "atom_exchange_tensor", "atom_g_tensor",
         "atom_ordered_moment_crystalaxis_dn", "atom_fourier_cos", "atom_fourier_sin")
 
     def __init__(self, data_name=None, **kwargs) -> None:

@@ -367,6 +367,101 @@ def calc_sft_ccs(  # noqa: PLR0913
     return sft_ccs, dder
 
 
+def calc_f_m_by_induced_moments_by_dictionary(
+        dict_crystal: dict, dict_in_out: dict, index_hkl, field_ccs, temperature,
+        flag_susceptibility: bool = True, flag_use_precalculated_data: bool = False):
+    """Magnetic structure factor of the moments induced by the field.
+
+    The moments of the copies of the atoms with a model of their induced
+    moment (g-tensor, table of moments and, with flag_susceptibility, the
+    susceptibility; numerics/magnetism/induced_moments.py) are summed with
+    the phases, form factors and Debye-Waller factors of
+    calc_magnetic_atom_factors, as the tensor of the susceptibility is in
+    calc_sft_ccs. The field may differ from one reflection to another and
+    have several directions for each one (powder averaging).
+
+    Parameters
+    ----------
+    dict_crystal : dict
+        Crystal dictionary.
+    dict_in_out : dict
+        Kept values of the factors (its own for these atoms).
+    index_hkl : numpy.ndarray
+        Reflections, shape (3, n_hkl).
+    field_ccs : numpy.ndarray
+        Magnetic field in T, Cartesian x || a*, z || c: shape (3,) for all
+        the reflections, (3, n_hkl), or (3, n_hkl, n_direction).
+    temperature : float
+        Temperature in K (the g-tensor needs it).
+    flag_susceptibility : bool
+        Take the atoms with the susceptibility too.
+    flag_use_precalculated_data : bool
+        Take the kept factors when their parameters are not refined.
+
+    Returns
+    -------
+    numpy.ndarray
+        Structure factor in 10^-12 cm, complex, Cartesian; shape (3, n_hkl)
+        or (3, n_hkl, n_direction) as the field.
+    """
+    from cryspy.numerics.magnetism.induced_moments import (
+        calc_axial_rotations,
+        calc_induced_moments_by_dictionary,
+        take_induced_atom_index,
+    )
+    n_hkl = index_hkl.shape[1]
+    field = numpy.asarray(field_ccs, dtype=float)
+    if field.ndim == 1:
+        field = numpy.repeat(field[:, na], n_hkl, axis=1)
+    flag_directions = field.ndim == 3
+    if not flag_directions:
+        field = field[:, :, na]
+    n_direction = field.shape[2]
+    atom_index = take_induced_atom_index(dict_crystal, flag_susceptibility=flag_susceptibility)
+    if atom_index.size == 0 or any(key not in dict_crystal for key in MAGNETIC_FORM_FACTOR_KEYS):
+        f_m = numpy.zeros((3, n_hkl, n_direction), dtype=complex)
+        return f_m if flag_directions else f_m[:, :, 0]
+    mag_atom_index = take_mag_atom_index(dict_crystal, atom_index)
+    d_atom = take_atom_arguments_by_dictionary(dict_crystal, atom_index, mag_atom_index)
+    reduced_symm_elems, centrosymmetry, centrosymmetry_position, translation_elems = \
+        take_symmetry_elements_by_dictionary(dict_crystal)
+    d_factor = calc_magnetic_atom_factors(
+        index_hkl, reduced_symm_elems, centrosymmetry, centrosymmetry_position, translation_elems,
+        dict_crystal["unit_cell_parameters"], d_atom["atom_fract_xyz"], d_atom["atom_b_iso"],
+        d_atom["atom_beta"], d_atom["atom_lande_factor"], d_atom["atom_kappa"],
+        d_atom["atom_j0_parameters"], d_atom["atom_j2_parameters"], dict_in_out=dict_in_out,
+        flag_unit_cell_parameters=d_atom["flag_unit_cell_parameters"],
+        flag_atom_fract_xyz=d_atom["flag_atom_fract_xyz"], flag_atom_b_iso=d_atom["flag_atom_b_iso"],
+        flag_atom_beta=d_atom["flag_atom_beta"], flag_atom_lande_factor=d_atom["flag_atom_lande_factor"],
+        flag_atom_kappa=d_atom["flag_atom_kappa"], flag_use_precalculated_data=flag_use_precalculated_data)
+    n_symm = d_factor["pr_2"].shape[1]
+    moments = calc_induced_moments_by_dictionary(
+        dict_crystal, field.reshape((3, -1)), temperature, calc_axial_rotations(d_factor["pr_5"]),
+        flag_susceptibility=flag_susceptibility).reshape((3, n_hkl, n_direction, n_symm, atom_index.size))
+    # weight of copy s of atom a at reflection h, as in calc_sft_ccs_asym_a_by_pr
+    weight = (MAGNETIC_SCATTERING_LENGTH * d_factor["pr_2"][:, :, na] * d_factor["pr_1"]
+              * d_factor["debye_waller"]
+              * (d_factor["multiplicity"] * d_atom["atom_occupancy"])[na, na, :]) / n_symm
+    f_asym_a = numpy.einsum("hsa,ihdsa->idha", weight, moments).reshape((3 * n_direction, n_hkl, -1))
+    f_m = calc_f_by_f_asym_a_pr(f_asym_a, d_factor["form_factor"], d_factor["pr_3"], centrosymmetry,
+                                d_factor["pr_4"])[0]
+    f_m = f_m.reshape((3, n_direction, n_hkl)).transpose(0, 2, 1)
+    return f_m if flag_directions else f_m[:, :, 0]
+
+
+def take_mag_atom_index(dict_crystal: dict, atom_index):
+    """Rows of atom_site_scat (mag_atom_*) of the atoms atom_index."""
+    mag_atom_label = list(dict_crystal["mag_atom_label"])
+    l_index = []
+    for label in dict_crystal["atom_label"][atom_index]:
+        if label not in mag_atom_label:
+            raise ValueError(
+                f"The magnetic atom '{label:}' has no row in atom_site_scat: its magnetic form "
+                "factor is not known.")
+        l_index.append(mag_atom_label.index(label))
+    return numpy.array(l_index, dtype=int)
+
+
 def calc_f_m_perp_ordered_by_dictionary(  # noqa: PLR0915
     dict_crystal, dict_in_out, flag_use_precalculated_data: bool = False
 ):

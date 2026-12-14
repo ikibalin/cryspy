@@ -313,6 +313,13 @@ def calc_q1_q2_q1(q1_ij, q2_ij, flag_q1: bool = False, flag_q2: bool = False):
     return o_ij, dder
 
 
+def calc_m_by_q(q):
+    """Symmetric matrix (9 components, 11, 12, ..., 33) of the quadratic form
+    q (11, 22, 33, 12, 13, 23) along axis 0; other axes are kept."""
+    q_11, q_22, q_33, q_12, q_13, q_23 = q[0], q[1], q[2], q[3], q[4], q[5]
+    return numpy.stack([q_11, q_12, q_13, q_12, q_22, q_23, q_13, q_23, q_33], axis=0)
+
+
 def calc_m_q_inv_m(m, q, flag_m: bool = False, flag_q: bool = False):
     """
     q is quadratic form q_11, q_22, q_33, q_12, q_13, q_23

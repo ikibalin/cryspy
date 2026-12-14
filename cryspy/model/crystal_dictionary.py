@@ -22,6 +22,7 @@ from cryspy.cif.categories.atom_site_aniso import AtomSiteAnisoL
 from cryspy.cif.categories.atom_site_exchange import (
     AtomSiteExchangeL,
 )
+from cryspy.cif.categories.atom_site_g_tensor import AtomSiteGTensorL
 from cryspy.cif.categories.atom_site_moment import (
     AtomSiteMomentL,
 )
@@ -353,6 +354,28 @@ def take_index_by_labels(labels, labels_of_rows, category: str, category_of_rows
             f"The labels {', '.join(numpy.asarray(labels_of_rows)[flag_missing])} of {category_of_rows} "
             f"are not in {category}.")
     return numpy.argmax(flag_2d, axis=0)
+
+
+def form_atom_site_moment_table_dictionary(ddict) -> None:
+    """Atoms with a table of moments: their indices in atom_label and the
+    atom (row of atom_site_moment_table_scale) of every row of the table."""
+    if "atom_table_label" not in ddict and "atom_table_row_label" not in ddict:
+        return
+    if "atom_table_label" not in ddict or "atom_table_row_label" not in ddict:
+        raise RcifFormatError(
+            "The moments by a table need both atom_site_moment_table (the table) and "
+            "atom_site_moment_table_scale (the atoms and their scales).")
+    ddict["atom_table_index"] = take_index_by_labels(
+        ddict["atom_label"], ddict["atom_table_label"], "atom_site", "atom_site_moment_table_scale")
+    ddict["atom_table_row_atom"] = take_index_by_labels(
+        ddict["atom_table_label"], ddict["atom_table_row_label"], "atom_site_moment_table_scale",
+        "atom_site_moment_table")
+    flag_empty = numpy.logical_not(numpy.isin(numpy.arange(ddict["atom_table_label"].size),
+                                              ddict["atom_table_row_atom"]))
+    if numpy.any(flag_empty):
+        raise RcifFormatError(
+            f"The atoms {', '.join(ddict['atom_table_label'][flag_empty])} have no rows in "
+            "atom_site_moment_table.")
 
 
 def form_site_tensor_dictionary(ddict, loop) -> None:
@@ -707,6 +730,8 @@ def form_crystal_dictionary(crystal, ddict):  # noqa: C901, PLR0912, PLR0915
     for loop_class in SITE_TENSOR_LOOP_CLASSES:
         for loop in take_items_by_class(crystal, (loop_class,))[:1]:
             form_site_tensor_dictionary(ddict, loop)
+    if "atom_label" in ddict:
+        form_atom_site_moment_table_dictionary(ddict)
 
     form_atom_site_moment_dictionary(ddict, atom_site_moment, unit_cell_parameters)
 
@@ -1106,7 +1131,7 @@ def fill_fourier_symmform_by_symmetry(
 
 
 # loops of the symmetric tensors of the sites (cif/categories/site_tensor.py)
-SITE_TENSOR_LOOP_CLASSES = (AtomSiteSusceptibilityL, AtomSiteExchangeL)
+SITE_TENSOR_LOOP_CLASSES = (AtomSiteSusceptibilityL, AtomSiteExchangeL, AtomSiteGTensorL)
 
 
 def take_site_tensor_loops(crystal) -> list:

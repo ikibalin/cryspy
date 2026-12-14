@@ -5,13 +5,10 @@ from cryspy.model.crystal import Crystal
 from cryspy.model.diffrn import Diffrn
 from cryspy.model.experiment_classes import POWDER_CLASSES
 from cryspy.numerics.crystallography.unit_cell import calc_volume_uc_by_unit_cell_parameters
-from cryspy.numerics.scattering.charge_form_factor import get_atom_name_ion_charge_shell
-from cryspy.numerics.scattering.database import DATABASE
+from cryspy.numerics.magnetism.magnetization import EMU_PER_MOL_MU_B, calc_unit_cell_mass
 from cryspy.numerics.scattering.structure_factor_magnetic import (
     calc_bulk_susceptibility_by_dictionary,
 )
-
-COEFF_N_A_MU_B = 6.022*0.927*1000.
 
 
 def report_powder_experiments(rcif_object: GlobalN):  # noqa: PLR0915
@@ -27,7 +24,6 @@ def report_powder_experiments(rcif_object: GlobalN):  # noqa: PLR0915
     str
         Report in markdown for every experiment and its phases.
     """
-    d_elements = DATABASE["Elements"]
     ls_out = []
 
     l_crystal = [
@@ -62,20 +58,13 @@ def report_powder_experiments(rcif_object: GlobalN):  # noqa: PLR0915
                 ind_phase = l_crystal_name.index(phase_label)
                 crystal = l_crystal[ind_phase]
 
-                # FIXME: replace by functions defined above
                 crystal.apply_constraints()
                 atom_site = crystal.atom_site
                 atom_multiplicity = numpy.array(
                     atom_site.multiplicity, dtype=int)
                 atom_occupancy = numpy.array(atom_site.occupancy, dtype=float)
-                l_atom_type_symbol = [get_atom_name_ion_charge_shell(
-                    ion_name)[0].capitalize() for ion_name in atom_site.type_symbol]
-                atomic_weight = numpy.array([float(d_elements[(
-                    "Atomic weight", atom_type)]) for atom_type in l_atom_type_symbol], dtype=float)
-
-                unit_cell_weight = numpy.sum(
-                    atom_multiplicity*atom_occupancy*atomic_weight)
-                coeff = COEFF_N_A_MU_B/unit_cell_weight
+                unit_cell_weight = calc_unit_cell_mass(atom_site.type_symbol, atom_multiplicity, atom_occupancy)
+                coeff = EMU_PER_MOL_MU_B / unit_cell_weight
 
                 crystal_dict = crystal.get_dictionary()
                 crystal_dict_keys = crystal_dict.keys()

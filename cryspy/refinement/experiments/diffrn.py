@@ -17,7 +17,8 @@ from cryspy.numerics.crystallography.unit_cell import (
     calc_sthovl_by_unit_cell_parameters,
     calc_volume_uc_by_unit_cell_parameters,
 )
-from cryspy.numerics.matrix_operations import calc_m_v
+from cryspy.numerics.magnetism.induced_moments import has_nonlinear_moments
+from cryspy.numerics.matrix_operations import calc_m_v, calc_vector_product_v1_v2_v1
 from cryspy.numerics.scattering.absorption import (
     L_ABSORPTION_PARAMETERS,
     calc_transmission_by_dictionary,
@@ -38,6 +39,7 @@ from cryspy.numerics.scattering.structure_factor import (
     calc_f_nucl_by_dictionary,
     calc_sft_ccs_by_dictionary,
 )
+from cryspy.numerics.scattering.structure_factor_magnetic import calc_f_m_by_induced_moments_by_dictionary
 from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     calc_f_m_perp_k_by_dictionary,
     is_magnetic_k_refined,
@@ -204,10 +206,22 @@ def form_extinction_by_dictionary(  # noqa: C901, PLR0913, PLR0915
 
 
 
+def calc_f_m_perp_of_nonlinear_moments(dict_crystal: dict, dict_in_out_crystal: dict, index_hkl, magnetic_field,
+                                        temperature, eq_ccs, flag_use_precalculated_data: bool = False):
+    """Magnetic structure factor perpendicular to the scattering vector (CCS,
+    10^-12 cm) of the moments induced by the field that are not linear in it
+    (g-tensor, table of moments); the susceptibility is in the tensor
+    sft_ccs. magnetic_field is (3,) or (3, n_hkl) with the twin domains."""
+    f_m = calc_f_m_by_induced_moments_by_dictionary(
+        dict_crystal, dict_in_out_crystal.setdefault("induced_factors", {}), index_hkl, magnetic_field, temperature,
+        flag_susceptibility=False, flag_use_precalculated_data=flag_use_precalculated_data)
+    return calc_vector_product_v1_v2_v1(eq_ccs, f_m)[0]
+
+
 def calc_structure_factors_at_2hkl(  # noqa: C901, PLR0912, PLR0913, PLR0915
         dict_crystal: dict, dict_in_out: dict, c_lambda2, index_2hkl, unit_cell_parameters, magnetic_field, eq_ccs,
         moment_sign, flag_para: bool, flag_ordered: bool, flag_magnetic_k: bool, flag_magnetic_field: bool,
-        flag_eq_ccs: bool, flag_f_m_perp: bool, flag_use_precalculated_data: bool) -> dict:
+        flag_eq_ccs: bool, flag_f_m_perp: bool, flag_use_precalculated_data: bool, temperature=None) -> dict:
     """Structure factors at the reflections 2H of the lambda/2 contamination
     of a single crystal experiment: the nuclear one and the magnetic one
     perpendicular to the scattering vector (CCS) of the paramagnetic,
@@ -286,6 +300,10 @@ def calc_structure_factors_at_2hkl(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 f_m_perp_2hkl = numpy.zeros(eq_ccs.shape, dtype=complex)
             if flag_ordered:
                 f_m_perp_2hkl += f_m_perp_o_ccs_2hkl * moment_sign
+            if has_nonlinear_moments(dict_crystal):
+                f_m_perp_2hkl = f_m_perp_2hkl + calc_f_m_perp_of_nonlinear_moments(
+                    dict_crystal, dict_in_out_crystal_2hkl, index_2hkl, magnetic_field, temperature, eq_ccs,
+                    flag_use_precalculated_data=flag_use_precalculated_data)
             f_m_perp_2hkl = f_m_perp_2hkl * flag_integer_2hkl
             if flag_magnetic_k:
                 flag_satellite_2hkl = numpy.zeros(index_2hkl.shape[1], dtype=bool)
@@ -592,8 +610,11 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             if value is not None:  # None: the parameter is not refined
                 dder_f_nucl[key] = value * flag_integer_hkl
 
+    # the moments not linear in the field are calculated again every time
+    flag_nonlinear = has_nonlinear_moments(dict_crystal)
+    temperature = dict_diffrn["temperature"][0] if "temperature" in dict_diffrn_keys else None
     flag_f_m_perp = flag_sft_ccs or flag_magnetic_field or flag_eq_ccs or flag_f_m_perp_o_ccs or \
-        flag_f_m_perp_k
+        flag_f_m_perp_k or flag_nonlinear
 
     if (flag_use_precalculated_data and not(flag_f_m_perp) and "f_m_perp" in dict_in_out_keys):
         f_m_perp = dict_in_out["f_m_perp"]
@@ -614,6 +635,10 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         if flag_ordered:
             f_m_perp += f_m_perp_o_ccs * moment_sign
             dder_f_m_perp.update(dder_f_m_perp_o_ccs)
+        if flag_nonlinear:
+            f_m_perp = f_m_perp + calc_f_m_perp_of_nonlinear_moments(
+                dict_crystal, dict_in_out_crystal_hkl, index_hkl, magnetic_field, temperature, eq_ccs,
+                flag_use_precalculated_data=flag_use_precalculated_data)
         if not numpy.all(flag_integer_hkl):
             f_m_perp = f_m_perp * flag_integer_hkl
         if flag_magnetic_k:
@@ -625,7 +650,7 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     d_2hkl = calc_structure_factors_at_2hkl(
         dict_crystal, dict_in_out, c_lambda2, index_2hkl, unit_cell_parameters, magnetic_field, eq_ccs, moment_sign,
         flag_para, flag_ordered, flag_magnetic_k, flag_magnetic_field, flag_eq_ccs, flag_f_m_perp,
-        flag_use_precalculated_data)
+        flag_use_precalculated_data, temperature=temperature)
     c_lambda2, flag_c_lambda = d_2hkl["c_lambda2"], d_2hkl["flag_c_lambda"]
     f_nucl_2hkl, flag_f_nucl_2hkl = d_2hkl["f_nucl_2hkl"], d_2hkl["flag_f_nucl_2hkl"]
     f_m_perp_2hkl, flag_f_m_perp_2hkl = d_2hkl["f_m_perp_2hkl"], d_2hkl["flag_f_m_perp_2hkl"]

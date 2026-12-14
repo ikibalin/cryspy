@@ -144,7 +144,8 @@ def test_registry_of_the_experiments(monkeypatch):
     from cryspy.exceptions import RefinementError
     from cryspy.refinement import by_dictionary as rhochi_by_dictionary
     from cryspy.refinement.experiments.pd import calc_chi_sq_for_pd_by_dictionary
-    assert [prefix for prefix, _ in rhochi_by_dictionary.EXPERIMENTS] == ["diffrn_", "pd_", "pd2d_", "tof_"]
+    assert [prefix for prefix, _ in rhochi_by_dictionary.EXPERIMENTS] == [
+        "diffrn_", "pd_", "pd2d_", "tof_", "magnetization_"]
     assert rhochi_by_dictionary.EXPERIMENTS[1][1] is calc_chi_sq_for_pd_by_dictionary
 
     l_crystal = []
