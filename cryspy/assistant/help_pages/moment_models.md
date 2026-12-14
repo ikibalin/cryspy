@@ -41,7 +41,8 @@ polarized powders (`pd`, `tof`) and the magnetization of a single crystal or
 a powder, the data block `magnetization` with the loop `magnetization_meas`
 (`field` in T, `field_theta`, `field_phi` of every point, so curves M(H) and
 rotations alike, optional `temperature` of every point, so curves M(T) and
-maps M(H, T), `m_parallel` and `m_parallel_sigma` in emu/g) and the `phase`
+maps M(H, T), optional `rotation_angle` in degrees to plot rotations,
+`m_parallel` and `m_parallel_sigma` in emu/g) and the `phase`
 loop (scales of the phases). With `_magnetization_powder_n_theta` the sample
 is a powder: the magnetization along the field is averaged over the
 orientations of the grains (n_theta (2 n_theta + 1) directions of the field,
@@ -73,8 +74,9 @@ isotropic `exchange` in K. `simulation_magnetization_single_crystal` (the
 field in the direction `field_theta`, `field_phi` of the crystal over a
 range of fields and a range of temperatures: M(H), M(T) or a map M(H, T);
 a call for every direction),
-`simulation_magnetization_crystal_rotation` (the field turned around a crystal
-axis [u v w]: angle-resolved magnetization),
+`simulation_magnetization_crystal_rotation` (the crystal turned in the field
+around an axis [u v w]: angle-resolved magnetization, a rotation for every
+field and temperature of the ranges),
 `simulation_magnetization_powder` (a powder over a range of fields and a
 range of temperatures: M(H), M(T) or a map M(H, T)),
 `simulation_fliping_ratio`, `simulation_single_crystal` and the 1D powder

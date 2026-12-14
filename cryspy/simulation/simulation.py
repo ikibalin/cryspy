@@ -822,29 +822,29 @@ def simulation_magnetization_single_crystal(  # noqa: PLR0913
 
 
 def simulation_magnetization_crystal_rotation(  # noqa: PLR0913
-        cryspy_object: GlobalN, temperature: float = 5., field: float = 1., axis_u: float = 0.,
-        axis_v: float = 0., axis_w: float = 1., angle_step: float = 10.):
+        cryspy_object: GlobalN, axis_u: float = 0., axis_v: float = 0., axis_w: float = 1.,
+        angle_step: float = 10., field_min: float = 1., field_max: float = 1., field_step: float = 1.,
+        temperature_min: float = 5., temperature_max: float = 5., temperature_step: float = 5.):
     """Simulate the angle-resolved magnetization of a single crystal turned in the field around a crystal axis.
 
-    A data block ``magnetization_magn_crystal_rotation`` (``_2``, ... when it
-    exists) with all crystals of the object as phases is added: the magnetization along the field in emu/g
-    for a field of one size turned by angle_step from 0 to 360 degrees in
-    the plane perpendicular to the direction [u v w] of the crystal lattice
-    (of the first crystal), at one temperature. The angle 0 is the
-    direction of x || a* in this plane (of y when [u v w] is along x).
-    Every point keeps the direction of its field (field_theta, field_phi
-    from z || c and x || a*). Its measured values are the calculated ones,
-    with sigmas of 1 %. The moments are those induced by the field
-    (susceptibility, g-tensor, crystal field, table of moments).
+    A data block ``magnetization_magn_crystal_rotation`` (``_2``, ...
+    when it exists) with all crystals of the object as phases is added:
+    the magnetization along the field in emu/g for the field turned by
+    angle_step from 0 to 360 degrees in the plane perpendicular to the
+    direction [u v w] of the crystal lattice (of the first crystal), a
+    rotation for every field from field_min to field_max at every
+    temperature from temperature_min to temperature_max. The angle 0 is
+    the direction of x || a* in this plane (of y when [u v w] is along
+    x). Every point keeps the direction of its field (field_theta,
+    field_phi from z || c and x || a*) and its angle of rotation
+    (rotation_angle, for the plot). Its measured values are the
+    calculated ones, with sigmas of 1 %. The moments are those induced by
+    the field (susceptibility, g-tensor, crystal field, table of moments).
 
     Parameters
     ----------
     cryspy_object : GlobalN
         Object with the crystals.
-    temperature : float
-        Temperature of the sample in K.
-    field : float
-        Size of the magnetic field in T.
     axis_u : float
         Index u of the rotation axis [u v w], along the lattice vector a.
     axis_v : float
@@ -853,22 +853,41 @@ def simulation_magnetization_crystal_rotation(  # noqa: PLR0913
         Index w of the rotation axis, along c.
     angle_step : float
         Step of the rotation angle in degrees.
+    field_min : float
+        Minimal magnetic field in T.
+    field_max : float
+        Maximal magnetic field in T.
+    field_step : float
+        Step of the magnetic field in T.
+    temperature_min : float
+        Minimal temperature of the sample in K.
+    temperature_max : float
+        Maximal temperature of the sample in K.
+    temperature_step : float
+        Step of the temperature in K.
     """
-    if not field > 0.:
-        raise CrysPyError(f"The field must be positive, not {field:}.")
+    if not field_min > 0.:
+        raise CrysPyError(f"The field must be positive, not {field_min:} T.")
     if not 0. < angle_step <= 180.:
         raise CrysPyError(f"The angle step must be positive and not above 180 degrees, not {angle_step:}.")
     crystal = [item for item in cryspy_object.items if isinstance(item, Crystal)]
     if len(crystal) == 0:
         raise CrysPyError("The object has no crystal to simulate the experiment for.")
+    d_grid = form_field_temperature_grid(
+        field_min, field_max, field_step, temperature_min, temperature_max, temperature_step)
     matrix_m = calc_m_m_by_unit_cell_parameters(crystal[0].cell.get_unit_cell_parameters())[0].reshape((3, 3))
-    angle = numpy.radians(angle_step * numpy.arange(int(numpy.floor(360. / angle_step - 1e-6)) + 1))
-    direction = calc_directions_around_axis(matrix_m @ numpy.array([axis_u, axis_v, axis_w], dtype=float), angle)
+    angle = angle_step * numpy.arange(int(numpy.floor(360. / angle_step - 1e-6)) + 1)
+    direction = calc_directions_around_axis(
+        matrix_m @ numpy.array([axis_u, axis_v, axis_w], dtype=float), numpy.radians(angle))
     theta = numpy.degrees(numpy.arccos(numpy.clip(direction[2], -1., 1.)))
     phi = numpy.degrees(numpy.arctan2(direction[1], direction[0])) % 360.
-    l_line_block = form_setup_temperature(temperature)
-    d_column = {"field": numpy.full(theta.shape, field), "field_theta": theta, "field_phi": phi}
-    add_simulated_magnetization(cryspy_object, "magn_crystal_rotation", d_column, l_line_block)
+    # a whole rotation for every field and temperature, one after another
+    n_rotation = d_grid["field"].size
+    d_column = {"field": numpy.repeat(d_grid["field"], angle.size),
+                "field_theta": numpy.tile(theta, n_rotation), "field_phi": numpy.tile(phi, n_rotation),
+                "temperature": numpy.repeat(d_grid["temperature"], angle.size),
+                "rotation_angle": numpy.tile(angle, n_rotation)}
+    add_simulated_magnetization(cryspy_object, "magn_crystal_rotation", d_column, [])
 
 
 def simulation_magnetization_powder(  # noqa: PLR0913
@@ -981,13 +1000,6 @@ def take_free_block_name(cryspy_object: GlobalN, name: str) -> str:
         number += 1
         free_name = f"{name:}_{number:}"
     return free_name
-
-
-def form_setup_temperature(temperature: float) -> list:
-    """Line of the temperature of a simulated experiment, checked."""
-    if not temperature > 0.:
-        raise CrysPyError(f"The temperature must be positive, not {temperature:}.")
-    return [f"_setup_temperature {float(temperature):.2f}"]
 
 
 def form_values_by_range(name: str, value_min: float, value_max: float, value_step: float, unit: str):

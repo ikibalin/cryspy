@@ -18,16 +18,19 @@ The field is given in T, its direction by the polar angle field_theta from
 z || c and the azimuth field_phi from x || a* (Cartesian system of the
 crystal, degrees; not needed for a powder); the magnetization along the
 field m_parallel in emu/g. The temperature in K, when it is not given, is
-the one of the experiment (_setup_temperature).
+the one of the experiment (_setup_temperature). The angle of the rotation
+of the crystal rotation_angle (degrees) is used only to plot rotations.
     """
 
     ATTR_MANDATORY_NAMES = ("field", "m_parallel", "m_parallel_sigma")
     ATTR_MANDATORY_TYPES = (float, float, float)
     ATTR_MANDATORY_CIF = ("field", "m_parallel", "m_parallel_sigma")
 
-    ATTR_OPTIONAL_NAMES = ("id", "field_theta", "field_phi", "temperature", "m_parallel_calc", "excluded")
-    ATTR_OPTIONAL_TYPES = (str, float, float, float, float, bool)
-    ATTR_OPTIONAL_CIF = ("id", "field_theta", "field_phi", "temperature", "m_parallel_calc", "excluded")
+    ATTR_OPTIONAL_NAMES = ("id", "field_theta", "field_phi", "temperature", "rotation_angle", "m_parallel_calc",
+                           "excluded")
+    ATTR_OPTIONAL_TYPES = (str, float, float, float, float, float, bool)
+    ATTR_OPTIONAL_CIF = ("id", "field_theta", "field_phi", "temperature", "rotation_angle", "m_parallel_calc",
+                         "excluded")
 
     ATTR_NAMES = ATTR_MANDATORY_NAMES + ATTR_OPTIONAL_NAMES
     ATTR_TYPES = ATTR_MANDATORY_TYPES + ATTR_OPTIONAL_TYPES
@@ -44,7 +47,7 @@ the one of the experiment (_setup_temperature).
 
     D_FORMATS = {"field": "{:.5f}", "field_theta": "{:.3f}", "field_phi": "{:.3f}",
                  "m_parallel": "{:.5f}", "m_parallel_sigma": "{:.5f}", "m_parallel_calc": "{:.5f}",
-                 "temperature": "{:.3f}"}
+                 "temperature": "{:.3f}", "rotation_angle": "{:.3f}"}
     D_CONSTRAINTS: dict = {}
     D_DEFAULT = {"excluded": False}
 
@@ -103,21 +106,30 @@ curves M(H), M(T), maps M(H, T) and rotations."""
 
     def take_abscissa(self) -> tuple:
         """Values and name of the quantity that changes along the
-        measurement: the field (T), field_theta, field_phi (degrees) or the
-        temperature (K), or the number of the point; and the values and
-        the name of the second one, which numbers the curves (None when
-        only one quantity changes)."""
+        measurement: the angle of a rotation (degrees), the field (T),
+        field_theta, field_phi (degrees) or the temperature (K), or the
+        number of the point; and the labels (n_point,) of the curves by the
+        other quantities that change ("B = 1 T, T = 2 K"), None when only
+        one changes."""
+        l_quantity = [("rotation_angle", "Rotation angle (deg.)", "angle", "deg."), ("field", "Field (T)", "B", "T"),
+                      ("field_theta", "Field theta (deg.)", "theta", "deg."),
+                      ("field_phi", "Field phi (deg.)", "phi", "deg."), ("temperature", "Temperature (K)", "T", "K")]
         l_changing = []
-        for name, label in (("field", "Field (T)"), ("field_theta", "Field theta (deg.)"),
-                            ("field_phi", "Field phi (deg.)"), ("temperature", "Temperature (K)")):
+        for name, label, symbol, unit in l_quantity:
             values = self.take_values(name, numpy.nan)
             if numpy.all(numpy.isfinite(values)) and numpy.ptp(values) > 0.:
-                l_changing.append((values, label))
+                l_changing.append((name, values, label, symbol, unit))
+        if any(name == "rotation_angle" for name, *_ in l_changing):
+            # the direction of the field follows the angle
+            l_changing = [item for item in l_changing if item[0] not in ("field_theta", "field_phi")]
         if len(l_changing) == 0:
-            return numpy.arange(len(self.items), dtype=float), "Point", None, None
+            return numpy.arange(len(self.items), dtype=float), "Point", None
+        abscissa, label = l_changing[0][1:3]
         if len(l_changing) == 1:
-            return l_changing[0] + (None, None)
-        return l_changing[0] + l_changing[1]
+            return abscissa, label, None
+        curve_labels = [", ".join(f"{symbol:} = {values[i_point]:g} {unit:}" for _, values, _, symbol, unit
+                                  in l_changing[1:]) for i_point in range(abscissa.size)]
+        return abscissa, label, curve_labels
 
     def plots(self) -> list:
         """Measured and calculated magnetization along the field."""
@@ -126,30 +138,31 @@ curves M(H), M(T), maps M(H, T) and rotations."""
     def plot_m_parallel(self):
         """Plot the measured magnetization along the field and the
         calculated one (m_parallel_calc) versus the changing quantity: one
-        curve for every value of the second changing quantity (M(H) at
-        every temperature of a map M(H, T))."""
-        abscissa, label, curve_values, curve_label = self.take_abscissa()
+        curve for every value of the other changing quantities (M(H) at
+        every temperature of a map M(H, T), a rotation at every field and
+        temperature)."""
+        abscissa, label, curve_labels = self.take_abscissa()
         m_parallel = numpy.array(self.m_parallel, dtype=float)
         m_parallel_sigma = numpy.array(self.m_parallel_sigma, dtype=float)
         flag_calc = self.is_attribute("m_parallel_calc")
         if flag_calc:
             m_parallel_calc = self.take_values("m_parallel_calc", numpy.nan)
-        if curve_values is None:
+        if curve_labels is None:
             l_curve = [(numpy.ones(abscissa.shape, dtype=bool), "")]
         else:
-            l_curve = [(curve_values == value, f" {curve_label.split(' ')[0]:} = {value:g}")
-                       for value in numpy.unique(curve_values)]
+            np_label = numpy.array(curve_labels)
+            l_curve = [(np_label == text, text) for text in dict.fromkeys(curve_labels)]
         fig, ax = plt.subplots()
         ax.set_title("Magnetization along the field")
         ax.set_xlabel(label)
         ax.set_ylabel("M (emu/g)")
         # one curve: measured and calculated in the legend; several: the
-        # value of every curve, the points measured and the lines calculated
+        # values of every curve, the points measured and the lines calculated
         flag_one = len(l_curve) == 1
         for i_curve, (flags, text) in enumerate(l_curve):
             color = f"C{i_curve % 10:}"
             ax.errorbar(abscissa[flags], m_parallel[flags], yerr=m_parallel_sigma[flags], fmt="o",
-                        color=color, label="measured" if flag_one else text.strip())
+                        color=color, label="measured" if flag_one else text)
             if flag_calc:
                 order = numpy.argsort(abscissa[flags])
                 ax.plot(abscissa[flags][order], m_parallel_calc[flags][order], "-", color=color,

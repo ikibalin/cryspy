@@ -266,7 +266,8 @@ def test_simulation_of_magnetization_rotation():
     cryspy_object = cryspy.str_to_globaln("global_")
     cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor")
     cryspy.simulation_magnetization_crystal_rotation(
-        cryspy_object, temperature=2., field=0.5, axis_u=1., axis_v=1., axis_w=0., angle_step=15.)
+        cryspy_object, axis_u=1., axis_v=1., axis_w=0., angle_step=15., field_min=0.5, field_max=0.5,
+        temperature_min=2., temperature_max=2.)
     check_paramagnetic_magnetization(cryspy_object)
     magnetization = take_experiments(cryspy_object, cryspy.Magnetization)[0]
     loop = magnetization.magnetization_meas
@@ -275,12 +276,37 @@ def test_simulation_of_magnetization_rotation():
     direction = numpy.stack([numpy.sin(theta) * numpy.cos(phi), numpy.sin(theta) * numpy.sin(phi), numpy.cos(theta)])
     assert direction.shape == (3, 24)
     assert numpy.allclose(numpy.array(loop.field, dtype=float), 0.5)
+    assert numpy.allclose(numpy.array(loop.rotation_angle, dtype=float), 15. * numpy.arange(24))
     assert numpy.allclose(numpy.array([1., 1., 0.]) @ direction, 0., atol=1e-4)
     assert numpy.allclose(direction[:, 0], numpy.array([1., -1., 0.]) / numpy.sqrt(2.), atol=1e-4)
     m_parallel = numpy.array(loop.m_parallel, dtype=float)
     assert m_parallel.max() > 1.05 * m_parallel.min()
     # the field B and -B give the same magnetization along the field
     assert numpy.allclose(m_parallel[:12], m_parallel[12:], rtol=1e-4)
+    result = cryspy.rhochi_no_refinement(cryspy_object)
+    assert result["chi_sq"] / result["n_point"] < 1e-6
+
+
+def test_simulation_of_magnetization_rotation_at_fields_and_temperatures():
+    """A rotation around [001] for every field and temperature, one after
+    another: the curves of the plot are the rotations by the angle; the
+    magnetization grows with the field and falls with the temperature."""
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor")
+    cryspy.simulation_magnetization_crystal_rotation(
+        cryspy_object, angle_step=30., field_min=0.5, field_max=1.5, field_step=1., temperature_min=2.,
+        temperature_max=6., temperature_step=4.)
+    loop = take_experiments(cryspy_object, cryspy.Magnetization)[0].magnetization_meas
+    assert len(loop.items) == 12 * 2 * 2
+    assert numpy.allclose(numpy.array(loop.field, dtype=float), numpy.tile(numpy.repeat([0.5, 1.5], 12), 2))
+    assert numpy.allclose(numpy.array(loop.temperature, dtype=float), numpy.repeat([2., 6.], 24))
+    assert numpy.allclose(numpy.array(loop.rotation_angle, dtype=float), numpy.tile(30. * numpy.arange(12), 4))
+    abscissa, label, curve_labels = loop.take_abscissa()
+    assert label == "Rotation angle (deg.)" and numpy.allclose(abscissa[:12], 30. * numpy.arange(12))
+    assert list(dict.fromkeys(curve_labels)) == [
+        "B = 0.5 T, T = 2 K", "B = 1.5 T, T = 2 K", "B = 0.5 T, T = 6 K", "B = 1.5 T, T = 6 K"]
+    m_parallel = numpy.array(loop.m_parallel, dtype=float).reshape((2, 2, 12))
+    assert numpy.all(m_parallel[:, 1] > m_parallel[:, 0]) and numpy.all(m_parallel[1] < m_parallel[0])
     result = cryspy.rhochi_no_refinement(cryspy_object)
     assert result["chi_sq"] / result["n_point"] < 1e-6
 
@@ -292,6 +318,8 @@ def test_simulation_of_magnetization_rotation_errors():
         cryspy.simulation_magnetization_crystal_rotation(cryspy_object, axis_u=0., axis_v=0., axis_w=0.)
     with pytest.raises(cryspy.CrysPyError, match="angle step"):
         cryspy.simulation_magnetization_crystal_rotation(cryspy_object, angle_step=0.)
+    with pytest.raises(cryspy.CrysPyError, match="must be positive"):
+        cryspy.simulation_magnetization_crystal_rotation(cryspy_object, field_min=0., field_max=1.)
     assert len(take_experiments(cryspy_object, cryspy.Magnetization)) == 0
 
 
@@ -348,8 +376,8 @@ def test_simulation_of_powder_magnetization_map():
     assert not loop.is_attribute("field_theta")
     m_parallel = numpy.array(loop.m_parallel, dtype=float).reshape((3, 3))
     assert numpy.all(numpy.diff(m_parallel, axis=1) > 0.) and numpy.all(numpy.diff(m_parallel, axis=0) < 0.)
-    abscissa, label, curve_values, curve_label = loop.take_abscissa()
-    assert label == "Field (T)" and curve_label == "Temperature (K)"
+    abscissa, label, curve_labels = loop.take_abscissa()
+    assert label == "Field (T)" and curve_labels[:4] == ["T = 2 K"] * 3 + ["T = 6 K"]
     result = cryspy.rhochi_no_refinement(cryspy_object)
     assert result["chi_sq"] / result["n_point"] < 1e-6
 
