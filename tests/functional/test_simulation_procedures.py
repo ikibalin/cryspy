@@ -92,8 +92,8 @@ SIMULATIONS = {
     "simulation_single_crystal": check_single_crystal,
     "simulation_unpolarized_neutron_powder_diffraction": check_powder,
     "simulation_polarized_neutron_powder_diffraction": check_powder,
-    "simulation_magnetization": check_magnetization,
-    "simulation_magnetization_rotation": check_magnetization,
+    "simulation_magnetization_single_crystal": check_magnetization,
+    "simulation_magnetization_crystal_rotation": check_magnetization,
     "simulation_magnetization_powder": check_magnetization,
 }
 
@@ -106,8 +106,8 @@ PREFIX_OF_SIMULATION = {
     "simulation_single_crystal": "diffrn_",
     "simulation_unpolarized_neutron_powder_diffraction": "pd_",
     "simulation_polarized_neutron_powder_diffraction": "pd_",
-    "simulation_magnetization": "magnetization_",
-    "simulation_magnetization_rotation": "magnetization_",
+    "simulation_magnetization_single_crystal": "magnetization_",
+    "simulation_magnetization_crystal_rotation": "magnetization_",
     "simulation_magnetization_powder": "magnetization_",
 }
 
@@ -204,7 +204,7 @@ def test_simulation_of_paramagnetic_models(model, exchange, simulations):
     cryspy.simulation_paramagnetic_crystal(cryspy_object, model=model, exchange=exchange)
     steps = {"fr": (cryspy.simulation_fliping_ratio, check_flip_ratio),
              "pd": (simulate_short_powder, check_powder),
-             "magn": (cryspy.simulation_magnetization, check_paramagnetic_magnetization)}
+             "magn": (cryspy.simulation_magnetization_single_crystal, check_paramagnetic_magnetization)}
     for name in simulations:
         simulate, check = steps[name]
         simulate(cryspy_object)
@@ -219,7 +219,7 @@ def test_simulation_of_exchange_changes_the_magnetization():
     for exchange in (0., 2.):
         cryspy_object = cryspy.str_to_globaln("global_")
         cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor", exchange=exchange)
-        cryspy.simulation_magnetization(cryspy_object, field_max=1., field_step=0.5)
+        cryspy.simulation_magnetization_single_crystal(cryspy_object, field_max=1., field_step=0.5)
         magnetization = take_experiments(cryspy_object, cryspy.Magnetization)[0]
         l_magnetization.append(numpy.array(magnetization.magnetization_meas.m_parallel, dtype=float))
     assert numpy.all(l_magnetization[1] < l_magnetization[0])
@@ -249,7 +249,7 @@ def test_simulation_unsupported_by_model_leaves_object_calculable():
 def test_simulation_current_magnetization():
     """The calculated magnetization becomes the measured one."""
     cryspy_object = take_crystal_object("paramagnetic", False)
-    cryspy.simulation_magnetization(cryspy_object, field_max=2., field_step=1.)
+    cryspy.simulation_magnetization_single_crystal(cryspy_object, field_max=2., field_step=1.)
     magnetization = take_experiments(cryspy_object, cryspy.Magnetization)[0]
     m_before = numpy.array(magnetization.magnetization_meas.m_parallel, dtype=float)
     for item in magnetization.magnetization_meas.items:
@@ -265,7 +265,7 @@ def test_simulation_of_magnetization_rotation():
     on the angle; the calculated values are the measured ones."""
     cryspy_object = cryspy.str_to_globaln("global_")
     cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor")
-    cryspy.simulation_magnetization_rotation(
+    cryspy.simulation_magnetization_crystal_rotation(
         cryspy_object, temperature=2., field=0.5, axis_u=1., axis_v=1., axis_w=0., angle_step=15.)
     check_paramagnetic_magnetization(cryspy_object)
     magnetization = take_experiments(cryspy_object, cryspy.Magnetization)[0]
@@ -289,9 +289,9 @@ def test_simulation_of_magnetization_rotation_errors():
     cryspy_object = cryspy.str_to_globaln("global_")
     cryspy.simulation_paramagnetic_crystal(cryspy_object, model="susceptibility")
     with pytest.raises(cryspy.CrysPyError, match="must not be zero"):
-        cryspy.simulation_magnetization_rotation(cryspy_object, axis_u=0., axis_v=0., axis_w=0.)
+        cryspy.simulation_magnetization_crystal_rotation(cryspy_object, axis_u=0., axis_v=0., axis_w=0.)
     with pytest.raises(cryspy.CrysPyError, match="angle step"):
-        cryspy.simulation_magnetization_rotation(cryspy_object, angle_step=0.)
+        cryspy.simulation_magnetization_crystal_rotation(cryspy_object, angle_step=0.)
     assert len(take_experiments(cryspy_object, cryspy.Magnetization)) == 0
 
 
@@ -313,9 +313,10 @@ def test_simulation_of_powder_magnetization_of_ising_doublet():
     [001] at 10 K), and decreases with the temperature."""
     cryspy_object = cryspy.str_to_globaln("global_")
     cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor")
-    cryspy.simulation_magnetization(cryspy_object, temperature=10., field_max=1., field_step=1.)
+    cryspy.simulation_magnetization_single_crystal(
+        cryspy_object, field_theta=0., field_min=1., field_max=1., temperature_min=10., temperature_max=10.)
     m_single = take_experiments(cryspy_object, cryspy.Magnetization)[0].magnetization_meas
-    emu_per_g_per_mu_b = float(m_single.m_parallel[-1]) / calc_ising_m_parallel(1., 10., False)
+    emu_per_g_per_mu_b = float(m_single.m_parallel[0]) / calc_ising_m_parallel(1., 10., False)
     cryspy.simulation_magnetization_powder(
         cryspy_object, field_min=1., field_max=1., temperature_min=2., temperature_max=20., temperature_step=6.)
     magnetization = [item for item in take_experiments(cryspy_object, cryspy.Magnetization)
@@ -406,3 +407,39 @@ def test_simulation_of_incommensurate_helix():
 def test_simulation_of_magnetic_crystal_errors():
     with pytest.raises(cryspy.CrysPyError, match="one of"):
         cryspy.simulation_magnetic_crystal(cryspy.str_to_globaln("global_"), structure="spiral")
+
+
+def test_simulation_of_single_crystal_magnetization_in_given_directions():
+    """Every call adds a block of its own: M(H, T) along [001] and along
+    [111] of the Ising Ho2Ti2O7, the points keep the direction given; along
+    [111] one of the four local axes is parallel to the field, so the
+    magnetization is larger at high field."""
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor")
+    theta_111, phi_111 = numpy.degrees(numpy.arccos(1. / numpy.sqrt(3.))), 45.
+    for theta, phi in ((0., 0.), (theta_111, phi_111)):
+        cryspy.simulation_magnetization_single_crystal(
+            cryspy_object, field_theta=theta, field_phi=phi, field_min=1., field_max=7., field_step=3.,
+            temperature_min=2., temperature_max=10., temperature_step=8.)
+    l_magnetization = take_experiments(cryspy_object, cryspy.Magnetization)
+    assert [item.data_name for item in l_magnetization] == ["magn_single_crystal", "magn_single_crystal_2"]
+    loop_001, loop_111 = (item.magnetization_meas for item in l_magnetization)
+    assert numpy.allclose(numpy.array(loop_111.field_theta, dtype=float), theta_111, atol=1e-3)
+    assert numpy.allclose(numpy.array(loop_111.field_phi, dtype=float), phi_111)
+    assert numpy.allclose(numpy.array(loop_001.temperature, dtype=float), numpy.repeat([2., 10.], 3))
+    m_001 = numpy.array(loop_001.m_parallel, dtype=float)
+    m_111 = numpy.array(loop_111.m_parallel, dtype=float)
+    # at 7 T, 2 K: (1 + 3 x 1/3) / 4 = 1/2 of the moment against 1/sqrt(3)
+    assert m_111[2] / m_001[2] == pytest.approx(0.5 * numpy.sqrt(3.), rel=1e-2)
+    result = cryspy.rhochi_no_refinement(cryspy_object)
+    assert result["chi_sq"] / result["n_point"] < 1e-6
+
+
+def test_simulation_of_single_crystal_magnetization_errors():
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="susceptibility")
+    with pytest.raises(cryspy.CrysPyError, match="from 0 to 180"):
+        cryspy.simulation_magnetization_single_crystal(cryspy_object, field_theta=200.)
+    with pytest.raises(cryspy.CrysPyError, match="must not be negative"):
+        cryspy.simulation_magnetization_single_crystal(cryspy_object, field_min=-1.)
+    assert len(take_experiments(cryspy_object, cryspy.Magnetization)) == 0

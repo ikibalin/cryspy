@@ -69,8 +69,11 @@ To try a model before measuring, `simulation_paramagnetic_crystal` adds the
 example paramagnet Ho2Ti2O7 with the moments of Ho given by its
 susceptibility (`model` susceptibility), the g-tensor of its Ising doublet
 (g_tensor) or a crystal field (crystal_field), the last two with an optional
-isotropic `exchange` in K. `simulation_magnetization` (curves M(H)),
-`simulation_magnetization_rotation` (the field turned around a crystal
+isotropic `exchange` in K. `simulation_magnetization_single_crystal` (the
+field in the direction `field_theta`, `field_phi` of the crystal over a
+range of fields and a range of temperatures: M(H), M(T) or a map M(H, T);
+a call for every direction),
+`simulation_magnetization_crystal_rotation` (the field turned around a crystal
 axis [u v w]: angle-resolved magnetization),
 `simulation_magnetization_powder` (a powder over a range of fields and a
 range of temperatures: M(H), M(T) or a map M(H, T)),

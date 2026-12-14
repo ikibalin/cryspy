@@ -18,7 +18,9 @@ def form_stevens_refinement() -> dict:
     Stevens parameters changed by 3 % and the scale by 5 %, all refined."""
     cryspy_object = cryspy.str_to_globaln("global_")
     cryspy.simulation_paramagnetic_crystal(cryspy_object, model="crystal_field")
-    cryspy.simulation_magnetization(cryspy_object, temperature=10., field_max=6., field_step=2.)
+    cryspy.simulation_magnetization_single_crystal(
+        cryspy_object, field_theta=60., field_phi=30., field_min=2., field_max=6., field_step=2.,
+        temperature_min=5., temperature_max=15., temperature_step=5.)
     global_dict = cryspy_object.get_dictionary()
     dict_crystal = global_dict["crystal_ho2ti2o7"]
     index_parameter = [STEVENS_INDICES.index(nm) for nm in ((2, 0), (4, 0))]
@@ -26,7 +28,7 @@ def form_stevens_refinement() -> dict:
     flags = numpy.zeros(dict_crystal["atom_cef_parameters"].shape, dtype=bool)
     flags[index_parameter, 0] = True
     dict_crystal["flags_atom_cef_parameters"] = flags
-    dict_magnetization = global_dict["magnetization_magn"]
+    dict_magnetization = global_dict["magnetization_magn_single_crystal"]
     dict_magnetization["phase_scale"] = dict_magnetization["phase_scale"] * 1.05
     dict_magnetization["flags_phase_scale"] = numpy.ones_like(dict_magnetization["phase_scale"], dtype=bool)
     return global_dict

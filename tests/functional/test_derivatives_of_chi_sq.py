@@ -104,8 +104,9 @@ def form_crystal_field_dictionary(exchange: float, c_lambda2: float | None, flag
             temperature_step=5., n_theta=2)
         name = "magnetization_magn_powder"
     else:
-        cryspy.simulation_magnetization(cryspy_object, field_max=2., field_step=1.)
-        name = "magnetization_magn"
+        cryspy.simulation_magnetization_single_crystal(
+            cryspy_object, field_theta=60., field_phi=30., field_min=1., field_max=2., field_step=1.)
+        name = "magnetization_magn_single_crystal"
     global_dict = cryspy_object.get_dictionary()
     dict_crystal = global_dict["crystal_ho2ti2o7"]
     if c_lambda2 is not None:
