@@ -335,3 +335,42 @@ Yb1 Ciso 0.1
     dict_crystal["atom_cef_index"] = numpy.zeros((0,), dtype=int)
     with pytest.raises(ValueError, match="g-tensor or the crystal field"):
         calc_moments_by_crystal_field_by_dictionary(dict_crystal, FIELDS[:, :, numpy.newaxis], 2.)
+
+
+def test_equal_fields_are_calculated_once_with_the_same_moments():
+    """calc_induced_moments_by_dictionary merges bitwise equal fields (the
+    field of a single crystal at every reflection) but not equal fields at
+    different temperatures; the moments are those of one field at a time."""
+    from cryspy.numerics.magnetism import crystal_field
+    from cryspy.numerics.magnetism.induced_moments import (
+        calc_induced_moments_by_dictionary,
+        take_distinct_fields,
+    )
+    parameters = take_parameters(INVENTED_PARAMETERS)
+    dict_crystal = {"atom_cef_index": numpy.array([0]), "atom_cef_j": numpy.array([3.5]),
+                    "atom_cef_g": numpy.array([8. / 7.]), "atom_cef_parameters": parameters[:, numpy.newaxis],
+                    "atom_cef_axes": numpy.eye(3).reshape((9, 1))}
+    rotations = numpy.stack([numpy.eye(3).reshape(9), numpy.diag([-1., -1., 1.]).reshape(9)], axis=1)
+    field = FIELDS[:, [0, 1, 0, 0, 2, 1]]
+    temperature = numpy.array([2., 2., 2., 5., 2., 2.])
+    index_inverse, field_distinct, temperature_distinct = take_distinct_fields(field, temperature)
+    assert field_distinct.shape[1] == 4 and numpy.array_equal(field_distinct[:, index_inverse], field)
+    assert numpy.array_equal(temperature_distinct[index_inverse], temperature)
+    n_call = []
+    calc = crystal_field.calc_angular_momentum_by_crystal_field
+
+    def counted(zeeman_field, *args, **kwargs):
+        n_call.append(zeeman_field[0].size)
+        return calc(zeeman_field, *args, **kwargs)
+
+    crystal_field.calc_angular_momentum_by_crystal_field = counted
+    try:
+        moment = calc_induced_moments_by_dictionary(dict_crystal, field, temperature, rotations)
+    finally:
+        crystal_field.calc_angular_momentum_by_crystal_field = calc
+    # 4 distinct fields x 2 symmetry elements
+    assert n_call == [8]
+    for i_field in range(field.shape[1]):
+        moment_one = calc_induced_moments_by_dictionary(
+            dict_crystal, field[:, i_field:i_field + 1], temperature[i_field:i_field + 1], rotations)
+        assert numpy.array_equal(moment[:, i_field], moment_one[:, 0])

@@ -114,6 +114,11 @@ def calc_induced_moments_by_dictionary(
         Moments in μB, shape (3, n_field, n_symm, n_atom_induced): copy s
         of atom a (take_induced_atom_index) in field f.
     """
+    index_inverse, field_ccs, temperature = take_distinct_fields(field_ccs, temperature)
+    if index_inverse is not None:
+        moment = calc_induced_moments_by_dictionary(
+            dict_crystal, field_ccs, temperature, axial_rotations, flag_susceptibility=flag_susceptibility)
+        return moment[:, index_inverse]
     field_local = calc_local_fields(field_ccs, axial_rotations)
     l_moment = []
     if flag_susceptibility and "atom_para_index" in dict_crystal:
@@ -138,6 +143,36 @@ def calc_induced_moments_by_dictionary(
     if len(l_moment) == 0:
         return numpy.zeros(field_local.shape + (0,), dtype=float)
     return rotate_local_moments(numpy.concatenate(l_moment, axis=-1), axial_rotations)
+
+
+def take_distinct_fields(field_ccs, temperature):
+    """The distinct fields (and their temperatures) of the n_field fields
+    (3, n_field): the field of a single-crystal experiment is the same for
+    every reflection, and the reflections of a powder with parallel
+    scattering vectors share their fields. Only bitwise equal fields are
+    merged, so the moments (and numerical derivatives) do not change.
+
+    Returns
+    -------
+    tuple
+        (index_inverse, distinct fields (3, n_distinct), their temperatures)
+        with field = distinct[:, index_inverse]; index_inverse is None when
+        all the fields are distinct.
+    """
+    n_field = field_ccs.shape[1]
+    flag_temperature_array = temperature is not None and numpy.ndim(temperature) == 1
+    if n_field < 2:
+        return None, field_ccs, temperature
+    key = field_ccs
+    if flag_temperature_array:
+        key = numpy.concatenate([field_ccs, numpy.asarray(temperature, dtype=float)[na]], axis=0)
+    key_distinct, index_inverse = numpy.unique(key, axis=1, return_inverse=True)
+    if key_distinct.shape[1] == n_field:
+        return None, field_ccs, temperature
+    index_inverse = index_inverse.reshape(-1)
+    if flag_temperature_array:
+        return index_inverse, key_distinct[:3], key_distinct[3]
+    return index_inverse, key_distinct, temperature
 
 
 def take_temperature_of_fields(temperature, model_name: str):
