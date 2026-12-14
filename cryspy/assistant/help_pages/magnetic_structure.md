@@ -151,7 +151,10 @@ The easiest way from a paramagnetic crystal with `space_group`:
    `simulation_unpolarized_neutron_powder_diffraction` and
    `simulation_polarized_neutron_powder_diffraction` give a powder profile
    with the satellites (also `ttheta_step`). The recipe
-   `magnetic_structure_k` does these steps.
+   `magnetic_structure_k` does these steps. To try them without data,
+   `simulation_magnetic_crystal` with `structure` incommensurate adds an
+   invented example (not a real compound): a helix of Mn2+ in the ab plane
+   with k = (0, 0, 0.2817).
 
 Single-crystal reflections of the satellites are given by fractional indices
 H = h ± k in `diffrn_refln` (e.g. `0.25 0.25 1`). There is no ambiguity of ±k:

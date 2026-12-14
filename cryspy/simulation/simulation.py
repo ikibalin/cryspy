@@ -56,6 +56,12 @@ PARAMAGNETIC_MODEL_FILES = {
     "crystal_field": "model_crystal_field_Ho2Ti2O7.rcif",
 }
 
+# example crystals of simulation_magnetic_crystal by their magnetic structure
+MAGNETIC_CRYSTAL_FILES = {
+    "commensurate": "crystal_URu0.96Rh0.04Si2.rcif",
+    "incommensurate": "crystal_helix.rcif",
+}
+
 
 def add_calculated_experiments(cryspy_object: GlobalN, l_experiment: list, calculate=rhochi_no_refinement):
     """Add the simulated experiments to the object and calculate it by
@@ -144,18 +150,26 @@ def simulation_paramagnetic_crystal(cryspy_object: GlobalN, model: str = "suscep
     cryspy_object.add_items([rcif_crystal, ])
 
 
-def simulation_magnetic_crystal(cryspy_object: GlobalN):
+def simulation_magnetic_crystal(cryspy_object: GlobalN, structure: str = "commensurate"):
     """Add example of magnetic crystal to the cryspy object
 
-    The crystal is URu0.96Rh0.04Si2 with ordered moments of U.
+    The commensurate structure is URu0.96Rh0.04Si2 with ordered moments of
+    U (magnetic space group). The incommensurate one is an invented
+    example, not a real compound: a helix of the moments of Mn2+ in the ab
+    plane with the propagation vector k = (0, 0, 0.2817) (superspace group);
+    the simulated single crystal and powders get its magnetic satellites.
 
     Parameters
     ----------
     cryspy_object : GlobalN
         The object to add the crystal to.
+    structure : str
+        Magnetic structure: commensurate or incommensurate.
     """
-    f_crystal_mag = os.path.join(DIR, "crystal_URu0.96Rh0.04Si2.rcif")
-    rcif_crystal = file_to_globaln(f_crystal_mag).crystal_ururhsi
+    if structure not in MAGNETIC_CRYSTAL_FILES:
+        raise CrysPyError(
+            f"The magnetic structure is one of {', '.join(MAGNETIC_CRYSTAL_FILES):}, not {structure:}.")
+    rcif_crystal = file_to_globaln(os.path.join(DIR, MAGNETIC_CRYSTAL_FILES[structure])).items[0]
     cryspy_object.add_items([rcif_crystal, ])
 
 

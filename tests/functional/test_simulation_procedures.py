@@ -12,6 +12,8 @@ from cryspy.refinement.by_dictionary import EXPERIMENTS
 CRYSTALS = {
     "paramagnetic": cryspy.simulation_paramagnetic_crystal,
     "magnetic": cryspy.simulation_magnetic_crystal,
+    "incommensurate": lambda cryspy_object: cryspy.simulation_magnetic_crystal(
+        cryspy_object, structure="incommensurate"),
 }
 
 
@@ -110,6 +112,11 @@ PREFIX_OF_SIMULATION = {
 }
 
 
+# experiments without the magnetic satellites of a propagation vector yet
+NOT_FOR_PROPAGATION_VECTOR = (
+    "simulation_polarized_neutron_powder_diffraction_2d", "simulation_unpolarized_tof_powder_diffraction")
+
+
 def test_every_kind_of_experiment_is_simulated():
     assert {prefix for prefix, _ in EXPERIMENTS} == set(PREFIX_OF_SIMULATION.values())
     assert set(SIMULATIONS) == set(PREFIX_OF_SIMULATION)
@@ -120,8 +127,18 @@ def test_every_kind_of_experiment_is_simulated():
 @pytest.mark.parametrize("simulation", list(SIMULATIONS))
 def test_simulation(simulation, crystal_kind, refined_cell):
     cryspy_object = take_crystal_object(crystal_kind, refined_cell)
+    if crystal_kind == "incommensurate" and simulation in NOT_FOR_PROPAGATION_VECTOR:
+        with pytest.raises(cryspy.CrysPyError, match="propagation vector"):
+            getattr(cryspy, simulation)(cryspy_object)
+        assert len(cryspy_object.items) == 1
+        return
     getattr(cryspy, simulation)(cryspy_object)
-    SIMULATIONS[simulation](cryspy_object)
+    if crystal_kind == "incommensurate" and simulation == "simulation_fliping_ratio":
+        # the helix has no net moment: nothing at the integer hkl
+        diffrn = take_experiments(cryspy_object, cryspy.Diffrn)[0]
+        assert numpy.allclose(numpy.array(diffrn.diffrn_refln.fr_calc, dtype=float), 1.)
+    else:
+        SIMULATIONS[simulation](cryspy_object)
     type_names = [item.get_dictionary()["type_name"] for item in cryspy_object.items
                   if not isinstance(item, cryspy.Crystal)]
     assert all(name.startswith(PREFIX_OF_SIMULATION[simulation]) for name in type_names)
@@ -140,7 +157,7 @@ def test_simulation_current_experiments(crystal_kind, refined_cell):
     assert numpy.allclose(numpy.array(diffrn.diffrn_refln.fr, dtype=float), fr_before, atol=1e-5)
 
 
-@pytest.mark.parametrize("crystal_kind", list(CRYSTALS))
+@pytest.mark.parametrize("crystal_kind", ["paramagnetic", "magnetic"])
 def test_simulation_current_powder_2d_and_tof(crystal_kind):
     """The calculated 2D and TOF patterns become the measured ones."""
     cryspy_object = take_crystal_object(crystal_kind, False)
@@ -358,3 +375,34 @@ def test_magnetization_of_single_crystal_needs_directions():
         "_magnetization_meas_m_parallel_sigma\n  1.0  10.0  0.1\n").items)
     with pytest.raises(cryspy.CrysPyError, match="needs the direction of the field"):
         cryspy.rhochi_no_refinement(cryspy_object)
+
+
+def test_simulation_of_incommensurate_helix():
+    """The single crystal of the helix gets the satellites h k l +- 0.2817
+    of k = (0, 0, 0.2817) with intensity, the 1D powder its magnetic peaks:
+    the powder without the moments has less intensity."""
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_magnetic_crystal(cryspy_object, structure="incommensurate")
+    crystal = take_experiments(cryspy_object, cryspy.Crystal)[0]
+    assert crystal.data_name == "helix"
+    cryspy.simulation_single_crystal(cryspy_object)
+    diffrn = take_experiments(cryspy_object, cryspy.Diffrn)[0]
+    index_l = numpy.array(diffrn.diffrn_refln.index_l, dtype=float)
+    intensity = numpy.array(diffrn.diffrn_refln.intensity, dtype=float)
+    fraction_l = numpy.round(index_l - numpy.floor(index_l), 4)
+    flags_satellite = numpy.isin(fraction_l, [0.2817, 0.7183])
+    assert flags_satellite.sum() > 50
+    assert numpy.all(numpy.isin(fraction_l, [0., 0.2817, 0.7183]))
+    assert intensity[flags_satellite].max() > 0.1
+    cryspy.simulation_unpolarized_neutron_powder_diffraction(cryspy_object)
+    pd = take_experiments(cryspy_object, cryspy.Pd)[0]
+    intensity_pd = numpy.array(pd.pd_meas.intensity, dtype=float)
+    for item in crystal.atom_site_moment_fourier.items:
+        item.cos, item.sin = 0., 0.
+    cryspy.simulation_current_experiments(cryspy_object)
+    assert numpy.array(pd.pd_meas.intensity, dtype=float).sum() < intensity_pd.sum()
+
+
+def test_simulation_of_magnetic_crystal_errors():
+    with pytest.raises(cryspy.CrysPyError, match="one of"):
+        cryspy.simulation_magnetic_crystal(cryspy.str_to_globaln("global_"), structure="spiral")
