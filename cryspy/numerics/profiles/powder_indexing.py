@@ -274,12 +274,6 @@ def calc_figures_of_merit(system: str, param, q_obs, q_tolerance, l_centring) ->
     return l_out
 
 
-def calc_figure_of_merit(system: str, param, q_obs, q_tolerance, centring: str = "P") -> tuple:
-    """(M_n of the first n ≤ 20 lines, number of them indexed) of the
-    lattice with the centring."""
-    return calc_figures_of_merit(system, param, q_obs, q_tolerance, (centring, ))[0]
-
-
 def choose_centring(system: str, param, q_obs, q_tolerance) -> tuple:
     """(centring, M_n, number of lines indexed): the centring of the system
     with the highest M_n among those that index all the lines the

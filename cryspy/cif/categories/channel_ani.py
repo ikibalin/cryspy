@@ -1,4 +1,4 @@
-"""DensityPoint and DensityPointL classes."""
+"""Anisotropic channel of the MEM density: ChannelAni, ChannelAniL."""
 
 import numpy
 

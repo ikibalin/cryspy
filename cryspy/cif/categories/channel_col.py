@@ -1,4 +1,4 @@
-"""DensityPoint and DensityPointL classes."""
+"""Collinear channel of the MEM density: ChannelCol, ChannelColL."""
 
 from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.base.loopn import LoopN

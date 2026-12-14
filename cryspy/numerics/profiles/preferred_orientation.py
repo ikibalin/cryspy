@@ -5,18 +5,6 @@ from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
     calc_gamma_nu_by_ttheta_phi,
 )
 
-
-def calc_cos_ang(cell, h_1, k_1, l_1, h_2, k_2, l_2):
-    """Calculate directed cosines."""
-    q_1_x, q_1_y, q_1_z = cell.calc_k_loc(h_1, k_1, l_1)
-    q_2_x, q_2_y, q_2_z = cell.calc_k_loc(h_2, k_2, l_2)
-    q_1_sq = q_1_x*q_1_x + q_1_y*q_1_y + q_1_z*q_1_z
-    q_2_sq = q_2_x*q_2_x + q_2_y*q_2_y + q_2_z*q_2_z
-    q_12 = q_1_x*q_2_x + q_1_y*q_2_y + q_1_z*q_2_z
-    res = q_12/(q_1_sq*q_2_sq)**0.5
-    res[res > 1.] = 1.
-    return res
-
 na = numpy.newaxis
 
 def calc_preferred_orientation_pd(

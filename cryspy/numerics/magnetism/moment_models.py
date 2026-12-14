@@ -309,13 +309,6 @@ def calc_moment_by_g_tensor_exchange(
     return -calc_m_v(matrix_g, spin)[0]
 
 
-def calc_unit_vectors_by_angles(theta, phi):
-    """Unit vectors (3, ...) of the polar angle theta from z and the
-    azimuthal angle phi from x, both in radians."""
-    return numpy.stack([numpy.sin(theta) * numpy.cos(phi), numpy.sin(theta) * numpy.sin(phi),
-                        numpy.cos(theta) * numpy.ones_like(phi)], axis=0)
-
-
 def calc_moment_by_table(field, table_field_direction, table_moment):
     """Moment of the row of a table whose field direction is the nearest
     to the direction of the field.

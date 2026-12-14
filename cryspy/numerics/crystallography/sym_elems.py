@@ -90,29 +90,6 @@ def calc_numerators_denominator_for_b_i(b_1, b_2, b_3):
     return num_x, num_y, num_z, den
 
 
-def calc_numerators_and_common_denominator(*argv):
-    """Calculate common denominator and corresponding numerators
-
-    given parameters:
-        numerator_1, denominator_1, numerator_2, denominator_2 and so on
-
-    """
-    if len(argv)%2 != 0:
-        raise ValueError("Wrong number of input arguments.")
-
-    n_numb = len(argv) // 2
-    denoms = [argv[2*ind+1] for ind in range(n_numb)]
-    den_common = numpy.lcm.reduce(denoms)
-
-    l_res = []
-    for ind in range(n_numb):
-        num = argv[2*ind]
-        denom = argv[2*ind+1]
-        coeff = den_common//denom
-        l_res.append(num*coeff)
-    return (*l_res, den_common)
-
-
 def transform_to_p1(points_abc, sym_elems, shift, centrosymmetry, indexes_xyz,  # noqa: PLR0915
                     densities):
     """Points of the asymmetric unit with their densities spread over the unit cell (space group P1).

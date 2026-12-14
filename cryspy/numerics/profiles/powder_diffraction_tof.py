@@ -59,14 +59,6 @@ def calc_spectrum(time, spectrum_type, spectrum_parameters, flag_spectrum_parame
     return res, dder
 
 
-def calc_time_for_epithermal_neutrons_by_d(d, zero, dtt1, zerot, dtt1t, dtt2t, width, x_cross):
-    time_e = zero + dtt1 * d
-    time_t = zerot + dtt1t * d - dtt2t / d
-    n_cross = 0.5*scipy.special.erfc(width * (x_cross - 1./d))
-    time = n_cross * time_e + (1-n_cross) * time_t
-    return time
-
-
 def calc_dtt1_by_flight_path(flight_path, ttheta_bank):
     """Linear coefficient dtt1 of the conversion of d to time of flight.
 
@@ -113,18 +105,6 @@ def calc_d_min_max_by_time_thermal_neutrons(time, zero, dtt1, dtt2):
     d_min = calc_d_by_time_for_thermal_neutrons(time_min, zero, dtt1, dtt2)
     d_max = calc_d_by_time_for_thermal_neutrons(time_max, zero, dtt1, dtt2)
     return numpy.stack([d_min, d_max], axis=0)
-
-def calc_d_min_max_by_time_epithermal_neutrons(time, zero, dtt1, zerot, dtt1t, dtt2t):
-    zero, dtt1, zerot, dtt1t, dtt2t = zero.squeeze(), dtt1.squeeze(), zerot.squeeze(), dtt1t.squeeze(), dtt2t.squeeze()
-    d_min_max_t = calc_d_min_max_by_time_thermal_neutrons(time, zerot, dtt1t, dtt2t)
-    time_min = numpy.min(time)
-    time_max = numpy.max(time)
-    d_min_max_e = numpy.stack([(time_min-zero)/dtt1, (time_max-zero)/dtt1], axis=0)
-    d_min_max = numpy.array([
-        min([d_min_max_t[0], d_min_max_e[0]]),
-        max([d_min_max_t[1], d_min_max_e[1]])], dtype=float)
-    return d_min_max
-
 
 def calc_hpv_eta(h_g, h_l):
     """pseudo-Voigt function

@@ -97,20 +97,6 @@ def take_dict_entry_by_step(block, block_name: str, d_before: dict, set_value, v
     return None
 
 
-def find_changed_dict_name(block, block_name: str, d_before: dict, set_value, value: float):
-    """Way (block name, key, index) of a refined parameter of the data
-    block in its dictionary d_before, None if it is not found.
-
-    set_value(new_value) changes the parameter a little, and the refined
-    entry of the dictionary of the block that changes with it is the way;
-    the value is restored afterwards.
-    """
-    entry = find_changed_dict_entry(block, block_name, d_before, set_value, value)
-    if entry is None:
-        return None
-    return entry[0]
-
-
 def take_marked_variable_names(obj) -> list:  # noqa: PLR0912
     """Names (as get_variable_names gives them) and marks of all marked
     parameters of the object, refined or not.

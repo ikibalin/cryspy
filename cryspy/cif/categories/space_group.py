@@ -5,7 +5,6 @@ from fractions import Fraction
 import numpy
 
 from cryspy.cif.base.itemn import ItemN
-from cryspy.cif.base.loopn import LoopN
 from cryspy.cif.categories.space_group_symop import (
     SpaceGroupSymop,
     SpaceGroupSymopL,
@@ -55,7 +54,6 @@ from cryspy.numerics.crystallography.space_group import (
     get_symop_pcentr_multiplicity_letter_site_symmetry_coords_xyz_2,
     get_type_hm,
 )
-from cryspy.numerics.objects import form_items_by_dictionary
 
 
 class SpaceGroup(ItemN):
@@ -824,23 +822,4 @@ space_group_symop_magn_centering (mcif).
             s_out = super().to_cif(
                 separator=separator, flag_all_attributes=flag_all_attributes)
         return s_out
-
-
-class SpaceGroupL(LoopN):
-    """SpaceGroup defines the crystal space group.
-
-Use it_number, name_H-M_alt, name_H-M_ref, name_Hall, name_Schoenflies to define the space group.
-For non classicla choise of the system use IT_coordinate_system_code.
-
-To defince magnetic space group instead this item use two loops: space_group_symop_magn_operation and
-space_group_symop_magn_centering (mcif).
-    """
-
-    ITEM_CLASS = SpaceGroup
-    ATTR_INDEX = "id"
-
-    def __init__(self, loop_name: str = None, **kwargs) -> None:
-        super().__init__()
-        self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
-        self.__dict__["loop_name"] = loop_name
 

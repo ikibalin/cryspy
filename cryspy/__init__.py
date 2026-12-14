@@ -60,7 +60,6 @@ __date__ = "27.04.2026"
 name = "cryspy"
 
 import logging as _logging
-import warnings as _warnings
 
 # The library reports progress and problems through the "cryspy" logger and
 # never prints by itself. The application decides where messages go, e.g.
@@ -127,9 +126,6 @@ from cryspy.cif.functions.report_magnetization_ellipsoid import (
     magnetization_ellipsoid_by_u_ij,
     report_main_axes_of_magnetization_ellipsoids,
 )
-from cryspy.cif.functions.section_from_density_point import (
-    calc_section_from_density_point,
-)
 from cryspy.cif.functions.view_structure import (
     StructureViewSettings,
 )
@@ -188,17 +184,6 @@ from cryspy.numerics.crystallography.atomic_vibrations import (
     calc_beta_by_u,
     vibration_constraints,
 )
-from cryspy.numerics.crystallography.crystallography_base import (
-    calc_inverse_d_by_hkl_abc_angles,
-    calc_inverse_d_by_hkl_abc_cosines,
-    calc_moment_2d_by_susceptibility,
-    calc_phase_3d,
-    calc_sthovl_by_hkl_abc_angles,
-    calc_sthovl_by_hkl_abc_cosines,
-    calc_volume_uc_by_abc_angles,
-    calc_volume_uc_by_abc_cosines,
-    ortogonalize_matrix,
-)
 from cryspy.numerics.crystallography.mcif import (
     calc_fract_by_sym_elem,
     calc_moment_by_sym_elem,
@@ -242,8 +227,8 @@ from cryspy.numerics.matrices import (
     calc_rotation_matrix_ij_by_euler_angles,
     calc_vector_angle,
     calc_vector_product,
+    ortogonalize_matrix,
     scalar_product,
-    tri_linear_interpolation,
 )
 from cryspy.numerics.mem.den_file import (
     read_den_file,
@@ -251,11 +236,7 @@ from cryspy.numerics.mem.den_file import (
     save_to_den_file,
 )
 from cryspy.numerics.mem.mem_common import (
-    calc_factor_in_front_of_density_for_fm,
     calc_index_atom_symmetry_closest_to_fract_xyz,
-    calc_moment_perp,
-    transfer_to_chi_3d,
-    transfer_to_density_3d,
 )
 from cryspy.numerics.objects import (
     change_variable_name,
@@ -276,15 +257,6 @@ from cryspy.numerics.profiles.powder_diffraction_tof import (
 )
 from cryspy.numerics.progress import PROGRESS, is_progress_record
 from cryspy.numerics.roots import calc_roots
-from cryspy.numerics.scattering.extinction_isotropic import (
-    calc_extinction,
-    calc_extinction_2,
-)
-from cryspy.numerics.scattering.flip_ratio_with_extinction import (
-    calc_f_minus_sq,
-    calc_f_plus_sq,
-    calc_flip_ratio,
-)
 from cryspy.numerics.scattering.j0_j2_tables import get_j0_j2_by_symbol
 from cryspy.numerics.scattering.scat_length_neutron import (
     apply_constraint_on_cell_by_type_cell,
@@ -400,24 +372,13 @@ __all__ = [
     "calc_determinant_matrix_ij",
     "calc_equivalent_reflections",
     "calc_euler_angles_by_rotation_matrix_ij",
-    "calc_extinction",
-    "calc_extinction_2",
-    "calc_f_minus_sq",
-    "calc_f_plus_sq",
-    "calc_factor_in_front_of_density_for_fm",
-    "calc_flip_ratio",
     "calc_fract_by_sym_elem",
     "calc_index_atom_symmetry_closest_to_fract_xyz",
     "calc_index_hkl_multiplicity_in_range",
-    "calc_inverse_d_by_hkl_abc_angles",
-    "calc_inverse_d_by_hkl_abc_cosines",
     "calc_inverse_matrix_ij",
     "calc_mRmCmRT",
     "calc_modulus_sq_by_complex_vector",
-    "calc_moment_2d_by_susceptibility",
     "calc_moment_by_sym_elem",
-    "calc_moment_perp",
-    "calc_phase_3d",
     "calc_product_matrices",
     "calc_product_matrix_vector",
     "calc_roots",
@@ -426,14 +387,9 @@ __all__ = [
     "calc_rotation_matrix_ij_by_euler_angles",
     "calc_scalar_product_by_complex_vectors",
     "calc_scalar_product_by_vectors",
-    "calc_section_from_density_point",
-    "calc_sthovl_by_hkl_abc_angles",
-    "calc_sthovl_by_hkl_abc_cosines",
     "calc_sthovl_by_unit_cell_parameters",
     "calc_vector_angle",
     "calc_vector_product",
-    "calc_volume_uc_by_abc_angles",
-    "calc_volume_uc_by_abc_cosines",
     "call_assistant_tool",
     "change_variable_name",
     "cif_to_crystal",
@@ -545,15 +501,12 @@ __all__ = [
     "tof_Jorgensen",
     "tof_Jorgensen_VonDreele",
     "tof_non_convoluted_pseudo_voigt",
-    "transfer_to_chi_3d",
-    "transfer_to_density_3d",
     "transform_digits_to_string",
     "transform_fraction_with_label_to_string",
     "transform_r_b_to_string",
     "transform_string_to_digits",
     "transform_string_to_r_b",
     "transform_to_p1",
-    "tri_linear_interpolation",
     "tthphi_to_gammanu",
     "update_document_index",
     "value_error_mark_to_string",
@@ -612,7 +565,6 @@ def repr_function(function, flag_long: bool = False):  # noqa: PLR0912
     return "\n".join(ls_out)
 
 
-# deprecated functions are left out (numerics/deprecation.py)
 L_FUNCTION = [
     calc_scalar_product_by_vectors,
     calc_scalar_product_by_complex_vectors,
@@ -629,7 +581,6 @@ L_FUNCTION = [
     get_j0_j2_by_symbol,
     md_to_html,
     calc_chi_sq,
-    tri_linear_interpolation,
     transform_string_to_r_b,
     transform_string_to_digits,
     transform_fraction_with_label_to_string,
@@ -648,8 +599,6 @@ L_FUNCTION = [
     scalar_product,
     calc_rotation_matrix_by_two_vectors,
     ortogonalize_matrix,
-    calc_moment_2d_by_susceptibility,
-    calc_phase_3d,
     get_functions_of_objet,
     variable_name_to_string,
     change_variable_name,
@@ -671,21 +620,8 @@ L_FUNCTION = [
     tof_Jorgensen_VonDreele,
     tof_non_convoluted_pseudo_voigt,
     calc_d_sthovl_for_hkl,
-    calc_volume_uc_by_abc_cosines,
-    calc_volume_uc_by_abc_angles,
-    calc_inverse_d_by_hkl_abc_cosines,
-    calc_inverse_d_by_hkl_abc_angles,
-    calc_sthovl_by_hkl_abc_cosines,
-    calc_sthovl_by_hkl_abc_angles,
-    calc_phase_3d,
-    calc_moment_2d_by_susceptibility,
-    ortogonalize_matrix,
     calc_asymmetric_unit_cell_indexes,
     calc_index_atom_symmetry_closest_to_fract_xyz,
-    calc_factor_in_front_of_density_for_fm,
-    calc_moment_perp,
-    transfer_to_density_3d,
-    transfer_to_chi_3d,
     get_crystal_system_by_it_number,
     get_name_hm_short_by_it_number,
     get_name_schoenflies_by_it_number,
@@ -700,7 +636,6 @@ L_FUNCTION = [
     save_to_den_file,
     calc_fract_by_sym_elem,
     calc_moment_by_sym_elem,
-    calc_section_from_density_point,
     str_to_globaln,
     file_to_globaln,
     str_to_items,
@@ -769,7 +704,7 @@ L_FUNCTION = [
 ]
 
 
-def functions(s_name: str = "", flag_long: bool = False) -> list:
+def functions(s_name: str = "") -> list:
     """Give the CrysPy functions whose name or docstring contains s_name.
 
     Their descriptions are given by describe_functions.
@@ -778,13 +713,7 @@ def functions(s_name: str = "", flag_long: bool = False) -> list:
     ----------
     s_name : str
         Part of the name or of the docstring; "" gives all functions.
-    flag_long : bool
-        Not used: functions() returned None and printed the descriptions
-        before; print(describe_functions(s_name, flag_long=True)) does it now.
     """
-    if flag_long:
-        _warnings.warn("cryspy.functions returns the functions now; print(cryspy.describe_functions("
-                      "s_name, flag_long=True)) prints their whole docstrings.", DeprecationWarning, stacklevel=2)
     s_lower = s_name.lower()
     return [function for function in L_FUNCTION + L_FUNCTION_ADD
             if s_lower in function.__name__.lower() or s_lower in (function.__doc__ or "").lower()]

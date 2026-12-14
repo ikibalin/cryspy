@@ -52,13 +52,6 @@ def calc_punishment_function(dict_obj):
     return chi_sq_punishment
 
 
-def calc_punishement_function(dict_obj):
-    """Deprecated name of :func:`calc_punishment_function`."""
-    warnings.warn("calc_punishement_function is renamed calc_punishment_function",
-                  DeprecationWarning, stacklevel=2)
-    return calc_punishment_function(dict_obj)
-
-
 def calc_restraints_chi_sq(dict_obj) -> float:
     """Sum of ((value - target) / sigma)^2 of the restraints of distances
     and angles (restr_distance, restr_angle, restr_torsion) with the

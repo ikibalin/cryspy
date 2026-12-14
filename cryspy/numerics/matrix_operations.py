@@ -50,25 +50,6 @@ def calc_norm_v(v, flag_v: bool = False):
             dder["v"] = numpy.where(flag_0, np_ol(v), v * norm_inv)
     return norm, dder
 
-def calc_unity_v(v, flag_v: bool = False):
-    norm, dder_norm = calc_norm_v(v, flag_v = flag_v)
-    flag_0 = numpy.isclose(norm, 0.)
-    norm_inv = 1./numpy.where(flag_0, 1., norm)
-    unity = v*norm_inv
-    dder = {}
-    if flag_v:
-        shape_v = v.shape
-        shape_dder = v.shape[:1]+shape_v
-        delta_ij = numpy.zeros(shape_dder, dtype=float)
-        delta_ij[range(shape_v[0]), range(shape_v[0])] = 1. # numpy.ones(shape_v[1:], dtype=float)
-        if v.dtype == complex:
-            dder["v_real"] = delta_ij/norm - numpy.expand_dims(dder_norm["v_real"], axis=0)/numpy.square(norm)
-            dder["v_imag"] = 1j*delta_ij/norm - numpy.expand_dims(dder_norm["v_imag"], axis=0)/numpy.square(norm)
-        else:
-            dder["v"] = delta_ij/norm - numpy.expand_dims(dder_norm["v"], axis=0)/numpy.square(norm)
-    return unity, dder
-
-
 def calc_vv_as_v1_v2_v1(v1, flag_v1: bool = False):
     v1_1, v1_2, v1_3 = v1[0], v1[1], v1[2]
 
