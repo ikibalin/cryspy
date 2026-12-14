@@ -6,6 +6,8 @@ Stevens operators, the Brillouin function of the free ion, the free-ion
 moments of the tables, and moments calculated with PyCrystalField 2.4.1
 (CFLevels.magnetization) for invented parameters.
 """
+import warnings
+
 import numpy
 import pytest
 
@@ -215,6 +217,84 @@ def test_exchange_is_self_consistent_in_the_crystal_field():
     without = calc_moment_by_crystal_field(FIELDS, j_total, g_factor, parameters, temperature)
     # the antiferromagnetic exchange lowers the moments
     assert numpy.all(numpy.linalg.norm(moment, axis=0) < numpy.linalg.norm(without, axis=0))
+
+
+def calc_jacobian_by_finite_differences(calc_spin, field, temperature, step=1e-5):
+    """Central differences d<S_a>/dh_b (3, 3, n)."""
+    columns = []
+    for i_b in range(3):
+        shift = numpy.zeros((3, 1))
+        shift[i_b] = step
+        columns.append((calc_spin(field + shift, temperature) - calc_spin(field - shift, temperature)) / (2. * step))
+    return numpy.stack(columns, axis=1)
+
+
+@pytest.mark.parametrize(("j_total", "d_parameter", "temperature"), [
+    (8., None, 2.),  # the Ising Ho3+ (set below)
+    (3.5, INVENTED_PARAMETERS, 4.),
+    (3.5, {}, 3.),  # free ion: degenerate levels at zero field
+])
+def test_jacobian_of_crystal_field_is_its_derivative(j_total, d_parameter, temperature):
+    from cryspy.numerics.magnetism.crystal_field import calc_angular_momentum_by_crystal_field
+    parameters = take_parameters(ISING_PARAMETERS if d_parameter is None else d_parameter)
+    field = numpy.array([[0.3, 0.2, 1.], [1., 0., 0.05], [-2., 1., 0.3], [0., 0., 0.]]).transpose()
+    j_mean, jacobian = calc_angular_momentum_by_crystal_field(field, j_total, parameters, temperature,
+                                                              flag_jacobian=True)
+    assert numpy.allclose(j_mean, calc_angular_momentum_by_crystal_field(field, j_total, parameters, temperature),
+                          atol=1e-12)
+    expected = calc_jacobian_by_finite_differences(
+        lambda h, t: calc_angular_momentum_by_crystal_field(h, j_total, parameters, t), field, temperature)
+    assert numpy.allclose(jacobian, expected, rtol=1e-5, atol=1e-7)
+    if not d_parameter and d_parameter is not None:
+        # Curie law of the free ion at zero field: <J> = -J(J+1) h / (3 T)
+        assert numpy.allclose(jacobian[:, :, 3], -j_total * (j_total + 1.) / (3. * temperature) * numpy.eye(3))
+
+
+# an Ising doublet of Ho3+ (J = 8, <J_z> close to 8 along z): the
+# susceptibility along z is about 64/T, across z almost nothing
+ISING_PARAMETERS = {(2, 0): -0.076, (4, 0): -1.1e-3, (4, 3): 8.0e-3, (6, 0): -6.0e-6, (6, 3): -9.0e-5,
+                    (6, 6): -1.0e-4}
+ISING_FIELDS = numpy.array([[0.3, 0.2, 1.], [1., 0., 0.05], [-0.5, 1., 0.3], [0.1, -0.2, -0.4],
+                            [2., 1., -1.]]).transpose()
+
+
+def calc_ising_residual(exchange: float, temperature: float):
+    """<J> of the Ising Ho3+ with an isotropic exchange, its residual of
+    the mean field and the largest eigenvalue of (d<J>/dh) J_ex."""
+    from cryspy.numerics.magnetism.crystal_field import calc_angular_momentum_by_crystal_field
+    parameters = take_parameters(ISING_PARAMETERS)
+    g_factor = 1.25
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        moment = calc_moment_by_crystal_field(ISING_FIELDS, 8., g_factor, parameters, temperature,
+                                              exchange_tensor=numpy.array([exchange] * 3 + [0.] * 3))
+    j_mean = -moment / g_factor
+    field = g_factor * MU_B_MEV_PER_T / K_B_MEV_PER_K * ISING_FIELDS + exchange * j_mean
+    j_again, jacobian = calc_angular_momentum_by_crystal_field(field, 8., parameters, temperature,
+                                                               flag_jacobian=True)
+    eigenvalues = numpy.linalg.eigvals(exchange * jacobian.transpose(2, 0, 1)).real
+    return j_mean, j_again - j_mean, eigenvalues.max()
+
+
+@pytest.mark.parametrize(("exchange", "temperature"), [(0.3, 2.), (1., 2.), (2., 5.)])
+def test_exchange_of_ising_ion_converges_for_antiferromagnet(exchange, temperature):
+    """An antiferromagnetic J_ex chi of 10 to 30 along the Ising axis and
+    almost 0 across it: a scalar step per field did not converge."""
+    j_mean, residual, _ = calc_ising_residual(exchange, temperature)
+    assert numpy.abs(residual).max() < 1e-9
+    # the exchange lowers the moments below the ones without it
+    j_free, _, _ = calc_ising_residual(0., temperature)
+    assert numpy.all(numpy.linalg.norm(j_mean, axis=0) < numpy.linalg.norm(j_free, axis=0))
+
+
+def test_exchange_of_ising_ion_takes_stable_ordered_solution():
+    """Below the ordering temperature of a ferromagnetic J_ex every field
+    gives the ordered (stable) solution along the Ising axis, not the
+    unstable small <J>."""
+    j_mean, residual, eigenvalue_max = calc_ising_residual(-0.13, 5.)
+    assert numpy.abs(residual).max() < 1e-9
+    assert eigenvalue_max < 1.
+    assert numpy.all(numpy.linalg.norm(j_mean, axis=0) > 5.)
 
 
 EXCHANGE_LOOP = """

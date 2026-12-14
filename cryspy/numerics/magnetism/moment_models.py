@@ -27,8 +27,9 @@ na = numpy.newaxis
 # μB / kB in K/T: the Zeeman energy of one Bohr magneton in 1 T in kelvin
 MU_B_PER_K_B = constants.physical_constants["Bohr magneton in K/T"][0]
 
-# limits of the step of the mean-field iterations (calc_spin_by_mean_field)
-MIN_STEP, MAX_STEP = 1e-3, 10.
+UNIT_MATRIX = numpy.eye(3)
+# times an unstable solution of the mean field is left (calc_spin_by_mean_field)
+MAX_RESTARTS = 3
 
 # the symmetric unit matrices of the components 11, 22, 33, 12, 13, 23 of a
 # quadratic form (9 components of the full matrix each)
@@ -98,20 +99,33 @@ def calc_moment_by_g_tensor(field, g_tensor, temperature, flag_g_tensor: bool = 
     return moment, dder
 
 
-def calc_spin_by_zeeman_field(zeeman_field, temperature):
+def calc_spin_by_zeeman_field(zeeman_field, temperature, flag_jacobian: bool = False):
     """Thermal average <S> of a spin 1/2 with the energy h.S in the field h
     (in K): <S> = -1/2 tanh(|h| / (2 T)) h / |h|.
 
     zeeman_field (3, ...) in K, temperature in K broadcast with it; zero
-    field gives zero spin."""
+    field gives zero spin. With flag_jacobian, also d<S_a>/dh_b (3, 3, ...)
+    in 1/K: -1/2 (tanh(x) / |h| (1 - u u) + sech^2(x) / (2 T) u u), x =
+    |h| / (2 T), u = h / |h|; -1 / (4 T) at zero field."""
     norm_h = numpy.sqrt(numpy.square(zeeman_field).sum(axis=0))
     norm_safe = numpy.where(norm_h > 0., norm_h, 1.)
-    return -0.5 * (numpy.tanh(0.5 * norm_h / temperature) / norm_safe)[na] * zeeman_field
+    tanh_x = numpy.tanh(0.5 * norm_h / temperature)
+    # tanh(x) / |h| -> 1 / (2 T) at zero field
+    tanh_by_h = numpy.where(norm_h > 0., tanh_x / norm_safe, 0.5 / temperature)
+    spin = -0.5 * tanh_by_h[na] * zeeman_field
+    if not flag_jacobian:
+        return spin
+    direction = zeeman_field / norm_safe[na]
+    projector = direction[:, na] * direction[na, :]
+    unit = numpy.eye(3).reshape((3, 3) + (1,) * (zeeman_field.ndim - 1))
+    sech_2 = 1. - numpy.square(tanh_x)
+    jacobian = -0.5 * (tanh_by_h[na, na] * (unit - projector) + (0.5 * sech_2 / temperature)[na, na] * projector)
+    return spin, jacobian
 
 
-def calc_spin_by_mean_field(
+def calc_spin_by_mean_field(  # noqa: PLR0915
         calc_spin, zeeman_field, exchange_tensor, temperature, spin_size: float,
-        tolerance: float = 1e-10, max_iterations: int = 10000):
+        tolerance: float = 1e-10, max_iterations: int = 200):
     """Thermal average <S> of the operator S of an ion in the Zeeman field
     and the molecular field of its neighbours (mean field).
 
@@ -121,17 +135,27 @@ def calc_spin_by_mean_field(
 
         <S> = calc_spin(h_Z + J <S>, T),
 
-    solved by iterations. J is the sum of the exchange tensors with the
+    solved by Newton iterations on the residual G(<S>) = calc_spin(h_Z +
+    J <S>) - <S> with the Jacobian (d<S>/dh) J - 1 (d<S>/dh from the model)
+    and a line search on |G|. J is the sum of the exchange tensors with the
     neighbours, in K; positive J (antiferromagnetic) lowers <S>. The
     operator S is the one of the model: the effective spin 1/2 of the
     g-tensor, the angular momentum J of the crystal field. Smart, Effective
     field theories of magnetism (1966).
 
+    A ferromagnetic J below the ordering temperature of the mean field has
+    unstable solutions too (<S> = 0 in a weak field): a solution where
+    (d<S>/dh) J has an eigenvalue above 1 is left along its unstable modes,
+    on the side of the lower Zeeman energy, and solved again (at most 3
+    times).
+
     Parameters
     ----------
     calc_spin : callable
-        calc_spin(h, T) gives <S> (3, ...) of the ion with the energy h.S
-        (and its own crystal field) in the field h (3, ...) in K.
+        calc_spin(h, T) gives <S> (3, n) of the ion with the energy h.S
+        (and its own crystal field) in the field h (3, n) in K, T (n,) in K;
+        calc_spin(h, T, flag_jacobian=True) gives also d<S_a>/dh_b
+        (3, 3, n) in 1/K.
     zeeman_field : numpy.ndarray
         Zeeman field h_Z = mu_B g B / k_B, shape (3, ...), in K.
     exchange_tensor : numpy.ndarray
@@ -141,11 +165,9 @@ def calc_spin_by_mean_field(
         Temperature in K (> 0), broadcast with zeeman_field[0].
     spin_size : float
         Largest |<S>| (1/2 of the effective spin, J of the multiplet): the
-        susceptibility of <S> is at most spin_size^2 / T, which gives the
-        first step of the iterations.
+        size of the displacement from an unstable solution.
     tolerance : float
-        Largest component of the residual calc_spin(h_Z + J <S>) - <S> at
-        the end of the iterations.
+        Largest component of the residual G at the end of the iterations.
     max_iterations : int
         Maximal number of iterations; a warning is given when they do not
         converge.
@@ -159,37 +181,54 @@ def calc_spin_by_mean_field(
     zeeman_flat = numpy.asarray(zeeman_field, dtype=float).reshape((3, -1))
     n_field = zeeman_flat[0].size
     matrix_j = calc_m_by_q(numpy.asarray(exchange_tensor, dtype=float))
-    matrix_j = numpy.broadcast_to(matrix_j, (9,) + numpy.broadcast_shapes(matrix_j.shape[1:], shape)).reshape((9, -1))
-    matrix_j = numpy.broadcast_to(matrix_j, (9, n_field))
+    matrix_j = numpy.broadcast_to(matrix_j, (9,) + numpy.broadcast_shapes(matrix_j.shape[1:], shape))
+    matrix_j = numpy.broadcast_to(matrix_j.reshape((9, -1)), (9, n_field)).reshape((3, 3, n_field))
     temperature_flat = numpy.broadcast_to(numpy.asarray(temperature, dtype=float), shape).reshape((-1,))
+
+    def calc_residual(spin, index):
+        field = zeeman_flat[:, index] + numpy.einsum("abn,bn->an", matrix_j[:, :, index], spin)
+        spin_new, jacobian = calc_spin(field, temperature_flat[index], flag_jacobian=True)
+        return spin_new - spin, numpy.einsum("abn,bcn->nac", jacobian, matrix_j[:, :, index])
+
+    def calc_newton_step(residual, jacobian_j):
+        return numpy.linalg.solve(jacobian_j - UNIT_MATRIX[na], -residual.transpose()[:, :, na])[:, :, 0].transpose()
+
+    index_all = numpy.arange(n_field)
     spin = calc_spin(zeeman_flat, temperature_flat)
-    # the first step goes to the solution at once in a weak field for an
-    # antiferromagnetic J of a spin 1/2 (the largest susceptibility of <S>
-    # is spin_size^2 / T); then every field takes the step that would have
-    # removed its last residual, c = r_new.r / r.r being the contraction of
-    # the residual along itself (a ferromagnetic J near the Curie-Weiss
-    # temperature needs steps above 1). A residual growing along itself
-    # (c >= 1) leaves an unstable solution, as <S> = 0 of an ordered mean
-    # field: the plain step 1 then goes on to the stable one.
-    norm_j = numpy.sqrt(numpy.square(matrix_j).sum(axis=0))
-    step = 1. / (1. + spin_size**2 * norm_j / temperature_flat)
-    residual = calc_spin(zeeman_flat + calc_m_v(matrix_j, spin)[0], temperature_flat) - spin
-    # only the fields not yet converged are calculated again
-    active = numpy.flatnonzero(numpy.any(numpy.abs(residual) >= tolerance, axis=0))
-    step, residual = step[active], residual[:, active]
+    residual, jacobian_j = calc_residual(spin, index_all)
+    step = calc_newton_step(residual, jacobian_j)
+    norm_2 = numpy.square(residual).sum(axis=0)
+    damping = numpy.ones(n_field)
+    n_restart = numpy.zeros(n_field, dtype=int)
+    active = index_all[numpy.abs(residual).max(axis=0) >= tolerance]
     for _ in range(max_iterations):
+        index_unstable = take_unstable_solutions(index_all, active, n_restart, jacobian_j)
+        if index_unstable.size > 0:
+            spin[:, index_unstable] += spin_size * take_direction_from_unstable_solution(
+                jacobian_j[index_unstable], zeeman_flat[:, index_unstable])
+            n_restart[index_unstable] += 1
+            residual[:, index_unstable], jacobian_j[index_unstable] = calc_residual(
+                spin[:, index_unstable], index_unstable)
+            step[:, index_unstable] = calc_newton_step(residual[:, index_unstable], jacobian_j[index_unstable])
+            norm_2[index_unstable] = numpy.square(residual[:, index_unstable]).sum(axis=0)
+            damping[index_unstable] = 1.
+            active = numpy.union1d(active, index_unstable)
         if active.size == 0:
             break
-        spin[:, active] += step[na] * residual
-        residual_new = calc_spin(
-            zeeman_flat[:, active] + calc_m_v(matrix_j[:, active], spin[:, active])[0],
-            temperature_flat[active]) - spin[:, active]
-        norm_2 = numpy.square(residual).sum(axis=0)
-        contraction = (residual_new * residual).sum(axis=0) / numpy.where(norm_2 > 0., norm_2, 1.)
-        step = numpy.where(contraction < 1., step / numpy.maximum(1. - contraction, MIN_STEP), 1.)
-        step = numpy.clip(step, MIN_STEP, MAX_STEP)
-        flag_left = numpy.any(numpy.abs(residual_new) >= tolerance, axis=0)
-        active, step, residual = active[flag_left], step[flag_left], residual_new[:, flag_left]
+        spin_trial = spin[:, active] + damping[active] * step[:, active]
+        residual_trial, jacobian_j_trial = calc_residual(spin_trial, active)
+        norm_2_trial = numpy.square(residual_trial).sum(axis=0)
+        # line search: half the step while |G| grows (at most 6 times)
+        flag_accept = (norm_2_trial < norm_2[active]) | (damping[active] < 1. / 32.)
+        accepted = active[flag_accept]
+        spin[:, accepted] = spin_trial[:, flag_accept]
+        residual[:, accepted] = residual_trial[:, flag_accept]
+        jacobian_j[accepted] = jacobian_j_trial[flag_accept]
+        norm_2[accepted] = norm_2_trial[flag_accept]
+        step[:, accepted] = calc_newton_step(residual[:, accepted], jacobian_j[accepted])
+        damping[accepted] = 1.
+        damping[active[~flag_accept]] *= 0.5
+        active = active[numpy.abs(residual[:, active]).max(axis=0) >= tolerance]
     else:
         warnings.warn(
             "The mean field of the exchange did not converge: check the exchange tensors "
@@ -197,9 +236,41 @@ def calc_spin_by_mean_field(
     return spin.reshape(zeeman_field.shape)
 
 
+def take_unstable_solutions(index_all, active, n_restart, jacobian_j):
+    """Indices of the converged fields, not restarted 3 times, whose
+    solution is unstable: (d<S>/dh) J (n, 3, 3) has an eigenvalue above 1.
+    The stable ones are not checked again (n_restart set to 3)."""
+    index_done = numpy.setdiff1d(index_all, active)
+    index_done = index_done[n_restart[index_done] < MAX_RESTARTS]
+    if index_done.size == 0:
+        return index_done
+    flag_unstable = (numpy.linalg.eigvals(jacobian_j[index_done]).real > 1. + 1e-6).any(axis=1)
+    n_restart[index_done[~flag_unstable]] = MAX_RESTARTS
+    return index_done[flag_unstable]
+
+
+def take_direction_from_unstable_solution(jacobian_j, zeeman_field):
+    """Unit vectors (3, n) to leave unstable solutions: -h_Z projected on
+    the unstable modes of (d<S>/dh) J (n, 3, 3) (all directions for an
+    isotropic ferromagnet, the axis of an Ising ion), or the strongest mode
+    when the field has no component on them."""
+    eig_value, eig_vector = numpy.linalg.eig(jacobian_j)
+    eig_value, eig_vector = eig_value.real, eig_vector.real
+    eig_vector = eig_vector / numpy.sqrt(numpy.square(eig_vector).sum(axis=1, keepdims=True))
+    field_norm = numpy.sqrt(numpy.square(zeeman_field).sum(axis=0))
+    direction_field = -zeeman_field.transpose() / numpy.where(field_norm > 0., field_norm, 1.)[:, na]
+    weight = numpy.einsum("nam,na->nm", eig_vector, direction_field) * (eig_value > 1. + 1e-6)
+    direction = numpy.einsum("nam,nm->na", eig_vector, weight)
+    norm = numpy.sqrt(numpy.square(direction).sum(axis=1))
+    strongest = eig_vector[numpy.arange(eig_value.shape[0]), :, eig_value.argmax(axis=1)]
+    direction = numpy.where(
+        (norm > 1e-3)[:, na], direction / numpy.where(norm > 1e-3, norm, 1.)[:, na], strongest)
+    return direction.transpose()
+
+
 def calc_moment_by_g_tensor_exchange(
         field, g_tensor, exchange_tensor, temperature, tolerance: float = 1e-10,
-        max_iterations: int = 10000):
+        max_iterations: int = 200):
     """Moment of an effective spin 1/2 with g-tensor g in the magnetic field
     and the molecular field of its neighbours (mean field).
 

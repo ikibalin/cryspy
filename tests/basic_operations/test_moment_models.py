@@ -162,6 +162,22 @@ def test_g_tensor_exchange_is_self_consistent():
     assert numpy.allclose(spin, calc_spin_by_zeeman_field(zeeman_field[:, numpy.newaxis], 2.)[:, 0], atol=1e-9)
 
 
+def test_jacobian_of_spin_one_half_is_its_derivative():
+    zeeman_field = numpy.array([[0.3, 0.2, 1.], [1., 0., 0.05], [-2., 1., 0.3], [0., 0., 0.]]).transpose()
+    temperature = numpy.array([2., 0.5, 3., 1.5])
+    spin, jacobian = calc_spin_by_zeeman_field(zeeman_field, temperature, flag_jacobian=True)
+    assert numpy.allclose(spin, calc_spin_by_zeeman_field(zeeman_field, temperature))
+    step = 1e-6
+    for i_b in range(3):
+        shift = numpy.zeros((3, 1))
+        shift[i_b] = step
+        column = (calc_spin_by_zeeman_field(zeeman_field + shift, temperature) -
+                  calc_spin_by_zeeman_field(zeeman_field - shift, temperature)) / (2. * step)
+        assert numpy.allclose(jacobian[:, i_b], column, atol=1e-7)
+    # Curie law at zero field: <S> = -h / (4 T)
+    assert numpy.allclose(jacobian[:, :, 3], -numpy.eye(3) / (4. * 1.5))
+
+
 def test_mean_field_below_curie_temperature_takes_the_ordered_solution():
     # a ferromagnetic J = -12 K of a spin 1/2 orders at T_C = |J|/4 = 3 K: at
     # 2 K a weak field h gives |<S>| = 1/2 tanh((12 |<S>| + |h|) / 4) = 0.429,

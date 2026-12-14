@@ -129,7 +129,8 @@ def calc_stevens_operators(j_total: float):
     return numpy.stack(l_operator, axis=0), j_operators
 
 
-def calc_angular_momentum_by_crystal_field(zeeman_field, j_total: float, stevens_parameters, temperature):
+def calc_angular_momentum_by_crystal_field(zeeman_field, j_total: float, stevens_parameters, temperature,  # noqa: PLR0913
+                                           flag_jacobian: bool = False):
     """Thermal average <J> of the multiplet J in its crystal field and the
     field h of the energy k_B h.J.
 
@@ -146,16 +147,26 @@ def calc_angular_momentum_by_crystal_field(zeeman_field, j_total: float, stevens
         STEVENS_INDICES.
     temperature : float or numpy.ndarray
         Temperature in K (> 0), broadcastable to zeeman_field.shape[1:].
+    flag_jacobian : bool
+        Give also the Jacobian d<J_a>/dh_b.
 
     Returns
     -------
-    numpy.ndarray
-        <J>, shape of zeeman_field.
+    numpy.ndarray or tuple
+        <J>, shape of zeeman_field; with flag_jacobian, also d<J_a>/dh_b in
+        1/K, shape (3, 3) + zeeman_field.shape[1:].
 
     Notes
     -----
     The thermal average counts the levels from the lowest one, so that a
-    temperature much below the splitting gives the ground state.
+    temperature much below the splitting gives the ground state. The
+    Jacobian is the linear response in the levels E_k and states |k> of the
+    same diagonalization (van Vleck):
+
+        d<A>/dh_b = k_B (sum_kl A_kl B_lk F_kl + <A><B> / (k_B T)),
+
+    B = J_b, F_kl = (w_k - w_l) / (E_k - E_l), and -w_k / (k_B T) for
+    degenerate levels.
     """
     stevens_operators, j_operators = calc_stevens_operators(float(j_total))
     hamiltonian_cef = numpy.tensordot(numpy.asarray(stevens_parameters, dtype=float), stevens_operators, axes=(0, 0))
@@ -163,6 +174,7 @@ def calc_angular_momentum_by_crystal_field(zeeman_field, j_total: float, stevens
     field_flat = K_B_MEV_PER_K * numpy.asarray(zeeman_field, dtype=float).reshape((3, -1))
     temperature_flat = numpy.broadcast_to(numpy.asarray(temperature, dtype=float), shape).reshape((-1,))
     j_mean = numpy.zeros(field_flat.shape, dtype=float)
+    jacobian = numpy.zeros((3, 3, field_flat.shape[1]), dtype=float) if flag_jacobian else None
     # J_a^T as columns: sum_ij rho_ij J_a,ji
     j_operators_t = j_operators.transpose(0, 2, 1).reshape((3, -1)).transpose()
     for i_start in range(0, field_flat[0].size, N_FIELD_BLOCK):
@@ -170,13 +182,39 @@ def calc_angular_momentum_by_crystal_field(zeeman_field, j_total: float, stevens
         hamiltonian = hamiltonian_cef[na] + numpy.tensordot(field_flat[:, block].transpose(), j_operators,
                                                              axes=(1, 0))
         energy, vectors = numpy.linalg.eigh(hamiltonian)
-        weight = numpy.exp(-(energy - energy[:, :1]) / (K_B_MEV_PER_K * temperature_flat[block, na]))
+        beta = 1. / (K_B_MEV_PER_K * temperature_flat[block])
+        weight = numpy.exp(-(energy - energy[:, :1]) * beta[:, na])
         weight = weight / weight.sum(axis=1)[:, na]
-        # <J_a> = Tr(rho J_a) with the density matrix rho = V w V^+: two
-        # matrix products, 4 times faster than <k|J_a|k> of every level k
-        density = (vectors * weight[:, na, :]) @ vectors.conj().transpose(0, 2, 1)
-        j_mean[:, block] = (density.reshape((density.shape[0], -1)) @ j_operators_t).real.transpose()
+        if jacobian is None:
+            # <J_a> = Tr(rho J_a) with the density matrix rho = V w V^+: two
+            # matrix products, 4 times faster than <k|J_a|k> of every level k
+            density = (vectors * weight[:, na, :]) @ vectors.conj().transpose(0, 2, 1)
+            j_mean[:, block] = (density.reshape((density.shape[0], -1)) @ j_operators_t).real.transpose()
+        else:
+            j_mean[:, block], jacobian[:, :, block] = calc_linear_response(
+                vectors, energy, weight, beta, j_operators)
+    if jacobian is not None:
+        return j_mean.reshape(zeeman_field.shape), jacobian.reshape((3, 3) + shape)
     return j_mean.reshape(zeeman_field.shape)
+
+
+def calc_linear_response(vectors, energy, weight, beta, j_operators):
+    """<J_a> (3, n) and d<J_a>/dh_b (3, 3, n) in 1/K of the levels (n, d)
+    and states (n, d, d) of H = H_CEF + k_B h.J with the Boltzmann weights
+    w (n, d) at 1 / (k_B T) = beta (n,) in 1/meV."""
+    # J_a in the basis of the states: <k|J_a|l>, (3, n, d, d)
+    j_states = vectors.conj().transpose(0, 2, 1)[na] @ j_operators[:, na] @ vectors[na]
+    j_mean = numpy.einsum("ank,nk->an", j_states.diagonal(axis1=2, axis2=3).real, weight)
+    energy_difference = energy[:, :, na] - energy[:, na, :]
+    # levels closer than 1e-9 k_B T are degenerate: the limit -beta w
+    flag_degenerate = numpy.abs(energy_difference) * beta[:, na, na] < 1e-9
+    factor = numpy.where(
+        flag_degenerate, -0.5 * beta[:, na, na] * (weight[:, :, na] + weight[:, na, :]),
+        (weight[:, :, na] - weight[:, na, :]) / numpy.where(flag_degenerate, 1., energy_difference))
+    # sum_kl A_kl B_lk F_kl, B_lk = conj(B_kl) for Hermitian B
+    response = numpy.einsum("ankl,bnkl,nkl->abn", j_states, j_states.conj(), factor).real
+    jacobian = K_B_MEV_PER_K * (response + beta[na, na] * j_mean[:, na] * j_mean[na, :])
+    return j_mean, jacobian
 
 
 def calc_moment_by_crystal_field(field, j_total: float, g_factor: float, stevens_parameters, temperature,
@@ -220,9 +258,9 @@ def calc_moment_by_crystal_field(field, j_total: float, g_factor: float, stevens
     """
     zeeman_field = g_factor * MU_B_MEV_PER_T / K_B_MEV_PER_K * numpy.asarray(field, dtype=float)
 
-    def calc_angular_momentum(zeeman_field_total, temperature_field):
+    def calc_angular_momentum(zeeman_field_total, temperature_field, flag_jacobian: bool = False):
         return calc_angular_momentum_by_crystal_field(
-            zeeman_field_total, j_total, stevens_parameters, temperature_field)
+            zeeman_field_total, j_total, stevens_parameters, temperature_field, flag_jacobian=flag_jacobian)
 
     if exchange_tensor is None:
         j_mean = calc_angular_momentum(zeeman_field, temperature)
