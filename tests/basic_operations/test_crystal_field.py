@@ -1,0 +1,185 @@
+"""Spin Hamiltonian of an ion: Stevens operators, crystal field and Zeeman
+term, and the moments it gives to the atoms of a crystal.
+
+The references are independent of the code: the closed forms of the
+Stevens operators, the Brillouin function of the free ion, the free-ion
+moments of the tables, and moments calculated with PyCrystalField 2.4.1
+(CFLevels.magnetization) for invented parameters.
+"""
+import numpy
+import pytest
+
+import cryspy
+from cryspy.numerics.knowledge_tables import take_magnetic_ions, take_multiplet_of_ion
+from cryspy.numerics.magnetism.crystal_field import (
+    K_B_MEV_PER_K,
+    MU_B_MEV_PER_T,
+    STEVENS_INDICES,
+    calc_angular_momentum_operators,
+    calc_moment_by_crystal_field,
+    calc_stevens_operators,
+)
+from cryspy.numerics.magnetism.induced_moments import calc_moments_by_crystal_field_by_dictionary
+from cryspy.numerics.magnetism.magnetization import (
+    EMU_PER_MOL_MU_B,
+    calc_magnetization_by_dictionary,
+    calc_unit_cell_mass,
+)
+
+# invented Stevens parameters (meV) of the PyCrystalField references
+INVENTED_PARAMETERS = {(2, 0): -0.3, (2, 1): 0.04, (2, -2): 0.02, (4, 0): 0.002, (4, 3): 0.05,
+                       (4, -4): 0.004, (6, 0): 1e-5, (6, 3): -2e-4, (6, 6): 3e-4, (6, -5): 5e-5}
+FIELDS = numpy.array([[1., 0., 0.], [0., 2., 0.], [0., 0., 3.], [1., -1., 2.]]).transpose()
+# -CFLevels.magnetization(ion, T, field) of PyCrystalField 2.4.1, μB, rows = FIELDS
+REFERENCE_MOMENTS = {
+    ("Yb3+", 2.): [[0.18876987, -0.01245588, -0.19659735], [-0.02452157, 0.33965374, 0.06789067],
+                   [-0.1522643, 0.02577999, 3.8164454], [-0.02420144, -0.09806088, 3.72213965]],
+    ("Yb3+", 20.): [[0.08181773, -0.0036826, -0.014159], [-0.00733784, 0.15702429, 0.00376583],
+                    [-0.0404555, 0.00536937, 1.33423327], [0.05716694, -0.07815463, 0.89537213]],
+    ("Ho3+", 2.): [[0.48493593, -0.20551754, -0.06901494], [-0.40734624, 0.73150874, 0.1903249],
+                   [-0.2048005, 0.28473873, 0.90920521], [0.55091511, -0.38113097, 0.4455231]],
+    ("Ho3+", 20.): [[0.47622524, -0.19911729, -0.0669168], [-0.39495918, 0.71858805, 0.18557367],
+                    [-0.19864157, 0.27751448, 0.90461702], [0.54013782, -0.37305779, 0.44686871]],
+}
+
+CRYSTAL = """
+data_syn
+_cell_length_a 4.60
+_cell_length_b 4.60
+_cell_length_c 3.10
+_cell_angle_alpha 90.0
+_cell_angle_beta 90.0
+_cell_angle_gamma 90.0
+_space_group_name_H-M_ref "P 42/m n m"
+_space_group_IT_coordinate_system_code 1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_adp_type
+_atom_site_B_iso_or_equiv
+Yb1 Yb3+ 0.0 0.0 0.0 1.0 Biso 0.3
+O1 O2- 0.3 0.3 0.0 1.0 Biso 0.5
+loop_
+_atom_site_scat_label
+_atom_site_scat_Lande
+_atom_site_scat_kappa
+Yb1 1.14 1.0
+"""
+
+CEF_LOOP = """
+loop_
+_atom_site_crystal_field_label
+_atom_site_crystal_field_ion
+_atom_site_crystal_field_b_2_0
+_atom_site_crystal_field_b_4_0
+Yb1 Yb3+ {b_2_0} {b_4_0}
+"""
+
+
+def take_parameters(d_parameter: dict):
+    parameters = numpy.zeros(len(STEVENS_INDICES))
+    for key, value in d_parameter.items():
+        parameters[STEVENS_INDICES.index(key)] = value
+    return parameters
+
+
+def calc_brillouin(j_total, x):
+    a, b = (2. * j_total + 1.) / (2. * j_total), 1. / (2. * j_total)
+    return a / numpy.tanh(a * x) - b / numpy.tanh(b * x)
+
+
+@pytest.mark.parametrize("j_total", [0.5, 1., 2.5, 3.5, 6., 8.])
+def test_stevens_operators_closed_forms(j_total):
+    operators, j_operators = calc_stevens_operators(j_total)
+    j_z = j_operators[2]
+    j_plus = calc_angular_momentum_operators(j_total)[1]
+    j_minus = j_plus.conj().transpose()
+    x = j_total * (j_total + 1.)
+    identity = numpy.eye(j_z.shape[0])
+    o_2_0 = operators[STEVENS_INDICES.index((2, 0))]
+    assert numpy.allclose(o_2_0, 3. * j_z @ j_z - x * identity)
+    for n in (2, 4, 6):
+        o_n_n = operators[STEVENS_INDICES.index((n, n))]
+        assert numpy.allclose(o_n_n, 0.5 * (numpy.linalg.matrix_power(j_plus, n)
+                                            + numpy.linalg.matrix_power(j_minus, n)))
+    # Hermitian and traceless
+    assert numpy.allclose(operators, operators.conj().transpose(0, 2, 1))
+    assert numpy.allclose(numpy.trace(operators, axis1=1, axis2=2), 0.)
+    # [Jx, Jy] = i Jz
+    commutator = j_operators[0] @ j_operators[1] - j_operators[1] @ j_operators[0]
+    assert numpy.allclose(commutator, 1j * j_z)
+
+
+@pytest.mark.parametrize("ion, temperature", list(REFERENCE_MOMENTS))
+def test_moment_is_the_one_of_pycrystalfield(ion, temperature):
+    j_total, g_factor = take_multiplet_of_ion(ion)
+    moment = calc_moment_by_crystal_field(FIELDS, j_total, g_factor, take_parameters(INVENTED_PARAMETERS),
+                                          temperature)
+    # PyCrystalField takes older values of mu_B and k_B (relative 1e-7)
+    assert numpy.allclose(moment.transpose(), REFERENCE_MOMENTS[(ion, temperature)], atol=1e-5)
+
+
+@pytest.mark.parametrize("j_total, g_factor", [(3.5, 8. / 7.), (8., 1.25), (1., 2.)])
+def test_free_ion_gives_brillouin_function(j_total, g_factor):
+    temperature = 3.
+    field_value = numpy.array([0.2, 1., 5., 20.])
+    direction = numpy.array([0.3, -0.5, 0.8]) / numpy.sqrt(0.98)
+    field = direction[:, numpy.newaxis] * field_value
+    moment = calc_moment_by_crystal_field(field, j_total, g_factor, numpy.zeros(27), temperature)
+    x = g_factor * MU_B_MEV_PER_T * j_total * field_value / (K_B_MEV_PER_K * temperature)
+    assert numpy.allclose(moment, direction[:, numpy.newaxis] * g_factor * j_total * calc_brillouin(j_total, x))
+
+
+def test_multiplets_of_the_tables_of_ions():
+    for ion, d_ion in take_magnetic_ions().items():
+        if d_ion["file"] == "magnetic_ions_4f.md" and d_ion["moment"] > 0.:
+            j_total, g_factor = take_multiplet_of_ion(ion)
+            assert g_factor * j_total == pytest.approx(d_ion["moment"], abs=0.01), ion
+    assert take_multiplet_of_ion("Ho3+") == (8., 1.25)
+    assert take_multiplet_of_ion("Ni2+") == (1., 2.)
+    with pytest.raises(ValueError, match="not known"):
+        take_multiplet_of_ion("U4+")
+    with pytest.raises(ValueError, match="no moment"):
+        take_multiplet_of_ion("Ce4+")
+
+
+def test_local_axes_turn_the_field_and_the_moment():
+    """Parameters given in axes turned by R act on the field R H and give
+    the moment R^T m(R H)."""
+    parameters = take_parameters(INVENTED_PARAMETERS)
+    angle = 0.7
+    rotation = numpy.array([[numpy.cos(angle), numpy.sin(angle), 0.], [-numpy.sin(angle), numpy.cos(angle), 0.],
+                            [0., 0., 1.]]) @ numpy.array([[1., 0., 0.], [0., 0., 1.], [0., -1., 0.]])
+    dict_crystal = {"atom_cef_index": numpy.array([0]), "atom_cef_j": numpy.array([3.5]),
+                    "atom_cef_g": numpy.array([8. / 7.]), "atom_cef_parameters": parameters[:, numpy.newaxis],
+                    "atom_cef_axes": rotation.reshape((9, 1))}
+    field_local = FIELDS[:, :, numpy.newaxis]
+    moment = calc_moments_by_crystal_field_by_dictionary(dict_crystal, field_local, 2.)[:, :, 0, 0]
+    moment_axes = calc_moment_by_crystal_field(rotation @ FIELDS, 3.5, 8. / 7., parameters, 2.)
+    assert numpy.allclose(moment, rotation.transpose() @ moment_axes)
+
+
+def test_magnetization_of_free_ions_in_the_crystal():
+    dict_crystal = cryspy.str_to_globaln(
+        "global_syn\n" + CRYSTAL + CEF_LOOP.format(b_2_0=0., b_4_0=0.)).items[0].get_dictionary()
+    temperature = numpy.array([2., 10.])
+    field = numpy.array([[0., 0., 3.], [2., 1., 0.]]).transpose()
+    magnetization = calc_magnetization_by_dictionary(dict_crystal, field, temperature)
+    mass = calc_unit_cell_mass(dict_crystal["atom_type_symbol"], dict_crystal["atom_multiplicity"],
+                               dict_crystal["atom_occupancy"])
+    field_value = numpy.linalg.norm(field, axis=0)
+    x = 8. / 7. * MU_B_MEV_PER_T * 3.5 * field_value / (K_B_MEV_PER_K * temperature)
+    # two Yb per cell
+    expected = 2. * 4. * calc_brillouin(3.5, x) * field / field_value * EMU_PER_MOL_MU_B / mass
+    assert numpy.allclose(magnetization, expected)
+
+
+def test_crystal_field_needs_the_temperature():
+    dict_crystal = cryspy.str_to_globaln(
+        "global_syn\n" + CRYSTAL + CEF_LOOP.format(b_2_0=-0.3, b_4_0=0.002)).items[0].get_dictionary()
+    with pytest.raises(ValueError, match="crystal field need the temperature"):
+        calc_magnetization_by_dictionary(dict_crystal, numpy.array([[0., 0., 1.]]).transpose(), None)

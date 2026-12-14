@@ -1,0 +1,113 @@
+# Synthetic magnetization of an invented compound (Yb2O4, P 42/m n m): calculated
+# from the Stevens parameters B_2^0 = -0.3, B_2^-2 = 0.05, B_4^0 = 0.002 and
+# B_4^4 = 0.004 meV of Yb3+ with a fixed random seed; B_2^0 and B_4^0 are refined
+# from other values.
+global_synthetic
+
+data_syn
+_cell_length_a 4.60
+_cell_length_b 4.60
+_cell_length_c 3.10
+_cell_angle_alpha 90.0
+_cell_angle_beta 90.0
+_cell_angle_gamma 90.0
+_space_group_name_H-M_ref "P 42/m n m"
+_space_group_IT_coordinate_system_code 1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_adp_type
+_atom_site_B_iso_or_equiv
+Yb1 Yb3+ 0.0 0.0 0.0 1.0 Biso 0.3
+O1 O2- 0.3 0.3 0.0 1.0 Biso 0.5
+loop_
+_atom_site_scat_label
+_atom_site_scat_Lande
+_atom_site_scat_kappa
+Yb1 1.14 1.0
+loop_
+_atom_site_crystal_field_label
+_atom_site_crystal_field_ion
+_atom_site_crystal_field_b_2_0
+_atom_site_crystal_field_b_2_m2
+_atom_site_crystal_field_b_4_0
+_atom_site_crystal_field_b_4_4
+Yb1 Yb3+ -0.2() 0.05 0.001() 0.004
+
+data_magn
+
+_setup_temperature 2.0
+
+loop_
+_phase_label
+_phase_scale
+ syn 1.0
+
+loop_
+_magnetization_meas_field
+_magnetization_meas_field_theta
+_magnetization_meas_field_phi
+_magnetization_meas_temperature
+_magnetization_meas_m_parallel
+_magnetization_meas_m_parallel_sigma
+ 0.25 0.0 0.0 . 34.9153 0.4018
+ 0.50 0.0 0.0 . 63.5758 0.6870
+ 1.00 0.0 0.0 . 96.5367 0.9988
+ 2.00 0.0 0.0 . 108.5371 1.1279
+ 3.00 0.0 0.0 . 106.8763 1.1374
+ 5.00 0.0 0.0 . 108.8186 1.1382
+ 7.00 0.0 0.0 . 108.1252 1.1383
+ 9.00 0.0 0.0 . 109.0129 1.1384
+ 0.25 90.0 0.0 . 0.5209 0.0561
+ 0.50 90.0 0.0 . 1.2372 0.0622
+ 1.00 90.0 0.0 . 2.4607 0.0744
+ 2.00 90.0 0.0 . 5.0332 0.0988
+ 3.00 90.0 0.0 . 7.3338 0.1229
+ 5.00 90.0 0.0 . 12.1353 0.1705
+ 7.00 90.0 0.0 . 16.3299 0.2165
+ 9.00 90.0 0.0 . 21.6649 0.2608
+ 0.25 90.0 45.0 . 0.5036 0.0561
+ 0.50 90.0 45.0 . 1.2907 0.0622
+ 1.00 90.0 45.0 . 2.4187 0.0744
+ 2.00 90.0 45.0 . 4.7918 0.0988
+ 3.00 90.0 45.0 . 7.2183 0.1230
+ 5.00 90.0 45.0 . 11.9526 0.1707
+ 7.00 90.0 45.0 . 16.7873 0.2170
+ 9.00 90.0 45.0 . 21.1565 0.2619
+ 0.25 45.0 0.0 . 18.5578 0.2321
+ 0.50 45.0 0.0 . 33.8587 0.3958
+ 1.00 45.0 0.0 . 58.0554 0.6306
+ 2.00 45.0 0.0 . 75.1500 0.8087
+ 3.00 45.0 0.0 . 80.4782 0.8482
+ 5.00 45.0 0.0 . 80.4816 0.8733
+ 7.00 45.0 0.0 . 83.8458 0.8915
+ 9.00 45.0 0.0 . 85.9767 0.9079
+ 1.00 0.0 30.0 . 93.3927 0.9988
+ 1.00 15.0 30.0 . 91.5447 0.9560
+ 1.00 30.0 30.0 . 78.1552 0.8301
+ 1.00 45.0 30.0 . 58.6923 0.6306
+ 1.00 60.0 30.0 . 34.0278 0.3866
+ 1.00 75.0 30.0 . 11.5089 0.1667
+ 1.00 90.0 30.0 . 2.3839 0.0744
+ 1.00 105.0 30.0 . 11.6384 0.1667
+ 1.00 120.0 30.0 . 33.9462 0.3866
+ 1.00 135.0 30.0 . 58.5940 0.6306
+ 1.00 150.0 30.0 . 77.4178 0.8301
+ 1.00 165.0 30.0 . 90.0223 0.9560
+ 1.00 180.0 30.0 . 94.0783 0.9988
+ 0.50 0.0 0.0 10.0 14.1736 0.1929
+ 1.00 0.0 0.0 10.0 28.0042 0.3308
+ 2.00 0.0 0.0 10.0 52.5453 0.5762
+ 5.00 0.0 0.0 10.0 96.0719 0.9903
+ 9.00 0.0 0.0 10.0 105.9942 1.1156
+ 7.00 90.0 0.0 . 16.5907 0.2165
+ 7.00 90.0 15.0 . 16.7655 0.2167
+ 7.00 90.0 30.0 . 16.4851 0.2169
+ 7.00 90.0 45.0 . 16.6248 0.2170
+ 7.00 90.0 60.0 . 16.6948 0.2169
+ 7.00 90.0 75.0 . 16.8338 0.2167
+ 7.00 90.0 90.0 . 16.3683 0.2165

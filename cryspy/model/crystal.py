@@ -18,6 +18,7 @@ from cryspy.cif.categories.atom_rho_multipole import (
 )
 from cryspy.cif.categories.atom_site import AtomSite, AtomSiteL
 from cryspy.cif.categories.atom_site_aniso import AtomSiteAnisoL
+from cryspy.cif.categories.atom_site_crystal_field import AtomSiteCrystalFieldL
 from cryspy.cif.categories.atom_site_exchange import (
     AtomSiteExchangeL,
 )
@@ -229,6 +230,7 @@ class Crystal(DataN):
         AtomSiteExchangeL,
         AtomSiteMomentTableL,
         AtomSiteMomentTableScaleL,
+        AtomSiteCrystalFieldL,
         AtomSiteScatL,
         AtomTypeScatL,
         AtomLocalAxesL,

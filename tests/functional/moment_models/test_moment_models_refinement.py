@@ -154,3 +154,19 @@ def test_scale_of_table_of_moments_from_magnetization():
     result = cryspy.rhochi_rietveld_refinement(rcif)
     assert result["chi_sq"] < 1e-6
     assert rcif.crystal_tab.atom_site_moment_table_scale["Yb1"].scale == pytest.approx(scale_true, rel=1e-5)
+
+
+def test_stevens_parameters_from_magnetization():
+    """The crystal field of Yb3+ (spin Hamiltonian with the excited levels)
+    from magnetization at 2-20 K and up to 9 T in the directions a, [110]
+    and c. B_4^4 is fixed: the magnetization of the two sites of Yb
+    hardly depends on it (its sigma would be larger than its value)."""
+    rcif = cryspy.load_file(os.path.join(DIR, "crystal_field_magnetization.rcif"))
+    result = cryspy.rhochi_rietveld_refinement(rcif)
+    n_point = len(rcif.magnetization_magn.magnetization_meas.m_parallel)
+    assert result["chi_sq"] < 1.5 * n_point
+    item = rcif.crystal_syn.atom_site_crystal_field["Yb1"]
+    for name, value_true in (("b_2_0", -0.3), ("b_4_0", 0.002)):
+        value, sigma = take_value_sigma(item, name)
+        assert 0. < sigma < 0.2 * abs(value_true)
+        assert abs(value - value_true) < 3. * sigma

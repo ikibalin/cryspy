@@ -571,7 +571,8 @@ def _reset_constraints(item):
 
 
 UNSUPPORTED_SPLIT = ("atom_site_moment", "atom_site_susceptibility", "atom_site_g_tensor",
-                     "atom_site_exchange", "atom_rho_multipole", "atom_local_axes")
+                     "atom_site_exchange", "atom_site_crystal_field", "atom_rho_multipole",
+                     "atom_local_axes")
 
 
 def split_atoms(crystal, k_group: dict) -> dict:  # noqa: C901, PLR0912

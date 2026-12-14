@@ -224,6 +224,24 @@ class DictCrystal(DictBlock, total=False):
     atom_table_moment: Annotated[FloatArray, Axes(3, "n_table_row"), Unit("μB")]
     """Moments of the rows, Cartesian x || a*, z || c."""
 
+    # moments by the spin Hamiltonian: crystal field by Stevens parameters
+    atom_cef_label: Annotated[StrArray, Axes("n_atom_cef")]
+    """Labels of the atoms with a crystal field (atom_site_crystal_field)."""
+    atom_cef_index: Annotated[IntArray, Axes("n_atom_cef")]
+    """Index of the atoms with a crystal field in atom_label."""
+    atom_cef_ion: Annotated[StrArray, Axes("n_atom_cef")]
+    """Ions of the atoms (Ho3+), which give J and g."""
+    atom_cef_j: Annotated[FloatArray, Axes("n_atom_cef")]
+    """Angular momentum J of the multiplet of the ion (S of a 3d ion)."""
+    atom_cef_g: Annotated[FloatArray, Axes("n_atom_cef")]
+    """Lande factor of the multiplet of the ion."""
+    atom_cef_parameters: Annotated[FloatArray, Axes(27, "n_atom_cef"), Unit("meV")]
+    """Stevens parameters B_n^m in the order of crystal_field.STEVENS_INDICES."""
+    flags_atom_cef_parameters: Annotated[BoolArray, Axes(27, "n_atom_cef")]
+    """Refined Stevens parameters."""
+    atom_cef_axes: Annotated[FloatArray, Axes(9, "n_atom_cef")]
+    """Axes of the Stevens parameters: rows x, y, z in the Cartesian system x || a*, z || c."""
+
     # magnetic form factors
     mag_atom_label: Annotated[StrArray, Axes("n_mag_atom")]
     """Labels of the magnetic atoms (atom_site_scat)."""
