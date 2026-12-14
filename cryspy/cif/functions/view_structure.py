@@ -175,12 +175,6 @@ class StructureViewSettings:
         return (self.n_cells_a, self.n_cells_b, self.n_cells_c)
 
 
-def take_element(type_symbol: str) -> str:
-    """Chemical element of an atom type: 'Fe3+' -> 'Fe', 'O2-' -> 'O'."""
-    found = re.search(r"[A-Z][a-z]?", str(type_symbol))
-    return found.group(0) if found is not None else "X"
-
-
 def _point(xyz, decimals: int = None) -> dict:
     if decimals is not None:  # short numbers: smaller page for many meshes
         return {"x": round(float(xyz[0]), decimals),

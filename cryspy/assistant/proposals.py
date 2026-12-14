@@ -123,8 +123,8 @@ def propose_magnetic_atoms(crystal, d_missing: dict) -> dict:
     from cryspy.cif.functions.magnetic_ions import (
         guess_magnetic_atoms,
         guess_magnetic_ion,
-        take_element,
     )
+    from cryspy.numerics.strings import take_element
     l_label = guess_magnetic_atoms(crystal)
     if len(l_label) == 0:
         return d_missing
@@ -157,8 +157,8 @@ def propose_magnetic_ion(crystal, l_label: list) -> dict | None:
     from cryspy.cif.functions.magnetic_ions import (
         describe_ion,
         guess_magnetic_ion,
-        take_element,
     )
+    from cryspy.numerics.strings import take_element
     l_element = sorted({take_element(crystal.atom_site[label].type_symbol) for label in l_label})
     if len(l_element) != 1:
         return None

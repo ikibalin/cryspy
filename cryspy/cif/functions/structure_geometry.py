@@ -40,7 +40,7 @@ from cryspy.numerics.crystallography.structure_geometry import (
     form_symmetry_code,
     identity_index,
 )
-from cryspy.numerics.strings import value_error_mark_to_string
+from cryspy.numerics.strings import take_element, value_error_mark_to_string
 
 GEOMETRY_KINDS = {2: ("distance", "Å"), 3: ("angle", "°"), 4: ("torsion angle", "°")}
 
@@ -305,13 +305,6 @@ def form_chain_cif(geometry: GeometryInput, result: dict) -> str:
     ls_out = form_symop_cif(geometry) + ["", "loop_"] + names
     ls_out.append(" ".join(labels + [s_value] + codes))
     return "\n".join(ls_out)
-
-
-
-def take_element(type_symbol: str) -> str:
-    """Element of a type symbol: 'O2-' -> 'O', 'Fe3+' -> 'Fe', 'D' -> 'D'."""
-    match = re.match(r"[A-Za-z][a-z]?", str(type_symbol).strip())
-    return "" if match is None else match.group(0).capitalize()
 
 
 def find_hbonds(geometry: GeometryInput, type_symbols: list[str],

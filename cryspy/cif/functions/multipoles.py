@@ -23,11 +23,11 @@ from cryspy.cif.categories.atom_site import AtomSite
 from cryspy.exceptions import ArgumentsNeeded, CrysPyError
 from cryspy.numerics.scattering.charge_form_factor import (
     propose_orbital_of_ion,
-    take_element_of_symbol,
 )
 from cryspy.numerics.strings import (
     parse_values_by_label,
     split_list_text,
+    take_element,
 )
 
 # distance (Å) of the dummy atoms which give the directions of the local axes
@@ -54,7 +54,7 @@ def take_magnetic_ion_of_atom(crystal, label: str, magnetic_ion: str = "") -> tu
     if crystal.is_attribute("atom_site_scat") and \
             label in list(crystal.atom_site_scat.label):
         ion = str(crystal.atom_site_scat[label].type_symbol).strip()
-    if ion != "" and take_element_of_symbol(ion) != take_element_of_symbol(type_symbol):
+    if ion != "" and take_element(ion) != take_element(type_symbol):
         l_option = [ion] + ([site_ion] if site_ion else [])
         return ion, {"label": label, "options": l_option, "proposal": ion,
                      "reason": f"{ion} of atom_site_scat (its dipole form factor), "

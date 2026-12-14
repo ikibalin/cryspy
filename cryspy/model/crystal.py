@@ -129,7 +129,6 @@ from cryspy.cif.functions.view_structure import (
     make_settings_widgets,
     make_structure_view,
     make_structure_view_html,
-    take_element,
 )
 from cryspy.exceptions import CrysPyError
 from cryspy.model.crystal_dictionary import (
@@ -169,6 +168,7 @@ from cryspy.numerics.scattering.structure_factor import (
     calc_f_nucl_by_dictionary,
     calc_sft_ccs_by_dictionary,
 )
+from cryspy.numerics.strings import take_element
 
 logger = logging.getLogger(__name__)
 
@@ -823,7 +823,8 @@ class Crystal(DataN):
             flag_inner_edges=settings.show_inner_cells)
         if atom_moment is None and self.is_attribute("atom_site_moment_fourier"):
             scene["moment_xyz"] = self.take_scene_moments_xyz(scene["atom_fract_xyz"])
-        scene["atom_element"] = [take_element(symbol) for symbol in symbols[flags]]
+        # "X" for a symbol without an element: the colours and the XYZ lines need one
+        scene["atom_element"] = [take_element(symbol) or "X" for symbol in symbols[flags]]
         scene["atom_label"] = list(atom_label[flags])
         return scene
 
