@@ -1,0 +1,13 @@
+# g-tensor of the Ising ground doublet |J = 8, Jz = ±8> of Ho3+ in Ho2Ti2O7:
+# g_par = 2 g_J 8 = 20 along the 3-fold axis [111] of the site, g_perp = 0;
+# in the Cartesian system x || a*, z || c every component is g_par/3.
+loop_
+_atom_site_g_tensor_label
+_atom_site_g_tensor_g_type
+_atom_site_g_tensor_g_11
+_atom_site_g_tensor_g_22
+_atom_site_g_tensor_g_33
+_atom_site_g_tensor_g_12
+_atom_site_g_tensor_g_13
+_atom_site_g_tensor_g_23
+  Ho   Gani   6.66667   6.66667   6.66667   6.66667   6.66667   6.66667

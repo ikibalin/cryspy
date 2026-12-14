@@ -2,6 +2,7 @@ data_pnpd
 
 _setup_wavelength 1.1
 _setup_field 1.00
+_setup_temperature 5.00
 _setup_offset_2theta 0
 _setup_radiation neutrons
 _setup_K 0.0

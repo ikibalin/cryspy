@@ -6,6 +6,7 @@ import numpy
 import pytest
 
 import cryspy
+from cryspy.refinement.by_dictionary import EXPERIMENTS
 
 CRYSTALS = {
     "paramagnetic": cryspy.simulation_paramagnetic_crystal,
@@ -72,6 +73,15 @@ def check_tof(cryspy_object):
     assert intensity.max() > 2. * intensity.min()
 
 
+def check_magnetization(cryspy_object):
+    magnetization = take_experiments(cryspy_object, cryspy.Magnetization)[0]
+    m_parallel = numpy.array(magnetization.magnetization_meas.m_parallel, dtype=float)
+    m_parallel_calc = numpy.array(magnetization.magnetization_meas.m_parallel_calc, dtype=float)
+    assert m_parallel.size > 0 and numpy.all(numpy.isfinite(m_parallel_calc))
+    # the simulated data are the calculated ones
+    assert numpy.allclose(m_parallel, m_parallel_calc, atol=1e-5)
+
+
 SIMULATIONS = {
     "simulation_polarized_neutron_powder_diffraction_2d": check_powder_2d,
     "simulation_unpolarized_tof_powder_diffraction": check_tof,
@@ -79,7 +89,25 @@ SIMULATIONS = {
     "simulation_single_crystal": check_single_crystal,
     "simulation_unpolarized_neutron_powder_diffraction": check_powder,
     "simulation_polarized_neutron_powder_diffraction": check_powder,
+    "simulation_magnetization": check_magnetization,
 }
+
+# the kind of experiment (prefix of its data block, by_dictionary.EXPERIMENTS)
+# that every simulation makes
+PREFIX_OF_SIMULATION = {
+    "simulation_polarized_neutron_powder_diffraction_2d": "pd2d_",
+    "simulation_unpolarized_tof_powder_diffraction": "tof_",
+    "simulation_fliping_ratio": "diffrn_",
+    "simulation_single_crystal": "diffrn_",
+    "simulation_unpolarized_neutron_powder_diffraction": "pd_",
+    "simulation_polarized_neutron_powder_diffraction": "pd_",
+    "simulation_magnetization": "magnetization_",
+}
+
+
+def test_every_kind_of_experiment_is_simulated():
+    assert {prefix for prefix, _ in EXPERIMENTS} == set(PREFIX_OF_SIMULATION.values())
+    assert set(SIMULATIONS) == set(PREFIX_OF_SIMULATION)
 
 
 @pytest.mark.parametrize("refined_cell", [False, True])
@@ -89,6 +117,9 @@ def test_simulation(simulation, crystal_kind, refined_cell):
     cryspy_object = take_crystal_object(crystal_kind, refined_cell)
     getattr(cryspy, simulation)(cryspy_object)
     SIMULATIONS[simulation](cryspy_object)
+    type_names = [item.get_dictionary()["type_name"] for item in cryspy_object.items
+                  if not isinstance(item, cryspy.Crystal)]
+    assert all(name.startswith(PREFIX_OF_SIMULATION[simulation]) for name in type_names)
 
 
 @pytest.mark.parametrize("refined_cell", [False, True])
@@ -122,3 +153,84 @@ def test_simulation_current_powder_2d_and_tof(crystal_kind):
     cryspy.simulation_current_experiments(cryspy_object)
     assert numpy.allclose(numpy.array(pd2d.pd2d_meas.gn_intensity_plus, dtype=float), plus_before, atol=1e-4)
     assert numpy.allclose(numpy.array(tof.tof_meas.intensity, dtype=float), intensity_before, atol=1e-4)
+
+
+def check_paramagnetic_magnetization(cryspy_object):
+    check_magnetization(cryspy_object)
+    magnetization = take_experiments(cryspy_object, cryspy.Magnetization)[0]
+    m_parallel = numpy.array(magnetization.magnetization_meas.m_parallel, dtype=float)
+    # the field magnetizes the paramagnet along itself
+    assert numpy.all(m_parallel > 0.)
+
+
+def simulate_short_powder(cryspy_object):
+    cryspy.simulation_polarized_neutron_powder_diffraction(
+        cryspy_object, ttheta_min=10., ttheta_max=30., ttheta_step=0.5)
+
+
+@pytest.mark.parametrize(("model", "exchange", "simulations"), [
+    ("g_tensor", 0., ("fr", "pd", "magn")),
+    ("g_tensor", -0.5, ("fr", "pd", "magn")),
+    ("crystal_field", 0., ("fr", "pd", "magn")),
+    # the powder of the crystal field with the exchange takes 10 s
+    ("crystal_field", 0.05, ("fr", "magn")),
+])
+def test_simulation_of_paramagnetic_models(model, exchange, simulations):
+    """Every model of the moments of the paramagnetic crystal is simulated
+    by every experiment of a single crystal and a 1D powder."""
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model=model, exchange=exchange)
+    steps = {"fr": (cryspy.simulation_fliping_ratio, check_flip_ratio),
+             "pd": (simulate_short_powder, check_powder),
+             "magn": (cryspy.simulation_magnetization, check_paramagnetic_magnetization)}
+    for name in simulations:
+        simulate, check = steps[name]
+        simulate(cryspy_object)
+        check(cryspy_object)
+    result = cryspy.rhochi_no_refinement(cryspy_object)
+    assert result["chi_sq"] / result["n_point"] < 1e-6
+
+
+def test_simulation_of_exchange_changes_the_magnetization():
+    """An antiferromagnetic exchange lowers the magnetization of the g-tensor."""
+    l_magnetization = []
+    for exchange in (0., 2.):
+        cryspy_object = cryspy.str_to_globaln("global_")
+        cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor", exchange=exchange)
+        cryspy.simulation_magnetization(cryspy_object, field_max=1., field_step=0.5)
+        magnetization = take_experiments(cryspy_object, cryspy.Magnetization)[0]
+        l_magnetization.append(numpy.array(magnetization.magnetization_meas.m_parallel, dtype=float))
+    assert numpy.all(l_magnetization[1] < l_magnetization[0])
+
+
+def test_simulation_of_paramagnetic_model_errors():
+    cryspy_object = cryspy.str_to_globaln("global_")
+    with pytest.raises(cryspy.CrysPyError, match="one of"):
+        cryspy.simulation_paramagnetic_crystal(cryspy_object, model="ising")
+    with pytest.raises(cryspy.CrysPyError, match="not of the susceptibility"):
+        cryspy.simulation_paramagnetic_crystal(cryspy_object, model="susceptibility", exchange=1.)
+
+
+def test_simulation_unsupported_by_model_leaves_object_calculable():
+    """The 2D powder does not take the g-tensor: its simulation fails
+    without leaving its experiment in the object."""
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor")
+    with pytest.raises(cryspy.CrysPyError, match="2D powder"):
+        cryspy.simulation_polarized_neutron_powder_diffraction_2d(
+            cryspy_object, gamma_min=10., gamma_max=20., gamma_step=1., nu_min=-2., nu_max=2., nu_step=1.)
+    assert take_experiments(cryspy_object, cryspy.Pd2d) == []
+    cryspy.simulation_fliping_ratio(cryspy_object)
+    check_flip_ratio(cryspy_object)
+
+
+def test_simulation_current_magnetization():
+    """The calculated magnetization becomes the measured one."""
+    cryspy_object = take_crystal_object("paramagnetic", False)
+    cryspy.simulation_magnetization(cryspy_object, field_max=2., field_step=1.)
+    magnetization = take_experiments(cryspy_object, cryspy.Magnetization)[0]
+    m_before = numpy.array(magnetization.magnetization_meas.m_parallel, dtype=float)
+    for item in magnetization.magnetization_meas.items:
+        item.m_parallel = 1.
+    cryspy.simulation_current_experiments(cryspy_object)
+    assert numpy.allclose(numpy.array(magnetization.magnetization_meas.m_parallel, dtype=float), m_before, atol=1e-5)

@@ -46,9 +46,9 @@ In a powder the intensities are averaged over the directions of the field
 around the scattering vector. `_field_averaging_method analytical` (default)
 is exact for the susceptibility; `numerical` averages over
 `_field_averaging_n_directions` directions (default 36) and is taken for the
-g-tensor and the tables, which are not linear in the field. For the
-susceptibility both give the same intensities (n ≥ 3). 2D powders do not
-support the g-tensor, the crystal field and the tables yet.
+g-tensor, the crystal field and the tables, which are not linear in the
+field. For the susceptibility both give the same intensities (n ≥ 3). 2D
+powders do not support the g-tensor, the crystal field and the tables yet.
 
 The crystal field model follows PyCrystalField (A. Scheie, J. Appl. Cryst.
 54 (2021) 356, https://github.com/asche1/PyCrystalField): the same Stevens
@@ -59,3 +59,12 @@ refinement: it diagonalizes the Hamiltonians of all the fields of an
 experiment together (a field for every reflection, direction of the field
 in a powder and copy of the atom), 12 (Ho3+) to 28 (Yb3+) times faster than
 PyCrystalField field by field, and it needs no other package.
+
+To try a model before measuring, `simulation_paramagnetic_crystal` adds the
+example paramagnet Ho2Ti2O7 with the moments of Ho given by its
+susceptibility (`model` susceptibility), the g-tensor of its Ising doublet
+(g_tensor) or a crystal field (crystal_field), the last two with an optional
+isotropic `exchange` in K. `simulation_magnetization`,
+`simulation_fliping_ratio`, `simulation_single_crystal` and the 1D powder
+simulations then calculate its experiments, whose measured values are the
+calculated ones.

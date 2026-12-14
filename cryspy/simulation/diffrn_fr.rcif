@@ -2,6 +2,7 @@ data_fr
 
 _setup_wavelength 1.4000
 _setup_field 1.00
+_setup_temperature 5.00
 _setup_radiation neutrons
 _setup_K 0.0
 _setup_cthm 0.91000

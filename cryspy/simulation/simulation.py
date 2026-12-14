@@ -3,6 +3,7 @@ import os
 import numpy
 
 from cryspy.cif.base.globaln import GlobalN
+from cryspy.cif.categories.atom_site_susceptibility import AtomSiteSusceptibilityL
 from cryspy.cif.categories.diffrn_refln import DiffrnRefln, DiffrnReflnL
 from cryspy.cif.categories.pd2d_meas import Pd2dMeas
 from cryspy.cif.categories.pd_background import PdBackground, PdBackgroundL
@@ -11,9 +12,10 @@ from cryspy.cif.categories.phase import Phase, PhaseL
 from cryspy.cif.categories.tof_background_by_points import TOFBackgroundPoint, TOFBackgroundPointL
 from cryspy.cif.categories.tof_meas import TOFMeas, TOFMeasL
 from cryspy.exceptions import CrysPyError
-from cryspy.io.cryspy_objects import file_to_globaln
+from cryspy.io.cryspy_objects import file_to_globaln, str_to_globaln, str_to_items
 from cryspy.model.crystal import Crystal
 from cryspy.model.diffrn import Diffrn
+from cryspy.model.magnetization import Magnetization
 from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
 from cryspy.model.tof import TOF
@@ -39,6 +41,31 @@ DIR = os.path.dirname(__file__)
 N_POINT_MAX = 100000
 # sigma of the simulated intensities: the calculated values are exact
 SIGMA_SIMULATED = 0.1
+# relative sigma of the simulated magnetization and its smallest value (emu/g)
+SIGMA_MAGNETIZATION_RELATIVE = 0.01
+SIGMA_MAGNETIZATION_MIN = 0.001
+
+# models of the moments of Ho in the example paramagnetic crystal: the files
+# of their loops (None: the susceptibility of crystal_Ho2Ti2O7.rcif)
+PARAMAGNETIC_MODEL_FILES = {
+    "susceptibility": None,
+    "g_tensor": "model_g_tensor_Ho2Ti2O7.rcif",
+    "crystal_field": "model_crystal_field_Ho2Ti2O7.rcif",
+}
+
+
+def add_calculated_experiments(cryspy_object: GlobalN, l_experiment: list, calculate=rhochi_no_refinement):
+    """Add the simulated experiments to the object and calculate it by
+    calculate(cryspy_object). Experiments that cannot be calculated (a model
+    of the crystal they do not support) are taken out again before the
+    error is raised, so that the object stays calculable."""
+    cryspy_object.add_items(l_experiment)
+    try:
+        calculate(cryspy_object)
+    except Exception:
+        for experiment in l_experiment:
+            cryspy_object.items.remove(experiment)
+        raise
 
 
 def find_example_file(file_name: str) -> str:
@@ -71,18 +98,46 @@ def find_example_file(file_name: str) -> str:
     return f_name
 
 
-def simulation_paramagnetic_crystal(cryspy_object: GlobalN):
+def simulation_paramagnetic_crystal(cryspy_object: GlobalN, model: str = "susceptibility", exchange: float = 0.):
     """Add example of paramagnetic crystal to the cryspy object
 
-    The crystal is Ho2Ti2O7 with the susceptibility of Ho.
+    The crystal is Ho2Ti2O7. The moments of Ho induced by the magnetic
+    field are given by its susceptibility, by the g-tensor of its Ising
+    ground doublet or by its crystal field (spin Hamiltonian with
+    illustrative Stevens parameters); the last two may take the exchange
+    with the neighbours in the mean field. The experiments of the g-tensor
+    and the crystal field need the temperature (_setup_temperature), which
+    the simulated experiments give.
 
     Parameters
     ----------
     cryspy_object : GlobalN
         The object to add the crystal to.
+    model : str
+        Model of the moments of Ho: susceptibility, g_tensor or
+        crystal_field.
+    exchange : float
+        Isotropic exchange of Ho with its neighbours in K (g_tensor and
+        crystal_field), on the effective spin 1/2 or on J; positive is
+        antiferromagnetic, 0 is none.
     """
+    if model not in PARAMAGNETIC_MODEL_FILES:
+        raise CrysPyError(
+            f"The model of the paramagnetic crystal is one of {', '.join(PARAMAGNETIC_MODEL_FILES):}, not {model:}.")
+    if exchange != 0. and model == "susceptibility":
+        raise CrysPyError("The exchange is a part of the g_tensor and crystal_field models, not of the susceptibility.")
     f_crystal_para = os.path.join(DIR, "crystal_Ho2Ti2O7.rcif")
     rcif_crystal = file_to_globaln(f_crystal_para).crystal_ho2Ti2o7
+    file_model = PARAMAGNETIC_MODEL_FILES[model]
+    if file_model is not None:
+        for item in [item for item in rcif_crystal.items if isinstance(item, AtomSiteSusceptibilityL)]:
+            rcif_crystal.items.remove(item)
+        with open(os.path.join(DIR, file_model), encoding="utf-8") as fid:
+            rcif_crystal.add_items(str_to_items(fid.read()))
+    if exchange != 0.:
+        rcif_crystal.add_items(str_to_items(
+            "loop_\n_atom_site_exchange_label\n_atom_site_exchange_J_type\n_atom_site_exchange_J_11\n"
+            f"  Ho   Jiso   {float(exchange):.5f}\n"))
     cryspy_object.add_items([rcif_crystal, ])
 
 
@@ -158,9 +213,7 @@ def simulate_powder(
     loop_meas = PdMeasL()
     loop_meas.items = l_item_meas
     rcif_pd.pd_meas = loop_meas
-    cryspy_object.add_items([rcif_pd, ])
-    rhochi_no_refinement(cryspy_object)
-
+    add_calculated_experiments(cryspy_object, [rcif_pd, ])
     set_calculated_pd(rcif_pd, flag_polarized)
     rhochi_no_refinement(cryspy_object)
 
@@ -306,8 +359,7 @@ def simulation_polarized_neutron_powder_diffraction_2d(
     # placeholder values, replaced by the calculated patterns below
     np_ones = numpy.ones((n_gamma, n_nu), dtype=float)
     rcif_pd2d.pd2d_meas = form_pd2d_meas(np_gamma, np_nu, np_ones, np_ones)
-    cryspy_object.add_items([rcif_pd2d, ])
-    rhochi_no_refinement(cryspy_object)
+    add_calculated_experiments(cryspy_object, [rcif_pd2d, ])
     set_calculated_pd2d(rcif_pd2d, True)
     rhochi_no_refinement(cryspy_object)
 
@@ -408,8 +460,7 @@ def simulation_unpolarized_tof_powder_diffraction(
     loop_meas = TOFMeasL()
     loop_meas.items = [TOFMeas(time=float(time), intensity=1., intensity_sigma=1.) for time in np_time]
     rcif_tof.tof_meas = loop_meas
-    cryspy_object.add_items([rcif_tof, ])
-    rhochi_no_refinement(cryspy_object)
+    add_calculated_experiments(cryspy_object, [rcif_tof, ])
     set_calculated_tof(rcif_tof, False)
     rhochi_no_refinement(cryspy_object)
 
@@ -589,9 +640,7 @@ def simulation_single_crystal(  # noqa: PLR0912, PLR0915
             rcif_diffrn.diffrn_refln = loop_diffrn_refln
             l_diffrn.append(rcif_diffrn)
 
-    cryspy_object.add_items(l_diffrn)
-    rhochi_no_refinement(cryspy_object)
-
+    add_calculated_experiments(cryspy_object, l_diffrn)
     for rcif_diffrn in l_diffrn:
         for item in rcif_diffrn.diffrn_refln.items:
             item.intensity = float(numpy.round(item.intensity_calc, 5))
@@ -666,9 +715,11 @@ def simulation_fliping_ratio(cryspy_object: GlobalN):
             rcif_diffrn.diffrn_refln = loop_diffrn_refln
             l_diffrn.append(rcif_diffrn)
 
-    cryspy_object.add_items(l_diffrn)
-    remove_extinct_reflections(cryspy_object, l_diffrn)
-    rhochi_no_refinement(cryspy_object)
+    def calculate_measurable(cryspy_object: GlobalN):
+        remove_extinct_reflections(cryspy_object, l_diffrn)
+        rhochi_no_refinement(cryspy_object)
+
+    add_calculated_experiments(cryspy_object, l_diffrn, calculate=calculate_measurable)
 
     for rcif_diffrn in l_diffrn:
         for item in rcif_diffrn.diffrn_refln.items:
@@ -705,13 +756,68 @@ def remove_extinct_reflections(cryspy_object: GlobalN, l_diffrn: list):
         rcif_diffrn.diffrn_refln = loop_diffrn_refln
 
 
+def simulation_magnetization(
+        cryspy_object: GlobalN, temperature: float = 5., field_max: float = 7., field_step: float = 0.5):
+    """Simulate a magnetization experiment of a single crystal.
+
+    A data block ``magnetization_magn`` with all crystals of the object as
+    phases is added: the magnetization along the field in emu/g in fields
+    from field_step to field_max along x, y and z of the Cartesian system
+    x || a*, z || c at one temperature. Its measured values are the
+    calculated ones, with sigmas of 1 %. The moments are those induced by
+    the field (susceptibility, g-tensor, crystal field, table of moments).
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals.
+    temperature : float
+        Temperature of the sample in K.
+    field_max : float
+        Maximal magnetic field in T.
+    field_step : float
+        Step of the magnetic field in T.
+    """
+    if not temperature > 0.:
+        raise CrysPyError(f"The temperature must be positive, not {temperature:}.")
+    if not 0. < field_step <= field_max:
+        raise CrysPyError(
+            f"The field step must be positive and not above the maximal field, not {field_step:} and {field_max:}.")
+    np_field = numpy.round(field_step * numpy.arange(1, int(numpy.floor(field_max / field_step + 1e-6)) + 1), 6)
+    if 3 * np_field.size > N_POINT_MAX:
+        raise CrysPyError(f"{3 * np_field.size:} points of the magnetization: too many, increase the field step.")
+    l_name = take_crystal_names(cryspy_object)
+    l_line = ["data_magn", "", f"_setup_temperature {float(temperature):.2f}", "",
+              "loop_", "_phase_label", "_phase_scale"]
+    l_line.extend(f"  {name:}  1.0" for name in l_name)
+    l_line.extend(["", "loop_", "_magnetization_meas_field", "_magnetization_meas_field_theta",
+                   "_magnetization_meas_field_phi", "_magnetization_meas_m_parallel",
+                   "_magnetization_meas_m_parallel_sigma"])
+    # placeholder values, replaced by the calculated magnetization below
+    for theta, phi in ((90., 0.), (90., 90.), (0., 0.)):
+        l_line.extend(f"  {field:.4f}  {theta:.1f}  {phi:.1f}  0.0  1.0" for field in np_field)
+    rcif_magnetization = str_to_globaln("\n".join(l_line) + "\n").items[0]
+    add_calculated_experiments(cryspy_object, [rcif_magnetization, ])
+    set_calculated_magnetization(rcif_magnetization)
+    rhochi_no_refinement(cryspy_object)
+
+
+def set_calculated_magnetization(rcif_magnetization: Magnetization):
+    """Replace the measured magnetization by the calculated one, with
+    sigmas of SIGMA_MAGNETIZATION_RELATIVE of the value."""
+    for item in rcif_magnetization.magnetization_meas.items:
+        item.m_parallel = float(item.m_parallel_calc)
+        item.m_parallel_sigma = float(numpy.round(max(
+            SIGMA_MAGNETIZATION_RELATIVE * abs(item.m_parallel_calc), SIGMA_MAGNETIZATION_MIN), 5))
+
+
 def simulation_current_experiments(cryspy_object: GlobalN):
     """Simulate existing experiments
 
     The experiments of the object are calculated and the calculated
     values become the measured ones (flipping ratios, intensities, 1D and
-    2D powder patterns, time-of-flight patterns), so that a refinement can
-    be tried on them.
+    2D powder patterns, time-of-flight patterns, magnetization), so that a
+    refinement can be tried on them.
 
     Parameters
     ----------
@@ -732,4 +838,6 @@ def simulation_current_experiments(cryspy_object: GlobalN):
             set_calculated_pd2d(experiment, experiment.pd2d_meas.is_attribute("gamma_nu_intensity_plus"))
         elif isinstance(experiment, TOF):
             set_calculated_tof(experiment, experiment.tof_meas.items[0].is_attribute("intensity_plus"))
+        elif isinstance(experiment, Magnetization):
+            set_calculated_magnetization(experiment)
     rhochi_no_refinement(cryspy_object)

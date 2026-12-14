@@ -153,9 +153,9 @@ def take_field_averaging(dict_exp: dict, dict_crystal: dict, p_name: str) -> tup
     """Method ("analytical" or "numerical") and number of directions of the
     averaging over the field of a phase in a 1D powder (field_averaging).
 
-    The moments not linear in the field (g-tensor, table of moments) are
-    averaged numerically; asking for the analytical averaging then is an
-    error."""
+    The moments not linear in the field (g-tensor, crystal field, table of
+    moments) are averaged numerically; asking for the analytical averaging
+    then is an error."""
     method, n_direction = "analytical", 36
     if "field_averaging_method" in dict_exp:
         method = str(dict_exp["field_averaging_method"][0]).lower()
@@ -163,9 +163,9 @@ def take_field_averaging(dict_exp: dict, dict_crystal: dict, p_name: str) -> tup
     if has_nonlinear_moments(dict_crystal):
         if "field_averaging_method" in dict_exp and method == "analytical":
             raise RefinementError(
-                f"Phase {p_name}: the moments of the g-tensor or of a table of moments are not linear in "
-                "the field; the analytical averaging over the field applies to the susceptibility only. "
-                "Give _field_averaging_method numerical.")
+                f"Phase {p_name}: the moments of the g-tensor, the crystal field or a table of moments are not "
+                "linear in the field; the analytical averaging over the field applies to the susceptibility "
+                "only. Give _field_averaging_method numerical.")
         method = "numerical"
     return method, n_direction
 

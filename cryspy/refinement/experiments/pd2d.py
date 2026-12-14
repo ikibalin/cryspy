@@ -274,8 +274,8 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
         if has_nonlinear_moments(dict_crystal):
             raise CrysPyError(
-                f"Phase {p_name}: the moments of the g-tensor or of a table of moments are not supported in "
-                "2D powder experiments yet. Use the 1D powder (pd, tof) or single-crystal experiments.")
+                f"Phase {p_name}: the moments of the g-tensor, the crystal field or a table of moments are not "
+                "supported in 2D powder experiments yet. Use the 1D powder (pd, tof) or single-crystal experiments.")
         d_factor = calc_phase_structure_factors(
             dict_crystal, dict_in_out_phase, index_hkl, unit_cell_parameters,
             flag_unit_cell_parameters=flag_unit_cell_parameters,
