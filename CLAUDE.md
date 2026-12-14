@@ -38,7 +38,7 @@ checks it; `refinement` and `mem` are one layer, `assistant` is the last).
 
 | Layer | Contents |
 |---|---|
-| `numerics` | Pure numerical functions on numpy arrays, no classes from other layers: `crystallography` (unit cell, symmetry, space groups, geometry), `scattering` (structure factors, form factors, extinction, absorption, flip ratios), `profiles` (powder profiles, intensities, indexing), `mem`; general helpers (`matrix_operations.py`, `strings.py`, ...) at the top. |
+| `numerics` | Pure numerical functions on numpy arrays, no classes from other layers: `crystallography` (unit cell, symmetry, space groups, geometry), `scattering` (structure factors, form factors, extinction, absorption, flip ratios), `profiles` (powder profiles, intensities, indexing), `magnetism` (moments induced by the field: g-tensor, exchange, tables; magnetization), `mem`; general helpers (`matrix_operations.py`, `strings.py`, ...) at the top. |
 | `cif.base` | Generic `ItemN`, `LoopN`, `DataN`, `GlobalN` (CIF item / loop / data block / global), parameter paths. |
 | `cif.categories` | Concrete CIF categories (`cell.py`, `atom_site.py`, ...). |
 | `cif.functions` | Functions operating on item/loop objects (reports, views, magnetic ions, multipoles). |
