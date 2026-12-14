@@ -27,6 +27,9 @@ na = numpy.newaxis
 # μB / kB in K/T: the Zeeman energy of one Bohr magneton in 1 T in kelvin
 MU_B_PER_K_B = constants.physical_constants["Bohr magneton in K/T"][0]
 
+# limits of the step of the mean-field iterations (calc_spin_by_mean_field)
+MIN_STEP, MAX_STEP = 1e-3, 10.
+
 # the symmetric unit matrices of the components 11, 22, 33, 12, 13, 23 of a
 # quadratic form (9 components of the full matrix each)
 UNIT_MATRICES_OF_Q = calc_m_by_q(numpy.eye(6, dtype=float))
@@ -138,10 +141,11 @@ def calc_spin_by_mean_field(
         Temperature in K (> 0), broadcast with zeeman_field[0].
     spin_size : float
         Largest |<S>| (1/2 of the effective spin, J of the multiplet): the
-        susceptibility of <S> is at most spin_size^2 / T, which damps the
-        iterations.
+        susceptibility of <S> is at most spin_size^2 / T, which gives the
+        first step of the iterations.
     tolerance : float
-        Largest change of a component of <S> at the end of the iterations.
+        Largest component of the residual calc_spin(h_Z + J <S>) - <S> at
+        the end of the iterations.
     max_iterations : int
         Maximal number of iterations; a warning is given when they do not
         converge.
@@ -151,24 +155,46 @@ def calc_spin_by_mean_field(
     numpy.ndarray
         <S>, shape (3, ...).
     """
-    matrix_j = calc_m_by_q(exchange_tensor)
-    spin = calc_spin(zeeman_field, temperature)
-    # the step of the iterations: in a weak field it goes to the solution
-    # at once for an antiferromagnetic J of a spin 1/2 and converges for a
-    # ferromagnetic one
+    shape = zeeman_field.shape[1:]
+    zeeman_flat = numpy.asarray(zeeman_field, dtype=float).reshape((3, -1))
+    n_field = zeeman_flat[0].size
+    matrix_j = calc_m_by_q(numpy.asarray(exchange_tensor, dtype=float))
+    matrix_j = numpy.broadcast_to(matrix_j, (9,) + numpy.broadcast_shapes(matrix_j.shape[1:], shape)).reshape((9, -1))
+    matrix_j = numpy.broadcast_to(matrix_j, (9, n_field))
+    temperature_flat = numpy.broadcast_to(numpy.asarray(temperature, dtype=float), shape).reshape((-1,))
+    spin = calc_spin(zeeman_flat, temperature_flat)
+    # the first step goes to the solution at once in a weak field for an
+    # antiferromagnetic J of a spin 1/2 (the largest susceptibility of <S>
+    # is spin_size^2 / T); then every field takes the step that would have
+    # removed its last residual, c = r_new.r / r.r being the contraction of
+    # the residual along itself (a ferromagnetic J near the Curie-Weiss
+    # temperature needs steps above 1). A residual growing along itself
+    # (c >= 1) leaves an unstable solution, as <S> = 0 of an ordered mean
+    # field: the plain step 1 then goes on to the stable one.
     norm_j = numpy.sqrt(numpy.square(matrix_j).sum(axis=0))
-    step = 1. / (1. + spin_size**2 * norm_j / temperature)
+    step = 1. / (1. + spin_size**2 * norm_j / temperature_flat)
+    residual = calc_spin(zeeman_flat + calc_m_v(matrix_j, spin)[0], temperature_flat) - spin
+    # only the fields not yet converged are calculated again
+    active = numpy.flatnonzero(numpy.any(numpy.abs(residual) >= tolerance, axis=0))
+    step, residual = step[active], residual[:, active]
     for _ in range(max_iterations):
-        spin_new = calc_spin(zeeman_field + calc_m_v(matrix_j, spin)[0], temperature)
-        change = spin_new - spin
-        spin = spin + step[na] * change
-        if numpy.all(numpy.abs(change) < tolerance):
+        if active.size == 0:
             break
+        spin[:, active] += step[na] * residual
+        residual_new = calc_spin(
+            zeeman_flat[:, active] + calc_m_v(matrix_j[:, active], spin[:, active])[0],
+            temperature_flat[active]) - spin[:, active]
+        norm_2 = numpy.square(residual).sum(axis=0)
+        contraction = (residual_new * residual).sum(axis=0) / numpy.where(norm_2 > 0., norm_2, 1.)
+        step = numpy.where(contraction < 1., step / numpy.maximum(1. - contraction, MIN_STEP), 1.)
+        step = numpy.clip(step, MIN_STEP, MAX_STEP)
+        flag_left = numpy.any(numpy.abs(residual_new) >= tolerance, axis=0)
+        active, step, residual = active[flag_left], step[flag_left], residual_new[:, flag_left]
     else:
         warnings.warn(
             "The mean field of the exchange did not converge: check the exchange tensors "
             "(atom_site_exchange) and the temperature.", stacklevel=2)
-    return spin
+    return spin.reshape(zeeman_field.shape)
 
 
 def calc_moment_by_g_tensor_exchange(

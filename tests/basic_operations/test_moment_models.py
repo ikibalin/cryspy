@@ -20,6 +20,7 @@ from cryspy.numerics.magnetism.moment_models import (
     calc_moment_by_g_tensor,
     calc_moment_by_g_tensor_exchange,
     calc_moment_by_table,
+    calc_spin_by_mean_field,
     calc_spin_by_zeeman_field,
 )
 from cryspy.numerics.matrix_operations import calc_m_by_q
@@ -159,6 +160,22 @@ def test_g_tensor_exchange_is_self_consistent():
     spin = numpy.linalg.solve(MATRIX_G, moment)
     zeeman_field = calc_m_by_q(exchange_tensor).reshape(3, 3) @ spin - MU_B_PER_K_B * MATRIX_G @ field[:, 0]
     assert numpy.allclose(spin, calc_spin_by_zeeman_field(zeeman_field[:, numpy.newaxis], 2.)[:, 0], atol=1e-9)
+
+
+def test_mean_field_below_curie_temperature_takes_the_ordered_solution():
+    # a ferromagnetic J = -12 K of a spin 1/2 orders at T_C = |J|/4 = 3 K: at
+    # 2 K a weak field h gives |<S>| = 1/2 tanh((12 |<S>| + |h|) / 4) = 0.429,
+    # not the unstable <S> = 0 that a secant step would also find
+    zeeman_field = 1e-3 * numpy.array([[1., 0., 0.], [0., 1., 1.], [-1., 2., 0.5]]).transpose()
+    exchange_tensor = numpy.array([-12., -12., -12., 0., 0., 0.])[:, numpy.newaxis]
+    spin = calc_spin_by_mean_field(calc_spin_by_zeeman_field, zeeman_field, exchange_tensor, 2., 0.5)
+    size = numpy.sqrt(numpy.square(spin).sum(axis=0))
+    size_field = numpy.sqrt(numpy.square(zeeman_field).sum(axis=0))
+    assert numpy.allclose(size, 0.5 * numpy.tanh((12. * size + size_field) / 4.), atol=1e-9)
+    assert numpy.all(size > 0.42)
+    # antiparallel to the Zeeman field, as <S> of the field alone
+    cosine = (spin * zeeman_field).sum(axis=0) / size / size_field
+    assert numpy.allclose(cosine, -1.)
 
 
 def test_table_takes_the_nearest_direction():
