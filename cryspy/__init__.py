@@ -347,8 +347,10 @@ from cryspy.simulation.simulation import (
     simulation_magnetic_crystal,
     simulation_paramagnetic_crystal,
     simulation_polarized_neutron_powder_diffraction,
+    simulation_polarized_neutron_powder_diffraction_2d,
     simulation_single_crystal,
     simulation_unpolarized_neutron_powder_diffraction,
+    simulation_unpolarized_tof_powder_diffraction,
 )
 
 # The public names of cryspy; the classes of the categories, loops and data
@@ -522,8 +524,10 @@ __all__ = [
     "simulation_magnetic_crystal",
     "simulation_paramagnetic_crystal",
     "simulation_polarized_neutron_powder_diffraction",
+    "simulation_polarized_neutron_powder_diffraction_2d",
     "simulation_single_crystal",
     "simulation_unpolarized_neutron_powder_diffraction",
+    "simulation_unpolarized_tof_powder_diffraction",
     "str_to_globaln",
     "str_to_items",
     "string_to_value_error_mark",
@@ -741,6 +745,8 @@ L_FUNCTION = [
     simulation_fliping_ratio,
     simulation_unpolarized_neutron_powder_diffraction,
     simulation_polarized_neutron_powder_diffraction,
+    simulation_polarized_neutron_powder_diffraction_2d,
+    simulation_unpolarized_tof_powder_diffraction,
     simulation_current_experiments,
     get_help,
     help_topics,

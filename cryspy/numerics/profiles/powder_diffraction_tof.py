@@ -10,6 +10,10 @@ from cryspy.numerics.profiles.powder_diffraction_tof_ikeda_carpenter import (
 
 na = numpy.newaxis
 
+# time of flight of a neutron per metre of flight path and per Angstrom of
+# wavelength: m_n / h = 1 / 3956.034 s/(m Angstrom) (CODATA 2018), in microseconds
+NEUTRON_TIME_PER_PATH_AND_WAVELENGTH = 1e6 / 3956.034
+
 
 
 def calc_lorentz_factor(ttheta, flag_ttheta: bool = False):
@@ -61,6 +65,29 @@ def calc_time_for_epithermal_neutrons_by_d(d, zero, dtt1, zerot, dtt1t, dtt2t, w
     n_cross = 0.5*scipy.special.erfc(width * (x_cross - 1./d))
     time = n_cross * time_e + (1-n_cross) * time_t
     return time
+
+
+def calc_dtt1_by_flight_path(flight_path, ttheta_bank):
+    """Linear coefficient dtt1 of the conversion of d to time of flight.
+
+    t = L lambda m_n / h and lambda = 2 d sin(theta) (Bragg's law) give
+    t = dtt1 d with dtt1 = 2 L sin(theta) m_n / h (the coefficient DIFC
+    of GSAS, Dtt1 of FullProf).
+
+    Parameters
+    ----------
+    flight_path : float or numpy.ndarray
+        Total flight path from the source (moderator) through the sample to
+        the detector, in metres.
+    ttheta_bank : float or numpy.ndarray
+        Scattering angle 2theta of the detector bank, in radians.
+
+    Returns
+    -------
+    float or numpy.ndarray
+        dtt1 in microseconds per Angstrom.
+    """
+    return 2. * NEUTRON_TIME_PER_PATH_AND_WAVELENGTH * flight_path * numpy.sin(0.5 * ttheta_bank)
 
 
 def calc_time_for_thermal_neutrons_by_d(d, zero, dtt1, dtt2):

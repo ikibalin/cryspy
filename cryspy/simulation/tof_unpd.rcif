@@ -1,0 +1,38 @@
+data_untof
+
+_tof_parameters_Zero 0.0
+_tof_parameters_Dtt1 6167.0
+_tof_parameters_dtt2 0.0
+_tof_parameters_2theta_bank 145.00
+_tof_parameters_neutrons thermal
+
+_tof_profile_peak_shape Gauss
+_tof_profile_sigma0 2.2
+_tof_profile_sigma1 71.1
+_tof_profile_sigma2 0.0
+_tof_profile_alpha0 0.0
+_tof_profile_alpha1 0.2971
+_tof_profile_beta0 0.04182
+_tof_profile_beta1 0.00224
+
+_range_time_min 3000.0
+_range_time_max 19000.0
+
+loop_
+_tof_backgroundpoint_time
+_tof_backgroundpoint_intensity
+   3000.0   100.0
+  19000.0   100.0
+
+loop_
+_phase_label
+_phase_scale
+_phase_igsize
+  phase1   1   0.0
+
+loop_
+_tof_meas_time
+_tof_meas_intensity
+_tof_meas_intensity_sigma
+   3000.0   1.0   1.0
+  19000.0   1.0   1.0

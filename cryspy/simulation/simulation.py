@@ -4,17 +4,23 @@ import numpy
 
 from cryspy.cif.base.globaln import GlobalN
 from cryspy.cif.categories.diffrn_refln import DiffrnRefln, DiffrnReflnL
+from cryspy.cif.categories.pd2d_meas import Pd2dMeas
 from cryspy.cif.categories.pd_background import PdBackground, PdBackgroundL
 from cryspy.cif.categories.pd_meas import PdMeas, PdMeasL
 from cryspy.cif.categories.phase import Phase, PhaseL
+from cryspy.cif.categories.tof_background_by_points import TOFBackgroundPoint, TOFBackgroundPointL
+from cryspy.cif.categories.tof_meas import TOFMeas, TOFMeasL
 from cryspy.exceptions import CrysPyError
 from cryspy.io.cryspy_objects import file_to_globaln
 from cryspy.model.crystal import Crystal
 from cryspy.model.diffrn import Diffrn
 from cryspy.model.pd import Pd
+from cryspy.model.pd2d import Pd2d
+from cryspy.model.tof import TOF
 from cryspy.numerics.crystallography.magnetic_k_symmetry import snap_k_vector
 from cryspy.numerics.crystallography.unit_cell import calc_m_b_by_unit_cell_parameters
 from cryspy.numerics.profiles.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta
+from cryspy.numerics.profiles.powder_diffraction_tof import calc_dtt1_by_flight_path
 from cryspy.numerics.scattering.structure_factor import (
     calc_index_hkl_multiplicity_in_range,
 )
@@ -31,6 +37,8 @@ na = numpy.newaxis
 DIR = os.path.dirname(__file__)
 # more profile points make the simulation slow and the rcif file huge
 N_POINT_MAX = 100000
+# sigma of the simulated intensities: the calculated values are exact
+SIGMA_SIMULATED = 0.1
 
 
 def find_example_file(file_name: str) -> str:
@@ -153,25 +161,27 @@ def simulate_powder(
     cryspy_object.add_items([rcif_pd, ])
     rhochi_no_refinement(cryspy_object)
 
-    np_tth = rcif_pd.pd_proc.numpy_ttheta
-    np_plus_net = rcif_pd.pd_proc.numpy_intensity_plus_net
-    np_minus_net = rcif_pd.pd_proc.numpy_intensity_minus_net
-    np_bkg_calc = rcif_pd.pd_proc.numpy_intensity_bkg_calc
-    np_sigma = numpy.ones_like(np_plus_net) * 0.1
+    set_calculated_pd(rcif_pd, flag_polarized)
+    rhochi_no_refinement(cryspy_object)
 
-    l_item_meas = []
-    for tth, plus, minus, bkg_calc, sigma in zip(np_tth, np_plus_net, np_minus_net, np_bkg_calc, np_sigma):
-        if flag_polarized:
-            item_meas = PdMeas(
-                ttheta=tth, intensity_plus=plus + 0.5*bkg_calc, intensity_plus_sigma=sigma,
-                intensity_minus=minus + 0.5*bkg_calc, intensity_minus_sigma=sigma,)
-        else:
-            item_meas = PdMeas(ttheta=tth, intensity=plus + minus + bkg_calc, intensity_sigma=sigma,)
-        l_item_meas.append(item_meas)
+
+def set_calculated_pd(rcif_pd: Pd, flag_polarized: bool):
+    """Replace the measured profile of a 1D powder experiment by the
+    calculated one (pd_proc), half of the background in each polarization."""
+    np_tth = rcif_pd.pd_proc.numpy_ttheta
+    np_plus = rcif_pd.pd_proc.numpy_intensity_plus_net
+    np_minus = rcif_pd.pd_proc.numpy_intensity_minus_net
+    np_bkg = rcif_pd.pd_proc.numpy_intensity_bkg_calc
+    if flag_polarized:
+        l_item_meas = [PdMeas(ttheta=tth, intensity_plus=plus + 0.5*bkg, intensity_plus_sigma=SIGMA_SIMULATED,
+                              intensity_minus=minus + 0.5*bkg, intensity_minus_sigma=SIGMA_SIMULATED)
+                       for tth, plus, minus, bkg in zip(np_tth, np_plus, np_minus, np_bkg)]
+    else:
+        l_item_meas = [PdMeas(ttheta=tth, intensity=plus + minus + bkg, intensity_sigma=SIGMA_SIMULATED)
+                       for tth, plus, minus, bkg in zip(np_tth, np_plus, np_minus, np_bkg)]
     loop_meas = PdMeasL()
     loop_meas.items = l_item_meas
     rcif_pd.pd_meas = loop_meas
-    rhochi_no_refinement(cryspy_object)
 
 
 def simulation_polarized_neutron_powder_diffraction(
@@ -226,6 +236,201 @@ def simulation_unpolarized_neutron_powder_diffraction(
     """
     simulate_powder(cryspy_object, "pd_unpd.rcif", wavelength, ttheta_min, ttheta_max,
                     ttheta_step, False)
+
+
+def check_grid(name: str, value_min: float, value_max: float, step: float, limit: float) -> int:
+    """Number of the points of a grid from value_min to value_max (degrees);
+    CrysPyError for limits beyond -limit..limit or a step that is not positive."""
+    if not -limit <= value_min < value_max <= limit:
+        raise CrysPyError(
+            f"The {name:} range must be within -{limit:g}..{limit:g} degrees and its minimum "
+            f"below its maximum, not {value_min:}..{value_max:}.")
+    if not step > 0.:
+        raise CrysPyError(f"The {name:} step must be positive, not {step:}.")
+    return int(numpy.floor((value_max - value_min) / step + 1e-6)) + 1
+
+
+def simulation_polarized_neutron_powder_diffraction_2d(
+        cryspy_object: GlobalN, wavelength: float = 1.4, magnetic_field: float = 1.,
+        gamma_min: float = 5., gamma_max: float = 60., gamma_step: float = 0.5,
+        nu_min: float = -5., nu_max: float = 15., nu_step: float = 0.5):
+    """Simulate a 2D polarized neutron powder diffraction experiment.
+
+    A data block ``pd2d_pnpd2d`` with all crystals of the object as phases
+    is added: a powder pattern measured with polarized neutrons (up and
+    down) by a 2D detector, on a grid of gamma (in the horizontal plane)
+    and nu (out of it), with the magnetic field vertical. Its measured
+    patterns are the calculated ones on a flat background.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals.
+    wavelength : float
+        Neutron wavelength in Angstrom.
+    magnetic_field : float
+        Magnetic field at the sample in Tesla.
+    gamma_min : float
+        Minimal gamma of the detector in degrees.
+    gamma_max : float
+        Maximal gamma of the detector in degrees.
+    gamma_step : float
+        Step of the grid in gamma in degrees.
+    nu_min : float
+        Minimal nu of the detector in degrees.
+    nu_max : float
+        Maximal nu of the detector in degrees.
+    nu_step : float
+        Step of the grid in nu in degrees.
+    """
+    if not wavelength > 0.:
+        raise CrysPyError(f"The wavelength must be positive, not {wavelength:}.")
+    n_gamma = check_grid("gamma", gamma_min, gamma_max, gamma_step, 180.)
+    n_nu = check_grid("nu", nu_min, nu_max, nu_step, 90.)
+    if n_gamma * n_nu > N_POINT_MAX:
+        raise CrysPyError(
+            f"{n_gamma * n_nu:} points of the pattern ({n_gamma:} x {n_nu:}): too many, "
+            "increase the steps in gamma and nu.")
+    l_name = take_crystal_names(cryspy_object)
+
+    rcif_pd2d = file_to_globaln(os.path.join(DIR, "pd2d_pnpd.rcif")).items[0]
+    rcif_pd2d.setup.wavelength = float(wavelength)
+    rcif_pd2d.setup.field = float(magnetic_field)
+    rcif_pd2d.range.gamma_min, rcif_pd2d.range.gamma_max = float(gamma_min), float(gamma_max)
+    rcif_pd2d.range.nu_min, rcif_pd2d.range.nu_max = float(nu_min), float(nu_max)
+    loop_phase = PhaseL()
+    loop_phase.items = [Phase(label=name, scale=1.) for name in l_name]
+    rcif_pd2d.phase = loop_phase
+    np_gamma = numpy.round(gamma_min + gamma_step * numpy.arange(n_gamma), 6)
+    np_nu = numpy.round(nu_min + nu_step * numpy.arange(n_nu), 6)
+    # placeholder values, replaced by the calculated patterns below
+    np_ones = numpy.ones((n_gamma, n_nu), dtype=float)
+    rcif_pd2d.pd2d_meas = form_pd2d_meas(np_gamma, np_nu, np_ones, np_ones)
+    cryspy_object.add_items([rcif_pd2d, ])
+    rhochi_no_refinement(cryspy_object)
+    set_calculated_pd2d(rcif_pd2d, True)
+    rhochi_no_refinement(cryspy_object)
+
+
+def form_pd2d_meas(np_gamma, np_nu, np_plus, np_minus, flag_polarized: bool = True) -> Pd2dMeas:
+    """2D pattern on a grid of gamma (n_gamma) and nu (n_nu) in degrees with
+    the simulated sigma: the intensities up and down (n_gamma, n_nu), or
+    their sum for unpolarized neutrons."""
+    np_sigma = numpy.full(np_plus.shape, SIGMA_SIMULATED)
+    pd2d_meas = Pd2dMeas()
+    pd2d_meas.gamma = np_gamma
+    pd2d_meas.nu = np_nu
+    if flag_polarized:
+        pd2d_meas.gn_intensity_plus = numpy.round(np_plus, 5)
+        pd2d_meas.gn_intensity_plus_sigma = np_sigma
+        pd2d_meas.gn_intensity_minus = numpy.round(np_minus, 5)
+        pd2d_meas.gn_intensity_minus_sigma = np_sigma
+        pd2d_meas.form_gamma_nu_intensity_plus()
+        pd2d_meas.form_gamma_nu_intensity_plus_sigma()
+        pd2d_meas.form_gamma_nu_intensity_minus()
+        pd2d_meas.form_gamma_nu_intensity_minus_sigma()
+    else:
+        pd2d_meas.gn_intensity = numpy.round(np_plus + np_minus, 5)
+        pd2d_meas.gn_intensity_sigma = np_sigma
+        pd2d_meas.form_gamma_nu_intensity()
+        pd2d_meas.form_gamma_nu_intensity_sigma()
+    return pd2d_meas
+
+
+def set_calculated_pd2d(rcif_pd2d: Pd2d, flag_polarized: bool):
+    """Replace the measured pattern of a 2D powder experiment by the
+    calculated one (pd2d_proc), half of the background in each polarization."""
+    pd2d_proc = rcif_pd2d.pd2d_proc
+    np_bkg = numpy.asarray(pd2d_proc.intensity_bkg_calc, dtype=float)
+    np_plus = numpy.asarray(pd2d_proc.intensity_plus_net, dtype=float) + 0.5 * np_bkg
+    np_minus = numpy.asarray(pd2d_proc.intensity_minus_net, dtype=float) + 0.5 * np_bkg
+    rcif_pd2d.pd2d_meas = form_pd2d_meas(
+        numpy.asarray(pd2d_proc.gamma, dtype=float), numpy.asarray(pd2d_proc.nu, dtype=float),
+        np_plus, np_minus, flag_polarized)
+
+
+def simulation_unpolarized_tof_powder_diffraction(
+        cryspy_object: GlobalN, ttheta_bank: float = 145., flight_path: float = 12.8,
+        time_min: float = 3000., time_max: float = 19000., time_step: float = 2.):
+    """Simulate an unpolarized time-of-flight neutron powder diffraction experiment.
+
+    A data block ``tof_untof`` with all crystals of the object as phases is
+    added: a powder pattern of one detector bank at a fixed 2theta against
+    the time of flight. Its measured pattern is the calculated one on a
+    flat background; the time of flight is t = dtt1 d with
+    dtt1 = 2 L sin(theta) m_n / h.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals.
+    ttheta_bank : float
+        Scattering angle 2theta of the detector bank in degrees.
+    flight_path : float
+        Total flight path from the moderator through the sample to the
+        detector in metres.
+    time_min : float
+        Minimal time of flight of the pattern in microseconds.
+    time_max : float
+        Maximal time of flight of the pattern in microseconds.
+    time_step : float
+        Step of the pattern in time of flight in microseconds.
+    """
+    if not 0. < ttheta_bank <= 180.:
+        raise CrysPyError(f"2theta of the bank must be within 0..180 degrees, not {ttheta_bank:}.")
+    if not flight_path > 0.:
+        raise CrysPyError(f"The flight path must be positive, not {flight_path:}.")
+    if not 0. < time_min < time_max:
+        raise CrysPyError(
+            f"The time range must be positive and its minimum below its maximum, not {time_min:}..{time_max:}.")
+    if not time_step > 0.:
+        raise CrysPyError(f"The time step must be positive, not {time_step:}.")
+    n_point = int(numpy.floor((time_max - time_min) / time_step + 1e-6)) + 1
+    if n_point > N_POINT_MAX:
+        raise CrysPyError(f"{n_point:} points of the pattern: too many, increase the time step.")
+    l_name = take_crystal_names(cryspy_object)
+
+    rcif_tof = file_to_globaln(os.path.join(DIR, "tof_unpd.rcif")).items[0]
+    rcif_tof.tof_parameters.ttheta_bank = float(ttheta_bank)
+    rcif_tof.tof_parameters.dtt1 = float(numpy.round(
+        calc_dtt1_by_flight_path(flight_path, numpy.radians(ttheta_bank)), 3))
+    rcif_tof.range.time_min, rcif_tof.range.time_max = float(time_min), float(time_max)
+    background = float(numpy.mean(rcif_tof.tof_backgroundpoint.intensity))
+    loop_background = TOFBackgroundPointL()
+    loop_background.items = [TOFBackgroundPoint(id=str(number + 1), time=float(time), intensity=background)
+                             for number, time in enumerate((time_min, time_max))]
+    rcif_tof.tof_backgroundpoint = loop_background
+    loop_phase = PhaseL()
+    loop_phase.items = [Phase(label=name, scale=1.) for name in l_name]
+    rcif_tof.phase = loop_phase
+    np_time = numpy.round(time_min + time_step * numpy.arange(n_point), 6)
+    # placeholder values, replaced by the calculated pattern below
+    loop_meas = TOFMeasL()
+    loop_meas.items = [TOFMeas(time=float(time), intensity=1., intensity_sigma=1.) for time in np_time]
+    rcif_tof.tof_meas = loop_meas
+    cryspy_object.add_items([rcif_tof, ])
+    rhochi_no_refinement(cryspy_object)
+    set_calculated_tof(rcif_tof, False)
+    rhochi_no_refinement(cryspy_object)
+
+
+def set_calculated_tof(rcif_tof: TOF, flag_polarized: bool):
+    """Replace the measured pattern of a TOF experiment by the calculated
+    one (tof_proc), half of the background in each polarization."""
+    np_time = rcif_tof.tof_proc.numpy_time
+    np_plus = rcif_tof.tof_proc.numpy_intensity_plus_net
+    np_minus = rcif_tof.tof_proc.numpy_intensity_minus_net
+    np_bkg = rcif_tof.tof_proc.numpy_intensity_bkg_calc
+    if flag_polarized:
+        l_item_meas = [TOFMeas(time=time, intensity_plus=plus + 0.5*bkg, intensity_plus_sigma=SIGMA_SIMULATED,
+                               intensity_minus=minus + 0.5*bkg, intensity_minus_sigma=SIGMA_SIMULATED)
+                       for time, plus, minus, bkg in zip(np_time, np_plus, np_minus, np_bkg)]
+    else:
+        l_item_meas = [TOFMeas(time=time, intensity=plus + minus + bkg, intensity_sigma=SIGMA_SIMULATED)
+                       for time, plus, minus, bkg in zip(np_time, np_plus, np_minus, np_bkg)]
+    loop_meas = TOFMeasL()
+    loop_meas.items = l_item_meas
+    rcif_tof.tof_meas = loop_meas
 
 
 def has_k_vector(d_crystal: dict, k_vector) -> bool:
@@ -504,8 +709,9 @@ def simulation_current_experiments(cryspy_object: GlobalN):
     """Simulate existing experiments
 
     The experiments of the object are calculated and the calculated
-    values become the measured ones (flipping ratios, intensities and
-    powder patterns), so that a refinement can be tried on them.
+    values become the measured ones (flipping ratios, intensities, 1D and
+    2D powder patterns, time-of-flight patterns), so that a refinement can
+    be tried on them.
 
     Parameters
     ----------
@@ -513,52 +719,17 @@ def simulation_current_experiments(cryspy_object: GlobalN):
         The object with the crystals and the experiments.
     """
     rhochi_no_refinement(cryspy_object)
-    l_diffrn = []
-    l_pd = []
-    for item in cryspy_object.items:
-        if isinstance(item, Diffrn):
-            l_diffrn.append(item)
-        elif isinstance(item, Pd):
-            l_pd.append(item)
-
-    for rcif_diffrn in l_diffrn:
-        for item in rcif_diffrn.diffrn_refln.items:
-            if item.is_attribute('fr_calc'):
-                item.fr = float(numpy.round(item.fr_calc, 5))
-            elif item.is_attribute('intensity_calc'):
-                item.intensity = float(numpy.round(item.intensity_calc, 5))
-
-
-    for rcif_pd in l_pd:
-        np_tth = rcif_pd.pd_proc.numpy_ttheta
-        np_plus_net = rcif_pd.pd_proc.numpy_intensity_plus_net
-        np_minus_net = rcif_pd.pd_proc.numpy_intensity_minus_net
-        np_bkg_calc = rcif_pd.pd_proc.numpy_intensity_bkg_calc
-        np_sigma = numpy.ones_like(np_plus_net) * 0.1
-
-        flag_polarized = rcif_pd.pd_meas.items[0].is_attribute("intensity_plus") and rcif_pd.pd_meas.items[
-            0
-        ].is_attribute("intensity_minus")
-        flag_unpolarized = rcif_pd.pd_meas.items[0].is_attribute("intensity")
-
-        if flag_polarized:
-            l_item_meas = []
-            for tth, plus, minus, bkg_calc, sigma in zip(np_tth, np_plus_net, np_minus_net, np_bkg_calc, np_sigma):
-                item_meas = PdMeas(
-                    ttheta=tth,
-                    intensity_plus=plus + 0.5 * bkg_calc,
-                    intensity_plus_sigma=sigma,
-                    intensity_minus=minus + 0.5 * bkg_calc,
-                    intensity_minus_sigma=sigma,
-                )
-                l_item_meas.append(item_meas)
-        elif flag_unpolarized:
-            l_item_meas = []
-            for tth, plus, minus, bkg_calc, sigma in zip(np_tth, np_plus_net, np_minus_net, np_bkg_calc, np_sigma):
-                item_meas = PdMeas(ttheta=tth, intensity=plus + minus + bkg_calc, intensity_sigma=sigma,)
-                l_item_meas.append(item_meas)
-        loop_meas = PdMeasL()
-        loop_meas.items = l_item_meas
-        rcif_pd.pd_meas = loop_meas
+    for experiment in cryspy_object.items:
+        if isinstance(experiment, Diffrn):
+            for item in experiment.diffrn_refln.items:
+                if item.is_attribute('fr_calc'):
+                    item.fr = float(numpy.round(item.fr_calc, 5))
+                elif item.is_attribute('intensity_calc'):
+                    item.intensity = float(numpy.round(item.intensity_calc, 5))
+        elif isinstance(experiment, Pd):
+            set_calculated_pd(experiment, experiment.pd_meas.items[0].is_attribute("intensity_plus"))
+        elif isinstance(experiment, Pd2d):
+            set_calculated_pd2d(experiment, experiment.pd2d_meas.is_attribute("gamma_nu_intensity_plus"))
+        elif isinstance(experiment, TOF):
+            set_calculated_tof(experiment, experiment.tof_meas.items[0].is_attribute("intensity_plus"))
     rhochi_no_refinement(cryspy_object)
-    pass
