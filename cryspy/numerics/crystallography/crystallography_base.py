@@ -12,20 +12,13 @@ from cryspy.numerics.deprecation import deprecated
 from cryspy.numerics.matrices import (
     calc_mRmCmRT,
     calc_product_matrix_vector,
+    ortogonalize_matrix,
     scalar_product,
 )
 
-
-def calc_cos_ang(cell, h_1, k_1, l_1, h_2, k_2, l_2):
-    """Calculate directed cosines."""
-    q_1_x, q_1_y, q_1_z = cell.calc_k_loc(h_1, k_1, l_1)
-    q_2_x, q_2_y, q_2_z = cell.calc_k_loc(h_2, k_2, l_2)
-    q_1_sq = q_1_x*q_1_x + q_1_y*q_1_y + q_1_z*q_1_z
-    q_2_sq = q_2_x*q_2_x + q_2_y*q_2_y + q_2_z*q_2_z
-    q_12 = q_1_x*q_2_x + q_1_y*q_2_y + q_1_z*q_2_z
-    res = q_12/(q_1_sq*q_2_sq)**0.5
-    res[res > 1.] = 1.
-    return res
+# calc_cos_ang is defined in profiles/preferred_orientation.py; the name stays
+# importable from here (old module function_2_crystallography_base)
+from cryspy.numerics.profiles.preferred_orientation import calc_cos_ang  # noqa: F401
 
 
 def _form_unit_cell_parameters_by_abc_cosines(a, b, c, cos_alpha, cos_beta, cos_gamma):
@@ -415,36 +408,6 @@ def calc_moment_2d_by_susceptibility(r_ij, susc_i, m_norm_ij, h_loc):
     chi_orto_ij = ortogonalize_matrix(chi_2d_ij, m_norm_ij)
     moment_2d = calc_product_matrix_vector(chi_orto_ij, h_loc)
     return moment_2d
-
-
-def ortogonalize_matrix(m_ij, m_norm_ij):
-    """Tensor of the normalized direct system turned to the Cartesian system: M m M^T.
-
-    The matrix m_norm takes the coordinates in the system (a/|a|, b/|b|, c/|c|)
-    to the Cartesian system x || a*, z || c, y = [z x] (right-handed):
-    x_cart = m_norm x_direct, with
-
-    m_norm = [[(1 - cos^2 alpha1 - cos^2 alpha2 - cos^2 alpha3
-               + 2 cos alpha1 cos alpha2 cos alpha3)^0.5 / sin alpha1, 0, 0],
-              [(cos alpha3 - cos alpha1 cos alpha2) / sin alpha1, sin alpha1, 0],
-              [cos alpha2, cos alpha1, 1]].
-
-    Parameters
-    ----------
-    m_ij : tuple
-        Components m_11, m_12, ..., m_33 of the tensor in the normalized direct
-        system; numbers or numpy arrays of the same shape.
-    m_norm_ij : tuple
-        Components of m_norm, in the same order.
-
-    Returns
-    -------
-    tuple
-        The 9 components of the tensor in the Cartesian system.
-    """
-    s_11, s_12, s_13, s_21, s_22, s_23, s_31, s_32, s_33 = calc_mRmCmRT(
-        m_norm_ij, m_ij)
-    return s_11, s_12, s_13, s_21, s_22, s_23, s_31, s_32, s_33
 
 
 def calc_atoms_in_unit_cell(r_ij, b_i, fract_xyz, atom_label):

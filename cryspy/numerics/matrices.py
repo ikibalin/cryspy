@@ -26,12 +26,20 @@ Functions
     - calc_moment_2d_by_susceptibility
     - calc_phase_3d
 """
-from fractions import Fraction
-
 import numpy
 import scipy.interpolate
 
 from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
+
+# the transformations of symmetry strings live in numerics/strings.py; their
+# names stay importable from here (old module function_1_matrices)
+from cryspy.numerics.strings import (  # noqa: F401
+    transform_digits_to_string,
+    transform_fraction_with_label_to_string,
+    transform_r_b_to_string,
+    transform_string_to_digits,
+    transform_string_to_r_b,
+)
 
 
 def calc_chi_sq(y_exp, y_error, y_model, der_y=None):
@@ -63,161 +71,6 @@ def calc_chi_sq(y_exp, y_error, y_model, der_y=None):
     else:
         der_chi_sq = None
     return chi_sq, der_chi_sq
-
-
-def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> tuple:
-    """Transform string to rotation part and offset.
-
-    Example
-    -------
-    x,y,-z   ->   0.0 1 0 0  0.0 0 1 0  0.0 0 0 -1
-    """
-    l_name = "".join(name.strip().split()).lstrip("(").rstrip(")").split(",")
-    rij, bi = [], []
-    for _name in l_name:
-        coefficients, offset = transform_string_to_digits(_name, labels)
-        rij.append(coefficients)
-        bi.append(offset)
-    res_rij = numpy.array(rij, dtype=object)
-    res_bi = numpy.array(bi, dtype=object)
-    return res_rij, res_bi
-
-
-def transform_string_to_digits(name: str, labels: tuple[str]):
-    """Transform string to digits.
-
-    Multiplication has to be implicit, division must be explicit.
-    White space within the string is optional.
-
-    >>> transform_string_to_digits('-a+2x/7-0.7t+4', ('a', 'x', 't'))
-    """
-    coefficients = []
-    offset = Fraction(0, 1).limit_denominator(24)
-    l_name = name.strip().replace(" ", "").replace("+", " +").replace(
-        "-", " -").split()
-    for _label in labels:
-        res = Fraction(0, 1).limit_denominator(24)
-        for _name in l_name:
-            if _label in _name:
-                s_1 = _name.replace(_label, "").replace("+/", "+1/").replace(
-                    "-/", "-1/")
-                if s_1 == "":
-                    s_1 = "1"
-                if s_1.startswith("/"):
-                    s_1 = "1" + s_1
-                if s_1.endswith("+"):
-                    s_1 = s_1 + "1"
-                if s_1.endswith("-"):
-                    s_1 = s_1 + "1"
-                res += Fraction(s_1).limit_denominator(24)
-        coefficients.append(res)
-    res = Fraction(0, 1).limit_denominator(24)
-    for _name in l_name:
-        flag = all([_label not in _name for _label in labels])
-        if flag:
-            res += Fraction(_name).limit_denominator(24)
-    offset = res
-    return coefficients, offset
-
-
-def transform_fraction_with_label_to_string(number: Fraction, label: str) \
-        -> str:
-    """Transform fraction with label to string.
-
-    Parameters
-    ----------
-    number : Fraction
-        DESCRIPTION.
-    label : str
-        DESCRIPTION.
-
-    Returns
-    -------
-    str
-        DESCRIPTION.
-
-    """
-    if isinstance(number, Fraction):
-        val = number
-    else:
-        val = Fraction(number).limit_denominator(24)
-    if val == Fraction(0, 1):
-        res = ""
-    elif val == Fraction(1, 1):
-        res = f"{label:}"
-    elif val == Fraction(-1, 1):
-        res = f"-{label:}"
-    elif val.denominator == 1:
-        res = f"{val.numerator}{label:}"
-    elif val.numerator == 1:
-        res = f"{label:}/{val.denominator}"
-    else:
-        res = f"{val.numerator}{label:}/{val.denominator}"
-    return res
-
-
-def transform_digits_to_string(labels: tuple[str], coefficients,
-                               offset: Fraction) -> str:
-    """Form a string from digits.
-
-    Arguments
-    ---------
-        labels: the tuple of lablels (ex.: ('x', 'y', 'z') or ('a', 'b', 'c')))
-        coefficients: the parameters in front of label (ex.: (1.0, 0.5, 0.0))
-        offset: the number (ex.: 2/3)
-
-    Output
-    ------
-    string
-
-    Example
-    -------
-    >>> transform_digits_to_string(('x', 'y', 'z'), (1.0, 0.5, 0.0), 0.6666667)
-    x+1/2y+2/3
-    """
-    l_res = []
-    for _coefficient, _label in zip(coefficients, labels):
-        _name = transform_fraction_with_label_to_string(_coefficient, _label)
-        if _name == "":
-            pass
-        elif _name.startswith("-"):
-            l_res.append(_name)
-        elif l_res == []:
-            l_res.append(_name)
-        else:
-            l_res.append(f"+{_name:}")
-    _name = str(Fraction(offset).limit_denominator(24))
-    if _name == "0":
-        if l_res == []:
-            l_res.append(_name)
-    elif ((l_res == []) | (_name.startswith("-"))):
-        l_res.append(_name)
-    else:
-        l_res.append(f"+{_name:}")
-    return "".join(l_res)
-
-
-def transform_r_b_to_string(r, b, labels=("x", "y", "z")) -> str:
-    """Transform r (matrix) b (vector) to string.
-
-    Parameters
-    ----------
-    r : TYPE
-        DESCRIPTION.
-    b : TYPE
-        DESCRIPTION.
-    labels : TYPE, optional
-        DESCRIPTION. The default is ("x", "y", "z").
-
-    Returns
-    -------
-    str
-        DESCRIPTION.
-
-    """
-    l_res = [transform_digits_to_string(labels, _ri, _bi) for _ri, _bi in
-             zip(r, b)]
-    return ",".join(l_res)
 
 
 def calc_mRmCmRT(r_ij, c_ij):
@@ -745,27 +598,29 @@ def calc_bilinear_interpolation_on_grid(
 
 
 def ortogonalize_matrix(m_ij, m_norm_ij):
-    """Ortogonalize matrix.
+    """Tensor of the normalized direct system turned to the Cartesian system: M m M^T.
 
-    matrix m_ij is defined in coordinate system (a, b, c).
-    It is given as tuple
+    The matrix m_norm takes the coordinates in the system (a/|a|, b/|b|, c/|c|)
+    to the Cartesian system x || a*, z || c, y = [z x] (right-handed):
+    x_cart = m_norm x_direct, with
 
-    Matrix m_norm  used to recalculate coordinates  from direct space
-    (a1/|a1|, a2/|a2|, a3/|a3|) to Cartesian one (x||a*, z||c).
+    m_norm = [[(1 - cos^2 alpha1 - cos^2 alpha2 - cos^2 alpha3
+               + 2 cos alpha1 cos alpha2 cos alpha3)^0.5 / sin alpha1, 0, 0],
+              [(cos alpha3 - cos alpha1 cos alpha2) / sin alpha1, sin alpha1, 0],
+              [cos alpha2, cos alpha1, 1]].
 
-    x_cart = m_norm * x_direct
+    Parameters
+    ----------
+    m_ij : tuple
+        Components m_11, m_12, ..., m_33 of the tensor in the normalized direct
+        system; numbers or numpy arrays of the same shape.
+    m_norm_ij : tuple
+        Components of m_norm, in the same order.
 
-    m_norm  = [[(1 - cos**2 alpha1 - cos**2 alpha2 - cos**2 alpha3 +
-             2 cos alpha1 cos alpha2 cos alpha3)**0.5/sin(alpha1),  0,  0],
-     [  (cos alpha3 - cos alpha1 cos alpha2) / sin alpha1, sin alpha1,  0],
-     [                                         cos alpha2, cos alpha1,  1]]
-
-    Should be given as
-
-    m_norm_ij = (_11, _12, _13, _21, _22, _23, _31, _32, _33)
-
-    Output matrix s_ij is defined in Cartezian coordinate system where
-    x||a*, z||c, y= [z x] (right handed)
+    Returns
+    -------
+    tuple
+        The 9 components of the tensor in the Cartesian system.
     """
     s_11, s_12, s_13, s_21, s_22, s_23, s_31, s_32, s_33 = calc_mRmCmRT(
         m_norm_ij, m_ij)
