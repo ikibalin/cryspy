@@ -19,7 +19,6 @@ from cryspy.cif.categories.pd2d_instr_resolution import Pd2dInstrResolution
 from cryspy.cif.categories.pd2d_meas import Pd2dMeas
 from cryspy.cif.categories.pd2d_peak import Pd2dPeakL
 from cryspy.cif.categories.pd2d_proc import Pd2dProc
-from cryspy.cif.categories.pd_peak import PdPeakL
 from cryspy.cif.categories.phase import PhaseL
 from cryspy.cif.categories.range import Range
 from cryspy.cif.categories.refine_ls import RefineLs
@@ -142,6 +141,35 @@ def calc_excluded_points(gamma_deg, nu_deg, offset_gamma, offset_nu, range_, exc
             flag_exclude = numpy.logical_or(flag_exclude, flag_in_1)
     return flag_exclude
 
+
+def form_pd2d_peaks(dict_in_out_phase: dict, phase_label: str):
+    """Loop pd2d_peak of a phase from its calculation: the reflections,
+    gamma and nu of their maxima with a texture, |F_N|^2 and the integrated
+    intensities at Q perpendicular and parallel to the field (see
+    Pd2dPeak). None when the phase has no reflections."""
+    if "index_hkl" not in dict_in_out_phase:
+        return None
+    index_hkl = dict_in_out_phase["index_hkl"]
+    pd2d_peak = Pd2dPeakL(loop_name=phase_label)
+    pd2d_peak.numpy_index_h = index_hkl[0]
+    pd2d_peak.numpy_index_k = index_hkl[1]
+    pd2d_peak.numpy_index_l = index_hkl[2]
+    if "multiplicity_hkl" in dict_in_out_phase:
+        pd2d_peak.numpy_index_mult = dict_in_out_phase["multiplicity_hkl"]
+    if "ttheta_hkl" in dict_in_out_phase:
+        pd2d_peak.numpy_ttheta = numpy.round(numpy.degrees(dict_in_out_phase["ttheta_hkl"]), decimals=3)
+    if ("gamma_hkl" in dict_in_out_phase) and ("nu_hkl" in dict_in_out_phase):
+        pd2d_peak.numpy_gamma = numpy.round(numpy.degrees(dict_in_out_phase["gamma_hkl"]), decimals=3)
+        pd2d_peak.numpy_nu = numpy.round(numpy.degrees(dict_in_out_phase["nu_hkl"]), decimals=3)
+    if "f_nucl" in dict_in_out_phase:
+        pd2d_peak.numpy_f_nucl_sq = numpy.square(numpy.abs(dict_in_out_phase["f_nucl"]))
+    for name in ("plus_perp", "minus_perp", "plus_par", "minus_par"):
+        if f"iint_{name}" in dict_in_out_phase:
+            setattr(pd2d_peak, f"numpy_intensity_{name}", dict_in_out_phase[f"iint_{name}"])
+    pd2d_peak.numpy_to_items()
+    return pd2d_peak
+
+
 class Pd2d(DataN):
     """
     Powder diffraction experiment with polarized or unpolarized neutrons (2d).
@@ -193,7 +221,6 @@ class Pd2d(DataN):
         ReflnSusceptibilityL,
         Pd2dPeakL,
         Pd2dProc,
-        PdPeakL,
     )
 
     CLASSES = CLASSES_MANDATORY + CLASSES_OPTIONAL
@@ -226,25 +253,26 @@ class Pd2d(DataN):
         if self.is_attribute("pd2d_proc"):
             pd2d_proc = self.pd2d_proc
             fig = pd2d_proc.plot_gamma_nu()[0]
-            l_pd_peak = [item for item in self.items if isinstance(item, PdPeakL)]
+            l_pd2d_peak = [item for item in self.items if isinstance(item, Pd2dPeakL)]
             [ax1, ax2] = fig.axes[:2]
             gamma_min, gamma_max = ax1.get_xlim()
             nu_min, nu_max = ax1.get_ylim()
-            for pd_peak in l_pd_peak:
-                if pd_peak.is_attribute("gamma"):
-                    index_h = numpy.array(pd_peak.index_h, dtype=int)
-                    index_k = numpy.array(pd_peak.index_k, dtype=int)
-                    index_l = numpy.array(pd_peak.index_l, dtype=int)
-                    gamma = numpy.array(pd_peak.gamma, dtype=float)
-                    nu = numpy.array(pd_peak.nu, dtype=float)
+            for pd2d_peak in l_pd2d_peak:
+                if pd2d_peak.is_attribute("gamma"):
+                    index_h = numpy.array(pd2d_peak.index_h, dtype=int)
+                    index_k = numpy.array(pd2d_peak.index_k, dtype=int)
+                    index_l = numpy.array(pd2d_peak.index_l, dtype=int)
+                    gamma = numpy.array(pd2d_peak.gamma, dtype=float)
+                    nu = numpy.array(pd2d_peak.nu, dtype=float)
 
                     flag_gn = numpy.logical_and(
                         numpy.logical_and(gamma>=gamma_min, gamma<=gamma_max),
                         numpy.logical_and(nu>=nu_min, nu<=nu_max))
 
-                    if (pd_peak.is_attribute("intensity_plus") and pd_peak.is_attribute("intensity_minus")):
-                        i_plus = numpy.array(pd_peak.intensity_plus, dtype=float)
-                        i_minus = numpy.array(pd_peak.intensity_minus, dtype=float)
+                    if (pd2d_peak.is_attribute("intensity_plus_perp") and
+                            pd2d_peak.is_attribute("intensity_minus_perp")):
+                        i_plus = numpy.array(pd2d_peak.intensity_plus_perp, dtype=float)
+                        i_minus = numpy.array(pd2d_peak.intensity_minus_perp, dtype=float)
                         i_sum = numpy.abs(i_plus*flag_gn+i_minus*flag_gn)
                         i_difference = numpy.abs(i_plus*flag_gn-i_minus*flag_gn)
                         flag_i_plus = (i_sum-i_sum.min()) > 0.01 * (i_sum.max() - i_sum.min())
@@ -257,9 +285,10 @@ class Pd2d(DataN):
                     ax1.plot(gamma[flag_gn], nu_min+0.5*(-nu[flag_gn]+nu_max), "k.", alpha=0.3)
                     ax2.plot(gamma[flag_gn], nu_min+0.5*(-nu[flag_gn]+nu_max), "k.", alpha=0.3)
 
-                    if (pd_peak.is_attribute("intensity_plus") and pd_peak.is_attribute("intensity_minus")):
-                        i_plus = numpy.array(pd_peak.intensity_plus, dtype=float)
-                        i_minus = numpy.array(pd_peak.intensity_minus, dtype=float)
+                    if (pd2d_peak.is_attribute("intensity_plus_perp") and
+                            pd2d_peak.is_attribute("intensity_minus_perp")):
+                        i_plus = numpy.array(pd2d_peak.intensity_plus_perp, dtype=float)
+                        i_minus = numpy.array(pd2d_peak.intensity_minus_perp, dtype=float)
                         i_sum = numpy.abs(i_plus*flag_gn+i_minus*flag_gn)
                         i_difference = numpy.abs(i_plus*flag_gn-i_minus*flag_gn)
                         flag_i_plus = (i_sum-i_sum.min()) > 0.2 * (i_sum.max() - i_sum.min())
@@ -395,54 +424,14 @@ class Pd2d(DataN):
 
             self.pd2d_proc = pd2d_proc
 
-        l_pd_peak = []
+        l_pd2d_peak = []
         for item_phase in self.phase.items:
-            dict_crystal = ddict_diffrn.get("phases", {}).get(item_phase.label.lower())
-            if dict_crystal is not None:
-                dict_crystal_keys = dict_crystal.keys()
-                if (
-                    ("index_hkl" in dict_crystal_keys)
-                    and ("ttheta_hkl" in dict_crystal_keys)
-                    and ("f_nucl" in dict_crystal_keys)
-                ):
-                    pd_peak = PdPeakL(loop_name = item_phase.label)
-                    int_max = numpy.square(numpy.abs(dict_crystal["f_nucl"]))
-
-                    if "f_m_perp_o" in dict_crystal_keys:
-                        int_max += numpy.sum(numpy.square(numpy.abs(dict_crystal["f_m_perp_o"])), axis=0)
-                    if "p_1" in dict_crystal_keys:
-                        int_max += dict_crystal["p_1"]
-
-                    if "p_3" in dict_crystal_keys:
-                        int_plus_max = int_max+dict_crystal["p_3"]
-                        int_minus_max = int_max-dict_crystal["p_3"]
-                    else:
-                        int_plus_max = int_max
-                        int_minus_max = int_max
-
-                    index_hkl = dict_crystal["index_hkl"]
-                    ttheta_hkl = dict_crystal["ttheta_hkl"]
-                    lf = numpy.sin(ttheta_hkl)*numpy.sin(0.5*ttheta_hkl)
-                    lf[lf<0] = 1.
-                    pd_peak.numpy_index_h = index_hkl[0]
-                    pd_peak.numpy_index_k = index_hkl[1]
-                    pd_peak.numpy_index_l = index_hkl[2]
-                    pd_peak.numpy_ttheta = numpy.round(ttheta_hkl * 180./numpy.pi, decimals=3)
-                    pd_peak.numpy_intensity_plus = int_plus_max/lf
-                    pd_peak.numpy_intensity_minus = int_minus_max/lf
-                    if "multiplicity_hkl" in dict_crystal_keys:
-                        pd_peak.numpy_index_mult = dict_crystal["multiplicity_hkl"]
-                    if "ttheta_hkl" in dict_crystal_keys:
-                        pd_peak.numpy_ttheta = numpy.round(dict_crystal["ttheta_hkl"] * 180./numpy.pi, decimals=3)
-                    if (("gamma_hkl" in dict_crystal_keys) and ("nu_hkl" in dict_crystal_keys)):
-                        gamma_hkl = dict_crystal["gamma_hkl"]
-                        nu_hkl = dict_crystal["nu_hkl"]
-                        pd_peak.numpy_gamma = numpy.round(gamma_hkl * 180./numpy.pi, decimals=3)
-                        pd_peak.numpy_nu = numpy.round(nu_hkl * 180./numpy.pi, decimals=3)
-                    pd_peak.numpy_to_items()
-                    l_pd_peak.append(pd_peak)
-        if len(l_pd_peak) > 0:
-            self.add_items(l_pd_peak)
+            pd2d_peak = form_pd2d_peaks(
+                ddict_diffrn.get("phases", {}).get(item_phase.label.lower(), {}), item_phase.label)
+            if pd2d_peak is not None:
+                l_pd2d_peak.append(pd2d_peak)
+        if len(l_pd2d_peak) > 0:
+            self.add_items(l_pd2d_peak)
 
     def estimate_background(self):
         pd2d_background = self.pd2d_background
