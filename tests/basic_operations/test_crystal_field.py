@@ -183,3 +183,75 @@ def test_crystal_field_needs_the_temperature():
         "global_syn\n" + CRYSTAL + CEF_LOOP.format(b_2_0=-0.3, b_4_0=0.002)).items[0].get_dictionary()
     with pytest.raises(ValueError, match="crystal field need the temperature"):
         calc_magnetization_by_dictionary(dict_crystal, numpy.array([[0., 0., 1.]]).transpose(), None)
+
+
+@pytest.mark.parametrize("exchange", [-1.5, 2.])
+def test_exchange_of_free_multiplet_gives_curie_weiss_law(exchange):
+    """Mean field of a free multiplet in a weak field: m = C B / (T - theta)
+    with theta = -J_ex J(J+1)/3 (ferromagnetic J_ex < 0 raises it)."""
+    j_total, g_factor, temperature = 3.5, 8. / 7., 30.
+    field = numpy.array([[0., 0., 1e-3]]).transpose()
+    moment = calc_moment_by_crystal_field(field, j_total, g_factor, numpy.zeros(27), temperature,
+                                          exchange_tensor=numpy.array([exchange, exchange, exchange, 0., 0., 0.]))
+    curie = g_factor**2 * MU_B_MEV_PER_T * j_total * (j_total + 1.) / (3. * K_B_MEV_PER_K)
+    theta = -exchange * j_total * (j_total + 1.) / 3.
+    assert moment[2, 0] == pytest.approx(curie * 1e-3 / (temperature - theta), rel=1e-5)
+
+
+def test_exchange_is_self_consistent_in_the_crystal_field():
+    """<J> = <J>(h_Z + J_ex <J>) at the solution, with the crystal field."""
+    from cryspy.numerics.magnetism.crystal_field import calc_angular_momentum_by_crystal_field
+    j_total, g_factor, temperature = 3.5, 8. / 7., 4.
+    parameters = take_parameters(INVENTED_PARAMETERS)
+    exchange = numpy.array([1.2, 0.8, 1.0, 0.1, 0., -0.2])
+    moment = calc_moment_by_crystal_field(FIELDS, j_total, g_factor, parameters, temperature,
+                                          exchange_tensor=exchange)
+    j_mean = -moment / g_factor
+    matrix_j = numpy.array([[1.2, 0.1, 0.], [0.1, 0.8, -0.2], [0., -0.2, 1.0]])
+    zeeman_field = g_factor * MU_B_MEV_PER_T / K_B_MEV_PER_K * FIELDS
+    j_again = calc_angular_momentum_by_crystal_field(zeeman_field + matrix_j @ j_mean, j_total, parameters,
+                                                     temperature)
+    assert numpy.allclose(j_again, j_mean, atol=1e-8)
+    without = calc_moment_by_crystal_field(FIELDS, j_total, g_factor, parameters, temperature)
+    # the antiferromagnetic exchange lowers the moments
+    assert numpy.all(numpy.linalg.norm(moment, axis=0) < numpy.linalg.norm(without, axis=0))
+
+
+EXCHANGE_LOOP = """
+loop_
+_atom_site_exchange_label
+_atom_site_exchange_J_type
+_atom_site_exchange_J_11
+{label} Jiso {exchange}
+"""
+
+
+def test_exchange_of_crystal_field_in_the_crystal():
+    """Free ions with an isotropic exchange: the magnetization in a weak field
+    follows the Curie-Weiss law of the multiplet J = 7/2 of Yb3+."""
+    exchange, temperature = 2., 20.
+    dict_crystal = cryspy.str_to_globaln(
+        "global_syn\n" + CRYSTAL + CEF_LOOP.format(b_2_0=0., b_4_0=0.)
+        + EXCHANGE_LOOP.format(label="Yb1", exchange=exchange)).items[0].get_dictionary()
+    field = numpy.array([[0., 0., 1e-3]]).transpose()
+    magnetization = calc_magnetization_by_dictionary(dict_crystal, field, temperature)
+    mass = calc_unit_cell_mass(dict_crystal["atom_type_symbol"], dict_crystal["atom_multiplicity"],
+                               dict_crystal["atom_occupancy"])
+    curie = (8. / 7.)**2 * MU_B_MEV_PER_T * 3.5 * 4.5 / (3. * K_B_MEV_PER_K)
+    theta = -exchange * 3.5 * 4.5 / 3.
+    expected = 2. * curie * 1e-3 / (temperature - theta) * EMU_PER_MOL_MU_B / mass
+    assert magnetization[2, 0] == pytest.approx(expected, rel=1e-5)
+
+
+def test_exchange_needs_a_model_of_the_atom():
+    text = "global_syn\n" + CRYSTAL + EXCHANGE_LOOP.format(label="Yb1", exchange=1.) + """
+loop_
+_atom_site_susceptibility_label
+_atom_site_susceptibility_chi_type
+_atom_site_susceptibility_chi_11
+Yb1 Ciso 0.1
+"""
+    dict_crystal = cryspy.str_to_globaln(text).items[0].get_dictionary()
+    dict_crystal["atom_cef_index"] = numpy.zeros((0,), dtype=int)
+    with pytest.raises(ValueError, match="g-tensor or the crystal field"):
+        calc_moments_by_crystal_field_by_dictionary(dict_crystal, FIELDS[:, :, numpy.newaxis], 2.)

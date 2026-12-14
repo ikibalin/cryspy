@@ -12,9 +12,12 @@ copies of the atom made by the symmetry turn them as axial vectors):
   m = ½ tanh(x) g (g B)/|g B|, x = μB |g B| / (2 kB T); Curie law in a weak
   field, saturation |g e|/2. Type `Giso` (only `g_11`) or `Gani` (symmetry
   constraints of the site). Needs the temperature, `_setup_temperature`;
-- `atom_site_exchange` (with the g-tensor only): the molecular field J ⟨S⟩ of
-  the neighbours in K, taken with the same averaged spin; positive J lowers
-  the moment (Curie-Weiss temperature −J/4). Type `Jiso` or `Jani`;
+- `atom_site_exchange` (with the g-tensor or the crystal field): the
+  molecular field J ⟨S⟩·S of the neighbours in K on the operator of the
+  model (the effective spin 1/2 of the g-tensor, J of the crystal field),
+  taken with the same averaged ⟨S⟩ and solved self-consistently (mean
+  field); positive J lowers the moment (Curie-Weiss temperature −J/4 for
+  the g-tensor, −J J(J+1)/3 for a free multiplet). Type `Jiso` or `Jani`;
 - `atom_site_crystal_field`: the spin Hamiltonian of the ion, its multiplet
   J split by the crystal field and the Zeeman term,
   H = Σ B_n^m O_n^m + g μB J·B, with the Stevens parameters B_n^m in meV

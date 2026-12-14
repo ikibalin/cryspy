@@ -37,6 +37,8 @@ import functools
 import numpy
 from scipy import constants
 
+from cryspy.numerics.magnetism.moment_models import calc_spin_by_mean_field
+
 na = numpy.newaxis
 
 # (n, m) of the Stevens parameters B_n^m in the order of their arrays (27,)
@@ -127,8 +129,61 @@ def calc_stevens_operators(j_total: float):
     return numpy.stack(l_operator, axis=0), j_operators
 
 
-def calc_moment_by_crystal_field(field, j_total: float, g_factor: float, stevens_parameters, temperature):
+def calc_angular_momentum_by_crystal_field(zeeman_field, j_total: float, stevens_parameters, temperature):
+    """Thermal average <J> of the multiplet J in its crystal field and the
+    field h of the energy k_B h.J.
+
+    Parameters
+    ----------
+    zeeman_field : numpy.ndarray
+        Field h in K, shape (3, ...), in the axes of the parameters
+        (g mu_B B / k_B for the magnetic field B).
+    j_total : float
+        Angular momentum J of the multiplet (J of a rare-earth ion, S of a
+        3d ion).
+    stevens_parameters : numpy.ndarray
+        Stevens parameters B_n^m in meV, shape (27,), in the order of
+        STEVENS_INDICES.
+    temperature : float or numpy.ndarray
+        Temperature in K (> 0), broadcastable to zeeman_field.shape[1:].
+
+    Returns
+    -------
+    numpy.ndarray
+        <J>, shape of zeeman_field.
+
+    Notes
+    -----
+    The thermal average counts the levels from the lowest one, so that a
+    temperature much below the splitting gives the ground state.
+    """
+    stevens_operators, j_operators = calc_stevens_operators(float(j_total))
+    hamiltonian_cef = numpy.tensordot(numpy.asarray(stevens_parameters, dtype=float), stevens_operators, axes=(0, 0))
+    shape = zeeman_field.shape[1:]
+    field_flat = K_B_MEV_PER_K * numpy.asarray(zeeman_field, dtype=float).reshape((3, -1))
+    temperature_flat = numpy.broadcast_to(numpy.asarray(temperature, dtype=float), shape).reshape((-1,))
+    j_mean = numpy.zeros(field_flat.shape, dtype=float)
+    for i_start in range(0, field_flat[0].size, N_FIELD_BLOCK):
+        block = slice(i_start, i_start + N_FIELD_BLOCK)
+        hamiltonian = hamiltonian_cef[na] + numpy.tensordot(field_flat[:, block].transpose(), j_operators,
+                                                             axes=(1, 0))
+        energy, vectors = numpy.linalg.eigh(hamiltonian)
+        # <k|J_a|k> of every level k
+        j_levels = numpy.einsum("fik,aij,fjk->afk", vectors.conj(), j_operators, vectors).real
+        weight = numpy.exp(-(energy - energy[:, :1]) / (K_B_MEV_PER_K * temperature_flat[block, na]))
+        j_mean[:, block] = (j_levels * weight[na]).sum(axis=2) / weight.sum(axis=1)[na]
+    return j_mean.reshape(zeeman_field.shape)
+
+
+def calc_moment_by_crystal_field(field, j_total: float, g_factor: float, stevens_parameters, temperature,
+                                 exchange_tensor=None):
     """Thermal average of the moment of an ion with a spin Hamiltonian.
+
+    The crystal field, the Zeeman term g mu_B J.B and, with exchange_tensor,
+    the molecular field J_ex <J>.J of the neighbours (mean field,
+    moment_models.calc_spin_by_mean_field) act on the multiplet J;
+    m = -g <J>. In a weak field and without the crystal field the
+    exchange gives the Curie-Weiss law with theta = -J_ex J(J+1)/3.
 
     Parameters
     ----------
@@ -144,6 +199,10 @@ def calc_moment_by_crystal_field(field, j_total: float, g_factor: float, stevens
         STEVENS_INDICES.
     temperature : float or numpy.ndarray
         Temperature in K (> 0), broadcastable to field.shape[1:].
+    exchange_tensor : numpy.ndarray, optional
+        Symmetric tensor J_ex of the molecular field (11, 22, 33, 12, 13,
+        23) in K, shape (6,), in the axes of the parameters; None without
+        exchange.
 
     Returns
     -------
@@ -152,24 +211,20 @@ def calc_moment_by_crystal_field(field, j_total: float, g_factor: float, stevens
 
     Notes
     -----
-    The thermal average counts the levels from the lowest one, so that a
-    temperature much below the splitting gives the ground state. The
-    derivatives are not given: the parameters are refined by numerical
+    The derivatives are not given: the parameters are refined by numerical
     derivatives of chi_sq.
     """
-    stevens_operators, j_operators = calc_stevens_operators(float(j_total))
-    hamiltonian_cef = numpy.tensordot(numpy.asarray(stevens_parameters, dtype=float), stevens_operators, axes=(0, 0))
-    shape = field.shape[1:]
-    field_flat = numpy.asarray(field, dtype=float).reshape((3, -1))
-    temperature_flat = numpy.broadcast_to(numpy.asarray(temperature, dtype=float), shape).reshape((-1,))
-    moment = numpy.zeros(field_flat.shape, dtype=float)
-    for i_start in range(0, field_flat[0].size, N_FIELD_BLOCK):
-        block = slice(i_start, i_start + N_FIELD_BLOCK)
-        hamiltonian = hamiltonian_cef[na] + g_factor * MU_B_MEV_PER_T * numpy.tensordot(
-            field_flat[:, block].transpose(), j_operators, axes=(1, 0))
-        energy, vectors = numpy.linalg.eigh(hamiltonian)
-        # <k|J_a|k> of every level k
-        j_levels = numpy.einsum("fik,aij,fjk->afk", vectors.conj(), j_operators, vectors).real
-        weight = numpy.exp(-(energy - energy[:, :1]) / (K_B_MEV_PER_K * temperature_flat[block, na]))
-        moment[:, block] = -g_factor * (j_levels * weight[na]).sum(axis=2) / weight.sum(axis=1)[na]
-    return moment.reshape(field.shape)
+    zeeman_field = g_factor * MU_B_MEV_PER_T / K_B_MEV_PER_K * numpy.asarray(field, dtype=float)
+
+    def calc_angular_momentum(zeeman_field_total, temperature_field):
+        return calc_angular_momentum_by_crystal_field(
+            zeeman_field_total, j_total, stevens_parameters, temperature_field)
+
+    if exchange_tensor is None:
+        j_mean = calc_angular_momentum(zeeman_field, temperature)
+    else:
+        temperature_field = numpy.broadcast_to(numpy.asarray(temperature, dtype=float), field.shape[1:])
+        exchange_field = numpy.asarray(exchange_tensor, dtype=float).reshape((6,) + (1,) * (field.ndim - 1))
+        j_mean = calc_spin_by_mean_field(calc_angular_momentum, zeeman_field, exchange_field, temperature_field,
+                                         float(j_total))
+    return -g_factor * j_mean
