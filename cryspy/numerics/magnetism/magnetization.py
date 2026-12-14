@@ -53,6 +53,42 @@ def calc_moment_of_unit_cell(moments, atom_multiplicity, atom_occupancy):
     return (moments.mean(axis=2) * (atom_multiplicity * atom_occupancy)[na, na, :]).sum(axis=-1)
 
 
+def calc_powder_field_directions(n_theta: int):
+    """Directions of the field and their weights for the average of the
+    magnetization along the field over the orientations of the grains of a
+    powder.
+
+    The polar angles are the n_theta positive nodes of the Gauss-Legendre
+    quadrature of 2 n_theta nodes in cos theta, the azimuths 2 n_theta + 1
+    evenly spaced ones: the hemisphere z >= 0 is enough, as the
+    magnetization along the field does not change when the field changes
+    sign (time reversal). The average is exact for the polynomials of the
+    direction components up to the degree 2 n_theta (the susceptibility,
+    degree 2, with every n_theta).
+
+    Parameters
+    ----------
+    n_theta : int
+        Number of the polar angles, at least 1.
+
+    Returns
+    -------
+    tuple
+        Unit vectors (3, n_theta (2 n_theta + 1)), Cartesian, and their
+        weights (n_theta (2 n_theta + 1),), summing to 1.
+    """
+    cos_theta, weight_theta = numpy.polynomial.legendre.leggauss(2 * n_theta)
+    cos_theta, weight_theta = cos_theta[n_theta:], weight_theta[n_theta:]
+    sin_theta = numpy.sqrt(1. - numpy.square(cos_theta))
+    n_phi = 2 * n_theta + 1
+    phi = 2. * numpy.pi * (numpy.arange(n_phi) + 0.5) / n_phi
+    direction = numpy.stack([
+        sin_theta[:, na] * numpy.cos(phi)[na, :], sin_theta[:, na] * numpy.sin(phi)[na, :],
+        numpy.broadcast_to(cos_theta[:, na], (n_theta, n_phi))], axis=0).reshape((3, -1))
+    weight = numpy.broadcast_to(weight_theta[:, na] / n_phi, (n_theta, n_phi)).reshape(-1)
+    return direction, weight
+
+
 def calc_magnetization_by_dictionary(dict_crystal: dict, field_ccs, temperature,
                                      flag_atom_cef_parameters: bool = False):
     """Magnetization of a crystal induced by the field, in emu/g.

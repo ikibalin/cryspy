@@ -4,6 +4,7 @@ example crystal, also when parameters of the unit cell are marked as refined
 a paramagnetic crystal failed with KeyError 'eq_css')."""
 import numpy
 import pytest
+from scipy import constants, integrate
 
 import cryspy
 from cryspy.refinement.by_dictionary import EXPERIMENTS
@@ -91,6 +92,7 @@ SIMULATIONS = {
     "simulation_polarized_neutron_powder_diffraction": check_powder,
     "simulation_magnetization": check_magnetization,
     "simulation_magnetization_rotation": check_magnetization,
+    "simulation_magnetization_powder": check_magnetization,
 }
 
 # the kind of experiment (prefix of its data block, by_dictionary.EXPERIMENTS)
@@ -104,6 +106,7 @@ PREFIX_OF_SIMULATION = {
     "simulation_polarized_neutron_powder_diffraction": "pd_",
     "simulation_magnetization": "magnetization_",
     "simulation_magnetization_rotation": "magnetization_",
+    "simulation_magnetization_powder": "magnetization_",
 }
 
 
@@ -273,3 +276,85 @@ def test_simulation_of_magnetization_rotation_errors():
     with pytest.raises(cryspy.CrysPyError, match="angle step"):
         cryspy.simulation_magnetization_rotation(cryspy_object, angle_step=0.)
     assert len(take_experiments(cryspy_object, cryspy.Magnetization)) == 0
+
+
+def calc_ising_m_parallel(field: float, temperature: float, flag_powder: bool) -> float:
+    """Magnetization along the field per Ho (μB) of the Ising doublet of
+    model_g_tensor_Ho2Ti2O7 (g_par = 20 along the local <111>, g_perp = 0)
+    without exchange: (g_par/2) c tanh(g_par μB B c / 2kT) along the field
+    at the angle arccos(c) to the axis; for a powder averaged over c in
+    [0, 1], for a field along [001] c = 1/sqrt(3) at every site."""
+    x = 10. * constants.physical_constants["Bohr magneton"][0] * field / (constants.k * temperature)
+    if flag_powder:
+        return 10. * integrate.quad(lambda c: c * numpy.tanh(x * c), 0., 1.)[0]
+    return 10. / numpy.sqrt(3.) * numpy.tanh(x / numpy.sqrt(3.))
+
+
+def test_simulation_of_powder_magnetization_of_ising_doublet():
+    """M(T) of a powder at 1 T is the analytical average of the Ising
+    doublet over the orientations (in the units of the single crystal along
+    [001] at 10 K), and decreases with the temperature."""
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor")
+    cryspy.simulation_magnetization(cryspy_object, temperature=10., field_max=1., field_step=1.)
+    m_single = take_experiments(cryspy_object, cryspy.Magnetization)[0].magnetization_meas
+    emu_per_g_per_mu_b = float(m_single.m_parallel[-1]) / calc_ising_m_parallel(1., 10., False)
+    cryspy.simulation_magnetization_powder(
+        cryspy_object, field_min=1., field_max=1., temperature_min=2., temperature_max=20., temperature_step=6.)
+    magnetization = [item for item in take_experiments(cryspy_object, cryspy.Magnetization)
+                     if item.data_name == "magn_powder"][0]
+    loop = magnetization.magnetization_meas
+    assert magnetization.magnetization_powder.n_theta == 6
+    temperature = numpy.array(loop.temperature, dtype=float)
+    assert numpy.allclose(temperature, [2., 8., 14., 20.])
+    m_parallel = numpy.array(loop.m_parallel, dtype=float)
+    m_expected = emu_per_g_per_mu_b * numpy.array([calc_ising_m_parallel(1., value, True) for value in temperature])
+    # 6 polar angles: 3e-6 at 2 K, the rest is the 5 digits written
+    assert m_parallel == pytest.approx(m_expected, rel=1e-5)
+    assert numpy.all(numpy.diff(m_parallel) < 0.)
+    result = cryspy.rhochi_no_refinement(cryspy_object)
+    assert result["chi_sq"] / result["n_point"] < 1e-6
+
+
+def test_simulation_of_powder_magnetization_map():
+    """A map M(H, T): curves M(H) one after another for every temperature,
+    growing with the field and falling with the temperature."""
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor", exchange=0.5)
+    cryspy.simulation_magnetization_powder(
+        cryspy_object, field_min=1., field_max=7., field_step=3., temperature_min=2., temperature_max=10.,
+        temperature_step=4., n_theta=3)
+    loop = take_experiments(cryspy_object, cryspy.Magnetization)[0].magnetization_meas
+    assert numpy.allclose(numpy.array(loop.field, dtype=float), numpy.tile([1., 4., 7.], 3))
+    assert numpy.allclose(numpy.array(loop.temperature, dtype=float), numpy.repeat([2., 6., 10.], 3))
+    assert not loop.is_attribute("field_theta")
+    m_parallel = numpy.array(loop.m_parallel, dtype=float).reshape((3, 3))
+    assert numpy.all(numpy.diff(m_parallel, axis=1) > 0.) and numpy.all(numpy.diff(m_parallel, axis=0) < 0.)
+    abscissa, label, curve_values, curve_label = loop.take_abscissa()
+    assert label == "Field (T)" and curve_label == "Temperature (K)"
+    result = cryspy.rhochi_no_refinement(cryspy_object)
+    assert result["chi_sq"] / result["n_point"] < 1e-6
+
+
+def test_simulation_of_powder_magnetization_errors():
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="susceptibility")
+    with pytest.raises(cryspy.CrysPyError, match="must be positive"):
+        cryspy.simulation_magnetization_powder(cryspy_object, temperature_min=0.)
+    with pytest.raises(cryspy.CrysPyError, match="must not be below"):
+        cryspy.simulation_magnetization_powder(cryspy_object, temperature_min=10., temperature_max=5.)
+    with pytest.raises(cryspy.CrysPyError, match="at least 1"):
+        cryspy.simulation_magnetization_powder(cryspy_object, n_theta=0)
+    assert len(take_experiments(cryspy_object, cryspy.Magnetization)) == 0
+
+
+def test_magnetization_of_single_crystal_needs_directions():
+    """Points without the direction of the field are of a powder only."""
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="susceptibility")
+    cryspy_object.add_items(cryspy.str_to_globaln(
+        "data_magn\n_setup_temperature 5.0\nloop_\n_phase_label\n_phase_scale\n  ho2ti2o7  1.0\n"
+        "loop_\n_magnetization_meas_field\n_magnetization_meas_m_parallel\n"
+        "_magnetization_meas_m_parallel_sigma\n  1.0  10.0  0.1\n").items)
+    with pytest.raises(cryspy.CrysPyError, match="needs the direction of the field"):
+        cryspy.rhochi_no_refinement(cryspy_object)

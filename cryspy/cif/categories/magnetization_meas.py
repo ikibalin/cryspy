@@ -1,4 +1,4 @@
-"""Measured magnetization of a single crystal: MagnetizationMeas, MagnetizationMeasL."""
+"""Measured magnetization of a single crystal or a powder: MagnetizationMeas, MagnetizationMeasL."""
 import numpy
 
 from cryspy.cif.base.itemn import ItemN
@@ -10,24 +10,24 @@ plt = optional_module("matplotlib.pyplot")
 
 
 class MagnetizationMeas(ItemN):
-    """Magnetization of a single crystal along the magnetic field, measured
-in a field of a given size and direction: a point of a curve M(H) or of a
-rotation M(theta, phi).
+    """Magnetization of a single crystal or a powder along the magnetic
+field, measured in a field of a given size and direction at a temperature:
+a point of a curve M(H), M(T), a map M(H, T) or a rotation M(theta, phi).
 
 The field is given in T, its direction by the polar angle field_theta from
 z || c and the azimuth field_phi from x || a* (Cartesian system of the
-crystal, degrees); the magnetization along the field m_parallel in emu/g.
-The temperature in K, when it is not given, is the one of the experiment
-(_setup_temperature).
+crystal, degrees; not needed for a powder); the magnetization along the
+field m_parallel in emu/g. The temperature in K, when it is not given, is
+the one of the experiment (_setup_temperature).
     """
 
-    ATTR_MANDATORY_NAMES = ("field", "field_theta", "field_phi", "m_parallel", "m_parallel_sigma")
-    ATTR_MANDATORY_TYPES = (float, float, float, float, float)
-    ATTR_MANDATORY_CIF = ("field", "field_theta", "field_phi", "m_parallel", "m_parallel_sigma")
+    ATTR_MANDATORY_NAMES = ("field", "m_parallel", "m_parallel_sigma")
+    ATTR_MANDATORY_TYPES = (float, float, float)
+    ATTR_MANDATORY_CIF = ("field", "m_parallel", "m_parallel_sigma")
 
-    ATTR_OPTIONAL_NAMES = ("id", "temperature", "m_parallel_calc", "excluded")
-    ATTR_OPTIONAL_TYPES = (str, float, float, bool)
-    ATTR_OPTIONAL_CIF = ("id", "temperature", "m_parallel_calc", "excluded")
+    ATTR_OPTIONAL_NAMES = ("id", "field_theta", "field_phi", "temperature", "m_parallel_calc", "excluded")
+    ATTR_OPTIONAL_TYPES = (str, float, float, float, float, bool)
+    ATTR_OPTIONAL_CIF = ("id", "field_theta", "field_phi", "temperature", "m_parallel_calc", "excluded")
 
     ATTR_NAMES = ATTR_MANDATORY_NAMES + ATTR_OPTIONAL_NAMES
     ATTR_TYPES = ATTR_MANDATORY_TYPES + ATTR_OPTIONAL_TYPES
@@ -61,9 +61,10 @@ The temperature in K, when it is not given, is the one of the experiment
 
 
 class MagnetizationMeasL(LoopN):
-    """Measured magnetization of a single crystal along the field (emu/g)
-by the size (T) and the direction (field_theta, field_phi in degrees,
-Cartesian x || a*, z || c) of the field: curves M(H) and rotations."""
+    """Measured magnetization of a single crystal or a powder along the
+field (emu/g) by the size (T) and the direction (field_theta, field_phi in
+degrees, Cartesian x || a*, z || c) of the field and the temperature (K):
+curves M(H), M(T), maps M(H, T) and rotations."""
 
     ITEM_CLASS = MagnetizationMeas
     ATTR_INDEX = "id"
@@ -75,13 +76,14 @@ Cartesian x || a*, z || c) of the field: curves M(H) and rotations."""
         self.__dict__["loop_name"] = loop_name
 
     def get_dictionary(self) -> dict:
-        """Field vectors (3, n_point, T, Cartesian x || a*, z || c), the
-        measured magnetization with its sigma (2, n_point, emu/g), the
-        excluded points and the temperatures of the points (K, NaN when
-        not given)."""
+        """Field vectors (3, n_point, T, Cartesian x || a*, z || c; along z
+        when the direction is not given, as for a powder), the measured
+        magnetization with its sigma (2, n_point, emu/g), the excluded
+        points and the temperatures of the points (K, NaN when not
+        given)."""
         field = numpy.array(self.field, dtype=float)
-        theta = numpy.radians(numpy.array(self.field_theta, dtype=float))
-        phi = numpy.radians(numpy.array(self.field_phi, dtype=float))
+        theta = numpy.radians(self.take_values("field_theta", 0.))
+        phi = numpy.radians(self.take_values("field_phi", 0.))
         d_out = {
             "magnetization_field": field[numpy.newaxis, :] * numpy.stack(
                 [numpy.sin(theta) * numpy.cos(phi), numpy.sin(theta) * numpy.sin(phi), numpy.cos(theta)],
@@ -90,20 +92,32 @@ Cartesian x || a*, z || c) of the field: curves M(H) and rotations."""
             "excluded_points": numpy.array(self.excluded, dtype=bool),
         }
         if self.is_attribute("temperature"):
-            d_out["magnetization_temperature"] = numpy.array(
-                [numpy.nan if value is None else value for value in self.temperature], dtype=float)
+            d_out["magnetization_temperature"] = self.take_values("temperature", numpy.nan)
         return d_out
+
+    def take_values(self, name: str, default: float):
+        """Values (n_point,) of an attribute of the points, default where
+        it is not given."""
+        return numpy.array([getattr(item, name) if item.is_attribute(name) else default
+                            for item in self.items], dtype=float)
 
     def take_abscissa(self) -> tuple:
         """Values and name of the quantity that changes along the
-        measurement: the field (T), field_theta or field_phi (degrees), or
-        the number of the point."""
+        measurement: the field (T), field_theta, field_phi (degrees) or the
+        temperature (K), or the number of the point; and the values and
+        the name of the second one, which numbers the curves (None when
+        only one quantity changes)."""
+        l_changing = []
         for name, label in (("field", "Field (T)"), ("field_theta", "Field theta (deg.)"),
-                            ("field_phi", "Field phi (deg.)")):
-            values = numpy.array(getattr(self, name), dtype=float)
-            if numpy.ptp(values) > 0.:
-                return values, label
-        return numpy.arange(len(self.items), dtype=float), "Point"
+                            ("field_phi", "Field phi (deg.)"), ("temperature", "Temperature (K)")):
+            values = self.take_values(name, numpy.nan)
+            if numpy.all(numpy.isfinite(values)) and numpy.ptp(values) > 0.:
+                l_changing.append((values, label))
+        if len(l_changing) == 0:
+            return numpy.arange(len(self.items), dtype=float), "Point", None, None
+        if len(l_changing) == 1:
+            return l_changing[0] + (None, None)
+        return l_changing[0] + l_changing[1]
 
     def plots(self) -> list:
         """Measured and calculated magnetization along the field."""
@@ -111,17 +125,34 @@ Cartesian x || a*, z || c) of the field: curves M(H) and rotations."""
 
     def plot_m_parallel(self):
         """Plot the measured magnetization along the field and the
-        calculated one (m_parallel_calc) versus the changing quantity."""
-        abscissa, label = self.take_abscissa()
+        calculated one (m_parallel_calc) versus the changing quantity: one
+        curve for every value of the second changing quantity (M(H) at
+        every temperature of a map M(H, T))."""
+        abscissa, label, curve_values, curve_label = self.take_abscissa()
+        m_parallel = numpy.array(self.m_parallel, dtype=float)
+        m_parallel_sigma = numpy.array(self.m_parallel_sigma, dtype=float)
+        flag_calc = self.is_attribute("m_parallel_calc")
+        if flag_calc:
+            m_parallel_calc = self.take_values("m_parallel_calc", numpy.nan)
+        if curve_values is None:
+            l_curve = [(numpy.ones(abscissa.shape, dtype=bool), "")]
+        else:
+            l_curve = [(curve_values == value, f" {curve_label.split(' ')[0]:} = {value:g}")
+                       for value in numpy.unique(curve_values)]
         fig, ax = plt.subplots()
         ax.set_title("Magnetization along the field")
         ax.set_xlabel(label)
         ax.set_ylabel("M (emu/g)")
-        ax.errorbar(abscissa, numpy.array(self.m_parallel, dtype=float),
-                    yerr=numpy.array(self.m_parallel_sigma, dtype=float), fmt="o", label="measured")
-        if self.is_attribute("m_parallel_calc"):
-            order = numpy.argsort(abscissa)
-            ax.plot(abscissa[order], numpy.array(self.m_parallel_calc, dtype=float)[order], "-",
-                    label="calculated")
-        ax.legend()
+        # one curve: measured and calculated in the legend; several: the
+        # value of every curve, the points measured and the lines calculated
+        flag_one = len(l_curve) == 1
+        for i_curve, (flags, text) in enumerate(l_curve):
+            color = f"C{i_curve % 10:}"
+            ax.errorbar(abscissa[flags], m_parallel[flags], yerr=m_parallel_sigma[flags], fmt="o",
+                        color=color, label="measured" if flag_one else text.strip())
+            if flag_calc:
+                order = numpy.argsort(abscissa[flags])
+                ax.plot(abscissa[flags][order], m_parallel_calc[flags][order], "-", color=color,
+                        label="calculated" if flag_one else None)
+        ax.legend(fontsize="small")
         return fig, ax

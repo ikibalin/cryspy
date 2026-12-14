@@ -109,6 +109,7 @@ from cryspy.cif.categories.magnetic_broadening import (
     MagneticBroadeningL,
 )
 from cryspy.cif.categories.magnetization_meas import MagnetizationMeas, MagnetizationMeasL
+from cryspy.cif.categories.magnetization_powder import MagnetizationPowder
 from cryspy.cif.categories.mem_parameters import MEMParameters, MEMParametersL
 from cryspy.cif.categories.parent_space_group import ParentSpaceGroup
 from cryspy.cif.categories.pd2d_background import Pd2dBackground
@@ -239,7 +240,7 @@ L_ITEM_CLASS.extend([
     Section, Setup, SpaceGroupSymopMagnCentering, SpaceGroupSymopMagnOperation,
     SpaceGroup, SpaceGroupSymop, SpaceGroupWyckoff, Texture, TextureSh, TextureShCoefficient,
     SampleGoniometer, TOFBackground,
-    TOFIntensityIncident, TOFMeas, MagnetizationMeas, FieldAveraging,
+    TOFIntensityIncident, TOFMeas, MagnetizationMeas, MagnetizationPowder, FieldAveraging,
     TOFParameters, TOFPeak, TOFProc, TOFProfile])
 
 

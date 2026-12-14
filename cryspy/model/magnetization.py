@@ -1,17 +1,21 @@
-"""Magnetization of a single crystal in a magnetic field: Magnetization."""
+"""Magnetization of a single crystal or a powder in a magnetic field: Magnetization."""
 import numpy
 
 from cryspy.cif.base.datan import DataN
 from cryspy.cif.categories.chi2 import Chi2
 from cryspy.cif.categories.magnetization_meas import MagnetizationMeasL
+from cryspy.cif.categories.magnetization_powder import MagnetizationPowder
 from cryspy.cif.categories.phase import PhaseL
 from cryspy.cif.categories.refine_ls import RefineLs
 from cryspy.cif.categories.setup import Setup
+from cryspy.exceptions import CrysPyError
 
 
 class Magnetization(DataN):
     """Magnetization of a single crystal measured in magnetic fields of
-    given sizes and directions: curves M(H) and rotations M(theta, phi).
+    given sizes and directions (curves M(H), rotations M(theta, phi)), or
+    of a powder (magnetization_powder) in fields of given sizes; every
+    point may have its own temperature: curves M(T) and maps M(H, T).
 
     The magnetization along the field (emu/g) is calculated from the
     moments of the atoms induced by the field: susceptibility
@@ -23,12 +27,13 @@ class Magnetization(DataN):
     Attributes
     ----------
         - phase, magnetization_meas (mandatory)
-        - setup (temperature of the points without their own), chi2,
-          refine_ls (optional)
+        - setup (temperature of the points without their own),
+          magnetization_powder (the sample is a powder), chi2, refine_ls
+          (optional)
     """
 
     CLASSES_MANDATORY = (PhaseL, MagnetizationMeasL)
-    CLASSES_OPTIONAL = (Setup, Chi2, RefineLs)
+    CLASSES_OPTIONAL = (Setup, MagnetizationPowder, Chi2, RefineLs)
     CLASSES = CLASSES_MANDATORY + CLASSES_OPTIONAL
 
     PREFIX = "magnetization"
@@ -43,6 +48,19 @@ class Magnetization(DataN):
             setattr(self, key, attr)
         for key, attr in kwargs.items():
             setattr(self, key, attr)
+
+    def get_dictionary(self) -> dict:
+        """Dictionary of the block; the directions of the field are needed
+        for a single crystal."""
+        if not self.is_attribute("magnetization_powder") and self.is_attribute("magnetization_meas"):
+            l_id = [str(item.id) for item in self.magnetization_meas.items
+                    if not (item.is_attribute("field_theta") and item.is_attribute("field_phi"))]
+            if len(l_id) > 0:
+                raise CrysPyError(
+                    f"The magnetization {self.data_name:} of a single crystal needs the direction of the "
+                    f"field (field_theta, field_phi) of the points {', '.join(l_id[:5]):}; for a powder "
+                    "add magnetization_powder.")
+        return super().get_dictionary()
 
     def apply_constraints(self):
         """No constraints."""

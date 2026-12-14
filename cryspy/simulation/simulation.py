@@ -785,8 +785,11 @@ def simulation_magnetization(
         raise CrysPyError(
             f"The field step must be positive and not above the maximal field, not {field_step:} and {field_max:}.")
     np_field = numpy.round(field_step * numpy.arange(1, int(numpy.floor(field_max / field_step + 1e-6)) + 1), 6)
-    l_point = [(field, theta, phi) for theta, phi in ((90., 0.), (90., 90.), (0., 0.)) for field in np_field]
-    add_simulated_magnetization(cryspy_object, "magn", temperature, l_point)
+    l_line_block = form_setup_temperature(temperature)
+    theta, phi = numpy.array([90., 90., 0.]), numpy.array([0., 90., 0.])
+    d_column = {"field": numpy.tile(np_field, 3), "field_theta": numpy.repeat(theta, np_field.size),
+                "field_phi": numpy.repeat(phi, np_field.size)}
+    add_simulated_magnetization(cryspy_object, "magn", d_column, l_line_block)
 
 
 def simulation_magnetization_rotation(  # noqa: PLR0913
@@ -834,9 +837,59 @@ def simulation_magnetization_rotation(  # noqa: PLR0913
     direction = calc_directions_around_axis(matrix_m @ numpy.array([axis_u, axis_v, axis_w], dtype=float), angle)
     theta = numpy.degrees(numpy.arccos(numpy.clip(direction[2], -1., 1.)))
     phi = numpy.degrees(numpy.arctan2(direction[1], direction[0])) % 360.
-    l_point = [(field, theta_point, phi_point) for theta_point, phi_point in zip(theta, phi)]
-    add_simulated_magnetization(cryspy_object, "magn_rotation", temperature, l_point)
+    l_line_block = form_setup_temperature(temperature)
+    d_column = {"field": numpy.full(theta.shape, field), "field_theta": theta, "field_phi": phi}
+    add_simulated_magnetization(cryspy_object, "magn_rotation", d_column, l_line_block)
 
+
+def simulation_magnetization_powder(  # noqa: PLR0913
+        cryspy_object: GlobalN, field_min: float = 0.5, field_max: float = 7., field_step: float = 0.5,
+        temperature_min: float = 5., temperature_max: float = 5., temperature_step: float = 5., n_theta: int = 6):
+    """Simulate the magnetization of a powder: curves M(H), M(T) or a map M(H, T).
+
+    A data block ``magnetization_magn_powder`` with all crystals of the
+    object as phases is added: the powder magnetization along the field in
+    emu/g, averaged over the orientations of the grains, in every field
+    from field_min to field_max at every temperature from temperature_min
+    to temperature_max. Equal minimal and maximal fields give a curve M(T)
+    at this field, equal temperatures a curve M(H) at this temperature.
+    Its measured values are the calculated ones, with sigmas of 1 %. The
+    moments are those induced by the field (susceptibility, g-tensor,
+    crystal field, table of moments).
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals.
+    field_min : float
+        Minimal magnetic field in T.
+    field_max : float
+        Maximal magnetic field in T.
+    field_step : float
+        Step of the magnetic field in T.
+    temperature_min : float
+        Minimal temperature of the sample in K.
+    temperature_max : float
+        Maximal temperature of the sample in K.
+    temperature_step : float
+        Step of the temperature in K.
+    n_theta : int
+        Number of the polar angles of the field in the average over the
+        orientations of the grains (n_theta (2 n_theta + 1) directions).
+    """
+    if field_min < 0.:
+        raise CrysPyError(f"The field must not be negative, not {field_min:} T.")
+    if not temperature_min > 0.:
+        raise CrysPyError(f"The temperature must be positive, not {temperature_min:} K.")
+    if not n_theta >= 1:
+        raise CrysPyError(f"The number of the polar angles must be at least 1, not {n_theta:}.")
+    np_field = form_values_by_range("field", field_min, field_max, field_step, "T")
+    np_temperature = form_values_by_range("temperature", temperature_min, temperature_max, temperature_step, "K")
+    # curves M(H) one after another, one for every temperature
+    d_column = {"field": numpy.tile(np_field, np_temperature.size),
+                "temperature": numpy.repeat(np_temperature, np_field.size)}
+    l_line_block = [f"_magnetization_powder_n_theta {int(n_theta):}"]
+    add_simulated_magnetization(cryspy_object, "magn_powder", d_column, l_line_block)
 
 def calc_directions_around_axis(axis, angle):
     """Unit vectors (3, n_angle) turned by the angles (radians) around the
@@ -856,29 +909,48 @@ def calc_directions_around_axis(axis, angle):
     return numpy.cos(angle)[na] * direction_0[:, na] + numpy.sin(angle)[na] * direction_90[:, na]
 
 
-def add_simulated_magnetization(cryspy_object: GlobalN, name: str, temperature: float, l_point: list):
+def add_simulated_magnetization(cryspy_object: GlobalN, name: str, d_column: dict, l_line_block: list):
     """Add the magnetization block magnetization_<name> with all crystals
-    as phases and the points (field in T, field_theta, field_phi in
-    degrees), calculate it and take the calculated values as the measured
-    ones."""
-    if not temperature > 0.:
-        raise CrysPyError(f"The temperature must be positive, not {temperature:}.")
-    if len(l_point) > N_POINT_MAX:
-        raise CrysPyError(f"{len(l_point):} points of the magnetization: too many, increase the step.")
+    as phases, the lines l_line_block (setup, powder) and the points given
+    by their columns (field in T, field_theta, field_phi in degrees,
+    temperature in K: arrays of the same size), calculate it and take the
+    calculated values as the measured ones."""
+    n_point = numpy.size(d_column["field"])
+    if n_point > N_POINT_MAX:
+        raise CrysPyError(f"{n_point:} points of the magnetization: too many, increase the step.")
     l_name = take_crystal_names(cryspy_object)
-    l_line = [f"data_{name:}", "", f"_setup_temperature {float(temperature):.2f}", "",
-              "loop_", "_phase_label", "_phase_scale"]
+    l_line = [f"data_{name:}", "", *l_line_block, "", "loop_", "_phase_label", "_phase_scale"]
     l_line.extend(f"  {crystal_name:}  1.0" for crystal_name in l_name)
-    l_line.extend(["", "loop_", "_magnetization_meas_field", "_magnetization_meas_field_theta",
-                   "_magnetization_meas_field_phi", "_magnetization_meas_m_parallel",
-                   "_magnetization_meas_m_parallel_sigma"])
+    l_line.extend(["", "loop_"])
+    l_line.extend(f"_magnetization_meas_{column:}" for column in d_column)
+    l_line.extend(["_magnetization_meas_m_parallel", "_magnetization_meas_m_parallel_sigma"])
     # placeholder values, replaced by the calculated magnetization below
-    l_line.extend(f"  {field:.4f}  {theta:.3f}  {phi:.3f}  0.0  1.0" for field, theta, phi in l_point)
+    l_line.extend("  " + "  ".join(f"{value:.4f}" for value in values) + "  0.0  1.0"
+                  for values in zip(*d_column.values()))
     rcif_magnetization = str_to_globaln("\n".join(l_line) + "\n").items[0]
     add_calculated_experiments(cryspy_object, [rcif_magnetization, ])
     set_calculated_magnetization(rcif_magnetization)
     rhochi_no_refinement(cryspy_object)
 
+
+def form_setup_temperature(temperature: float) -> list:
+    """Line of the temperature of a simulated experiment, checked."""
+    if not temperature > 0.:
+        raise CrysPyError(f"The temperature must be positive, not {temperature:}.")
+    return [f"_setup_temperature {float(temperature):.2f}"]
+
+
+def form_values_by_range(name: str, value_min: float, value_max: float, value_step: float, unit: str):
+    """Values from value_min to value_max with the step value_step (one
+    value when they are equal)."""
+    if value_max < value_min:
+        raise CrysPyError(f"The maximal {name:} must not be below the minimal one, not {value_max:} {unit:}.")
+    if value_max == value_min:
+        return numpy.array([value_min], dtype=float)
+    if not value_step > 0.:
+        raise CrysPyError(f"The step of the {name:} must be positive, not {value_step:} {unit:}.")
+    n_step = int(numpy.floor((value_max - value_min) / value_step + 1e-6))
+    return numpy.round(value_min + value_step * numpy.arange(n_step + 1), 6)
 
 def set_calculated_magnetization(rcif_magnetization: Magnetization):
     """Replace the measured magnetization by the calculated one, with
