@@ -39,7 +39,8 @@ copies of the atom made by the symmetry turn them as axial vectors):
 The models are used by the single-crystal flip ratios (`diffrn`), the
 polarized powders (`pd`, `tof`) and the magnetization of a single crystal,
 the data block `magnetization` with the loop `magnetization_meas` (`field`
-in T, `field_theta`, `field_phi`, optional `temperature`, `m_parallel` and
+in T, `field_theta`, `field_phi` of every point, so curves M(H) and
+rotations alike, optional `temperature`, `m_parallel` and
 `m_parallel_sigma` in emu/g) and the `phase` loop (scales of the phases).
 
 In a powder the intensities are averaged over the directions of the field
@@ -64,7 +65,9 @@ To try a model before measuring, `simulation_paramagnetic_crystal` adds the
 example paramagnet Ho2Ti2O7 with the moments of Ho given by its
 susceptibility (`model` susceptibility), the g-tensor of its Ising doublet
 (g_tensor) or a crystal field (crystal_field), the last two with an optional
-isotropic `exchange` in K. `simulation_magnetization`,
+isotropic `exchange` in K. `simulation_magnetization` (curves M(H)),
+`simulation_magnetization_rotation` (the field turned around a crystal
+axis [u v w]: angle-resolved magnetization),
 `simulation_fliping_ratio`, `simulation_single_crystal` and the 1D powder
 simulations then calculate its experiments, whose measured values are the
 calculated ones.

@@ -90,6 +90,7 @@ SIMULATIONS = {
     "simulation_unpolarized_neutron_powder_diffraction": check_powder,
     "simulation_polarized_neutron_powder_diffraction": check_powder,
     "simulation_magnetization": check_magnetization,
+    "simulation_magnetization_rotation": check_magnetization,
 }
 
 # the kind of experiment (prefix of its data block, by_dictionary.EXPERIMENTS)
@@ -102,6 +103,7 @@ PREFIX_OF_SIMULATION = {
     "simulation_unpolarized_neutron_powder_diffraction": "pd_",
     "simulation_polarized_neutron_powder_diffraction": "pd_",
     "simulation_magnetization": "magnetization_",
+    "simulation_magnetization_rotation": "magnetization_",
 }
 
 
@@ -234,3 +236,40 @@ def test_simulation_current_magnetization():
         item.m_parallel = 1.
     cryspy.simulation_current_experiments(cryspy_object)
     assert numpy.allclose(numpy.array(magnetization.magnetization_meas.m_parallel, dtype=float), m_before, atol=1e-5)
+
+
+def test_simulation_of_magnetization_rotation():
+    """The field turned around [1 1 0] of the cubic Ho2Ti2O7: the directions
+    lie in the plane perpendicular to the axis, the first one along the
+    part of a* in it, and the Ising moments make the magnetization depend
+    on the angle; the calculated values are the measured ones."""
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="g_tensor")
+    cryspy.simulation_magnetization_rotation(
+        cryspy_object, temperature=2., field=0.5, axis_u=1., axis_v=1., axis_w=0., angle_step=15.)
+    check_paramagnetic_magnetization(cryspy_object)
+    magnetization = take_experiments(cryspy_object, cryspy.Magnetization)[0]
+    loop = magnetization.magnetization_meas
+    theta = numpy.radians(numpy.array(loop.field_theta, dtype=float))
+    phi = numpy.radians(numpy.array(loop.field_phi, dtype=float))
+    direction = numpy.stack([numpy.sin(theta) * numpy.cos(phi), numpy.sin(theta) * numpy.sin(phi), numpy.cos(theta)])
+    assert direction.shape == (3, 24)
+    assert numpy.allclose(numpy.array(loop.field, dtype=float), 0.5)
+    assert numpy.allclose(numpy.array([1., 1., 0.]) @ direction, 0., atol=1e-4)
+    assert numpy.allclose(direction[:, 0], numpy.array([1., -1., 0.]) / numpy.sqrt(2.), atol=1e-4)
+    m_parallel = numpy.array(loop.m_parallel, dtype=float)
+    assert m_parallel.max() > 1.05 * m_parallel.min()
+    # the field B and -B give the same magnetization along the field
+    assert numpy.allclose(m_parallel[:12], m_parallel[12:], rtol=1e-4)
+    result = cryspy.rhochi_no_refinement(cryspy_object)
+    assert result["chi_sq"] / result["n_point"] < 1e-6
+
+
+def test_simulation_of_magnetization_rotation_errors():
+    cryspy_object = cryspy.str_to_globaln("global_")
+    cryspy.simulation_paramagnetic_crystal(cryspy_object, model="susceptibility")
+    with pytest.raises(cryspy.CrysPyError, match="must not be zero"):
+        cryspy.simulation_magnetization_rotation(cryspy_object, axis_u=0., axis_v=0., axis_w=0.)
+    with pytest.raises(cryspy.CrysPyError, match="angle step"):
+        cryspy.simulation_magnetization_rotation(cryspy_object, angle_step=0.)
+    assert len(take_experiments(cryspy_object, cryspy.Magnetization)) == 0
