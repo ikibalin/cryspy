@@ -17,6 +17,7 @@ from cryspy.cif.categories.atom_local_axes import AtomLocalAxesL
 from cryspy.cif.categories.atom_rho_multipole import (
     AtomRhoMultipoleL,
 )
+from cryspy.cif.categories.atom_rho_orbital_radial_slater import AtomRhoOrbitalRadialSlaterL
 from cryspy.cif.categories.atom_site import AtomSiteL
 from cryspy.cif.categories.atom_site_aniso import AtomSiteAnisoL
 from cryspy.cif.categories.atom_site_exchange import (
@@ -42,7 +43,7 @@ from cryspy.cif.categories.space_group_symop_magn_operation import (
     SpaceGroupSymopMagnOperationL,
 )
 from cryspy.cif.functions.magnetic_k import take_wave_vectors
-from cryspy.exceptions import CrysPyError, RcifFormatError
+from cryspy.exceptions import CrysPyError, CrysPyWarning, RcifFormatError
 from cryspy.numerics.crystallography.debye_waller_factor import (
     calc_param_iso_aniso_by_b_iso_beta,
     calc_u_ij_by_beta,
@@ -84,6 +85,7 @@ from cryspy.numerics.scattering.charge_form_factor import (
     calc_scattering_amplitude_tabulated,
     get_atom_name_ion_charge_shell,
     get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol,
+    propose_orbital_of_ion,
 )
 from cryspy.numerics.scattering.database import DATABASE
 from cryspy.numerics.scattering.magnetic_form_factor import get_j0_j2_parameters
@@ -509,6 +511,60 @@ def form_atom_site_moment_dictionary(ddict, atom_site_moment, unit_cell_paramete
             )[0]
 
 
+def choose_magnetic_orbital(loop: AtomRhoOrbitalRadialSlaterL, label: str, type_symbol: str) -> str:
+    """The magnetic orbital of an atom in its loop atom_rho_orbital_radial_slater:
+    the only orbital of the loop, else the open shell of the ion (3d of Mn2+)."""
+    l_orbital = loop.take_orbitals()
+    if len(l_orbital) == 1:
+        return l_orbital[0]
+    if len(l_orbital) == 0:
+        raise RcifFormatError(
+            f"The loop atom_rho_orbital_radial_slater of {label} has no coefficients of an orbital "
+            "(columns coeff_3d, coeff_4f, ...).")
+    proposal = propose_orbital_of_ion(type_symbol)
+    if proposal["sure"] and proposal["proposal"] in l_orbital:
+        return proposal["proposal"]
+    raise RcifFormatError(
+        f"The loop atom_rho_orbital_radial_slater of {label} has the orbitals {', '.join(l_orbital)}, "
+        f"but the magnetic orbital of {type_symbol} is not known ({proposal['reason']}). "
+        "Keep the coefficients of the magnetic orbital only.")
+
+
+def form_radial_slater_of_magnetic_atoms(crystal, mag_atom_label, mag_type_symbol):
+    """Slater functions of the magnetic orbitals of the atoms with a loop
+    atom_rho_orbital_radial_slater named by their label.
+
+    Returns
+    -------
+    numpy.ndarray or None
+        n0, zeta0 (Bohr⁻¹) and coefficients, shape (3, n_function,
+        n_mag_atom); zero coefficients for the atoms without a loop and the
+        unused functions. None when the crystal has no such loop.
+    """
+    d_loop = {loop.loop_name.lower(): loop for loop in take_items_by_class(
+        crystal, (AtomRhoOrbitalRadialSlaterL, )) if loop.loop_name}
+    l_label = [str(label).lower() for label in mag_atom_label]
+    for name, loop in d_loop.items():
+        if name not in l_label:
+            warnings.warn(
+                f"The loop atom_rho_orbital_radial_slater of {loop.loop_name} is not used: "
+                f"{loop.loop_name} is not a magnetic atom (atom_site_scat).", CrysPyWarning, stacklevel=2)
+    if not any(label in d_loop for label in l_label):
+        return None
+    l_radial = [
+        d_loop[label.lower()].get_radial_slater(
+            choose_magnetic_orbital(d_loop[label.lower()], label, type_symbol))
+        if label.lower() in d_loop else None
+        for label, type_symbol in zip(mag_atom_label, mag_type_symbol)]
+    n_function = max(radial.shape[1] for radial in l_radial if radial is not None)
+    radial_slater = numpy.zeros((3, n_function, len(l_radial)), dtype=float)
+    radial_slater[0] = 1.  # the unused functions have zero coefficients
+    for i_atom, radial in enumerate(l_radial):
+        if radial is not None:
+            radial_slater[:, :radial.shape[1], i_atom] = radial
+    return radial_slater
+
+
 def form_atom_site_scat_dictionary(crystal, ddict, atom_site, atom_site_scat):
     """Magnetic atoms: Lande factors, kappa and the coefficients of the
     magnetic form factors."""
@@ -547,6 +603,9 @@ def form_atom_site_scat_dictionary(crystal, ddict, atom_site, atom_site_scat):
             )
             ddict["mag_atom_j0_parameters"] = j0_parameters
             ddict["mag_atom_j2_parameters"] = j2_parameters
+            radial_slater = form_radial_slater_of_magnetic_atoms(crystal, mag_atom_label, mag_type_symbol)
+            if radial_slater is not None:
+                ddict["mag_atom_radial_slater"] = radial_slater
 
         if "atom_para_label" in ddict.keys():
             flag_2d = numpy.expand_dims(
