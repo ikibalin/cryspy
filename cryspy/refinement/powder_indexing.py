@@ -239,9 +239,7 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1, radiation: str = "") 
     I 4/m m m, R -3 m, C m m m, P 1 2/m 1, ...) is added to the object and to
     the phases of the experiment. A phase of the experiment whose label
     names no crystal gets it instead of a new phase: the crystal takes its
-    label, and its space group when the label is a Hermann-Mauguin symbol of
-    the indexed lattice whose axes the indexing fixes (cubic, tetragonal,
-    hexagonal: 'P 63/m m c'). It is for the profile matching
+    label. It is for the profile matching
     (rhochi_profile_matching): it refines the cell, the zero shift, the
     background and the peak shape with free intensities. A crystal needs an
     atom: it gets the placeholder X1 (H with zero occupancy), which the
@@ -312,11 +310,6 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1, radiation: str = "") 
         name = next(f"phase_{number}" for number in range(1, 1000) if f"phase_{number}" not in l_name)
     a, b, c, alpha, beta, gamma = (float(value) for value in d_cell["cell"])
     space_group = D_SPACE_GROUP[d_cell["system"], d_cell["centring"]]
-    s_label = ""
-    if phase is not None:
-        space_group_label, s_label = choose_space_group_of_label(
-            str(phase.label), d_cell["system"], d_cell["centring"])
-        space_group = space_group_label or space_group
     crystal = form_crystal_by_cell(name, space_group, (a, b, c, alpha, beta, gamma))
     rcif_object.add_items([crystal])
     if phase is None:
@@ -329,7 +322,7 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1, radiation: str = "") 
     del D_LAST_INDEXING[id(rcif_object)]
     return s_new + (f"The phase {name} ({d_cell['system']}, {space_group}, a = {a:.4f}, b = {b:.4f}, "
             f"c = {c:.4f} Å, alpha = {alpha:.2f}, beta = {beta:.2f}, gamma = {gamma:.2f}°) {s_phase} "
-            f"{experiment.data_name}. {s_label}Refine it by profile matching (rhochi_profile_matching): the "
+            f"{experiment.data_name}. Refine it by profile matching (rhochi_profile_matching): the "
             "zero shift, the cell, the background and the peak shape.")
 
 
@@ -384,7 +377,7 @@ def add_crystal_by_cell(rcif_object: GlobalN, label: str, space_group: str, leng
     rcif_object : GlobalN
         The object with the powder experiments.
     label : str
-        Label of the phase and name of the crystal ('Pbcn' makes crystal_Pbcn).
+        Label of the phase and name of the crystal ('fe3o4' makes crystal_fe3o4).
     space_group : str
         Hermann-Mauguin symbol of the space group ('P b c n', 'Fd-3m').
     length_a : float
@@ -439,8 +432,6 @@ def add_crystal_by_cell(rcif_object: GlobalN, label: str, space_group: str, leng
 
 
 RE_DATA_NAME = re.compile(r"[A-Za-z0-9_]+")  # a label that can be the name of a data block
-# systems whose axes the indexing gives as a space group symbol takes them (c the unique axis)
-SYSTEMS_WITH_FIXED_AXES = ("cubic", "tetragonal", "hexagonal")
 
 
 def take_phase_without_crystal(experiment: DataN, l_crystal_name: list):
@@ -454,22 +445,3 @@ def take_phase_without_crystal(experiment: DataN, l_crystal_name: list):
     return None
 
 
-def choose_space_group_of_label(label: str, system: str, centring: str) -> tuple:
-    """(space group, text) for an indexed cell of the system and lattice
-    centring when the label of its phase is a Hermann-Mauguin symbol
-    ('Pbcn'): the symbol when it is of the same system and centring and the
-    indexing fixes the axes (cubic, tetragonal, hexagonal); otherwise None
-    and, for a symbol of the lattice, the advice to choose its axes."""
-    it_number = get_it_number_it_coordinate_system_code_by_name_hm(label)[0]
-    if it_number is None:
-        return None, ""
-    system_label = get_crystal_system_by_it_number(it_number)
-    system_label = "hexagonal" if system_label == "trigonal" else system_label
-    if system_label != system or label.strip()[0].upper() != centring:
-        return None, (f"The label {label} is the space group No. {it_number} of another lattice than the "
-                      f"indexed {system} {centring} one: check the cell or the label. ")
-    if system in SYSTEMS_WITH_FIXED_AXES:
-        return label, f"The space group {label} is taken from the label of the phase. "
-    return None, (f"The label {label} is a space group of this lattice, but the axes of the indexing may be "
-                  f"permuted relative to its setting: the profile matching uses the lattice alone; then set "
-                  f"the space group {label} in the orientation of the axes whose absences fit the peaks. ")

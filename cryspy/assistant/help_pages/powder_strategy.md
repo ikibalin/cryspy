@@ -17,10 +17,7 @@ building blocks: the recipes `profile_matching`, `refine_powder` and
 ## 1. A pattern without a crystal
 
 When the experiment has no crystal (no phase, or phases without crystals),
-its cell is found from the peaks. A phase whose label is a space group
-(`Pbcn`) but which has no crystal: ask the person for the cell first and
-add the crystal with `add_crystal_by_cell` (label, space group, cell); the
-indexing is for an unknown cell. A measured pattern alone (a data block
+its cell is found from the peaks. A measured pattern alone (a data block
 with `pd_meas` only, as a file of measured data, unpolarized or polarized)
 is indexed too: its wavelength is asked and its zero shift, not known, is
 refined with each cell; `add_indexed_phase` makes it a powder experiment
@@ -37,8 +34,7 @@ refined with each cell; `add_indexed_phase` makes it a powder experiment
 2. `add_indexed_phase` (rank): the cell becomes a new crystal and a phase
    of the experiment, with the space group of its lattice without other
    extinctions (F m -3 m for an F cubic one), for the profile matching. A
-   phase without a crystal gets it instead of a new phase (with the space
-   group of its label when the indexing fixes the axes).
+   phase without a crystal gets it instead of a new phase.
 3. Step 2 (the profile).
 
 ## 2. The profile, without the structure (profile matching)

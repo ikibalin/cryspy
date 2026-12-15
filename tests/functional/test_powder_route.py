@@ -237,21 +237,19 @@ def test_polarized_pattern_alone_becomes_a_neutron_experiment():
     assert obj.pd_meas.setup.radiation == "neutrons"
 
 
-def load_pbso4_without_crystal(label: str = "pbso4"):
-    """PbSO4 whose crystal is missing: its phase (label) names no crystal."""
+def load_pbso4_without_crystal():
+    """PbSO4 whose crystal is missing: its phase pbso4 names no crystal."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         obj = cryspy.load_file(FILE_PBSO4)
     obj.items.remove(obj.crystal_pbso4)
-    obj.pd_pd.phase.items[0].label = label
     return obj
 
 
 def test_phase_without_a_crystal_is_named_by_the_assistant():
     """A phase naming no crystal (the file of an experiment alone): calculate
     gives the reason instead of 'list.index(x): x not in list', and the
-    summary and diagnose_fit name the phase; a label that is a space group
-    (Pnma) makes the cell asked from the person before the indexing."""
+    summary and diagnose_fit name the phase."""
     from cryspy.assistant.tools import run_assistant_tool
     obj = load_pbso4_without_crystal()
     text = run_assistant_tool(obj, "calculate", {})["text"]
@@ -259,19 +257,14 @@ def test_phase_without_a_crystal_is_named_by_the_assistant():
     assert "(at " not in text  # a foreseen error of CrysPy: no place in the code
     text = run_assistant_tool(obj, "diagnose_fit", {})["text"]
     assert "PHASE_WITHOUT_CRYSTAL: the phase 'pbso4'" in text and "index_powder_pattern" in text
-    assert "ask_user" not in text
-    obj = load_pbso4_without_crystal("Pnma")
-    text = run_assistant_tool(obj, "diagnose_fit", {})["text"]
-    assert "Pnma is the symbol of a space group: ask the person (ask_user) for the cell" in text
-    assert "add_crystal_by_cell" in text
     text = run_assistant_tool(obj, "summarize_object", {})["text"]
-    assert "PHASE_WITHOUT_CRYSTAL: the phase 'Pnma'" in text
+    assert "PHASE_WITHOUT_CRYSTAL: the phase 'pbso4'" in text
     text = run_assistant_tool(obj, "profile_matching", {})["text"]
-    assert "The phase 'Pnma' names no crystal" in text
+    assert "The phase 'pbso4' names no crystal" in text
 
 
 def test_crystal_of_a_known_cell_is_added_for_the_profile_matching():
-    """The cell of the phase Pnma given by the person (that of the example):
+    """The cell of the phase pbso4 given by the person (that of the example):
     add_crystal_by_cell makes the crystal of the phase, and the profile
     matching describes the pattern as well as with the crystal of the
     example (both have free intensities: the same chi_sq)."""
@@ -279,14 +272,14 @@ def test_crystal_of_a_known_cell_is_added_for_the_profile_matching():
         warnings.simplefilter("ignore")
         obj = cryspy.load_file(FILE_PBSO4)
         chi_sq_example = cryspy.rhochi_profile_matching(obj)["chi_sq"]
-        obj = load_pbso4_without_crystal("Pnma")
-        text = cryspy.add_crystal_by_cell(obj, "Pnma", "P n m a", 8.47793, 5.39682, 6.9581)
-        assert "It is the crystal of the phase Pnma of pd" in text
-        assert [phase.label for phase in obj.pd_pd.phase.items] == ["Pnma"]
+        obj = load_pbso4_without_crystal()
+        text = cryspy.add_crystal_by_cell(obj, "pbso4", "P n m a", 8.47793, 5.39682, 6.9581)
+        assert "It is the crystal of the phase pbso4 of pd" in text
+        assert [phase.label for phase in obj.pd_pd.phase.items] == ["pbso4"]
         chi_sq = cryspy.rhochi_profile_matching(obj)["chi_sq"]
     assert chi_sq == pytest.approx(chi_sq_example, rel=1e-6)
     with pytest.raises(cryspy.CrysPyError, match="is in the object already"):
-        cryspy.add_crystal_by_cell(obj, "Pnma", "P n m a", 8.47793, 5.39682, 6.9581)
+        cryspy.add_crystal_by_cell(obj, "pbso4", "P n m a", 8.47793, 5.39682, 6.9581)
     with pytest.raises(cryspy.CrysPyError, match="a, b and c"):
         cryspy.add_crystal_by_cell(obj, "other", "P n m a", 8.47793)
     with pytest.raises(cryspy.CrysPyError, match="not a known Hermann-Mauguin symbol"):
@@ -311,20 +304,6 @@ def test_indexed_cell_becomes_the_crystal_of_the_phase_without_one():
         assert obj.crystal_phase1.space_group.name_hm_alt.replace(" ", "") == "Fm-3m"
         d_out = cryspy.rhochi_profile_matching(obj)
     assert d_out["chi_sq"] / len(obj.pd_powder1.pd_proc.items) < 20.
-
-
-def test_space_group_of_the_label_of_a_phase():
-    """The label of a phase without a crystal gives the space group of the
-    indexed cell only for its lattice and when the indexing fixes the axes."""
-    from cryspy.refinement.powder_indexing import choose_space_group_of_label
-    assert choose_space_group_of_label("Fd-3m", "cubic", "F")[0] == "Fd-3m"
-    assert choose_space_group_of_label("P 63/m m c", "hexagonal", "P")[0] == "P 63/m m c"
-    assert choose_space_group_of_label("R-3m", "hexagonal", "R")[0] == "R-3m"
-    space_group, text = choose_space_group_of_label("Pbcn", "orthorhombic", "P")
-    assert space_group is None and "axes of the indexing may be permuted" in text
-    space_group, text = choose_space_group_of_label("Pbcn", "cubic", "F")
-    assert space_group is None and "another lattice" in text
-    assert choose_space_group_of_label("phase1", "cubic", "F") == (None, "")
 
 
 def test_adapted_background_from_zero_points_refines_as_well():

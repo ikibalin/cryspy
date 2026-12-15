@@ -33,7 +33,6 @@ from cryspy.model.experiment_classes import EXPERIMENT_CLASSES
 from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
 from cryspy.numerics.crystallography.magnetic_k_symmetry import flag_fractional_indices
-from cryspy.numerics.crystallography.space_group import get_it_number_it_coordinate_system_code_by_name_hm
 
 KINDS = ("single_crystal", "powder", "powder_1d", "powder_2d", "tof",
          "polarized", "unpolarized", "flip_ratio", "nuclear", "magnetic", "satellites")
@@ -77,16 +76,9 @@ def take_phases_without_crystal(cryspy_object, experiment: DataN) -> list[str]:
             if label.lower() not in l_name and (label != "" or not l_name)]
 
 
-def is_space_group_symbol(label: str) -> bool:
-    """The label is a Hermann-Mauguin symbol ('Pbcn', 'P 21/c', 'Fd-3m')."""
-    return get_it_number_it_coordinate_system_code_by_name_hm(label.strip())[0] is not None
-
-
 def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:
     """What the phases without a crystal of the experiment mean and what to
-    do: the cell of a label that is a space group is asked from the person
-    first, the indexing finds an unknown cell; "" when every phase has a
-    crystal."""
+    do; "" when every phase has a crystal."""
     l_label = take_phases_without_crystal(cryspy_object, experiment)
     if not l_label:
         return ""
@@ -95,12 +87,6 @@ def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:
     text = (f"PHASE_WITHOUT_CRYSTAL: the phase {s_label:} names no crystal (no data block {s_block:}): "
             "the model of this experiment cannot be calculated or refined, by Rietveld or by profile "
             "matching.\n- NEXT: ")
-    l_symbol = [label for label in l_label if is_space_group_symbol(label)]
-    if l_symbol:
-        text += (f"{', '.join(l_symbol):} is the symbol of a space group: ask the person (ask_user) for the "
-                 "cell of this crystal, add the crystal with the label of the phase, this space group and "
-                 "the cell (run_procedure add_crystal_by_cell), and describe the profile by profile matching "
-                 "(diagnose_fit with profile_matching true). When nobody knows the cell: ")
     if isinstance(experiment, Pd):
         text += ("find the cell from the peaks (index_powder_pattern) and add the cell of the best figure of "
                  "merit (add_indexed_phase: it becomes the crystal of this phase), then profile matching.")
