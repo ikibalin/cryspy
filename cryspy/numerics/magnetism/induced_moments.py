@@ -88,7 +88,7 @@ def take_induced_atom_index(dict_crystal: dict, flag_susceptibility: bool = True
 
 def calc_induced_moments_by_dictionary(
         dict_crystal: dict, field_ccs, temperature, axial_rotations,
-        flag_susceptibility: bool = True):
+        flag_susceptibility: bool = True, flag_atom_cef_parameters: bool = False):
     """Moments of the copies of the atoms with induced moments.
 
     Parameters
@@ -107,13 +107,26 @@ def calc_induced_moments_by_dictionary(
         (calc_axial_rotations).
     flag_susceptibility : bool
         Take the atoms with the susceptibility too (linear moments).
+    flag_atom_cef_parameters : bool
+        Give the derivatives over the Stevens parameters refined
+        (flags_atom_cef_parameters).
 
     Returns
     -------
-    numpy.ndarray
+    tuple
         Moments in μB, shape (3, n_field, n_symm, n_atom_induced): copy s
-        of atom a (take_induced_atom_index) in field f.
+        of atom a (take_induced_atom_index) in field f, and the dictionary
+        of the derivatives: "atom_cef_parameters" those of the moments of
+        the atoms with the crystal field (the last n_atom_cef of the
+        atoms) in μB/meV, shape (3, n_field, n_symm, 27, n_atom_cef), zero
+        for the parameters not refined, when they are asked and refined.
     """
+    index_inverse, field_ccs, temperature = take_distinct_fields(field_ccs, temperature)
+    if index_inverse is not None:
+        moment, dder = calc_induced_moments_by_dictionary(
+            dict_crystal, field_ccs, temperature, axial_rotations, flag_susceptibility=flag_susceptibility,
+            flag_atom_cef_parameters=flag_atom_cef_parameters)
+        return moment[:, index_inverse], {key: value[:, index_inverse] for key, value in dder.items()}
     field_local = calc_local_fields(field_ccs, axial_rotations)
     l_moment = []
     if flag_susceptibility and "atom_para_index" in dict_crystal:
@@ -132,12 +145,50 @@ def calc_induced_moments_by_dictionary(
                 temperature_field))
     if "atom_table_index" in dict_crystal:
         l_moment.append(calc_moments_by_table_by_dictionary(dict_crystal, field_local))
+    dder = {}
     if "atom_cef_index" in dict_crystal:
-        l_moment.append(calc_moments_by_crystal_field_by_dictionary(
-            dict_crystal, field_local, take_temperature_of_fields(temperature, "crystal field")))
+        moment_cef, dder_cef = calc_moments_by_crystal_field_by_dictionary(
+            dict_crystal, field_local, take_temperature_of_fields(temperature, "crystal field"),
+            flag_atom_cef_parameters=flag_atom_cef_parameters)
+        l_moment.append(moment_cef)
+        if "atom_cef_parameters" in dder_cef:
+            der_cef = dder_cef["atom_cef_parameters"]
+            # the parameters (27, n_atom_cef) as the atoms of rotate_local_moments
+            dder["atom_cef_parameters"] = rotate_local_moments(
+                der_cef.reshape(der_cef.shape[:3] + (-1,)), axial_rotations).reshape(der_cef.shape)
     if len(l_moment) == 0:
-        return numpy.zeros(field_local.shape + (0,), dtype=float)
-    return rotate_local_moments(numpy.concatenate(l_moment, axis=-1), axial_rotations)
+        return numpy.zeros(field_local.shape + (0,), dtype=float), dder
+    return rotate_local_moments(numpy.concatenate(l_moment, axis=-1), axial_rotations), dder
+
+
+def take_distinct_fields(field_ccs, temperature):
+    """The distinct fields (and their temperatures) of the n_field fields
+    (3, n_field): the field of a single-crystal experiment is the same for
+    every reflection, and the reflections of a powder with parallel
+    scattering vectors share their fields. Only bitwise equal fields are
+    merged, so the moments (and numerical derivatives) do not change.
+
+    Returns
+    -------
+    tuple
+        (index_inverse, distinct fields (3, n_distinct), their temperatures)
+        with field = distinct[:, index_inverse]; index_inverse is None when
+        all the fields are distinct.
+    """
+    n_field = field_ccs.shape[1]
+    flag_temperature_array = temperature is not None and numpy.ndim(temperature) == 1
+    if n_field < 2:
+        return None, field_ccs, temperature
+    key = field_ccs
+    if flag_temperature_array:
+        key = numpy.concatenate([field_ccs, numpy.asarray(temperature, dtype=float)[na]], axis=0)
+    key_distinct, index_inverse = numpy.unique(key, axis=1, return_inverse=True)
+    if key_distinct.shape[1] == n_field:
+        return None, field_ccs, temperature
+    index_inverse = index_inverse.reshape(-1)
+    if flag_temperature_array:
+        return index_inverse, key_distinct[:3], key_distinct[3]
+    return index_inverse, key_distinct, temperature
 
 
 def take_temperature_of_fields(temperature, model_name: str):
@@ -154,15 +205,23 @@ def take_temperature_of_fields(temperature, model_name: str):
     return temperature_field
 
 
-def calc_moments_by_crystal_field_by_dictionary(dict_crystal: dict, field_local, temperature_field):
+def calc_moments_by_crystal_field_by_dictionary(dict_crystal: dict, field_local, temperature_field,
+                                                flag_atom_cef_parameters: bool = False):
     """Moments (3, n_field, n_symm, n_atom_cef) of the atoms with a crystal
     field (atom_cef_*) in the local fields (3, n_field, n_symm): the field
     and the tensor of the exchange are turned into the axes of the Stevens
-    parameters (rows of atom_cef_axes) and the moment back."""
+    parameters (rows of atom_cef_axes) and the moment back.
+
+    With flag_atom_cef_parameters and refined parameters
+    (flags_atom_cef_parameters) the dictionary of the derivatives has
+    "atom_cef_parameters" (3, n_field, n_symm, 27, n_atom_cef) in μB/meV:
+    the derivatives of the moment of every atom over its own parameters."""
+    flags = numpy.asarray(dict_crystal.get("flags_atom_cef_parameters", False), dtype=bool)
+    flag_derivatives = flag_atom_cef_parameters and bool(numpy.any(flags))
     exchange_tensor = take_model_exchange_tensors(dict_crystal, "atom_cef_index")
     # the temperature is shaped for an axis of the atoms after the fields
     temperature_atom = numpy.broadcast_to(temperature_field, field_local[..., na].shape[1:])[..., 0]
-    l_moment = []
+    l_moment, l_derivative = [], []
     for i_atom in range(dict_crystal["atom_cef_index"].size):
         axes = dict_crystal["atom_cef_axes"][:, i_atom].reshape((3, 3))
         field_axes = numpy.tensordot(axes, field_local, axes=(1, 0))
@@ -170,11 +229,21 @@ def calc_moments_by_crystal_field_by_dictionary(dict_crystal: dict, field_local,
         if exchange_tensor is not None and numpy.any(exchange_tensor[:, i_atom] != 0.):
             matrix_axes = axes @ calc_m_by_q(exchange_tensor[:, i_atom]).reshape((3, 3)) @ axes.transpose()
             exchange_axes = matrix_axes[(0, 1, 2, 0, 0, 1), (0, 1, 2, 1, 2, 2)]
-        moment_axes = calc_moment_by_crystal_field(
+        moment_axes, dder_axes = calc_moment_by_crystal_field(
             field_axes, dict_crystal["atom_cef_j"][i_atom], dict_crystal["atom_cef_g"][i_atom],
-            dict_crystal["atom_cef_parameters"][:, i_atom], temperature_atom, exchange_tensor=exchange_axes)
+            dict_crystal["atom_cef_parameters"][:, i_atom], temperature_atom, exchange_tensor=exchange_axes,
+            flag_stevens_parameters=flags[:, i_atom] if flag_derivatives else False)
         l_moment.append(numpy.tensordot(axes.transpose(), moment_axes, axes=(1, 0)))
-    return numpy.stack(l_moment, axis=-1)
+        if flag_derivatives:
+            derivative = dder_axes.get("stevens_parameters")
+            if derivative is None:
+                derivative = numpy.zeros((3, flags.shape[0]) + field_local.shape[1:], dtype=float)
+            # (3, 27, n_field, n_symm) -> (3, n_field, n_symm, 27)
+            l_derivative.append(numpy.moveaxis(numpy.tensordot(axes.transpose(), derivative, axes=(1, 0)), 1, -1))
+    dder = {}
+    if flag_derivatives:
+        dder["atom_cef_parameters"] = numpy.stack(l_derivative, axis=-1)
+    return numpy.stack(l_moment, axis=-1), dder
 
 
 def take_model_exchange_tensors(dict_crystal: dict, index_key: str):

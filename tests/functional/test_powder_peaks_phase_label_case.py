@@ -1,4 +1,4 @@
-"""Peak (pd_peak, tof_peak) and refln loops after a calculation, phase labels in any case.
+"""Peak (pd_peak, tof_peak, pd2d_peak) and refln loops after a calculation, phase labels in any case.
 
 The refinement keys the calculated data of a phase by its label in lower
 case; the loops of the output must be found for a label such as "Fe3O4" too.
@@ -13,7 +13,7 @@ DIR = os.path.dirname(__file__)
 CASES = (
     (os.path.join(DIR, "PbSO4_unpol_powder_test", "main.rcif"), "Pd", "PdPeakL"),
     (os.path.join(DIR, "test_tof", "model_pV.rcif"), "TOF", "TOFPeakL"),
-    (os.path.join(DIR, "Fe3O4_150K_6T_powder_2d_test", "Fe3O4_150K_6.0T.rcif"), "Pd2d", "PdPeakL"),
+    (os.path.join(DIR, "Fe3O4_150K_6T_powder_2d_test", "Fe3O4_150K_6.0T.rcif"), "Pd2d", "Pd2dPeakL"),
 )
 
 

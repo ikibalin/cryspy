@@ -199,7 +199,7 @@ def calc_powder_iint_1d_numerical_of_phase(  # noqa: PLR0913
     field_ccs = magnetic_field * numpy.einsum("ijh,id->jhd", matrix_t, direction_q)
     f_m_ccs = calc_f_m_by_induced_moments_by_dictionary(
         dict_crystal, dict_in_out_phase.setdefault("induced_factors", {}), index_hkl, field_ccs, temperature,
-        flag_use_precalculated_data=flag_use_precalculated_data)
+        flag_use_precalculated_data=flag_use_precalculated_data)[0]
     f_m_perp = numpy.einsum("ijh,jhd->ihd", matrix_t, f_m_ccs)[:2]
     if d_factor["flag_ordered"]:
         f_m_perp = f_m_perp + d_factor["f_m_perp_o"][:2, :, na]

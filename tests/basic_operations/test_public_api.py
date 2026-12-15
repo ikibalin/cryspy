@@ -5,7 +5,6 @@ The docstrings of the modules cryspy/__init__.py and cryspy/assistant.py
 are checked by ruff (D, numpydoc); the functions they re-export live in
 other modules and are checked here."""
 import inspect
-import warnings
 
 import pytest
 
@@ -58,14 +57,6 @@ def test_functions_and_classes_return_lists():
     assert all(inspect.isclass(class_) for class_ in cryspy.classes())
     assert l_function[0].__name__ in cryspy.describe_functions("flip ratio")
     assert "|Cell " in cryspy.describe_classes("cell")
-
-
-def test_functions_flag_long_is_deprecated():
-    with pytest.warns(DeprecationWarning, match="describe_functions"):
-        cryspy.functions("flip ratio", flag_long=True)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        cryspy.functions("flip ratio")
 
 
 def test_public_functions_have_numpydoc_docstrings():

@@ -40,17 +40,11 @@ D_OLD_MODULE = {
     "cryspy.A_functions_base.function_1_scat_length_neutron":
         "cryspy.numerics.scattering.scat_length_neutron",
     "cryspy.A_functions_base.function_1_strings": "cryspy.numerics.strings",
-    "cryspy.A_functions_base.function_2_crystallography_base":
-        "cryspy.numerics.crystallography.crystallography_base",
     "cryspy.A_functions_base.function_2_mem": "cryspy.numerics.mem.mem_common",
     "cryspy.A_functions_base.function_2_space_group": "cryspy.numerics.crystallography.space_group",
     "cryspy.A_functions_base.function_2_sym_elems": "cryspy.numerics.crystallography.sym_elems",
     "cryspy.A_functions_base.function_3_den_file": "cryspy.numerics.mem.den_file",
-    "cryspy.A_functions_base.function_3_extinction":
-        "cryspy.numerics.scattering.extinction_isotropic",
     "cryspy.A_functions_base.function_3_mcif": "cryspy.numerics.crystallography.mcif",
-    "cryspy.A_functions_base.function_4_flip_ratio":
-        "cryspy.numerics.scattering.flip_ratio_with_extinction",
     "cryspy.A_functions_base.integrated_intensity_powder_diffraction":
         "cryspy.numerics.profiles.integrated_intensity_powder_diffraction",
     "cryspy.A_functions_base.knowledge_tables": "cryspy.numerics.knowledge_tables",
@@ -137,8 +131,6 @@ D_OLD_MODULE = {
     "cryspy.C_item_loop_classes.cl_1_atom_type_scat": "cryspy.cif.categories.atom_type_scat",
     "cryspy.C_item_loop_classes.cl_1_cell": "cryspy.cif.categories.cell",
     "cryspy.C_item_loop_classes.cl_1_cell_wave_vector": "cryspy.cif.categories.cell_wave_vector",
-    "cryspy.C_item_loop_classes.cl_1_channel_ani": "cryspy.cif.categories.channel_ani",
-    "cryspy.C_item_loop_classes.cl_1_channel_col": "cryspy.cif.categories.channel_col",
     "cryspy.C_item_loop_classes.cl_1_chi2": "cryspy.cif.categories.chi2",
     "cryspy.C_item_loop_classes.cl_1_constraint": "cryspy.cif.categories.constraint",
     "cryspy.C_item_loop_classes.cl_1_diffrn_radiation": "cryspy.cif.categories.diffrn_radiation",
@@ -211,27 +203,19 @@ D_OLD_MODULE = {
     "cryspy.C_item_loop_classes.cl_2_atom_site_scat": "cryspy.cif.categories.atom_site_scat",
     "cryspy.C_item_loop_classes.cl_2_diffrn_orient_matrix":
         "cryspy.cif.categories.diffrn_orient_matrix",
-    "cryspy.C_item_loop_classes.cl_2_section": "cryspy.cif.categories.section",
     "cryspy.C_item_loop_classes.cl_2_space_group": "cryspy.cif.categories.space_group",
     "cryspy.C_item_loop_classes.cl_2_space_group_symop_magn_operation":
         "cryspy.cif.categories.space_group_symop_magn_operation",
-    "cryspy.C_item_loop_classes.cl_3_density_point": "cryspy.cif.categories.density_point",
     "cryspy.C_item_loop_classes.intensity_points": "cryspy.cif.categories.intensity_points",
     "cryspy.C_item_loop_classes.measured_intensity": "cryspy.cif.categories.measured_intensity",
     "cryspy.C_item_loop_classes.processed_intensity": "cryspy.cif.categories.processed_intensity",
     "cryspy.C_item_loop_classes.reflex_asymmetry": "cryspy.cif.categories.reflex_asymmetry",
-    "cryspy.D_functions_item_loop.debye_waller": "cryspy.cif.functions.debye_waller",
-    "cryspy.D_functions_item_loop.function_1_calc_for_magcrystal":
-        "cryspy.cif.functions.calc_for_magcrystal",
-    "cryspy.D_functions_item_loop.function_1_flip_ratio": "cryspy.cif.functions.flip_ratio",
     "cryspy.D_functions_item_loop.function_1_magnetic_ions": "cryspy.cif.functions.magnetic_ions",
     "cryspy.D_functions_item_loop.function_1_magnetic_k": "cryspy.cif.functions.magnetic_k",
     "cryspy.D_functions_item_loop.function_1_multipoles": "cryspy.cif.functions.multipoles",
     "cryspy.D_functions_item_loop.function_1_report_magnetization_ellipsoid":
         "cryspy.cif.functions.report_magnetization_ellipsoid",
     "cryspy.D_functions_item_loop.function_1_report_powder": "cryspy.cif.functions.report_powder",
-    "cryspy.D_functions_item_loop.function_1_section_from_density_point":
-        "cryspy.cif.functions.section_from_density_point",
     "cryspy.D_functions_item_loop.function_1_structure_geometry":
         "cryspy.cif.functions.structure_geometry",
     "cryspy.D_functions_item_loop.function_1_view_structure": "cryspy.cif.functions.view_structure",
@@ -243,7 +227,6 @@ D_OLD_MODULE = {
     "cryspy.E_data_classes.cl_2_tof": "cryspy.model.tof",
     "cryspy.E_data_classes.experiment_classes": "cryspy.model.experiment_classes",
     "cryspy.H_functions_global.cod": "cryspy.io.cod",
-    "cryspy.H_functions_global.form_dictionary": "cryspy.io.form_dictionary",
     "cryspy.H_functions_global.fullprof": "cryspy.io.fullprof",
     "cryspy.H_functions_global.fullprof_multi_pattern": "cryspy.io.fullprof_multi_pattern",
     "cryspy.H_functions_global.fullprof_single_crystal": "cryspy.io.fullprof_single_crystal",

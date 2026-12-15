@@ -3,6 +3,7 @@ import numpy
 from cryspy.exceptions import RcifFormatError
 from cryspy.numerics.scattering.database import DATABASE
 from cryspy.numerics.scattering.orbital_functions import calc_jl
+from cryspy.numerics.strings import take_element
 
 
 def get_n_zeta_coeff_for_atom_with_orbital(atom_name: str, orbital_name: str):
@@ -172,13 +173,6 @@ def calc_scattering_amplitude_tabulated(ion_name: str, sthovl, flag_sthovl: bool
     return scattering_amplitude, dder
 
 
-def take_element_of_symbol(type_symbol: str) -> str:
-    """'Mn2+' -> 'Mn', '13C2-' -> 'C', 'Dummy' -> 'Du'."""
-    import re
-    match = re.match(r"\s*\d*([A-Za-z][a-z]?)", str(type_symbol))
-    return match.group(1).capitalize() if match else ""
-
-
 def take_orbitals_of_element(element: str) -> list:
     """Orbitals of the element with radial Slater functions in CrysPy."""
     return [orbital for name, orbital in DATABASE["Orbitals by radial Slater functions"]
@@ -211,7 +205,7 @@ def propose_orbital_of_ion(ion: str) -> dict:
     try:
         element, _, configuration = get_atom_name_ion_charge_shell(ion)
     except (KeyError, ValueError):  # an unknown symbol or charge: the orbital is asked
-        element, configuration = take_element_of_symbol(ion), ""
+        element, configuration = take_element(ion), ""
     l_orbital = take_orbitals_of_element(element)
     l_shell = [match.group(1) for match in
                (re.match(r"(\d[spdf])", item) for item in configuration.split()) if match]

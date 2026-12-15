@@ -25,8 +25,6 @@ import numpy
 
 from cryspy.cif.base.globaln import GlobalN
 from cryspy.cif.categories.stacking_fault import StackingFault, StackingFaultL
-from cryspy.model.crystal import Crystal
-from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
 from cryspy.model.tof import TOF
 from cryspy.numerics.crystallography.symmetry_elements import calc_equivalent_reflections
@@ -57,6 +55,7 @@ from cryspy.numerics.profiles.stacking_faults import (
     select_layer,
     split_normal,
 )
+from cryspy.refinement.data_blocks import take_crystal_by_label, take_powder_1d_experiments
 
 logger = logging.getLogger(__name__)
 na = numpy.newaxis
@@ -617,23 +616,6 @@ def calc_stacking_fault_scale(f2_structure, f2_model, multiplicity) -> float:
 
 # ---------------------------------------------------------------------------
 # Procedures
-
-def take_powder_1d_experiments(rcif_object: GlobalN, experiment: str = "") -> list:
-    """Powder experiments at constant wavelength (pd), or the one with the given name."""
-    name = experiment.strip().lower()
-    return [item for item in rcif_object.items if isinstance(item, Pd)
-            and (name == "" or item.data_name.lower() == name)]
-
-
-def take_crystal_by_label(rcif_object: GlobalN, phase_label: str = ""):
-    """Crystal with the data name phase_label (the first crystal for "")."""
-    l_crystal = [item for item in rcif_object.items if isinstance(item, Crystal)]
-    if phase_label.strip() == "":
-        return l_crystal[0] if l_crystal else None
-    for item in l_crystal:
-        if item.data_name.lower() == phase_label.strip().lower():
-            return item
-    return None
 
 
 def parse_triple(text: str, name: str, dtype=float):

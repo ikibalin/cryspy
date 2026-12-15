@@ -1434,15 +1434,6 @@ REFERENCE_TABLE_POINT_GROUP_HM_SYMBOL_GENERATORS = (
 )
 
 
-def get_generators_by_point_group_hm(name: str) -> tuple:
-    generators: tuple = ()
-    for _1, _2 in REFERENCE_TABLE_POINT_GROUP_HM_SYMBOL_GENERATORS:
-        if _1 == name:
-            generators = _2
-            break
-    return generators
-
-
 # IT A: Table 10.1.2.4. Names and symbols of the 32 crystal classes
 REFERENCE_TABLE_LAUE_CLASS_SHORT_FULL_POINT_GROUP_HM_SYMBOL_SHORT_FULL_SCHOENFLIES = (
     ("-1", "-1", "1", "1", "C1"),

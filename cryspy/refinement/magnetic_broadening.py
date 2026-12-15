@@ -20,8 +20,6 @@ from cryspy.cif.categories.magnetic_broadening import (
     MagneticBroadening,
     MagneticBroadeningL,
 )
-from cryspy.model.crystal import Crystal
-from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
 from cryspy.model.tof import TOF
 from cryspy.numerics.profiles.magnetic_broadening import (
@@ -33,6 +31,7 @@ from cryspy.numerics.profiles.magnetic_broadening import (
     calc_y_mag_by_width,
 )
 from cryspy.refinement.absorption import calc_laue_rotations
+from cryspy.refinement.data_blocks import take_crystal_by_label, take_powder_1d_experiments
 
 logger = logging.getLogger(__name__)
 na = numpy.newaxis
@@ -116,22 +115,6 @@ def form_y_mag_by_hkl(dict_pd: dict, dict_crystal: dict, dict_in_out: dict,
         return calc_y_mag_by_width(
             calc_width_hkl(index_hkl, unit_cell_parameters, aniso), wavelength)
     return y_mag_by_hkl
-
-
-def take_powder_1d_experiments(rcif_object: GlobalN, experiment: str = "") -> list:
-    """Powder experiments at constant wavelength (pd), or the one with the given name."""
-    name = experiment.strip().lower()
-    return [item for item in rcif_object.items if isinstance(item, Pd)
-            and (name == "" or item.data_name.lower() == name)]
-
-
-def take_crystal_by_label(rcif_object: GlobalN, phase_label: str):
-    """Crystal with the data name phase_label."""
-    for item in rcif_object.items:
-        if isinstance(item, Crystal) and \
-                item.data_name.lower() == phase_label.lower():
-            return item
-    return None
 
 
 def add_magnetic_broadening(

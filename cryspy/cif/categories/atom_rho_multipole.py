@@ -206,8 +206,8 @@ It should be noted that used parameters in this block are different from paramet
         (O2- given to F for its dipole form factor)."""
         from cryspy.numerics.scattering.charge_form_factor import (
             propose_orbital_of_ion,
-            take_element_of_symbol,
         )
+        from cryspy.numerics.strings import take_element
         d_out = {}
         ion = str(d_value.get("atom_type_symbol", "")).strip()
         label = str(d_value.get("atom_label", ""))
@@ -215,7 +215,7 @@ It should be noted that used parameters in this block are different from paramet
         if data.is_attribute("atom_site") and label in list(data.atom_site.label):
             site_symbol = str(data.atom_site[label].type_symbol)
         if ion and site_symbol and \
-                take_element_of_symbol(ion) != take_element_of_symbol(site_symbol):
+                take_element(ion) != take_element(site_symbol):
             l_option = [ion] + ([site_symbol] if any(sign in site_symbol for sign in "+-") else [])
             d_out["atom_type_symbol"] = {
                 "proposal": ion, "options": l_option, "sure": False,

@@ -52,13 +52,6 @@ def calc_punishment_function(dict_obj):
     return chi_sq_punishment
 
 
-def calc_punishement_function(dict_obj):
-    """Deprecated name of :func:`calc_punishment_function`."""
-    warnings.warn("calc_punishement_function is renamed calc_punishment_function",
-                  DeprecationWarning, stacklevel=2)
-    return calc_punishment_function(dict_obj)
-
-
 def calc_restraints_chi_sq(dict_obj) -> float:
     """Sum of ((value - target) / sigma)^2 of the restraints of distances
     and angles (restr_distance, restr_angle, restr_torsion) with the
@@ -177,6 +170,37 @@ def rhochi_one_iteration_by_dictionary(
     return chi_sq_sum, n_point_sum, delta_p, parameter_name_sum, der_chi_sq_sum, dder_chi_sq_sum
 
 
+# methods of scipy.optimize.minimize that use the gradient (jac)
+GRADIENT_METHODS = ("bfgs", "cg", "l-bfgs-b", "tnc", "slsqp", "newton-cg", "trust-constr")
+
+
+def take_free_derivatives(der_chi_sq, parameter_names: list, names_free: list, names_dep: list, matrix_m):
+    """Derivatives of chi_sq over the free parameters from those over all
+    the refined ones: d/dp_free = der_free + M^T der_dep, as p_dep = c + M
+    p_free (split_parameters_by_constraints). NaN, unknown, where a term
+    is unknown (a dependent parameter only where it depends on it)."""
+    d_der = dict(zip(parameter_names, numpy.asarray(der_chi_sq, dtype=float)))
+    der_free = numpy.array([d_der.get(way, numpy.nan) for way in names_free], dtype=float)
+    if len(names_dep) > 0:
+        der_dep = numpy.array([d_der.get(way, numpy.nan) for way in names_dep], dtype=float)
+        der_free = der_free + numpy.where(matrix_m != 0., matrix_m * der_dep[:, na], 0.).sum(axis=0)
+    return der_free
+
+
+def calc_finite_difference_step(param) -> numpy.ndarray:
+    """Forward step of the finite differences, sqrt(eps) max(1, |p|) as
+    in scipy.optimize: the truncation and the rounding errors of a
+    forward difference are then alike."""
+    param = numpy.asarray(param, dtype=float)
+    return numpy.sqrt(numpy.finfo(float).eps) * numpy.maximum(1., numpy.abs(param))
+
+
+def has_punishment(global_dict: dict) -> bool:
+    """True when chi_sq gets the punishment function, soft constraints or
+    restraints (calc_punishment_function)."""
+    return any(key in global_dict for key in ("punishment_function", "soft_constraints", "restraints"))
+
+
 class _RefinementStopped(Exception):
     """Raised inside the minimizer when the progress callback asks to stop."""
 
@@ -202,7 +226,13 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         refined in place.
     method : str
         Minimization method of ``scipy.optimize.minimize`` or
-        ``"basinhopping [T=..., niter=...]"``.
+        ``"basinhopping [T=..., niter=...]"``. The gradient methods
+        (GRADIENT_METHODS: BFGS, L-BFGS-B, ...) get the analytical
+        derivatives of chi_sq where the experiments give them (single
+        crystals, magnetization) and forward differences for the other
+        parameters and the punishment function; the other methods and
+        the refinements without any analytical derivative take the
+        finite differences of scipy.
     callback : callable, optional
         Passed to ``scipy.optimize.minimize`` unchanged, called as
         ``callback(xk)``.
@@ -230,16 +260,18 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     logger.info("*********************************************")
     logger.info("Rietveld refinement by CrysPy (module RhoChi)")
     logger.info("*********************************************\n")
-    logger.info("Derivatives are calculated numerically.")
     dict_in_out = {}
     flag_use_precalculated_data = False
     flag_calc_analytical_derivatives = False
+    # the gradient methods get the analytical derivatives where they are
+    # known (experiments, parameters), finite differences elsewhere
+    flag_gradient = method.lower() in GRADIENT_METHODS
     logger.info("Preliminary calculations...")
     chi_sq, n_point, der_chi_sq, dder_chi_sq, parameter_names = rhochi_calc_chi_sq_by_dictionary(
         global_dict,
         dict_in_out=dict_in_out,
         flag_use_precalculated_data=flag_use_precalculated_data,
-        flag_calc_analytical_derivatives=flag_calc_analytical_derivatives,
+        flag_calc_analytical_derivatives=flag_gradient,
     )
 
     # equal marks and the constraint loop: the dependent parameters are
@@ -255,6 +287,16 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             "Nothing is refined: mark the parameters to refine with parentheses "
             "after the value, for example 1.23()", stacklevel=2)
         return RefinementResult(chi_sq, parameter_names, dict_in_out, res)
+    der_free = take_free_derivatives(
+        der_chi_sq, parameter_names, parameter_names_free, parameter_names_fixed, matrix_m)
+    flags_known = numpy.isfinite(der_free) if flag_gradient else numpy.zeros(len(param_0), dtype=bool)
+    if numpy.all(flags_known):
+        logger.info("Derivatives are calculated analytically.")
+    elif numpy.any(flags_known):
+        logger.info(f"Derivatives are calculated analytically for {int(flags_known.sum()):} of "
+                    f"{flags_known.size:} parameters, numerically for the others.")
+    else:
+        logger.info("Derivatives are calculated numerically.")
     logger.info(f"Number of fitting parameters {len(param_0):}")
     for name, val in zip(parameter_names_free, param_0):
         logger.info(f" - {form_parameter_name(name, parameter_paths):} {val:.5f}")
@@ -269,11 +311,13 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     # chi_sq of the recent evaluations, to report the accepted point to
     # progress_callback without recalculating it
     d_recent_chi_sq = {}
-    def tempfunc(l_param):
+    def set_free_parameters(l_param):
         for way, param in zip(parameter_names_free, l_param):
             global_dict[way[0]][way[1]][way[2]] = param
         set_dependent_parameters(global_dict, parameter_names_fixed, matrix_m, vector_c, l_param)
 
+    def tempfunc(l_param):
+        set_free_parameters(l_param)
         chi_sq = rhochi_calc_chi_sq_by_dictionary(
             global_dict,
             dict_in_out=dict_in_out,
@@ -284,6 +328,39 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         if progress_callback is not None:
             d_recent_chi_sq[tuple(numpy.asarray(l_param, dtype=float))] = chi_sq + chi_sq_punishment
         return chi_sq + chi_sq_punishment
+
+    flag_punishment = has_punishment(global_dict)
+
+    def calc_gradient(l_param):
+        """Gradient of tempfunc: the analytical derivatives of chi_sq by a
+        fresh calculation (the derivatives do not use the data kept for
+        the minimizer), forward differences of tempfunc for the unknown
+        ones and of the punishment function for the known ones."""
+        l_param = numpy.asarray(l_param, dtype=float)
+        set_free_parameters(l_param)
+        result = rhochi_calc_chi_sq_by_dictionary(
+            global_dict, dict_in_out={}, flag_use_precalculated_data=False,
+            flag_calc_analytical_derivatives=True)
+        gradient = take_free_derivatives(
+            result.der_chi_sq, result.parameter_names, parameter_names_free, parameter_names_fixed, matrix_m)
+        flags_unknown = numpy.isnan(gradient)
+        step = calc_finite_difference_step(l_param)
+        if numpy.any(flags_unknown):
+            chi_sq_0 = tempfunc(l_param)
+            for index in numpy.flatnonzero(flags_unknown):
+                l_param_step = l_param.copy()
+                l_param_step[index] += step[index]
+                gradient[index] = (tempfunc(l_param_step) - chi_sq_0) / step[index]
+        if flag_punishment:
+            set_free_parameters(l_param)
+            punishment_0 = calc_punishment_function(global_dict)
+            for index in numpy.flatnonzero(numpy.logical_not(flags_unknown)):
+                l_param_step = l_param.copy()
+                l_param_step[index] += step[index]
+                set_free_parameters(l_param_step)
+                gradient[index] += (calc_punishment_function(global_dict) - punishment_0) / step[index]
+        set_free_parameters(l_param)
+        return gradient
 
     d_progress = {"iteration": 0, "x": numpy.array(param_0, dtype=float), "chi_sq": chi_sq}
     def callback_minimizer(xk, *arg):
@@ -329,7 +406,9 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     else:
         logger.info(f"{method:} method is used for minimization.")
         try:
-            res = scipy.optimize.minimize(tempfunc, param_0, method=method, callback=callback_minimizer)
+            res = scipy.optimize.minimize(
+                tempfunc, param_0, method=method, callback=callback_minimizer,
+                jac=calc_gradient if numpy.any(flags_known) else None)
             res["stopped"] = False
         except _RefinementStopped:
             res = _result_of_stopped_refinement(d_progress)

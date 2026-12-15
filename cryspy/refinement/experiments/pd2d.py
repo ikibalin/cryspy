@@ -39,6 +39,28 @@ from cryspy.refinement.texture import calc_texture_sh_for_phase
 na = numpy.newaxis
 
 
+
+# angles between the scattering vector and the field of the loop pd2d_peak
+ALPHA_PERP_PAR = numpy.array([[0.5 * numpy.pi, 0.]], dtype=float)
+
+
+def take_iint_perp_par(d_factor: dict, beam_polarization, flipper_efficiency, magnetic_field,
+                       dict_in_out_phase: dict, n_hkl: int) -> None:
+    """Integrated intensities of the reflections (n_hkl,) for the two
+    polarizations at Q perpendicular (alpha = 90 degrees) and parallel
+    (alpha = 0) to the field, kept as iint_plus_perp, iint_minus_perp,
+    iint_plus_par, iint_minus_par of the phase with f_nucl for the loop
+    pd2d_peak.
+    The same formulas as the pattern (calc_powder_iint_2d_of_phase), with
+    a cache of their own so that the intensities on the grid stay."""
+    iint_plus, iint_minus = calc_powder_iint_2d_of_phase(
+        d_factor, beam_polarization, flipper_efficiency, magnetic_field, ALPHA_PERP_PAR, {})
+    iint_plus = numpy.broadcast_to(iint_plus, (1, 2, n_hkl))[0]
+    iint_minus = numpy.broadcast_to(iint_minus, (1, 2, n_hkl))[0]
+    dict_in_out_phase["iint_plus_perp"], dict_in_out_phase["iint_plus_par"] = iint_plus
+    dict_in_out_phase["iint_minus_perp"], dict_in_out_phase["iint_minus_par"] = iint_minus
+    dict_in_out_phase["f_nucl"] = d_factor["f_nucl"]
+
 def calc_background(
     gamma, nu, background_gamma, background_nu, background_intensity, flag_background_intensity: bool = False
 ):
@@ -280,11 +302,16 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_crystal, dict_in_out_phase, index_hkl, unit_cell_parameters,
             flag_unit_cell_parameters=flag_unit_cell_parameters,
             flag_use_precalculated_data=flag_use_precalculated_data)
+        iint_plus_cached = dict_in_out_phase.get("iint_plus")
         iint_plus, iint_minus = calc_powder_iint_2d_of_phase(
             d_factor, beam_polarization, flipper_efficiency, magnetic_field, alpha_det, dict_in_out_phase,
             flag_use_precalculated_data=flag_use_precalculated_data,
             flags_beam_polarization=flags_beam_polarization, flags_flipper_efficiency=flags_flipper_efficiency,
             flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
+        # the intensities at Q perpendicular and parallel to the field change with those of the grid
+        if not (iint_plus is iint_plus_cached and "iint_plus_perp" in dict_in_out_phase):
+            take_iint_perp_par(d_factor, beam_polarization, flipper_efficiency, magnetic_field,
+                               dict_in_out_phase, index_hkl.shape[1])
 
         if flag_phase_texture:
             flag_texture_g1 = numpy.any(flags_texture_g1)

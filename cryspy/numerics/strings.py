@@ -459,3 +459,12 @@ def take_prefixed_text(value: str) -> str:
         else:  # a line written without the prefix by hand
             l_text.append(line)
     return "\n".join(l_text)
+
+
+def take_element(type_symbol: str) -> str:
+    """Chemical element of a type symbol or an ion: 'Fe3+' -> 'Fe',
+    'O2-' -> 'O', '157Gd' -> 'Gd', 'D' -> 'D', 'fe' -> 'Fe', 'Dummy' -> 'Du';
+    "" when the symbol has no letter. The isotope numbers are skipped (see
+    absorption.take_element_symbol for the isotope itself)."""
+    match = re.match(r"\s*\d*([A-Za-z][a-z]?)", str(type_symbol))
+    return match.group(1).capitalize() if match else ""

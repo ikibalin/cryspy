@@ -7,6 +7,51 @@ from cryspy.numerics.objects import form_items_by_dictionary
 from cryspy.numerics.strings import transform_string_to_r_b
 
 
+def form_magnetic_symmetry_element(item) -> None:
+    """Set r_ij, b_i, theta and sym_elem (14,) of a row of magnetic centering
+    or operation from its xyz ('x,y+1/2,z,+1'): sym_elem = (numerators of
+    b, common denominator, r_11 ... r_33, theta)."""
+    xyz = item.xyz
+    if xyz is None:
+        return
+    r, b = transform_string_to_r_b(xyz, labels=("x", "y", "z"))
+    r_11, r_12, r_13 = int(r[0, 0]), int(r[0, 1]), int(r[0, 2])
+    r_21, r_22, r_23 = int(r[1, 0]), int(r[1, 1]), int(r[1, 2])
+    r_31, r_32, r_33 = int(r[2, 0]), int(r[2, 1]), int(r[2, 2])
+    den_1, den_2 = b[0].denominator, b[1].denominator
+    den_3 = b[2].denominator
+    num_1, num_2 = b[0].numerator, b[1].numerator
+    num_3 = b[2].numerator
+    den = numpy.lcm.reduce([den_1, den_2, den_3])
+    num_1 *= den//den_1
+    num_2 *= den//den_2
+    num_3 *= den//den_3
+
+    theta = int(b[3])
+    item.__dict__["r_11"] = r_11
+    item.__dict__["r_12"] = r_12
+    item.__dict__["r_13"] = r_13
+    item.__dict__["r_21"] = r_21
+    item.__dict__["r_22"] = r_22
+    item.__dict__["r_23"] = r_23
+    item.__dict__["r_31"] = r_31
+    item.__dict__["r_32"] = r_32
+    item.__dict__["r_33"] = r_33
+    item.__dict__["b_1"] = b[0]
+    item.__dict__["b_2"] = b[1]
+    item.__dict__["b_3"] = b[2]
+    item.__dict__["theta"] = theta
+    item.__dict__["sym_elem"] = numpy.array([
+        num_1, num_2, num_3, den,
+        r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33,
+        theta], dtype=int)
+
+
+def take_magnetic_symmetry_elements(loop):
+    """Symmetry elements of the rows of a loop, shape (14, n_row)."""
+    return numpy.array([item.sym_elem for item in loop.items], dtype=int).transpose()
+
+
 class SpaceGroupSymopMagnCentering(ItemN):
     """SpaceGroupSymopMagnCentering describes centring translation in description of a magnetic space group.
 Use together with space_group_symop_magn_operation to define magnetic space group in mcif format.
@@ -67,47 +112,8 @@ Use together with space_group_symop_magn_operation to define magnetic space grou
             setattr(self, key, attr)
 
     def form_object(self) -> None:
-        """Form object."""
-        xyz = self.xyz
-        if xyz is None:
-            return False
-        r, b = transform_string_to_r_b(xyz, labels=("x", "y", "z"))
-        r_11, r_12, r_13 = int(r[0, 0]), int(r[0, 1]), int(r[0, 2])
-        r_21, r_22, r_23 = int(r[1, 0]), int(r[1, 1]), int(r[1, 2])
-        r_31, r_32, r_33 = int(r[2, 0]), int(r[2, 1]), int(r[2, 2])
-        den_1, den_2 = b[0].denominator, b[1].denominator
-        den_3 = b[2].denominator
-        num_1, num_2 = b[0].numerator, b[1].numerator
-        num_3 = b[2].numerator
-        den = numpy.lcm.reduce([den_1, den_2, den_3])
-        num_1 *= den//den_1
-        num_2 *= den//den_2
-        num_3 *= den//den_3
-
-        theta = int(b[3])
-        self.__dict__["r_11"] = r_11
-        self.__dict__["r_12"] = r_12
-        self.__dict__["r_13"] = r_13
-        self.__dict__["r_21"] = r_21
-        self.__dict__["r_22"] = r_22
-        self.__dict__["r_23"] = r_23
-        self.__dict__["r_31"] = r_31
-        self.__dict__["r_32"] = r_32
-        self.__dict__["r_33"] = r_33
-        self.__dict__["b_1"] = b[0]
-        self.__dict__["b_2"] = b[1]
-        self.__dict__["b_3"] = b[2]
-        self.__dict__["theta"] = theta
-        self.__dict__["sym_elem"] = numpy.array([
-            num_1, num_2, num_3, den,
-            r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33,
-            theta], dtype=int)
-        # self.__dict__["sym_elem"] = numpy.array([
-        #     num_1, num_2, num_3, den,
-        #     r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33,
-        #     theta*r_11, theta*r_12, theta*r_13, theta*r_21, theta*r_22,
-        #     theta*r_23, theta*r_31, theta*r_32, theta*r_33], dtype=int)
-
+        """Form the symmetry element sym_elem (and r_ij, b_i, theta) from xyz."""
+        form_magnetic_symmetry_element(self)
 
 class SpaceGroupSymopMagnCenteringL(LoopN):
     """SpaceGroupSymopMagnCentering describes centring translation in description of a magnetic space group.
@@ -144,7 +150,6 @@ a "black and white" lattice of centerings and anti-centerings.
         self.__dict__["loop_name"] = loop_name
 
     def get_sym_elems(self):
-        """Get sym elems."""
-        res = numpy.array([item.sym_elem for item in self.items], dtype=int
-                          ).transpose()
-        return res
+        """Symmetry elements of the rows, shape (14, n_row)."""
+        return take_magnetic_symmetry_elements(self)
+

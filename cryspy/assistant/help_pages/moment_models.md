@@ -1,7 +1,7 @@
 ---
 title: Moments induced by the field (g-tensor, exchange, crystal field, table of moments) and magnetization
 keywords: g-tensor, g tensor, effective spin, Kramers doublet, spin Hamiltonian, crystal field, CEF, Stevens parameters, Stevens operators, PyCrystalField, saturation, exchange, mean field, molecular field, Curie-Weiss, table of moments, magnetization, M(H), rotation, emu/g, powder averaging, numerical averaging
-categories: atom_site_g_tensor, atom_site_exchange, atom_site_crystal_field, atom_local_axes, atom_site_moment_table, atom_site_moment_table_scale, magnetization_meas, field_averaging, setup
+categories: atom_site_g_tensor, atom_site_exchange, atom_site_crystal_field, atom_local_axes, atom_site_moment_table, atom_site_moment_table_scale, magnetization_meas, magnetization_powder, field_averaging, setup
 ---
 The moment of a paramagnetic ion in a field H is given by one model per atom
 of `atom_site` (all in the Cartesian system x ∥ a*, z ∥ c of the site; the
@@ -37,10 +37,16 @@ copies of the atom made by the symmetry turn them as axial vectors):
   size of the field is not used.
 
 The models are used by the single-crystal flip ratios (`diffrn`), the
-polarized powders (`pd`, `tof`) and the magnetization of a single crystal,
-the data block `magnetization` with the loop `magnetization_meas` (`field`
-in T, `field_theta`, `field_phi`, optional `temperature`, `m_parallel` and
-`m_parallel_sigma` in emu/g) and the `phase` loop (scales of the phases).
+polarized powders (`pd`, `tof`) and the magnetization of a single crystal or
+a powder, the data block `magnetization` with the loop `magnetization_meas`
+(`field` in T, `field_theta`, `field_phi` of every point, so curves M(H) and
+rotations alike, optional `temperature` of every point, so curves M(T) and
+maps M(H, T), optional `rotation_angle` in degrees to plot rotations,
+`m_parallel` and `m_parallel_sigma` in emu/g) and the `phase`
+loop (scales of the phases). With `_magnetization_powder_n_theta` the sample
+is a powder: the magnetization along the field is averaged over the
+orientations of the grains (n_theta (2 n_theta + 1) directions of the field,
+default n_theta 6), and `field_theta`, `field_phi` are not needed.
 
 In a powder the intensities are averaged over the directions of the field
 around the scattering vector. `_field_averaging_method analytical` (default)
@@ -64,7 +70,15 @@ To try a model before measuring, `simulation_paramagnetic_crystal` adds the
 example paramagnet Ho2Ti2O7 with the moments of Ho given by its
 susceptibility (`model` susceptibility), the g-tensor of its Ising doublet
 (g_tensor) or a crystal field (crystal_field), the last two with an optional
-isotropic `exchange` in K. `simulation_magnetization`,
+isotropic `exchange` in K. `simulation_magnetization_single_crystal` (the
+field in the direction `field_theta`, `field_phi` of the crystal over a
+range of fields and a range of temperatures: M(H), M(T) or a map M(H, T);
+a call for every direction),
+`simulation_magnetization_crystal_rotation` (the crystal turned in the field
+around an axis [u v w]: angle-resolved magnetization, a rotation for every
+field and temperature of the ranges),
+`simulation_magnetization_powder` (a powder over a range of fields and a
+range of temperatures: M(H), M(T) or a map M(H, T)),
 `simulation_fliping_ratio`, `simulation_single_crystal` and the 1D powder
 simulations then calculate its experiments, whose measured values are the
 calculated ones.

@@ -829,6 +829,14 @@ class DictInOutPhasePd2d(DictInOutPhase, total=False):
     """Gamma of the reflections at nu = 0."""
     nu_hkl: Annotated[FloatArray, Axes("n_hkl"), Unit("radians")]
     """Nu of the reflections."""
+    iint_plus_perp: Annotated[FloatArray, Axes("n_hkl")]
+    """Integrated intensities, polarization up, Q perpendicular to the field."""
+    iint_minus_perp: Annotated[FloatArray, Axes("n_hkl")]
+    """Integrated intensities, polarization down, Q perpendicular to the field."""
+    iint_plus_par: Annotated[FloatArray, Axes("n_hkl")]
+    """Integrated intensities, polarization up, Q parallel to the field."""
+    iint_minus_par: Annotated[FloatArray, Axes("n_hkl")]
+    """Integrated intensities, polarization down, Q parallel to the field."""
     p_1: Annotated[FloatArray, Axes("n_hkl")]
     """Terms of the polarized intensities (calc_iint_2d)."""
     p_2: Annotated[FloatArray, Axes("n_hkl")]

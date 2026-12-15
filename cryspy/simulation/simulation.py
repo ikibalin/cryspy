@@ -20,7 +20,10 @@ from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
 from cryspy.model.tof import TOF
 from cryspy.numerics.crystallography.magnetic_k_symmetry import snap_k_vector
-from cryspy.numerics.crystallography.unit_cell import calc_m_b_by_unit_cell_parameters
+from cryspy.numerics.crystallography.unit_cell import (
+    calc_m_b_by_unit_cell_parameters,
+    calc_m_m_by_unit_cell_parameters,
+)
 from cryspy.numerics.profiles.powder_diffraction_const_wavelength import calc_sthovl_by_ttheta
 from cryspy.numerics.profiles.powder_diffraction_tof import calc_dtt1_by_flight_path
 from cryspy.numerics.scattering.structure_factor import (
@@ -51,6 +54,12 @@ PARAMAGNETIC_MODEL_FILES = {
     "susceptibility": None,
     "g_tensor": "model_g_tensor_Ho2Ti2O7.rcif",
     "crystal_field": "model_crystal_field_Ho2Ti2O7.rcif",
+}
+
+# example crystals of simulation_magnetic_crystal by their magnetic structure
+MAGNETIC_CRYSTAL_FILES = {
+    "commensurate": "crystal_URu0.96Rh0.04Si2.rcif",
+    "incommensurate": "crystal_helix.rcif",
 }
 
 
@@ -141,18 +150,26 @@ def simulation_paramagnetic_crystal(cryspy_object: GlobalN, model: str = "suscep
     cryspy_object.add_items([rcif_crystal, ])
 
 
-def simulation_magnetic_crystal(cryspy_object: GlobalN):
+def simulation_magnetic_crystal(cryspy_object: GlobalN, structure: str = "commensurate"):
     """Add example of magnetic crystal to the cryspy object
 
-    The crystal is URu0.96Rh0.04Si2 with ordered moments of U.
+    The commensurate structure is URu0.96Rh0.04Si2 with ordered moments of
+    U (magnetic space group). The incommensurate one is an invented
+    example, not a real compound: a helix of the moments of Mn2+ in the ab
+    plane with the propagation vector k = (0, 0, 0.2817) (superspace group);
+    the simulated single crystal and powders get its magnetic satellites.
 
     Parameters
     ----------
     cryspy_object : GlobalN
         The object to add the crystal to.
+    structure : str
+        Magnetic structure: commensurate or incommensurate.
     """
-    f_crystal_mag = os.path.join(DIR, "crystal_URu0.96Rh0.04Si2.rcif")
-    rcif_crystal = file_to_globaln(f_crystal_mag).crystal_ururhsi
+    if structure not in MAGNETIC_CRYSTAL_FILES:
+        raise CrysPyError(
+            f"The magnetic structure is one of {', '.join(MAGNETIC_CRYSTAL_FILES):}, not {structure:}.")
+    rcif_crystal = file_to_globaln(os.path.join(DIR, MAGNETIC_CRYSTAL_FILES[structure])).items[0]
     cryspy_object.add_items([rcif_crystal, ])
 
 
@@ -756,14 +773,71 @@ def remove_extinct_reflections(cryspy_object: GlobalN, l_diffrn: list):
         rcif_diffrn.diffrn_refln = loop_diffrn_refln
 
 
-def simulation_magnetization(
-        cryspy_object: GlobalN, temperature: float = 5., field_max: float = 7., field_step: float = 0.5):
-    """Simulate a magnetization experiment of a single crystal.
+def simulation_magnetization_single_crystal(  # noqa: PLR0913
+        cryspy_object: GlobalN, field_theta: float = 0., field_phi: float = 0., field_min: float = 0.5,
+        field_max: float = 7., field_step: float = 0.5, temperature_min: float = 5., temperature_max: float = 5.,
+        temperature_step: float = 5.):
+    """Simulate the magnetization of a single crystal in a field of a given direction: M(H), M(T) or a map M(H, T).
 
-    A data block ``magnetization_magn`` with all crystals of the object as
-    phases is added: the magnetization along the field in emu/g in fields
-    from field_step to field_max along x, y and z of the Cartesian system
-    x || a*, z || c at one temperature. Its measured values are the
+    A data block ``magnetization_magn_single_crystal`` (``_2``, ... when
+    it exists) with all crystals of the object as phases is added: the
+    magnetization along the field in emu/g for the field in the direction
+    field_theta, field_phi of the crystal, in every field from field_min to
+    field_max at every temperature from temperature_min to
+    temperature_max. Equal minimal and maximal fields give a curve M(T) at
+    this field, equal temperatures a curve M(H) at this temperature; every
+    direction is a call of its own. Its measured values are the calculated
+    ones, with sigmas of 1 %. The moments are those induced by the field
+    (susceptibility, g-tensor, crystal field, table of moments).
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals.
+    field_theta : float
+        Polar angle of the field from z || c in degrees, 0 to 180.
+    field_phi : float
+        Azimuth of the field from x || a* in degrees (Cartesian x || a*,
+        z || c).
+    field_min : float
+        Minimal magnetic field in T.
+    field_max : float
+        Maximal magnetic field in T.
+    field_step : float
+        Step of the magnetic field in T.
+    temperature_min : float
+        Minimal temperature of the sample in K.
+    temperature_max : float
+        Maximal temperature of the sample in K.
+    temperature_step : float
+        Step of the temperature in K.
+    """
+    if not 0. <= field_theta <= 180.:
+        raise CrysPyError(f"The polar angle of the field must be from 0 to 180 degrees, not {field_theta:}.")
+    d_column = form_field_temperature_grid(
+        field_min, field_max, field_step, temperature_min, temperature_max, temperature_step)
+    d_column["field_theta"] = numpy.full(d_column["field"].shape, float(field_theta))
+    d_column["field_phi"] = numpy.full(d_column["field"].shape, float(field_phi) % 360.)
+    add_simulated_magnetization(cryspy_object, "magn_single_crystal", d_column, [])
+
+
+def simulation_magnetization_crystal_rotation(  # noqa: PLR0913
+        cryspy_object: GlobalN, axis_u: float = 0., axis_v: float = 0., axis_w: float = 1.,
+        angle_step: float = 10., field_min: float = 1., field_max: float = 1., field_step: float = 1.,
+        temperature_min: float = 5., temperature_max: float = 5., temperature_step: float = 5.):
+    """Simulate the angle-resolved magnetization of a single crystal turned in the field around a crystal axis.
+
+    A data block ``magnetization_magn_crystal_rotation`` (``_2``, ...
+    when it exists) with all crystals of the object as phases is added:
+    the magnetization along the field in emu/g for the field turned by
+    angle_step from 0 to 360 degrees in the plane perpendicular to the
+    direction [u v w] of the crystal lattice (of the first crystal), a
+    rotation for every field from field_min to field_max at every
+    temperature from temperature_min to temperature_max. The angle 0 is
+    the direction of x || a* in this plane (of y when [u v w] is along
+    x). Every point keeps the direction of its field (field_theta,
+    field_phi from z || c and x || a*) and its angle of rotation
+    (rotation_angle, for the plot). Its measured values are the
     calculated ones, with sigmas of 1 %. The moments are those induced by
     the field (susceptibility, g-tensor, crystal field, table of moments).
 
@@ -771,36 +845,174 @@ def simulation_magnetization(
     ----------
     cryspy_object : GlobalN
         Object with the crystals.
-    temperature : float
-        Temperature of the sample in K.
+    axis_u : float
+        Index u of the rotation axis [u v w], along the lattice vector a.
+    axis_v : float
+        Index v of the rotation axis, along b.
+    axis_w : float
+        Index w of the rotation axis, along c.
+    angle_step : float
+        Step of the rotation angle in degrees.
+    field_min : float
+        Minimal magnetic field in T.
     field_max : float
         Maximal magnetic field in T.
     field_step : float
         Step of the magnetic field in T.
+    temperature_min : float
+        Minimal temperature of the sample in K.
+    temperature_max : float
+        Maximal temperature of the sample in K.
+    temperature_step : float
+        Step of the temperature in K.
     """
-    if not temperature > 0.:
-        raise CrysPyError(f"The temperature must be positive, not {temperature:}.")
-    if not 0. < field_step <= field_max:
-        raise CrysPyError(
-            f"The field step must be positive and not above the maximal field, not {field_step:} and {field_max:}.")
-    np_field = numpy.round(field_step * numpy.arange(1, int(numpy.floor(field_max / field_step + 1e-6)) + 1), 6)
-    if 3 * np_field.size > N_POINT_MAX:
-        raise CrysPyError(f"{3 * np_field.size:} points of the magnetization: too many, increase the field step.")
+    if not field_min > 0.:
+        raise CrysPyError(f"The field must be positive, not {field_min:} T.")
+    if not 0. < angle_step <= 180.:
+        raise CrysPyError(f"The angle step must be positive and not above 180 degrees, not {angle_step:}.")
+    crystal = [item for item in cryspy_object.items if isinstance(item, Crystal)]
+    if len(crystal) == 0:
+        raise CrysPyError("The object has no crystal to simulate the experiment for.")
+    d_grid = form_field_temperature_grid(
+        field_min, field_max, field_step, temperature_min, temperature_max, temperature_step)
+    matrix_m = calc_m_m_by_unit_cell_parameters(crystal[0].cell.get_unit_cell_parameters())[0].reshape((3, 3))
+    angle = angle_step * numpy.arange(int(numpy.floor(360. / angle_step - 1e-6)) + 1)
+    direction = calc_directions_around_axis(
+        matrix_m @ numpy.array([axis_u, axis_v, axis_w], dtype=float), numpy.radians(angle))
+    theta = numpy.degrees(numpy.arccos(numpy.clip(direction[2], -1., 1.)))
+    phi = numpy.degrees(numpy.arctan2(direction[1], direction[0])) % 360.
+    # a whole rotation for every field and temperature, one after another
+    n_rotation = d_grid["field"].size
+    d_column = {"field": numpy.repeat(d_grid["field"], angle.size),
+                "field_theta": numpy.tile(theta, n_rotation), "field_phi": numpy.tile(phi, n_rotation),
+                "temperature": numpy.repeat(d_grid["temperature"], angle.size),
+                "rotation_angle": numpy.tile(angle, n_rotation)}
+    add_simulated_magnetization(cryspy_object, "magn_crystal_rotation", d_column, [])
+
+
+def simulation_magnetization_powder(  # noqa: PLR0913
+        cryspy_object: GlobalN, field_min: float = 0.5, field_max: float = 7., field_step: float = 0.5,
+        temperature_min: float = 5., temperature_max: float = 5., temperature_step: float = 5., n_theta: int = 6):
+    """Simulate the magnetization of a powder: curves M(H), M(T) or a map M(H, T).
+
+    A data block ``magnetization_magn_powder`` (``_2``, ... when it
+    exists) with all crystals of the object as phases is added: the powder magnetization along the field in
+    emu/g, averaged over the orientations of the grains, in every field
+    from field_min to field_max at every temperature from temperature_min
+    to temperature_max. Equal minimal and maximal fields give a curve M(T)
+    at this field, equal temperatures a curve M(H) at this temperature.
+    Its measured values are the calculated ones, with sigmas of 1 %. The
+    moments are those induced by the field (susceptibility, g-tensor,
+    crystal field, table of moments).
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals.
+    field_min : float
+        Minimal magnetic field in T.
+    field_max : float
+        Maximal magnetic field in T.
+    field_step : float
+        Step of the magnetic field in T.
+    temperature_min : float
+        Minimal temperature of the sample in K.
+    temperature_max : float
+        Maximal temperature of the sample in K.
+    temperature_step : float
+        Step of the temperature in K.
+    n_theta : int
+        Number of the polar angles of the field in the average over the
+        orientations of the grains (n_theta (2 n_theta + 1) directions).
+    """
+    if not n_theta >= 1:
+        raise CrysPyError(f"The number of the polar angles must be at least 1, not {n_theta:}.")
+    d_column = form_field_temperature_grid(
+        field_min, field_max, field_step, temperature_min, temperature_max, temperature_step)
+    l_line_block = [f"_magnetization_powder_n_theta {int(n_theta):}"]
+    add_simulated_magnetization(cryspy_object, "magn_powder", d_column, l_line_block)
+
+def calc_directions_around_axis(axis, angle):
+    """Unit vectors (3, n_angle) turned by the angles (radians) around the
+    axis (3,), Cartesian, in the plane perpendicular to it: the angle 0 is
+    the part of x perpendicular to the axis (of y when the axis is along
+    x), the angle 90 degrees is axis x (angle 0)."""
+    norm = numpy.linalg.norm(axis)
+    if not norm > 0.:
+        raise CrysPyError("The rotation axis [u v w] must not be zero.")
+    axis = axis / norm
+    for start in numpy.eye(3)[:2]:
+        direction_0 = start - (start @ axis) * axis
+        if numpy.linalg.norm(direction_0) > 1e-6:
+            break
+    direction_0 = direction_0 / numpy.linalg.norm(direction_0)
+    direction_90 = numpy.cross(axis, direction_0)
+    return numpy.cos(angle)[na] * direction_0[:, na] + numpy.sin(angle)[na] * direction_90[:, na]
+
+
+def add_simulated_magnetization(cryspy_object: GlobalN, name: str, d_column: dict, l_line_block: list):
+    """Add the magnetization block magnetization_<name> (_2, ... when it
+    exists) with all crystals as phases, the lines l_line_block (setup, powder) and the points given
+    by their columns (field in T, field_theta, field_phi in degrees,
+    temperature in K: arrays of the same size), calculate it and take the
+    calculated values as the measured ones."""
+    n_point = numpy.size(d_column["field"])
+    if n_point > N_POINT_MAX:
+        raise CrysPyError(f"{n_point:} points of the magnetization: too many, increase the step.")
     l_name = take_crystal_names(cryspy_object)
-    l_line = ["data_magn", "", f"_setup_temperature {float(temperature):.2f}", "",
-              "loop_", "_phase_label", "_phase_scale"]
-    l_line.extend(f"  {name:}  1.0" for name in l_name)
-    l_line.extend(["", "loop_", "_magnetization_meas_field", "_magnetization_meas_field_theta",
-                   "_magnetization_meas_field_phi", "_magnetization_meas_m_parallel",
-                   "_magnetization_meas_m_parallel_sigma"])
+    name = take_free_block_name(cryspy_object, name)
+    l_line = [f"data_{name:}", "", *l_line_block, "", "loop_", "_phase_label", "_phase_scale"]
+    l_line.extend(f"  {crystal_name:}  1.0" for crystal_name in l_name)
+    l_line.extend(["", "loop_"])
+    l_line.extend(f"_magnetization_meas_{column:}" for column in d_column)
+    l_line.extend(["_magnetization_meas_m_parallel", "_magnetization_meas_m_parallel_sigma"])
     # placeholder values, replaced by the calculated magnetization below
-    for theta, phi in ((90., 0.), (90., 90.), (0., 0.)):
-        l_line.extend(f"  {field:.4f}  {theta:.1f}  {phi:.1f}  0.0  1.0" for field in np_field)
+    l_line.extend("  " + "  ".join(f"{value:.4f}" for value in values) + "  0.0  1.0"
+                  for values in zip(*d_column.values()))
     rcif_magnetization = str_to_globaln("\n".join(l_line) + "\n").items[0]
     add_calculated_experiments(cryspy_object, [rcif_magnetization, ])
     set_calculated_magnetization(rcif_magnetization)
     rhochi_no_refinement(cryspy_object)
 
+
+def form_field_temperature_grid(  # noqa: PLR0913
+        field_min: float, field_max: float, field_step: float, temperature_min: float, temperature_max: float,
+        temperature_step: float) -> dict:
+    """Columns field (T) and temperature (K) of the points of a simulated
+    magnetization, checked: curves M(H) one after another, one for every
+    temperature."""
+    if field_min < 0.:
+        raise CrysPyError(f"The field must not be negative, not {field_min:} T.")
+    if not temperature_min > 0.:
+        raise CrysPyError(f"The temperature must be positive, not {temperature_min:} K.")
+    np_field = form_values_by_range("field", field_min, field_max, field_step, "T")
+    np_temperature = form_values_by_range("temperature", temperature_min, temperature_max, temperature_step, "K")
+    return {"field": numpy.tile(np_field, np_temperature.size),
+            "temperature": numpy.repeat(np_temperature, np_field.size)}
+
+
+def take_free_block_name(cryspy_object: GlobalN, name: str) -> str:
+    """name, or name_2, name_3, ... when a data block of the object has it:
+    a simulation repeated with other parameters adds a block."""
+    l_name = [str(item.data_name).lower() for item in cryspy_object.items if hasattr(item, "data_name")]
+    free_name, number = name, 1
+    while free_name.lower() in l_name:
+        number += 1
+        free_name = f"{name:}_{number:}"
+    return free_name
+
+
+def form_values_by_range(name: str, value_min: float, value_max: float, value_step: float, unit: str):
+    """Values from value_min to value_max with the step value_step (one
+    value when they are equal)."""
+    if value_max < value_min:
+        raise CrysPyError(f"The maximal {name:} must not be below the minimal one, not {value_max:} {unit:}.")
+    if value_max == value_min:
+        return numpy.array([value_min], dtype=float)
+    if not value_step > 0.:
+        raise CrysPyError(f"The step of the {name:} must be positive, not {value_step:} {unit:}.")
+    n_step = int(numpy.floor((value_max - value_min) / value_step + 1e-6))
+    return numpy.round(value_min + value_step * numpy.arange(n_step + 1), 6)
 
 def set_calculated_magnetization(rcif_magnetization: Magnetization):
     """Replace the measured magnetization by the calculated one, with

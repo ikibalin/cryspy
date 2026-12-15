@@ -367,9 +367,10 @@ def calc_sft_ccs(  # noqa: PLR0913
     return sft_ccs, dder
 
 
-def calc_f_m_by_induced_moments_by_dictionary(
+def calc_f_m_by_induced_moments_by_dictionary(  # noqa: PLR0913
         dict_crystal: dict, dict_in_out: dict, index_hkl, field_ccs, temperature,
-        flag_susceptibility: bool = True, flag_use_precalculated_data: bool = False):
+        flag_susceptibility: bool = True, flag_use_precalculated_data: bool = False,
+        flag_atom_cef_parameters: bool = False):
     """Magnetic structure factor of the moments induced by the field.
 
     The moments of the copies of the atoms with a model of their induced
@@ -397,12 +398,18 @@ def calc_f_m_by_induced_moments_by_dictionary(
         Take the atoms with the susceptibility too.
     flag_use_precalculated_data : bool
         Take the kept factors when their parameters are not refined.
+    flag_atom_cef_parameters : bool
+        Give the derivatives over the Stevens parameters refined
+        (flags_atom_cef_parameters).
 
     Returns
     -------
-    numpy.ndarray
+    tuple
         Structure factor in 10^-12 cm, complex, Cartesian; shape (3, n_hkl)
-        or (3, n_hkl, n_direction) as the field.
+        or (3, n_hkl, n_direction) as the field; and the dictionary of the
+        derivatives: "atom_cef_parameters" in 10^-12 cm/meV, shape of the
+        structure factor + (27, n_atom_cef), when they are asked and
+        refined.
     """
     from cryspy.numerics.magnetism.induced_moments import (
         calc_axial_rotations,
@@ -420,7 +427,7 @@ def calc_f_m_by_induced_moments_by_dictionary(
     atom_index = take_induced_atom_index(dict_crystal, flag_susceptibility=flag_susceptibility)
     if atom_index.size == 0 or any(key not in dict_crystal for key in MAGNETIC_FORM_FACTOR_KEYS):
         f_m = numpy.zeros((3, n_hkl, n_direction), dtype=complex)
-        return f_m if flag_directions else f_m[:, :, 0]
+        return (f_m if flag_directions else f_m[:, :, 0]), {}
     mag_atom_index = take_mag_atom_index(dict_crystal, atom_index)
     d_atom = take_atom_arguments_by_dictionary(dict_crystal, atom_index, mag_atom_index)
     reduced_symm_elems, centrosymmetry, centrosymmetry_position, translation_elems = \
@@ -435,9 +442,10 @@ def calc_f_m_by_induced_moments_by_dictionary(
         flag_atom_beta=d_atom["flag_atom_beta"], flag_atom_lande_factor=d_atom["flag_atom_lande_factor"],
         flag_atom_kappa=d_atom["flag_atom_kappa"], flag_use_precalculated_data=flag_use_precalculated_data)
     n_symm = d_factor["pr_2"].shape[1]
-    moments = calc_induced_moments_by_dictionary(
+    moments, dder_moments = calc_induced_moments_by_dictionary(
         dict_crystal, field.reshape((3, -1)), temperature, calc_axial_rotations(d_factor["pr_5"]),
-        flag_susceptibility=flag_susceptibility).reshape((3, n_hkl, n_direction, n_symm, atom_index.size))
+        flag_susceptibility=flag_susceptibility, flag_atom_cef_parameters=flag_atom_cef_parameters)
+    moments = moments.reshape((3, n_hkl, n_direction, n_symm, atom_index.size))
     # weight of copy s of atom a at reflection h, as in calc_sft_ccs_asym_a_by_pr
     weight = (MAGNETIC_SCATTERING_LENGTH * d_factor["pr_2"][:, :, na] * d_factor["pr_1"]
               * d_factor["debye_waller"]
@@ -446,7 +454,24 @@ def calc_f_m_by_induced_moments_by_dictionary(
     f_m = calc_f_by_f_asym_a_pr(f_asym_a, d_factor["form_factor"], d_factor["pr_3"], centrosymmetry,
                                 d_factor["pr_4"])[0]
     f_m = f_m.reshape((3, n_direction, n_hkl)).transpose(0, 2, 1)
-    return f_m if flag_directions else f_m[:, :, 0]
+    dder = {}
+    if "atom_cef_parameters" in dder_moments:
+        # the atoms with the crystal field are the last ones of atom_index
+        n_atom_cef = dict_crystal["atom_cef_index"].size
+        der_moment = dder_moments["atom_cef_parameters"]
+        der_moment = der_moment.reshape((3, n_hkl, n_direction, n_symm) + der_moment.shape[-2:])
+        # every parameter of every atom as a component: (3 n_direction 27, n_hkl, n_atom_cef)
+        f_asym_a_der = numpy.einsum("hsa,ihdspa->idpha", weight[:, :, -n_atom_cef:], der_moment).reshape(
+            (-1, n_hkl, n_atom_cef))
+        form_factor_cef = d_factor["form_factor"][..., -n_atom_cef:]
+        der_f_m = numpy.stack([
+            calc_f_by_f_asym_a_pr(f_asym_a_der[:, :, i_atom:i_atom + 1], form_factor_cef[..., i_atom:i_atom + 1],
+                                  d_factor["pr_3"], centrosymmetry, d_factor["pr_4"])[0]
+            for i_atom in range(n_atom_cef)], axis=-1)
+        # (3, n_direction, 27, n_hkl, n_atom_cef) -> (3, n_hkl, n_direction, 27, n_atom_cef)
+        der_f_m = der_f_m.reshape((3, n_direction, -1, n_hkl, n_atom_cef)).transpose(0, 3, 1, 2, 4)
+        dder["atom_cef_parameters"] = der_f_m if flag_directions else der_f_m[:, :, 0]
+    return (f_m if flag_directions else f_m[:, :, 0]), dder
 
 
 def take_mag_atom_index(dict_crystal: dict, atom_index):

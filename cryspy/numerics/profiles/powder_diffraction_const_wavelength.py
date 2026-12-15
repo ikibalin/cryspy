@@ -1,4 +1,3 @@
-import warnings
 
 import numpy
 
@@ -73,17 +72,6 @@ def func_asymmetry_f_a(z, flag_z: bool = False):
     dder = {}
     if flag_z:
         dder["z"] = 2.*(1.-2.*numpy.square(z)) * numpy.exp(-numpy.square(z))
-    return res, dder
-
-
-def func_asymmetry_f_b(z, flag_z: bool = False):
-    """Function F_b(z) for asymmetry factor.
-    """
-    f_a , dder_f_a = func_asymmetry_f_a(z, flag_z=flag_z)
-    res = 2*(2*numpy.square(z)-3)*f_a
-    dder = {}
-    if flag_z:
-        dder["z"] = 8 * z * f_a + 2*(2*numpy.square(z)-3)*dder_f_a["z"]
     return res, dder
 
 
@@ -477,25 +465,3 @@ def calc_coeff_phi(phi, p_phi, flag_p_phi: bool=False):
         dder["p_phi"] = 0.5-0.5*numpy.cos(phi)
     return res, dder
 
-
-def warn_renamed(old_name: str, new_name: str) -> None:
-    warnings.warn(f"{old_name:} is renamed {new_name:}", DeprecationWarning, stacklevel=3)
-
-
-def calc_profile_pseudo_voight(*args, **kwargs):
-    """Deprecated name of :func:`calc_profile_pseudo_voigt`."""
-    warn_renamed("calc_profile_pseudo_voight", "calc_profile_pseudo_voigt")
-    return calc_profile_pseudo_voigt(*args, **kwargs)
-
-
-def calc_profile_pseudo_voight_extra_lorentz(*args, **kwargs):
-    """Deprecated name of :func:`calc_profile_pseudo_voigt_extra_lorentz`."""
-    warn_renamed("calc_profile_pseudo_voight_extra_lorentz",
-                 "calc_profile_pseudo_voigt_extra_lorentz")
-    return calc_profile_pseudo_voigt_extra_lorentz(*args, **kwargs)
-
-
-def calc_profile_pseudo_voight_2d(*args, **kwargs):
-    """Deprecated name of :func:`calc_profile_pseudo_voigt_2d`."""
-    warn_renamed("calc_profile_pseudo_voight_2d", "calc_profile_pseudo_voigt_2d")
-    return calc_profile_pseudo_voigt_2d(*args, **kwargs)

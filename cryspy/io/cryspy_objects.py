@@ -69,11 +69,8 @@ from cryspy.cif.categories.cell_wave_vector import (
     CellWaveVector,
     CellWaveVectorL,
 )
-from cryspy.cif.categories.channel_ani import ChannelAni, ChannelAniL
-from cryspy.cif.categories.channel_col import ChannelCol, ChannelColL
 from cryspy.cif.categories.chi2 import Chi2, Chi2L
 from cryspy.cif.categories.constraint import Constraint, ConstraintL
-from cryspy.cif.categories.density_point import DensityPoint, DensityPointL
 from cryspy.cif.categories.diffrn_orient_matrix import (
     DiffrnOrientMatrix,
     DiffrnOrientMatrixL,
@@ -109,6 +106,7 @@ from cryspy.cif.categories.magnetic_broadening import (
     MagneticBroadeningL,
 )
 from cryspy.cif.categories.magnetization_meas import MagnetizationMeas, MagnetizationMeasL
+from cryspy.cif.categories.magnetization_powder import MagnetizationPowder
 from cryspy.cif.categories.mem_parameters import MEMParameters, MEMParametersL
 from cryspy.cif.categories.parent_space_group import ParentSpaceGroup
 from cryspy.cif.categories.pd2d_background import Pd2dBackground
@@ -160,7 +158,6 @@ from cryspy.cif.categories.restr import (
     RestrTorsionL,
     RestrWeight,
 )
-from cryspy.cif.categories.section import Section, SectionL
 from cryspy.cif.categories.setup import Setup, SetupL
 from cryspy.cif.categories.space_group import SpaceGroup
 from cryspy.cif.categories.space_group_symop import (
@@ -227,8 +224,8 @@ L_ITEM_CLASS.extend([
     AtomSite, AtomSiteAniso, AtomSiteMoment, AtomSiteScat,
     AtomSiteSusceptibility, AtomSiteExchange, AtomSiteGTensor, AtomSiteMomentTable,
     AtomSiteMomentTableScale, AtomSiteCrystalField, AtomType, AtomTypeScat,
-    Cell, ChannelAni, ChannelCol, Chi2, Constraint,
-    DensityPoint, DiffrnRadiation, DiffrnOrientMatrix, DiffrnRefln,
+    Cell, Chi2, Constraint,
+    DiffrnRadiation, DiffrnOrientMatrix, DiffrnRefln,
     Exclude, Extinction, ExptlAbsorpt, ExptlCrystal, MEMParameters, InversedHessian,
     JanaTwin,
     Phase, PdBackground,
@@ -236,10 +233,10 @@ L_ITEM_CLASS.extend([
     Pd2dBackground, Pd2dInstrReflexAsymmetry,
     Pd2dInstrResolution, Pd2dMeas, Pd2dProc, Pd2dPeak,
     Range, RefineLs, Refln, ReflnSusceptibility, ReportMd,
-    Section, Setup, SpaceGroupSymopMagnCentering, SpaceGroupSymopMagnOperation,
+    Setup, SpaceGroupSymopMagnCentering, SpaceGroupSymopMagnOperation,
     SpaceGroup, SpaceGroupSymop, SpaceGroupWyckoff, Texture, TextureSh, TextureShCoefficient,
     SampleGoniometer, TOFBackground,
-    TOFIntensityIncident, TOFMeas, MagnetizationMeas, FieldAveraging,
+    TOFIntensityIncident, TOFMeas, MagnetizationMeas, MagnetizationPowder, FieldAveraging,
     TOFParameters, TOFPeak, TOFProc, TOFProfile])
 
 
@@ -274,15 +271,15 @@ L_LOOP_CLASS.extend([
     AtomSiteL, AtomSiteAnisoL, AtomSiteMomentL, AtomSiteScatL,
     AtomSiteSusceptibilityL, AtomSiteExchangeL, AtomSiteGTensorL, AtomSiteMomentTableL,
     AtomSiteMomentTableScaleL, AtomSiteCrystalFieldL, AtomTypeL, AtomTypeScatL,
-    CellL, ChannelAniL, ChannelColL, Chi2L, ConstraintL,
-    DensityPointL, DiffrnRadiationL, DiffrnOrientMatrixL, DiffrnReflnL,
+    CellL, Chi2L, ConstraintL,
+    DiffrnRadiationL, DiffrnOrientMatrixL, DiffrnReflnL,
     ExtinctionL, ExptlAbsorptL, ExptlCrystalL, ExcludeL, MEMParametersL,
     JanaTwinL,
     PhaseL, PdBackgroundL, PdInstrReflexAsymmetryL, PdInstrResolutionL,
     PdMeasL, PdProcL, PdPeakL,
     Pd2dInstrReflexAsymmetryL, Pd2dInstrResolutionL, Pd2dPeakL,
     RangeL, RefineLsL, ReflnL, ReflnSusceptibilityL,
-    SectionL, SetupL, SpaceGroupSymopL, SpaceGroupSymopMagnCenteringL,
+    SetupL, SpaceGroupSymopL, SpaceGroupSymopMagnCenteringL,
     SpaceGroupSymopMagnOperationL, SpaceGroupWyckoffL, TextureL, TextureShL, TextureShCoefficientL,
     TOFBackgroundL, TOFIntensityIncidentL, TOFMeasL, MagnetizationMeasL, TOFParametersL, TOFPeakL,
     TOFProcL, TOFProfileL])

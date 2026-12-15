@@ -20,18 +20,23 @@ Functions
     - calc_vector_product
     - scalar_product
     - calc_rotation_matrix_by_two_vectors
-    - tri_linear_interpolation
     - calc_bilinear_interpolation_on_grid
     - ortogonalize_matrix
-    - calc_moment_2d_by_susceptibility
-    - calc_phase_3d
 """
-from fractions import Fraction
-
 import numpy
 import scipy.interpolate
 
 from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
+
+# the transformations of symmetry strings live in numerics/strings.py; their
+# names stay importable from here (old module function_1_matrices)
+from cryspy.numerics.strings import (  # noqa: F401
+    transform_digits_to_string,
+    transform_fraction_with_label_to_string,
+    transform_r_b_to_string,
+    transform_string_to_digits,
+    transform_string_to_r_b,
+)
 
 
 def calc_chi_sq(y_exp, y_error, y_model, der_y=None):
@@ -63,161 +68,6 @@ def calc_chi_sq(y_exp, y_error, y_model, der_y=None):
     else:
         der_chi_sq = None
     return chi_sq, der_chi_sq
-
-
-def transform_string_to_r_b(name: str, labels=("x", "y", "z")) -> tuple:
-    """Transform string to rotation part and offset.
-
-    Example
-    -------
-    x,y,-z   ->   0.0 1 0 0  0.0 0 1 0  0.0 0 0 -1
-    """
-    l_name = "".join(name.strip().split()).lstrip("(").rstrip(")").split(",")
-    rij, bi = [], []
-    for _name in l_name:
-        coefficients, offset = transform_string_to_digits(_name, labels)
-        rij.append(coefficients)
-        bi.append(offset)
-    res_rij = numpy.array(rij, dtype=object)
-    res_bi = numpy.array(bi, dtype=object)
-    return res_rij, res_bi
-
-
-def transform_string_to_digits(name: str, labels: tuple[str]):
-    """Transform string to digits.
-
-    Multiplication has to be implicit, division must be explicit.
-    White space within the string is optional.
-
-    >>> transform_string_to_digits('-a+2x/7-0.7t+4', ('a', 'x', 't'))
-    """
-    coefficients = []
-    offset = Fraction(0, 1).limit_denominator(24)
-    l_name = name.strip().replace(" ", "").replace("+", " +").replace(
-        "-", " -").split()
-    for _label in labels:
-        res = Fraction(0, 1).limit_denominator(24)
-        for _name in l_name:
-            if _label in _name:
-                s_1 = _name.replace(_label, "").replace("+/", "+1/").replace(
-                    "-/", "-1/")
-                if s_1 == "":
-                    s_1 = "1"
-                if s_1.startswith("/"):
-                    s_1 = "1" + s_1
-                if s_1.endswith("+"):
-                    s_1 = s_1 + "1"
-                if s_1.endswith("-"):
-                    s_1 = s_1 + "1"
-                res += Fraction(s_1).limit_denominator(24)
-        coefficients.append(res)
-    res = Fraction(0, 1).limit_denominator(24)
-    for _name in l_name:
-        flag = all([_label not in _name for _label in labels])
-        if flag:
-            res += Fraction(_name).limit_denominator(24)
-    offset = res
-    return coefficients, offset
-
-
-def transform_fraction_with_label_to_string(number: Fraction, label: str) \
-        -> str:
-    """Transform fraction with label to string.
-
-    Parameters
-    ----------
-    number : Fraction
-        DESCRIPTION.
-    label : str
-        DESCRIPTION.
-
-    Returns
-    -------
-    str
-        DESCRIPTION.
-
-    """
-    if isinstance(number, Fraction):
-        val = number
-    else:
-        val = Fraction(number).limit_denominator(24)
-    if val == Fraction(0, 1):
-        res = ""
-    elif val == Fraction(1, 1):
-        res = f"{label:}"
-    elif val == Fraction(-1, 1):
-        res = f"-{label:}"
-    elif val.denominator == 1:
-        res = f"{val.numerator}{label:}"
-    elif val.numerator == 1:
-        res = f"{label:}/{val.denominator}"
-    else:
-        res = f"{val.numerator}{label:}/{val.denominator}"
-    return res
-
-
-def transform_digits_to_string(labels: tuple[str], coefficients,
-                               offset: Fraction) -> str:
-    """Form a string from digits.
-
-    Arguments
-    ---------
-        labels: the tuple of lablels (ex.: ('x', 'y', 'z') or ('a', 'b', 'c')))
-        coefficients: the parameters in front of label (ex.: (1.0, 0.5, 0.0))
-        offset: the number (ex.: 2/3)
-
-    Output
-    ------
-    string
-
-    Example
-    -------
-    >>> transform_digits_to_string(('x', 'y', 'z'), (1.0, 0.5, 0.0), 0.6666667)
-    x+1/2y+2/3
-    """
-    l_res = []
-    for _coefficient, _label in zip(coefficients, labels):
-        _name = transform_fraction_with_label_to_string(_coefficient, _label)
-        if _name == "":
-            pass
-        elif _name.startswith("-"):
-            l_res.append(_name)
-        elif l_res == []:
-            l_res.append(_name)
-        else:
-            l_res.append(f"+{_name:}")
-    _name = str(Fraction(offset).limit_denominator(24))
-    if _name == "0":
-        if l_res == []:
-            l_res.append(_name)
-    elif ((l_res == []) | (_name.startswith("-"))):
-        l_res.append(_name)
-    else:
-        l_res.append(f"+{_name:}")
-    return "".join(l_res)
-
-
-def transform_r_b_to_string(r, b, labels=("x", "y", "z")) -> str:
-    """Transform r (matrix) b (vector) to string.
-
-    Parameters
-    ----------
-    r : TYPE
-        DESCRIPTION.
-    b : TYPE
-        DESCRIPTION.
-    labels : TYPE, optional
-        DESCRIPTION. The default is ("x", "y", "z").
-
-    Returns
-    -------
-    str
-        DESCRIPTION.
-
-    """
-    l_res = [transform_digits_to_string(labels, _ri, _bi) for _ri, _bi in
-             zip(r, b)]
-    return ",".join(l_res)
 
 
 def calc_mRmCmRT(r_ij, c_ij):
@@ -641,65 +491,6 @@ def calc_rotation_matrix_by_two_vectors(v_1_i, v_2_i, ax_1="x", ax_2="y"):
     return rm_11, rm_12, rm_13, rm_21, rm_22, rm_23, rm_31, rm_32, rm_33
 
 
-def tri_linear_interpolation(ind_xyz, den_3d):
-    """Linear interpolation by four points in 3d array.
-
-    Parameters
-    ----------
-    ind_xyz : [:, 3] of float
-        DESCRIPTION.
-    den_3d : TYPE
-        DESCRIPTION.
-
-    Returns
-    -------
-    c : TYPE
-        DESCRIPTION.
-
-    """
-    ind_x, ind_y, ind_z = ind_xyz[:, 0], ind_xyz[:, 1], ind_xyz[:, 2]
-    (n_x, n_y, n_z) = den_3d.shape
-    ind_x0 = (numpy.floor(ind_x)).astype(int)
-    ind_x1 = ind_x0+1
-    ind_y0 = (numpy.floor(ind_y)).astype(int)
-    ind_y1 = ind_y0+1
-    ind_z0 = (numpy.floor(ind_z)).astype(int)
-    ind_z1 = ind_z0+1
-
-    xd = (ind_x-ind_x0)/(ind_x1-ind_x0)
-    yd = (ind_y-ind_y0)/(ind_y1-ind_y0)
-    zd = (ind_z-ind_z0)/(ind_z1-ind_z0)
-
-    Vx0y0z0 = den_3d[numpy.mod(ind_x0, n_x), numpy.mod(ind_y0, n_y),
-                     numpy.mod(ind_z0, n_z)]
-    Vx1y0z0 = den_3d[numpy.mod(ind_x1, n_x), numpy.mod(ind_y0, n_y),
-                     numpy.mod(ind_z0, n_z)]
-    Vx0y0z1 = den_3d[numpy.mod(ind_x0, n_x), numpy.mod(ind_y0, n_y),
-                     numpy.mod(ind_z1, n_z)]
-    Vx1y0z1 = den_3d[numpy.mod(ind_x1, n_x), numpy.mod(ind_y0, n_y),
-                     numpy.mod(ind_z1, n_z)]
-    Vx0y1z0 = den_3d[numpy.mod(ind_x0, n_x), numpy.mod(ind_y1, n_y),
-                     numpy.mod(ind_z0, n_z)]
-    Vx1y1z0 = den_3d[numpy.mod(ind_x1, n_x), numpy.mod(ind_y1, n_y),
-                     numpy.mod(ind_z0, n_z)]
-    Vx0y1z1 = den_3d[numpy.mod(ind_x0, n_x), numpy.mod(ind_y1, n_y),
-                     numpy.mod(ind_z1, n_z)]
-    Vx1y1z1 = den_3d[numpy.mod(ind_x1, n_x), numpy.mod(ind_y1, n_y),
-                     numpy.mod(ind_z1, n_z)]
-
-    c00 = Vx0y0z0*(1.-xd) + Vx1y0z0*xd
-    c01 = Vx0y0z1*(1.-xd) + Vx1y0z1*xd
-    c10 = Vx0y1z0*(1.-xd) + Vx1y1z0*xd
-    c11 = Vx0y1z1*(1.-xd) + Vx1y1z1*xd
-
-    c0 = c00*(1.-yd) + c10*yd
-    c1 = c01*(1.-yd) + c11*yd
-
-    c = c0*(1.-zd) + c1*zd
-
-    return c
-
-
 def calc_bilinear_interpolation_on_grid(
         x_grid: numpy.ndarray, y_grid: numpy.ndarray, z_grid: numpy.ndarray,
         x: numpy.ndarray, y: numpy.ndarray) -> numpy.ndarray:
@@ -745,117 +536,31 @@ def calc_bilinear_interpolation_on_grid(
 
 
 def ortogonalize_matrix(m_ij, m_norm_ij):
-    """Ortogonalize matrix.
+    """Tensor of the normalized direct system turned to the Cartesian system: M m M^T.
 
-    matrix m_ij is defined in coordinate system (a, b, c).
-    It is given as tuple
+    The matrix m_norm takes the coordinates in the system (a/|a|, b/|b|, c/|c|)
+    to the Cartesian system x || a*, z || c, y = [z x] (right-handed):
+    x_cart = m_norm x_direct, with
 
-    Matrix m_norm  used to recalculate coordinates  from direct space
-    (a1/|a1|, a2/|a2|, a3/|a3|) to Cartesian one (x||a*, z||c).
+    m_norm = [[(1 - cos^2 alpha1 - cos^2 alpha2 - cos^2 alpha3
+               + 2 cos alpha1 cos alpha2 cos alpha3)^0.5 / sin alpha1, 0, 0],
+              [(cos alpha3 - cos alpha1 cos alpha2) / sin alpha1, sin alpha1, 0],
+              [cos alpha2, cos alpha1, 1]].
 
-    x_cart = m_norm * x_direct
+    Parameters
+    ----------
+    m_ij : tuple
+        Components m_11, m_12, ..., m_33 of the tensor in the normalized direct
+        system; numbers or numpy arrays of the same shape.
+    m_norm_ij : tuple
+        Components of m_norm, in the same order.
 
-    m_norm  = [[(1 - cos**2 alpha1 - cos**2 alpha2 - cos**2 alpha3 +
-             2 cos alpha1 cos alpha2 cos alpha3)**0.5/sin(alpha1),  0,  0],
-     [  (cos alpha3 - cos alpha1 cos alpha2) / sin alpha1, sin alpha1,  0],
-     [                                         cos alpha2, cos alpha1,  1]]
-
-    Should be given as
-
-    m_norm_ij = (_11, _12, _13, _21, _22, _23, _31, _32, _33)
-
-    Output matrix s_ij is defined in Cartezian coordinate system where
-    x||a*, z||c, y= [z x] (right handed)
+    Returns
+    -------
+    tuple
+        The 9 components of the tensor in the Cartesian system.
     """
     s_11, s_12, s_13, s_21, s_22, s_23, s_31, s_32, s_33 = calc_mRmCmRT(
         m_norm_ij, m_ij)
     return s_11, s_12, s_13, s_21, s_22, s_23, s_31, s_32, s_33
 
-
-def calc_moment_2d_by_susceptibility(r_ij, susc_i, m_norm_ij, h_loc):
-    """Calculate  moment 2d by susceptibility.
-
-    Recalculate chi_i given in reciprocal unit cell according to symmetry
-    elements for each point.
-
-    After susceptibility is multiplied in magnetic field defined
-
-    r_ij:= r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33
-    susc_i:= chi_11, chi_22, chi_33, chi_12, chi_13, chi_23
-
-    Matrix m_norm  used to recalculate coordinates  from direct space
-    (a1/|a1|, a2/|a2|, a3/|a3|) to Cartesian one (x||a*, z||c).
-
-    x_cart = m_norm * x_direct
-
-    m_norm  = [[(1 - cos**2 alpha1 - cos**2 alpha2 - cos**2 alpha3 +
-                 2 cos alpha1 cos alpha2 cos alpha3)**0.5/sin(alpha1),  0,  0],
-         [  (cos alpha3 - cos alpha1 cos alpha2) / sin alpha1, sin alpha1,  0],
-         [                                         cos alpha2, cos alpha1,  1]]
-
-    Matrix m_norm should be given as
-
-        m_norm_ij = (_11, _12, _13, _21, _22, _23, _31, _32, _33)
-
-    moment_2d: [points, symmetry]
-    """
-    r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33 = r_ij
-    chi_11, chi_22, chi_33, chi_12, chi_13, chi_23 = susc_i
-    # [ind, symm]
-    chi_2d_ij = calc_mRmCmRT(
-        (r_11[numpy.newaxis, :], r_12[numpy.newaxis, :],
-         r_13[numpy.newaxis, :], r_21[numpy.newaxis, :],
-         r_22[numpy.newaxis, :], r_23[numpy.newaxis, :],
-         r_31[numpy.newaxis, :], r_32[numpy.newaxis, :],
-         r_33[numpy.newaxis, :]),
-        (chi_11[:, numpy.newaxis], chi_12[:, numpy.newaxis],
-         chi_13[:, numpy.newaxis], chi_12[:, numpy.newaxis],
-         chi_22[:, numpy.newaxis], chi_23[:, numpy.newaxis],
-         chi_13[:, numpy.newaxis], chi_23[:, numpy.newaxis],
-         chi_33[:, numpy.newaxis]))
-    chi_orto_ij = ortogonalize_matrix(chi_2d_ij, m_norm_ij)
-    moment_2d = calc_product_matrix_vector(chi_orto_ij, h_loc)
-    return moment_2d
-
-
-def calc_phase_3d(hkl, r_ij, b_i, fract_xyz):
-    r"""Calculate phases over 3 dimensions (hkl, points, symmetry).
-
-    fract_xyz.shape = (pointxs, 3)
-
-    r_ij, b_i are elements of symmetry
-
-    phase = exp(2\pi i (h*Rs*x + h*bs))
-
-    phase_3d: [hkl, points, symmetry]
-    """
-    index_h, index_k, index_l = hkl[0], hkl[1], hkl[2]
-    x, y, z = fract_xyz[:, 0], fract_xyz[:, 1], fract_xyz[:, 2]
-    r_11, r_12, r_13, r_21, r_22, r_23, r_31, r_32, r_33 = r_ij
-    b_1, b_2, b_3 = b_i
-
-    # [ind, symm]
-    mr_2d_1, mr_2d_2, mr_2d_3 = calc_product_matrix_vector(
-        (r_11[numpy.newaxis, :], r_12[numpy.newaxis, :],
-         r_13[numpy.newaxis, :], r_21[numpy.newaxis, :],
-         r_22[numpy.newaxis, :], r_23[numpy.newaxis, :],
-         r_31[numpy.newaxis, :], r_32[numpy.newaxis, :],
-         r_33[numpy.newaxis, :]),
-        (x[:, numpy.newaxis], y[:, numpy.newaxis], z[:, numpy.newaxis]))
-
-    # [hkl, ind, symm]
-    hrr_3d = scalar_product(
-        (index_h[:, numpy.newaxis, numpy.newaxis],
-         index_k[:, numpy.newaxis, numpy.newaxis],
-         index_l[:, numpy.newaxis, numpy.newaxis]),
-        (mr_2d_1[numpy.newaxis, :, :], mr_2d_2[numpy.newaxis, :, :],
-         mr_2d_3[numpy.newaxis, :, :]))
-
-    # [hkl, symm]
-    hb_2d = scalar_product(
-        (index_h[:, numpy.newaxis], index_k[:, numpy.newaxis],
-         index_l[:, numpy.newaxis]),
-        (b_1[numpy.newaxis, :], b_2[numpy.newaxis, :], b_3[numpy.newaxis, :]))
-
-    phase_3d = numpy.exp(2.*numpy.pi*1j*(hrr_3d+hb_2d[:, numpy.newaxis, :]))
-    return phase_3d

@@ -18,7 +18,6 @@ from cryspy.cif.categories.texture_sh import (
     TextureShCoefficientL,
     TextureShL,
 )
-from cryspy.model.crystal import Crystal
 from cryspy.model.experiment_classes import POWDER_CLASSES
 from cryspy.numerics.profiles.texture_spherical_harmonics import (
     SAMPLE_SYMMETRIES,
@@ -33,6 +32,7 @@ from cryspy.numerics.profiles.texture_spherical_harmonics import (
     is_allowed_harmonic,
 )
 from cryspy.refinement.absorption import calc_laue_rotations
+from cryspy.refinement.data_blocks import take_crystal_by_label
 
 logger = logging.getLogger(__name__)
 na = numpy.newaxis
@@ -199,15 +199,6 @@ def take_powder_experiments(rcif_object: GlobalN, experiment: str = "") -> list:
     name = experiment.strip().lower()
     return [item for item in rcif_object.items if isinstance(item, POWDER_CLASSES)
             and (name == "" or item.data_name.lower() == name)]
-
-
-def take_crystal_by_label(rcif_object: GlobalN, phase_label: str):
-    """Crystal with the data name phase_label."""
-    for item in rcif_object.items:
-        if isinstance(item, Crystal) and \
-                item.data_name.lower() == phase_label.lower():
-            return item
-    return None
 
 
 def add_texture_spherical_harmonics(
