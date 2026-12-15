@@ -43,8 +43,9 @@ def test_list_methods_short_and_with_pattern(powder):
     result = call(powder, "list_methods")
     assert not result["flag_error"]
     # all methods, one line each: the model chooses by their meaning
-    assert ("path pd_powder1 (class Pd):\n  define_background_points: Define the background points "
-            "from the measured profile.") in result["text"]
+    assert ("path pd_powder1 (class Pd):\n  adapt_background_points: Adapt the background points to the "
+            "calculated pattern: fit their intensities, add and remove points.\n  define_background_points: "
+            "Define the background points from the measured profile.") in result["text"]
     assert "path pd_powder1.pd_background (class PdBackgroundL):\n  define_points: " in result["text"]
     result = call(powder, "list_methods", {"pattern": "background"})
     assert ("define_background_points(step_ttheta: number=1.0): Define the background points "

@@ -160,5 +160,5 @@ def test_registry_of_the_experiments(monkeypatch):
     calc({"phase_name": numpy.array(["CO"])}, [d_fe, d_co])
     calc({"phase_name": numpy.array([""])}, [d_fe, d_co])
     assert l_crystal == [d_co, d_fe]
-    with pytest.raises(RefinementError, match="ni is not found"):
+    with pytest.raises(RefinementError, match="The phase 'ni' names no crystal"):
         calc({"phase_name": numpy.array(["Ni"])}, [d_fe, d_co])

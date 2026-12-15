@@ -292,6 +292,7 @@ from cryspy.refinement.magnetic_irreps import (
     rhochi_rank_magnetic_representations,
 )
 from cryspy.refinement.powder_indexing import (
+    add_crystal_by_cell,
     add_indexed_phase,
     index_powder_pattern,
 )
@@ -351,6 +352,7 @@ __all__ = [
     "RefinementError",
     "StructureViewSettings",
     "add_constraint",
+    "add_crystal_by_cell",
     "add_crystal_from_cod",
     "add_fullprof_files",
     "add_indexed_phase",
@@ -658,6 +660,7 @@ L_FUNCTION = [
     rhochi_keep_ranked_magnetic_model,
     index_powder_pattern,
     add_indexed_phase,
+    add_crystal_by_cell,
     add_texture_spherical_harmonics,
     report_texture_spherical_harmonics,
     add_magnetic_broadening,

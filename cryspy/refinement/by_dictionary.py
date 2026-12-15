@@ -26,7 +26,11 @@ from cryspy.refinement.experiments.pd import calc_chi_sq_for_pd_by_dictionary
 from cryspy.refinement.experiments.pd2d import calc_chi_sq_for_pd2d_by_dictionary
 from cryspy.refinement.experiments.tof import calc_chi_sq_for_tof_by_dictionary
 from cryspy.refinement.results import ChiSqResult, RefinementResult
-from cryspy.refinement.stages.phase import take_crystal_of_phase, take_unit_cell_of_phase
+from cryspy.refinement.stages.phase import (
+    check_phases_of_experiments,
+    take_crystal_of_phase,
+    take_unit_cell_of_phase,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -513,6 +517,7 @@ def rhochi_calc_chi_sq_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         chi_sq, n_point, der_chi_sq, dder_chi_sq and parameter_names, summed
         over the experiments; a named tuple, unpacked as before.
     """
+    check_phases_of_experiments(global_dict)
     dict_crystals = [value for name_key, value in global_dict.items() if name_key.startswith("crystal_")]
     l_chi_sq, l_der_chi_sq, l_dder_chi_sq = [], [], []
     l_n_point = []

@@ -18,8 +18,8 @@ For: any
 4. width: Peak width W, then U and V.
    Actions: refine_parameters {"pattern": "pd_instr_resolution.w"}; profile_matching {"fixed_intensities": true}; refine_parameters {"pattern": "pd_instr_resolution.u, pd_instr_resolution.v"}; profile_matching {"fixed_intensities": true}
    Otherwise: undo_refinement and keep W only.
-5. background: Intensities of the background points.
-   Actions: refine_parameters {"pattern": "pd_background"}; profile_matching {"fixed_intensities": true}
+5. background: The background points adapted to the calculated profile (intensities fitted, points added where the background bends, removed where not needed or too close to be refined), then refined.
+   Actions: call_method {"method": "adapt_background_points"}; refine_parameters {"pattern": "pd_background"}; profile_matching {"fixed_intensities": true}
    Otherwise: undo_refinement
 
 Final answer: chi_sq/n at the start and at the end, the refined parameters with their errors; the intensities of pd_peak are not changed.

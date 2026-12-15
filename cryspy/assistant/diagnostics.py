@@ -144,7 +144,9 @@ def form_profile_steps(l_key) -> str:
     if "SHIFT" in l_key:
         ls_step.append("the zero shift (offset_ttheta) or the cell (as SHIFT says)")
     if "BACKGROUND" in l_key:
-        ls_step.append("the background points")
+        ls_step.append("the background points: adapt them to the calculated pattern first (call_method "
+                       "adapt_background_points: fits their intensities, adds and removes points), then refine "
+                       "their intensities")
     if "WIDTH" in l_key:
         ls_step.append("the peak width: the resolution of the instrument (W, then U and V) unless it is known "
                        "from a standard (ask the person); when it is known, the broadening of the phase "
@@ -201,6 +203,10 @@ def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = F
         if experiment and experiment not in (name, block.data_name):
             continue
         flag_pd = type(block).__name__ == "Pd"
+        s_missing = experiments.describe_phases_without_crystal(cryspy_object, block)
+        if s_missing:
+            ls_out += [f"{name:}:", f"- {s_missing:}"]
+            continue
         if flag_pd and not experiments.take_experiment_crystals(cryspy_object, block):
             ls_out += [f"{name:}:", f"- NEXT: {NEXT_INDEX}"]
             continue
