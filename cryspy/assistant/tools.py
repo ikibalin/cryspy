@@ -262,6 +262,13 @@ def form_refined_parameter_table(cryspy_object) -> str:
     return "\n".join(ls_out)
 
 
+NOTHING_MARKED_TEXT = (
+    "No parameter is marked for refinement, so none was refined: the model was calculated with the "
+    "present values (a profile matching fitted only the intensities of the reflections). Mark the "
+    "parameters first (refine_parameters with a pattern; for a profile matching the cell, the zero "
+    "shift, then the peak width, as in the recipe profile_matching) and run it again.")
+
+
 def format_rhochi_result(result: dict, cryspy_object) -> str:
     """Chi-square, refined parameters and strong correlations as text."""
     ls_out = []
@@ -275,6 +282,8 @@ def format_rhochi_result(result: dict, cryspy_object) -> str:
     if table != "":
         ls_out.append("Refined parameters:\n" + table)
     names = result.get("parameter_path", result.get("parameter_name", []))
+    if "parameter_name" in result and len(result["parameter_name"]) == 0:  # a refinement of nothing
+        ls_out.append(NOTHING_MARKED_TEXT)
     matrix = result.get("correlation_matrix", None)
     if matrix is not None and len(names) == len(matrix):
         l_pair = []

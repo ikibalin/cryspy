@@ -48,6 +48,7 @@ PEAK_SIGMA = 3.  # least excess of the core of a peak, in sigma of the smoothed 
 TAIL_SIGMA = 1.  # a peak extends along its tails while the excess is above this, in sigma
 N_SMOOTH = 3  # points of the smoothing of the residual
 MIN_FREE_SHARE = 0.1  # least share of a stretch of the least distance taken as background
+MAX_FLOOR_EXCESS = 0.5  # a background fitted to the pattern leaves at most this share of its floor above it
 N_FLAG_CYCLES = 20  # iterations of the peaks and of the background fitted without them
 N_OUTER = 3  # iterations of the peaks and of the positions of the points
 MAX_ITERATIONS = 200  # removals of points in one adaptation
@@ -93,6 +94,53 @@ def fit_background_points(x, target, weight, x_point) -> tuple:
     y_point = scipy.linalg.solveh_banded(banded, rhs)
     residual = target - a_0 * y_point[index] - a_1 * y_point[index + 1]
     return y_point, float(numpy.sum(weight * numpy.square(residual)))
+
+
+def calc_share_of_stretches_below(x, y_obs, sigma, y_bkg, least_distance: float = LEAST_DISTANCE,
+                                  free_share: float = MIN_FREE_SHARE) -> float:
+    """Share of the stretches of the pattern where the background lies far
+    under even the lowest points of the pattern.
+
+    The pattern is cut into stretches of ``least_distance``. The floor of a
+    stretch is the ``free_share`` quantile of its points (the lowest ones,
+    between the peaks). The background is too low there when the floor of
+    y_obs - y_bkg is above ``PEAK_SIGMA`` sigma and above
+    ``MAX_FLOOR_EXCESS`` of the floor of y_obs: a background fitted to the
+    pattern is most of its floor, also where the tails of overlapping peaks
+    raise the floor by many sigma (refined backgrounds of dense patterns:
+    at most half of the floor above them); one of zero intensities, or
+    taken from another pattern, is not, and the floors of the pattern
+    would be taken as peaks (and widen them).
+
+    Parameters
+    ----------
+    x : numpy.ndarray
+        Positions of the measured points (n_point), degrees of 2theta, sorted.
+    y_obs, sigma, y_bkg : numpy.ndarray
+        Measured intensities, their sigma and the background at the points (n_point).
+    least_distance : float
+        Length of a stretch, degrees of 2theta.
+    free_share : float
+        Share of the lowest points of a stretch taken as its floor.
+
+    Returns
+    -------
+    float
+        Share of the stretches (with at least 1 / free_share points) where
+        the background is too low; 0 for a pattern shorter than a stretch.
+    """
+    index_stretch = numpy.floor((x - x[0]) / least_distance).astype(int)
+    n_least = int(numpy.ceil(1. / free_share))
+    l_flag = []
+    for index in numpy.unique(index_stretch):
+        flag = index_stretch == index
+        if numpy.count_nonzero(flag) < n_least:
+            continue
+        excess = y_obs[flag] - y_bkg[flag]
+        floor_excess = float(numpy.quantile(excess, free_share))
+        l_flag.append(float(numpy.quantile(excess / sigma[flag], free_share)) > PEAK_SIGMA
+                      and floor_excess > MAX_FLOOR_EXCESS * float(numpy.quantile(y_obs[flag], free_share)))
+    return float(numpy.mean(l_flag)) if l_flag else 0.
 
 
 def calc_background_weights(y_obs, sigma, y_peaks, flag_in) -> numpy.ndarray:

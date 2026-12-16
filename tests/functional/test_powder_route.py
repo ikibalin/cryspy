@@ -128,7 +128,8 @@ def test_pattern_without_a_crystal_is_indexed_and_matched():
 
 def test_indexing_takes_the_range_and_the_background_defined_before():
     """PbSO4 without its crystal, its range from 35 degrees and 45-50
-    degrees excluded. Background points on the peaks stop the indexing.
+    degrees excluded. Background points on the peaks or of zero intensity
+    (far under the pattern) stop the indexing.
     Defined first (adapt_background_points: between the peaks, at least 5
     degrees apart, in the range), the background is kept by the indexing
     and by the phase added; the lines are in the range and outside the
@@ -156,6 +157,15 @@ def test_indexing_takes_the_range_and_the_background_defined_before():
     background.form_missing_ids()
     with pytest.raises(cryspy.CrysPyError, match="sit on peaks"):
         cryspy.index_powder_pattern(obj)
+    # two points of zero intensity, as a new experiment has them: the floors would be peaks
+    background.numpy_ttheta = numpy.array([4., 80.])
+    background.numpy_intensity = numpy.zeros(2)
+    background.numpy_intensity_refinement = numpy.zeros(2, dtype=bool)
+    background.items = []
+    background.numpy_to_items()
+    background.form_missing_ids()
+    with pytest.raises(cryspy.CrysPyError, match="lie far under even the lowest points"):
+        cryspy.index_powder_pattern(obj)
     experiment.adapt_background_points()
     l_ttheta = numpy.array(experiment.pd_background.ttheta, dtype=float)
     assert l_ttheta.min() >= 35. and numpy.all(numpy.diff(l_ttheta) >= 5. - 1e-6)
@@ -174,7 +184,8 @@ def test_assistant_names_a_crystal_without_atoms():
     """A crystal of a known cell only (the placeholder atom X1) gives no
     calculated peaks: calculate says so, refine (Rietveld) refuses,
     diagnose_fit names the profile matching instead of a misfit, and the
-    profile matching runs. A wavelength refined with the cell is warned
+    profile matching runs and, with nothing marked, says that only the
+    intensities were fitted. A wavelength refined with the cell is warned
     of; a tool or a recipe given to run_procedure is named as such."""
     from cryspy.assistant.tools import run_assistant_tool
     obj = load_pbso4_without_crystal()
@@ -182,7 +193,8 @@ def test_assistant_names_a_crystal_without_atoms():
         warnings.simplefilter("ignore")
         cryspy.add_crystal_by_cell(obj, "pbso4", "P n m a", 8.47793, 5.39682, 6.9581)
         text = run_assistant_tool(obj, "calculate", {})["text"]
-        assert "Note: pd_pd: the crystals of its phases have no scattering atom" in text
+        assert "Note: pd_pd: its phases have a cell but no atoms yet" in text
+        assert "nothing is missing from the file" in text
         assert "NO_CALCULATED_PEAKS" in run_assistant_tool(obj, "diagnose_fit", {})["text"]
         run_assistant_tool(obj, "refine_parameters", {"pattern": "pd_background"})
         assert run_assistant_tool(obj, "refine", {})["text"].startswith("Error: no Rietveld refinement: pd_pd")
@@ -193,7 +205,10 @@ def test_assistant_names_a_crystal_without_atoms():
         text = run_assistant_tool(obj, "run_procedure", {"name": "refine_powder"})["text"]
         assert "is a recipe, not a procedure" in text
         run_assistant_tool(obj, "fix_parameters", {})
-        assert "chi_sq/n" in run_assistant_tool(obj, "profile_matching", {})["text"]
+        text = run_assistant_tool(obj, "profile_matching", {})["text"]
+        assert "chi_sq/n" in text and "No parameter is marked for refinement, so none was refined" in text
+        text = run_assistant_tool(obj, "run_procedure", {"name": "rhochi_profile_matching"})["text"]
+        assert "No parameter is marked for refinement" in text
 
 
 def test_diagnosis_names_the_next_step_of_the_route():

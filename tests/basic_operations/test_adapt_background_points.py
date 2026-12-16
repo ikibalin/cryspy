@@ -9,6 +9,7 @@ from cryspy.numerics.profiles.background_points import (
     adapt_background_points,
     calc_background_by_points,
     calc_least_distance,
+    calc_share_of_stretches_below,
 )
 from cryspy.refinement.experiments.pd import calc_background
 
@@ -185,3 +186,18 @@ def test_between_overlapping_peaks_the_points_go_to_the_valleys():
     fitted = calc_background_by_points(ttheta, x_point, d_result["y_point"])
     flag_out = (ttheta < 90.) | (ttheta > 108.)
     assert numpy.max(numpy.abs(fitted - background)[flag_out] / sigma[flag_out]) < 1.
+
+
+def test_a_background_under_the_floors_of_the_pattern_is_found():
+    """A background fitted to the pattern is most of the floor of every
+    stretch of 5 degrees, also when the tails of the peaks raise the floor
+    by many sigma; zero intensities (points of a new experiment) or a third
+    of the true background are not."""
+    ttheta, y_obs, sigma, _, background = form_pattern(seed=3)
+    assert calc_share_of_stretches_below(ttheta, y_obs, sigma, background) < 0.1
+    assert calc_share_of_stretches_below(ttheta, y_obs, sigma, numpy.zeros_like(ttheta)) == 1.
+    assert calc_share_of_stretches_below(ttheta, y_obs, sigma, 0.3 * background) == 1.
+    # the tails of peaks raise the floor of a dense pattern by many sigma: not too low
+    y_tails = y_obs + 0.4 * background
+    assert calc_share_of_stretches_below(ttheta, y_tails, numpy.sqrt(y_tails), background) == 0.
+    assert calc_share_of_stretches_below(ttheta[:10], y_obs[:10], sigma[:10], background[:10]) == 0.

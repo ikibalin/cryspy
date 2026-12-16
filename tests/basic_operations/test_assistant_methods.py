@@ -184,6 +184,18 @@ def test_procedures_matching_a_request_are_found(powder):
     assert "- add_propagation_vector of " in text.split("\n")[1]
 
 
+def test_defaults_of_a_method_are_given_with_it(powder):
+    """Asked to define the background by adapt_background_points, a model
+    asked the user for the least distance (it has a default, 5 degrees)
+    and the user cancelled: the default is given with the method, and the
+    model is told to ask only for values without a default."""
+    from cryspy.assistant.methods import form_matching_methods_text
+    text = form_matching_methods_text(powder, "Define the background using adapt_background_points.")
+    line = next(line for line in text.split("\n") if line.startswith("- adapt_background_points of "))
+    assert line.endswith('[call_method {"method": "adapt_background_points"}] (least_distance=5.0 by default)')
+    assert "have no default" in text and "(calling it again writes it anew)" in text
+
+
 LA2CUO4 = """global_
 data_cula2o4
 _space_group_name_H-M_alt 'B m a b'

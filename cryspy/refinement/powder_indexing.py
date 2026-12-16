@@ -33,6 +33,7 @@ from cryspy.numerics.crystallography.space_group import (
     get_crystal_system_by_it_number,
     get_it_number_it_coordinate_system_code_by_name_hm,
 )
+from cryspy.numerics.profiles.background_points import calc_share_of_stretches_below
 from cryspy.numerics.profiles.powder_indexing import index_powder_lines
 from cryspy.numerics.profiles.powder_peaks import (
     MAX_WIDTH_RATIO,
@@ -48,6 +49,7 @@ D_LAST_INDEXING = {}
 N_MAX_LINES = 20  # the lines of the lowest 2theta taken
 MIN_LINE_SIGMA = 10.  # a line is a peak of at least this height in sigma
 MAX_BACKGROUND_ABOVE_SHARE = 0.1  # the background is above the measured pattern by 3 sigma at most at this share
+MAX_BACKGROUND_BELOW_SHARE = 0.5  # the background misses the floors of the pattern in at most this share of stretches
 WIDTH_GUESS = 0.5  # degrees: FWHM of the peaks of a measured pattern alone before they are refined
 MIN_RELIABLE_M20 = 10.  # a cell of a lower M20 is not reliable
 # a line wider than this times the first single peaks is imprecise (blends of high angles taken for single peaks)
@@ -92,8 +94,13 @@ def take_measured_pattern(experiment: Pd) -> dict:
     when the experiment has no background points or when they lie above
     the measured pattern by more than 3 sigma at more than
     MAX_BACKGROUND_ABOVE_SHARE of its points (they sit on peaks: the peaks
-    found would not be reliable). A background below the tails of the
-    peaks, as it is under broad or overlapping peaks, is right."""
+    found would not be reliable), or when it lies far under even the
+    lowest points of the pattern in more than MAX_BACKGROUND_BELOW_SHARE
+    of its stretches (zero intensities, points of another pattern: the
+    floors of the pattern would be taken as peaks;
+    calc_share_of_stretches_below). A
+    background below the tails of the peaks, as it is under broad or
+    overlapping peaks, is right."""
     name = experiment.get_name()
     if not (experiment.is_attribute("pd_background") and experiment.pd_background.items):
         raise CrysPyError(f"{name} has no background points: define the background from the measured pattern "
@@ -111,7 +118,17 @@ def take_measured_pattern(experiment: Pd) -> dict:
             f"(by more than 3 sigma) at {100. * share_above:.0f} % of its points: they sit on peaks, and the peaks "
             "found would not be reliable. Define the background first (call_method adapt_background_points), "
             "then index it.")
+    share_below = calc_share_of_stretches_below(ttheta[flag_in], y_obs[flag_in], sigma[flag_in], y_bkg[flag_in]) \
+        if flag_in.any() else 0.
+    if share_below > MAX_BACKGROUND_BELOW_SHARE:
+        raise CrysPyError(
+            f"The {len(experiment.pd_background.items)} background points of {name} lie far under even the lowest "
+            f"points of the measured pattern (by more than 3 sigma and more than half of the measured intensity) in "
+            f"{100. * share_below:.0f} % of its stretches: they are "
+            "not fitted to it (zero intensities or taken from another pattern), and the floors of the pattern would "
+            "be taken as peaks. Define the background first (call_method adapt_background_points), then index it.")
     return {"ttheta": ttheta, "y_obs": y_obs, "sigma": sigma, "y_bkg": y_bkg, "flag_in": flag_in}
+
 
 
 def take_calculated_peaks(rcif_object: GlobalN, experiment: Pd) -> bool:

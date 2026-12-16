@@ -129,6 +129,13 @@ def rhochi_profile_matching(
         The object with the crystals and the experiments.
     fixed_intensities : bool
         Keep the integrated intensities of pd_peak fixed (refine only the peak positions and shapes).
+
+    Returns
+    -------
+    dict
+        "chi_sq", "n_point" or the results of the refinement (as
+        rhochi_rietveld_refinement); "parameter_name" is empty when nothing
+        was marked.
     """
     rhochi_check_items(cryspy_object)
     matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
@@ -143,8 +150,9 @@ def rhochi_profile_matching(
             if fixed_intensities:
                 dict_pd["matching_peaks"] = experiment.get_matching_peaks()
 
-    if len(cryspy_object.get_variable_names()) == 0:
-        return calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary)
+    if len(cryspy_object.get_variable_names()) == 0:  # only the intensities are fitted
+        return dict(calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary),
+                    parameter_name=[])
     return refine_by_rhochi(
         cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
 

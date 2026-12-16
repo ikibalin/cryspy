@@ -83,6 +83,15 @@ def test_report_cannot_be_changed(name, arguments):
     assert len([item for item in obj.items if isinstance(item, ReportMd)]) == 1
 
 
+def test_show_item_of_the_report_says_where_the_results_are():
+    """R@R asked show_item report_md for the results of a profile matching:
+    the error says what the item is and which tools give the results."""
+    result = call_assistant_tool(form_object(), "show_item", {"path": "report_md"})
+    assert result["flag_error"] and REPORT_TEXT not in result["text"]
+    assert "Report of the analysis of the file in Markdown (class ReportMd)" in result["text"]
+    assert 'list_parameters {"refined_only": true}' in result["text"]
+
+
 def test_object_keeps_report():
     # the tools read a view: the object, saved by CrysPy Editor and read by
     # R@R, keeps the report

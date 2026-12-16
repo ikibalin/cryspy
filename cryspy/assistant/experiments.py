@@ -95,10 +95,12 @@ def take_experiments_without_peaks(cryspy_object) -> list[str]:
             and not any(flag_scattering_crystal(crystal) for crystal in l_crystal)]
 
 
-NO_PEAKS_TEXT = ("the crystals of its phases have no scattering atom (only the placeholder X1 of zero "
-                 "occupancy): the calculated pattern is the background alone. A Rietveld refinement or a "
-                 "diagnosis of its misfit means nothing; the profile matching describes the peaks with the "
-                 "cell of the crystal (recipe profile_matching). A cell not known yet is found by "
+NO_PEAKS_TEXT = ("its phases have a cell but no atoms yet (only the placeholder X1 of zero occupancy), as "
+                 "before the structure is solved: nothing is missing from the file. At this stage the cell, the "
+                 "zero shift and the peak shape are refined by the profile matching (run_procedure "
+                 "rhochi_profile_matching, recipe profile_matching): it fits the intensities of the reflections to "
+                 "the pattern and needs no atoms. calculate, a Rietveld refinement or a diagnosis of its misfit "
+                 "give the background alone and mean nothing. A cell not known yet is found by "
                  "index_powder_pattern after the background is defined (call_method adapt_background_points).")
 
 
