@@ -29,6 +29,7 @@ from cryspy.refinement.stages.phase import (
     calc_phase_structure_factors,
     calc_powder_iint_2d_of_phase,
     choose_texture_correction,
+    take_crystal_of_phase,
     take_reflections_of_phase,
     take_texture_of_phase,
     take_unit_cell_of_phase,
@@ -140,7 +141,6 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_in_out = {}
     dict_pd_keys = dict_pd.keys()
 
-    phase_name = [hh["name"].lower() for hh in dict_crystals]
 
     if "gamma" not in dict_pd:
         raise RcifFormatError(
@@ -269,8 +269,7 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             (texture_g1, texture_g2, texture_axis,
              flags_texture_g1, flags_texture_g2, flags_texture_axis) = texture_of_phase
 
-        ind_phase = phase_name.index(p_name)
-        dict_crystal = dict_crystals[ind_phase]
+        dict_crystal = take_crystal_of_phase(dict_crystals, p_name)
         if "atom_fourier_index" in dict_crystal.keys():
             raise CrysPyError(
                 f"Phase {p_name}: magnetic structures with a propagation vector "

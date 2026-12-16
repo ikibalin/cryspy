@@ -67,6 +67,34 @@ def take_experiment_crystals(cryspy_object, experiment: DataN) -> list[Crystal]:
             if str(crystal.data_name).lower() in l_label]
 
 
+def take_phases_without_crystal(cryspy_object, experiment: DataN) -> list[str]:
+    """Labels of the phases of the experiment that name no crystal of the
+    object (no data block crystal_<label>): the experiment cannot be
+    calculated."""
+    l_name = [str(crystal.data_name).lower() for crystal in take_crystals(cryspy_object)]
+    return [label for label in take_phase_labels(experiment)
+            if label.lower() not in l_name and (label != "" or not l_name)]
+
+
+def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:
+    """What the phases without a crystal of the experiment mean and what to
+    do; "" when every phase has a crystal."""
+    l_label = take_phases_without_crystal(cryspy_object, experiment)
+    if not l_label:
+        return ""
+    s_label = ", ".join(f"'{label:}'" for label in l_label)
+    s_block = ", ".join(f"crystal_{label.lower():}" for label in l_label)
+    text = (f"PHASE_WITHOUT_CRYSTAL: the phase {s_label:} names no crystal (no data block {s_block:}): "
+            "the model of this experiment cannot be calculated or refined, by Rietveld or by profile "
+            "matching.\n- NEXT: ")
+    if isinstance(experiment, Pd):
+        text += ("find the cell from the peaks (index_powder_pattern) and add the cell of the best figure of "
+                 "merit (add_indexed_phase: it becomes the crystal of this phase), then profile matching.")
+    else:
+        text += "add the crystal of this phase (its cell, space group and atoms)."
+    return text
+
+
 def flag_magnetic_crystal(crystal: Crystal) -> bool:
     return any(crystal.is_attribute(name) for name in (
         "space_group_symop_magn_operation", "space_group_symop_magn_ssg_operation",

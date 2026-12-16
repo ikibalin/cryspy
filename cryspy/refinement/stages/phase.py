@@ -44,7 +44,36 @@ def take_crystal_of_phase(dict_crystals: list, phase_label: str) -> dict:
             return dict_crystal
     if phase_label == "" and len(dict_crystals) > 0:
         return dict_crystals[0]
-    raise RefinementError(f"Phase {phase_label:} is not found")
+    raise RefinementError(form_missing_crystal_message(dict_crystals, [phase_label]))
+
+
+def form_missing_crystal_message(dict_crystals: list, l_label: list, experiment: str = "") -> str:
+    """The phases that name no crystal, the crystals there are and what to do."""
+    s_experiment = f" of the experiment {experiment:}" if experiment else ""
+    s_label = ", ".join(f"'{label:}'" for label in l_label)
+    s_block = ", ".join(f"crystal_{label.lower():}" for label in l_label)
+    l_crystal = [str(dict_crystal["name"]) for dict_crystal in dict_crystals]
+    s_crystal = (f"the crystals of the object are {', '.join(l_crystal):}" if l_crystal
+                 else "the object has no crystal")
+    return (f"The phase {s_label:}{s_experiment:} names no crystal: there is no data block {s_block:} "
+            f"({s_crystal:}). Add the crystal (its cell, space group and atoms) with the label of the "
+            "phase, or rename the phase; when the cell is not known, index the powder pattern "
+            "(index_powder_pattern) and add the indexed phase (add_indexed_phase).")
+
+
+def check_phases_of_experiments(global_dict: dict) -> None:
+    """Every phase of every experiment names a crystal of global_dict
+    (data block crystal_<label>; a phase without a label takes the first
+    crystal); RefinementError names the missing ones."""
+    dict_crystals = [value for key, value in global_dict.items() if key.startswith("crystal_")]
+    l_name = [str(dict_crystal["name"]).lower() for dict_crystal in dict_crystals]
+    for key, dict_exp in global_dict.items():
+        if key.startswith("crystal_") or not isinstance(dict_exp, dict) or "phase_name" not in dict_exp:
+            continue
+        l_missing = [str(label) for label in dict_exp["phase_name"]
+                     if str(label).lower() not in l_name and (str(label) != "" or not l_name)]
+        if l_missing:
+            raise RefinementError(form_missing_crystal_message(dict_crystals, l_missing, key))
 
 
 def take_unit_cell_of_phase(dict_crystal: dict) -> tuple:

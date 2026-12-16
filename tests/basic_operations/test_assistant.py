@@ -492,3 +492,23 @@ _cell_angle_gamma 90
         assert len(find_parameter_records(obj, pattern)) == n_all, pattern
     for pattern in ("cell.length_.*", "cell.length_*", "*.cell.length_*"):
         assert len(find_parameter_records(obj, pattern)) == 3, pattern
+
+
+def test_unforeseen_error_of_a_tool_says_where_it_happened():
+    """An error CrysPy did not foresee (not CrysPyError) names its place in
+    the code of CrysPy, kept by the book of complaints for the developers;
+    a foreseen error is only its message."""
+    from cryspy.assistant.tools import form_tool_error
+    from cryspy.refinement.stages.phase import take_crystal_of_phase, take_unit_cell_of_phase
+    try:
+        take_unit_cell_of_phase({})
+    except KeyError as error:
+        d_out = form_tool_error("calculate", error, False)
+    assert d_out["error_place"].startswith("cryspy/refinement/stages/phase.py:")
+    assert d_out["error_place"].endswith(" take_unit_cell_of_phase")
+    assert d_out["text"].startswith("Error in calculate: KeyError: 'unit_cell_parameters' (at cryspy/refinement/")
+    try:
+        take_crystal_of_phase([], "pbcn")
+    except cryspy.RefinementError as error:
+        d_out = form_tool_error("calculate", error, False)
+    assert "error_place" not in d_out and "names no crystal" in d_out["text"]

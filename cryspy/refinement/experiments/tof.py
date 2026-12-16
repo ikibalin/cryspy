@@ -21,6 +21,7 @@ from cryspy.refinement.stages.phase import (
     calc_phase_structure_factors,
     calc_powder_iint_1d_in_field_of_phase,
     calc_texture_correction_of_phase,
+    take_crystal_of_phase,
     take_reflections_of_phase,
     take_texture_of_phase,
     take_unit_cell_of_phase,
@@ -222,14 +223,13 @@ def calc_chi_sq_for_tof_by_dictionary(
     spectrum_incident = calc_tof_spectrum_incident(
         dict_tof, dict_in_out, flag_use_precalculated_data=flag_use_precalculated_data)
 
-    phase_name = [hh["name"].lower() for hh in dict_crystals]
     total_signal_plus = numpy.zeros_like(dict_tof["time"])
     total_signal_minus = numpy.zeros_like(dict_tof["time"])
     for p_name, p_scale in zip(dict_tof["phase_name"], dict_tof["phase_scale"]):
         p_name = p_name.lower()
         dict_in_out_phase = dict_in_out.setdefault("phases", {}).setdefault(p_name, {})
         signal_plus, signal_minus = calc_signal_of_phase(
-            dict_tof, dict_crystals[phase_name.index(p_name)], dict_in_out_phase, p_name, p_scale, d_range,
+            dict_tof, take_crystal_of_phase(dict_crystals, p_name), dict_in_out_phase, p_name, p_scale, d_range,
             flag_use_precalculated_data=flag_use_precalculated_data,
             flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
         total_signal_plus += signal_plus

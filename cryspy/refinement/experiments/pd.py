@@ -37,6 +37,7 @@ from cryspy.refinement.stages.phase import (
     calc_phase_structure_factors,
     calc_powder_iint_1d_in_field_of_phase,
     calc_texture_correction_of_phase,
+    take_crystal_of_phase,
     take_reflections_of_phase,
     take_texture_of_phase,
     take_unit_cell_of_phase,
@@ -155,7 +156,6 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     else:
         flag_dict = True
 
-    phase_name = [hh["name"].lower() for hh in dict_crystals]
 
     excluded_points = dict_pd["excluded_points"]
     ttheta = dict_pd["ttheta"]
@@ -231,8 +231,7 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         p_name = p_name.lower()
         flag_phase_texture = take_texture_of_phase(dict_pd, p_name) is not None
 
-        ind_phase = phase_name.index(p_name)
-        dict_crystal = dict_crystals[ind_phase]
+        dict_crystal = take_crystal_of_phase(dict_crystals, p_name)
         dict_in_out_phase = dict_in_out.setdefault("phases", {}).setdefault(p_name, {})
         dict_crystal_keys = dict_crystal.keys()
         unit_cell_parameters, flag_unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)

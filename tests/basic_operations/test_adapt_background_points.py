@@ -1,0 +1,126 @@
+"""Background points adapted to the calculated peaks of a powder pattern
+(numerics/profiles/background_points.py), on synthetic patterns whose true
+background is known."""
+import numpy
+
+from cryspy.numerics.profiles.background_points import (
+    adapt_background_points,
+    calc_background_by_points,
+    calc_least_distance,
+)
+from cryspy.refinement.experiments.pd import calc_background
+
+FWHM = 0.4  # degrees
+
+
+def form_pattern(seed: int = 7, flag_unexplained: bool = False):
+    """2theta 10-130° in 0.05° steps: a background that falls and has a broad
+    hump at 40°, peaks every 3.7° (the calculated ones), Poisson-like noise;
+    flag_unexplained adds a narrow peak at 61.3° the model does not have."""
+    rng = numpy.random.default_rng(seed)
+    ttheta = numpy.arange(10., 130., 0.05)
+    background = 300. * numpy.exp(-ttheta / 60.) + 40. * numpy.exp(-numpy.square((ttheta - 40.) / 8.))
+    sigma_g = FWHM / 2.3548
+    y_peaks = numpy.zeros_like(ttheta)
+    for position in numpy.arange(12.3, 128., 3.7):
+        y_peaks += 2000. * numpy.exp(-0.5 * numpy.square((ttheta - position) / sigma_g))
+    y_true = background + y_peaks
+    if flag_unexplained:
+        y_true = y_true + 400. * numpy.exp(-0.5 * numpy.square((ttheta - 61.3) / sigma_g))
+    sigma = numpy.sqrt(y_true)
+    y_obs = y_true + sigma * rng.standard_normal(ttheta.size)
+    return ttheta, y_obs, sigma, y_peaks, background
+
+
+def adapt(ttheta, y_obs, sigma, y_peaks, x_point):
+    return adapt_background_points(ttheta, y_obs, sigma, y_peaks, numpy.ones(ttheta.size, dtype=bool),
+                                   numpy.full(ttheta.size, FWHM), x_point)
+
+
+def calc_error_in_sigma(ttheta, sigma, background, d_result) -> float:
+    """Largest error of the adapted background, in sigma of one point."""
+    fitted = calc_background_by_points(ttheta, d_result["x_point"], d_result["y_point"])
+    return float(numpy.max(numpy.abs(fitted - background) / sigma))
+
+
+def test_interpolation_is_that_of_the_calculation():
+    """The background of the adapted points is the one the calculation of
+    the pattern takes (linear between the points, linear beyond the ends)."""
+    ttheta = numpy.linspace(3., 90., 300)
+    x_point, y_point = numpy.array([10., 25., 60.]), numpy.array([100., 80., 30.])
+    expected = calc_background(ttheta, x_point, y_point)[0]
+    assert numpy.allclose(calc_background_by_points(ttheta, x_point, y_point), expected, rtol=1e-12)
+
+
+def test_from_the_two_ends_points_are_added_where_the_background_bends():
+    """Started from zero intensities at the ends only (no assumption that the
+    background is small): the adapted background follows the true one within
+    the sigma of one point (a point is added only for Δχ² > 25, so a smaller
+    error of the linear interpolation is left: the data cannot resolve it),
+    its chi_sq/n is that of the noise, and the points are no closer than the
+    least distance."""
+    ttheta, y_obs, sigma, y_peaks, background = form_pattern()
+    d_result = adapt(ttheta, y_obs, sigma, y_peaks, numpy.array([10., 130.]))
+    x_point = d_result["x_point"]
+    assert x_point[0] == ttheta[0] and x_point[-1] == ttheta[-1]
+    assert 4 <= x_point.size <= 20 and set(x_point[1:-1]) <= set(d_result["added"])
+    assert numpy.all(numpy.isin(x_point, ttheta))  # at positions of the pattern
+    # the hump at 40° gets points near it
+    assert numpy.any(numpy.abs(x_point - 40.) < 10.)
+    assert numpy.all(numpy.diff(x_point) >= calc_least_distance(ttheta, numpy.full(ttheta.size, FWHM),
+                                                                 0.5 * (x_point[1:] + x_point[:-1])))
+    assert calc_error_in_sigma(ttheta, sigma, background, d_result) < 1.
+    assert d_result["chi_sq"] < d_result["chi_sq_before"]
+    # no misfit above the noise: chi_sq/n <= 1 within its scatter (below 1
+    # under the peaks, whose points weigh less than 1/sigma²)
+    assert d_result["chi_sq"] / d_result["n_point"] < 1.1
+
+
+def test_points_too_close_to_be_refined_are_removed():
+    """A point every 0.5° (as many points of a background found from the
+    pattern alone): the points left are at least three peak widths apart and
+    describe the background as well."""
+    ttheta, y_obs, sigma, y_peaks, background = form_pattern(seed=11)
+    x_dense = numpy.arange(10., 130.1, 0.5)
+    d_result = adapt(ttheta, y_obs, sigma, y_peaks, x_dense)
+    x_point = d_result["x_point"]
+    assert x_point.size < 25 and len(d_result["removed"]) > 200
+    assert numpy.min(numpy.diff(x_point)) >= 3. * FWHM - 1e-9
+    assert calc_error_in_sigma(ttheta, sigma, background, d_result) < 1.
+
+
+def test_points_from_another_pattern_are_refitted():
+    """Points of a background taken from another pattern (other intensities,
+    other positions) are the start: their intensities are fitted again."""
+    ttheta, y_obs, sigma, y_peaks, background = form_pattern(seed=3)
+    d_result = adapt(ttheta, y_obs, sigma, y_peaks, numpy.array([5., 30., 55., 80., 105., 140.]))
+    assert calc_error_in_sigma(ttheta, sigma, background, d_result) < 1.
+    # the points outside the pattern are replaced by its ends
+    assert d_result["x_point"][0] == ttheta[0] and d_result["x_point"][-1] == ttheta[-1]
+
+
+def test_a_peak_the_model_does_not_explain_is_not_background():
+    """A narrow peak the calculated pattern does not have (an impurity) is
+    left out of the fit: no point goes to it and the background under it
+    stays the true one."""
+    ttheta, y_obs, sigma, y_peaks, background = form_pattern(seed=5, flag_unexplained=True)
+    d_result = adapt(ttheta, y_obs, sigma, y_peaks, numpy.array([10., 130.]))
+    assert d_result["n_peak_point"] > 0
+    assert numpy.all(numpy.abs(d_result["x_point"] - 61.3) > 2. * FWHM)
+    fitted = calc_background_by_points(ttheta, d_result["x_point"], d_result["y_point"])
+    flag = numpy.abs(ttheta - 61.3) < FWHM
+    assert numpy.max(numpy.abs(fitted - background)[flag] / sigma[flag]) < 1.
+
+
+def test_excluded_points_carry_no_weight():
+    """Excluded points (and those out of the range) are not fitted: wrong
+    data there change nothing, and the ends are those of the included
+    points."""
+    ttheta, y_obs, sigma, y_peaks, background = form_pattern(seed=9)
+    flag_in = (ttheta > 15.) & ~((ttheta > 70.) & (ttheta < 75.))
+    y_wrong = numpy.where(flag_in, y_obs, 1e5)
+    d_result = adapt_background_points(ttheta, y_wrong, sigma, y_peaks, flag_in, numpy.full(ttheta.size, FWHM),
+                                       numpy.array([10., 130.]))
+    assert d_result["x_point"][0] == ttheta[flag_in][0]
+    fitted = calc_background_by_points(ttheta, d_result["x_point"], d_result["y_point"])
+    assert numpy.max(numpy.abs(fitted - background)[flag_in] / sigma[flag_in]) < 1.

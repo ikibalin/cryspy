@@ -13,6 +13,7 @@ alone: a data block with pd_meas only (unpolarized or polarized), as a
 file of measured data is read. The wavelength of the latter is asked;
 add_indexed_phase makes it a powder experiment.
 """
+import re
 import weakref
 
 import numpy
@@ -28,6 +29,10 @@ from cryspy.exceptions import ArgumentsNeeded, CrysPyError
 from cryspy.io.cryspy_objects import str_to_globaln
 from cryspy.model.crystal import Crystal
 from cryspy.model.pd import Pd
+from cryspy.numerics.crystallography.space_group import (
+    get_crystal_system_by_it_number,
+    get_it_number_it_coordinate_system_code_by_name_hm,
+)
 from cryspy.numerics.profiles.powder_indexing import index_powder_lines
 from cryspy.numerics.profiles.powder_peaks import (
     MAX_WIDTH_RATIO,
@@ -232,7 +237,9 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1, radiation: str = "") 
     A new crystal with the cell of the row of index_powder_pattern and the
     space group of its lattice without other extinctions (P m -3 m, F m -3 m,
     I 4/m m m, R -3 m, C m m m, P 1 2/m 1, ...) is added to the object and to
-    the phases of the experiment, for the profile matching
+    the phases of the experiment. A phase of the experiment whose label
+    names no crystal gets it instead of a new phase: the crystal takes its
+    label. It is for the profile matching
     (rhochi_profile_matching): it refines the cell, the zero shift, the
     background and the peak shape with free intensities. A crystal needs an
     atom: it gets the placeholder X1 (H with zero occupancy), which the
@@ -295,20 +302,146 @@ def add_indexed_phase(rcif_object: GlobalN, rank: int = 1, radiation: str = "") 
     else:
         experiment = data
     l_name = [item.data_name.lower() for item in rcif_object.items if isinstance(item, Crystal)]
-    name = next(f"phase_{number}" for number in range(1, 1000) if f"phase_{number}" not in l_name)
+    # a phase of the experiment that names no crystal gets the indexed one
+    phase = take_phase_without_crystal(experiment, l_name)
+    if phase is not None and RE_DATA_NAME.fullmatch(str(phase.label)):
+        name = str(phase.label)
+    else:
+        name = next(f"phase_{number}" for number in range(1, 1000) if f"phase_{number}" not in l_name)
     a, b, c, alpha, beta, gamma = (float(value) for value in d_cell["cell"])
     space_group = D_SPACE_GROUP[d_cell["system"], d_cell["centring"]]
+    crystal = form_crystal_by_cell(name, space_group, (a, b, c, alpha, beta, gamma))
+    rcif_object.add_items([crystal])
+    if phase is None:
+        experiment.phase.items.append(Phase(label=name, scale=1., igsize=0.))
+        s_phase = "is added to"
+    else:
+        s_phase = (f"takes the place of the phase {phase.label} without a crystal in" if name != str(phase.label)
+                   else "is the crystal of the phase of the same label in")
+        phase.label = name
+    del D_LAST_INDEXING[id(rcif_object)]
+    return s_new + (f"The phase {name} ({d_cell['system']}, {space_group}, a = {a:.4f}, b = {b:.4f}, "
+            f"c = {c:.4f} Å, alpha = {alpha:.2f}, beta = {beta:.2f}, gamma = {gamma:.2f}°) {s_phase} "
+            f"{experiment.data_name}. Refine it by profile matching (rhochi_profile_matching): the "
+            "zero shift, the cell, the background and the peak shape.")
+
+
+def form_crystal_by_cell(name: str, space_group: str, cell: tuple) -> Crystal:
+    """A crystal (data block crystal_<name>) with the space group, the cell
+    (a, b, c in Å, alpha, beta, gamma in degrees) and the placeholder atom
+    X1 (H with zero occupancy: a crystal needs an atom, and it scatters
+    nothing) for the profile matching."""
+    a, b, c, alpha, beta, gamma = (float(value) for value in cell)
     text = (f"global_\n\ndata_{name}\n_space_group_name_H-M_alt '{space_group}'\n"
             f"_cell_length_a {a:.5f}\n_cell_length_b {b:.5f}\n_cell_length_c {c:.5f}\n"
             f"_cell_angle_alpha {alpha:.3f}\n_cell_angle_beta {beta:.3f}\n_cell_angle_gamma {gamma:.3f}\n"
             "loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n"
             "_atom_site_fract_z\n_atom_site_occupancy\n_atom_site_adp_type\n_atom_site_B_iso_or_equiv\n"
             "X1 H 0 0 0 0 Biso 0\n")
-    crystal = str_to_globaln(text).items[0]
+    return str_to_globaln(text).items[0]
+
+
+def check_crystal_by_cell(rcif_object: GlobalN, label: str, space_group: str, length_b: float) -> str:
+    """The crystal system of the space group of a new crystal; CrysPyError
+    for a label that cannot name a data block or names a crystal already,
+    an unknown symbol, or a lattice of three lengths without b."""
+    if not RE_DATA_NAME.fullmatch(label):
+        raise CrysPyError(f"The label '{label}' must be letters, digits and '_' only: it names the data block.")
+    if any(isinstance(item, Crystal) and str(item.data_name).lower() == label.lower() for item in rcif_object.items):
+        raise CrysPyError(f"The crystal {label} is in the object already.")
+    it_number = get_it_number_it_coordinate_system_code_by_name_hm(space_group)[0]
+    if it_number is None:
+        raise CrysPyError(f"'{space_group}' is not a known Hermann-Mauguin symbol of a space group.")
+    system = get_crystal_system_by_it_number(it_number)
+    if system in ("orthorhombic", "monoclinic", "triclinic") and float(length_b) <= 0.:
+        raise CrysPyError(f"The cell lengths a, b and c of the {system} space group {space_group} must be given (Å).")
+    return system
+
+
+def add_crystal_by_cell(rcif_object: GlobalN, label: str, space_group: str, length_a: float,
+                        length_b: float = 0., length_c: float = 0., angle_alpha: float = 90.,
+                        angle_beta: float = 90., angle_gamma: float = 90.) -> str:
+    """Add a crystal with a known cell and space group for the profile matching.
+
+    The crystal of a phase whose cell is known (from the person, a paper or
+    a database) but which is not in the object: it gets the label (data
+    block crystal_<label>), the space group, the cell and the placeholder
+    atom X1 (H with zero occupancy), which the profile matching does not use
+    and which scatters nothing; the atoms are found later. The powder
+    experiments get it as a phase, unless they have a phase of this label
+    already (its crystal was missing). Lengths not given follow from the
+    lattice of the space group (b = a for tetragonal, ...).
+
+    Parameters
+    ----------
+    rcif_object : GlobalN
+        The object with the powder experiments.
+    label : str
+        Label of the phase and name of the crystal ('fe3o4' makes crystal_fe3o4).
+    space_group : str
+        Hermann-Mauguin symbol of the space group ('P b c n', 'Fd-3m').
+    length_a : float
+        Cell length a in Å.
+    length_b : float
+        Cell length b in Å; 0 when the lattice fixes it (b = a).
+    length_c : float
+        Cell length c in Å; 0 when the lattice fixes it (c = a).
+    angle_alpha : float
+        Cell angle alpha in degrees.
+    angle_beta : float
+        Cell angle beta in degrees.
+    angle_gamma : float
+        Cell angle gamma in degrees.
+
+    Returns
+    -------
+    str
+        The crystal added and the experiments it is a phase of.
+    """
+    label = str(label).strip()
+    system = check_crystal_by_cell(rcif_object, label, str(space_group).strip(), length_b)
+    length_b = float(length_b) or float(length_a)
+    length_c = float(length_c) or (float(length_a) if system == "cubic" else 0.)
+    if float(length_a) <= 0. or length_c <= 0.:
+        raise CrysPyError(f"The cell lengths of the {system} space group {space_group} must be given (Å).")
+    if system in ("hexagonal", "trigonal") and not str(space_group).strip().endswith(":R"):
+        angle_gamma = 120.
+    crystal = form_crystal_by_cell(label, str(space_group).strip(), (
+        length_a, length_b, length_c, angle_alpha, angle_beta, angle_gamma))
     rcif_object.add_items([crystal])
-    experiment.phase.items.append(Phase(label=name, scale=1., igsize=0.))
-    del D_LAST_INDEXING[id(rcif_object)]
-    return s_new + (f"The phase {name} ({d_cell['system']}, {space_group}, a = {a:.4f}, b = {b:.4f}, "
-            f"c = {c:.4f} Å, alpha = {alpha:.2f}, beta = {beta:.2f}, gamma = {gamma:.2f}°) is added to "
-            f"{experiment.data_name}. Refine it by profile matching (rhochi_profile_matching): the zero shift, "
-            "the cell, the background and the peak shape.")
+    ls_phase, ls_added = [], []
+    for experiment in rcif_object.items:
+        if not isinstance(experiment, Pd):
+            continue
+        if not experiment.is_attribute("phase"):
+            experiment.add_items([PhaseL()])
+        if any(str(phase.label).lower() == label.lower() for phase in experiment.phase.items):
+            ls_phase.append(experiment.data_name)
+        else:
+            experiment.phase.items.append(Phase(label=label, scale=1., igsize=0.))
+            ls_added.append(experiment.data_name)
+    text = (f"The crystal {label} ({space_group}, a = {float(length_a):.4f}, b = {length_b:.4f}, "
+            f"c = {length_c:.4f} Å, alpha = {float(angle_alpha):.2f}, beta = {float(angle_beta):.2f}, "
+            f"gamma = {float(angle_gamma):.2f}°) is added with the placeholder atom X1.")
+    if ls_phase:
+        text += f" It is the crystal of the phase {label} of {', '.join(ls_phase)}."
+    if ls_added:
+        text += f" It is added as a phase (scale 1) to {', '.join(ls_added)}."
+    return text + (" Refine the profile by profile matching (rhochi_profile_matching): the zero shift, the cell, "
+                   "the background and the peak shape.")
+
+
+RE_DATA_NAME = re.compile(r"[A-Za-z0-9_]+")  # a label that can be the name of a data block
+
+
+def take_phase_without_crystal(experiment: DataN, l_crystal_name: list):
+    """The first phase of the experiment whose label names no crystal of
+    l_crystal_name (data names, lower case); None when there is none."""
+    if not experiment.is_attribute("phase"):
+        return None
+    for phase in experiment.phase.items:
+        if phase.is_attribute("label") and str(phase.label).lower() not in l_crystal_name:
+            return phase
+    return None
+
+

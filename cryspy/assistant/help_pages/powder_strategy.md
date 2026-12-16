@@ -33,7 +33,8 @@ refined with each cell; `add_indexed_phase` makes it a powder experiment
    later.
 2. `add_indexed_phase` (rank): the cell becomes a new crystal and a phase
    of the experiment, with the space group of its lattice without other
-   extinctions (F m -3 m for an F cubic one), for the profile matching.
+   extinctions (F m -3 m for an F cubic one), for the profile matching. A
+   phase without a crystal gets it instead of a new phase.
 3. Step 2 (the profile).
 
 ## 2. The profile, without the structure (profile matching)
@@ -47,9 +48,15 @@ are free (≥ 0), so only the profile is refined. `diagnose_fit` with
 - Zero shift and cell: SHIFT nearly constant is the zero shift
   (`offset_ttheta`), growing with 2theta the cell. A shift larger than the
   peak width: `scan_parameter` first.
-- Background: the fewest background points, kept about 5 degrees apart
-  (`define_background_points` makes them), their intensities refined; many
-  points take the intensity of the peaks.
+- Background: the method `adapt_background_points` of the experiment, after
+  a calculation (profile matching or Rietveld), fits the intensities of the
+  points to the measured pattern minus the calculated peaks, adds a point
+  where the background bends and removes the points that are not needed or
+  closer than three peak widths to each other (they correlate and cannot be
+  refined); then their intensities are refined with the profile. Do it again
+  when the profile has changed much. The present points are the start,
+  whatever their intensities; `define_background_points` (many points from
+  the pattern alone, for a first look) is not for the refinement.
 - Peak width: the resolution of the instrument (`U, V, W` of
   `pd_instr_resolution`, Gauss; `X, Y`, Lorentz) is often not known. Ask
   the person whether it is known from a standard (a measurement of a

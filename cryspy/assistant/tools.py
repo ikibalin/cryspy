@@ -36,6 +36,7 @@ import json
 import logging
 import os
 import re
+import traceback
 from collections.abc import Callable
 from fractions import Fraction
 from typing import Any
@@ -405,6 +406,10 @@ def tool_summarize_object(cryspy_object) -> str:
                                                        take_visible_items(item)))
             if isinstance(item, Crystal) and describe_crystal_symmetry(item):
                 ls_out.append(f"  {describe_crystal_symmetry(item):}")
+            if isinstance(cryspy_object, GlobalN) and isinstance(item, experiments.EXPERIMENT_CLASSES):
+                s_missing = experiments.describe_phases_without_crystal(cryspy_object, item)
+                if s_missing:
+                    ls_out.append("  " + s_missing.replace("\n- ", "\n  "))
             l_kind = d_kind.get(str(item.data_name), [])
             if l_kind:
                 ls_out[-1] += f"\n  kinds of the experiment: {', '.join(l_kind):}"
@@ -812,7 +817,10 @@ def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: boo
     from cryspy.assistant.diagnostics import diagnose_object
     from cryspy.assistant.experiments import take_crystals
     from cryspy.refinement.rhochi import calc_profile_matching, rhochi_no_refinement
-    if take_crystals(cryspy_object):  # the calculated data of the present parameters
+    flag_missing = any(experiments.take_phases_without_crystal(cryspy_object, block)
+                       for block in experiments.take_experiments(cryspy_object))
+    # the calculated data of the present parameters (none while a phase has no crystal)
+    if take_crystals(cryspy_object) and not flag_missing:
         if profile_matching:
             calc_profile_matching(cryspy_object)
         else:
@@ -2512,6 +2520,32 @@ def call_assistant_tool(cryspy_object, name: str,
     return result
 
 
+def form_tool_error(name: str, error: Exception, flag_object_changed: bool) -> dict:
+    """The answer of a tool that failed; an error CrysPy did not foresee
+    (not CrysPyError) also says where it happened, for the developers: the
+    book of complaints keeps the text of the failed action."""
+    text = f"Error in {name:}: {type(error).__name__:}: {error:}"
+    place = "" if isinstance(error, CrysPyError) else take_error_place(error)
+    d_out: dict[str, Any] = {"text": f"{text:} (at {place:})" if place else text,
+                             "flag_object_changed": flag_object_changed, "error_type": type(error).__name__}
+    if place:
+        d_out["error_place"] = place
+    return d_out
+
+
+def take_error_place(error: BaseException) -> str:
+    """'cryspy/refinement/experiments/pd.py:234 calc_chi_sq_for_pd_by_dictionary':
+    the deepest frame of the traceback in the code of CrysPy; "" outside it."""
+    package = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    l_frame = [frame for frame in traceback.extract_tb(error.__traceback__)
+               if os.path.abspath(frame.filename).startswith(package + os.sep)]
+    if not l_frame:
+        return ""
+    frame = l_frame[-1]
+    path = os.path.relpath(os.path.abspath(frame.filename), os.path.dirname(package)).replace(os.sep, "/")
+    return f"{path:}:{frame.lineno:} {frame.name:}"
+
+
 def run_assistant_tool(cryspy_object, name: str, arguments: dict | None = None,  # noqa: PLR0912
                        ask_required: bool = False, progress: Callable | None = None) -> dict:
     tool = take_assistant_tool(name)
@@ -2558,9 +2592,7 @@ def run_assistant_tool(cryspy_object, name: str, arguments: dict | None = None, 
                 "flag_object_changed": False, "missing": error.l_missing}
     except Exception as error:  # noqa: BLE001 (the error is the answer of the tool to the model)
         logger.debug("Tool %s failed", name, exc_info=True)
-        return {"text": f"Error in {name:}: {type(error).__name__:}: {error:}",
-                "flag_object_changed": tool.flag_object_changed,
-                "error_type": type(error).__name__}
+        return form_tool_error(name, error, tool.flag_object_changed)
     if isinstance(text, dict):  # a tool with numbers: {"text", "metrics", ...}
         return dict(text, flag_object_changed=tool.flag_object_changed)
     return {"text": text, "flag_object_changed": tool.flag_object_changed}
