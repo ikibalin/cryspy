@@ -1,50 +1,56 @@
-"""Background points of a powder pattern adapted to the calculated peaks.
+"""Background points of a powder pattern, placed between its peaks.
 
 The background of a powder pattern is the linear interpolation between
-points (2theta, intensity). With the calculated peaks known (a Rietveld or
-a profile matching calculation), the intensity of the points is a linear
-least squares problem on y_obs - y_peaks, and the set of points itself can
-be adapted to the pattern:
+points (2theta, intensity), extended linearly beyond the end points. The
+points are found at two stages of an analysis:
 
-- the intensities of the points are fitted (weighted linear least
-  squares), the points under the peaks with lower weights: the calculated
-  peaks are known to ``PEAK_UNCERTAINTY`` of their intensity only;
-- the start is the present points with the gaps between them filled by
-  points the least distance apart, so that removal, which sees pairs of
-  points, does most of the choice;
-- a point whose removal does not change the fit significantly
-  (Δχ² < ``DELTA_CHI_SQ_REMOVE``) or which is closer than the least
-  distance to its neighbour is removed: points too close to each other
-  correlate and cannot be refined;
-- a point is added in the interval of the worst fit where it improves the
-  fit significantly (Δχ² > ``DELTA_CHI_SQ_ADD``), at least the least
-  distance from the other points;
-- narrow peaks the model does not explain (an impurity, satellites) are
-  not background: the points of an excess above the local level of the
-  residual (its running median over ``N_FWHM_BASELINE`` peak widths)
-  narrower than ``N_FWHM_PEAK`` peak widths get no weight.
+- before any crystal (before the indexing): from the measured pattern
+  alone, its peaks cut out;
+- after a calculation (profile matching or Rietveld): from the measured
+  pattern minus the calculated peaks. The points under calculated peaks
+  weigh less (the peaks are known to ``PEAK_UNCERTAINTY`` of their
+  intensity), and the peaks the model does not explain are cut out.
 
-The least distance between points is ``N_FWHM_DISTANCE`` peak widths
-(FWHM) and ``N_STEP_DISTANCE`` steps of the pattern. The first and the last
-points are at the ends of the fitted range. The background is as the
-calculation takes it (refinement/experiments/pd.py calc_background): linear
-between the points. Nothing assumes that the background is zero or small:
-points taken from another pattern are fitted as any others.
+The peaks are found by iteration. The background is fitted to the points
+that are not peaks (weighted linear least squares). The points above it by
+more than ``PEAK_SIGMA`` sigma (the residual smoothed over ``N_SMOOTH``
+points) are the cores of peaks; a core grows along its tails while they are
+above ``TAIL_SIGMA`` and is widened by half a peak width. Where peaks
+overlap so that less than ``MIN_FREE_SHARE`` of a stretch of the least
+distance is free, the lowest points of the stretch (the floors of the
+valleys) are taken as background; without calculated peaks they keep the
+tails of the peaks, which the adaptation with the calculated peaks removes.
+The first points are put at the lowest places of the pattern, so that the
+first background lies under the peaks.
+
+The points stay between the peaks and at least the least distance apart:
+``least_distance`` (``LEAST_DISTANCE`` degrees by default), never less than
+``N_FWHM_DISTANCE`` peak widths and ``N_STEP_DISTANCE`` steps of the
+pattern. Points closer together correlate and cannot be refined. The
+present points are kept (one on a peak moves to the nearest free position),
+the gaps between them are filled by points the least distance apart, and a
+point is removed when the fit gets worse by less than
+``DELTA_CHI_SQ_REMOVE`` without it. The present points stay unless the new
+ones fit better by ``DELTA_CHI_SQ_KEEP`` (for every added point): a repeated
+adaptation changes nothing. Nothing assumes a zero or small
+background: points taken from another pattern are refitted like any other.
 """
 import numpy
 import scipy.linalg
-import scipy.ndimage
 
-DELTA_CHI_SQ_ADD = 25.  # a point is added when chi_sq gets better by more (5 sigma for one parameter)
-DELTA_CHI_SQ_REMOVE = 9.  # a point is removed when chi_sq gets worse by less (3 sigma)
-PEAK_UNCERTAINTY = 0.1  # relative uncertainty of the calculated peaks: their points weigh less
-N_FWHM_DISTANCE = 3.  # least distance between points, in peak widths: a point spans 6 widths, not a peak
+LEAST_DISTANCE = 5.  # default least distance between points, degrees of 2theta
+N_FWHM_DISTANCE = 3.  # least distance between points, in peak widths
 N_STEP_DISTANCE = 10.  # least distance between points, in steps of the pattern
-N_FWHM_PEAK = 3.  # an excess narrower than this (in peak widths) is a peak, not background
-N_FWHM_BASELINE = 9.  # window of the running median that takes the bends of the background out, in peak widths
-PEAK_EXCESS_SIGMA = 5.  # least excess of an unexplained peak above the background, in sigma
+DELTA_CHI_SQ_REMOVE = 9.  # a point is removed when chi_sq gets worse by less (3 sigma)
+DELTA_CHI_SQ_KEEP = 25.  # the present points are replaced when the new ones fit better by more (5 sigma)
+PEAK_UNCERTAINTY = 0.1  # relative uncertainty of the calculated peaks: their points weigh less
+PEAK_SIGMA = 3.  # least excess of the core of a peak, in sigma of the smoothed residual
+TAIL_SIGMA = 1.  # a peak extends along its tails while the excess is above this, in sigma
 N_SMOOTH = 3  # points of the smoothing of the residual
-MAX_ITERATIONS = 200  # additions and removals of points in one adaptation
+MIN_FREE_SHARE = 0.1  # least share of a stretch of the least distance taken as background
+N_FLAG_CYCLES = 20  # iterations of the peaks and of the background fitted without them
+N_OUTER = 3  # iterations of the peaks and of the positions of the points
+MAX_ITERATIONS = 200  # removals of points in one adaptation
 
 
 def calc_background_by_points(x, x_point, y_point) -> numpy.ndarray:
@@ -78,8 +84,8 @@ def fit_background_points(x, target, weight, x_point) -> tuple:
     diagonal = (numpy.bincount(index, weight * a_0 * a_0, n_point)
                 + numpy.bincount(index + 1, weight * a_1 * a_1, n_point))
     upper = numpy.bincount(index, weight * a_0 * a_1, n_point - 1)
-    rhs = numpy.bincount(index, weight * a_0 * target, n_point) + numpy.bincount(index + 1, weight * a_1 * target,
-                                                                                 n_point)
+    rhs = (numpy.bincount(index, weight * a_0 * target, n_point)
+           + numpy.bincount(index + 1, weight * a_1 * target, n_point))
     ridge = 1e-12 * max(float(diagonal.max()), 1e-300)
     banded = numpy.zeros((2, n_point), dtype=float)
     banded[0, 1:] = upper
@@ -98,54 +104,113 @@ def calc_background_weights(y_obs, sigma, y_peaks, flag_in) -> numpy.ndarray:
     return numpy.where(flag, weight, 0.)
 
 
-def flag_unexplained_peak_points(x, target, weight, background, fwhm) -> numpy.ndarray:
-    """(n,) points of narrow excesses of target over the background, as
-    peaks the model does not explain (or misfits of its peaks): the
-    residual minus its running median over N_FWHM_BASELINE peak widths (a
-    bend of the background, broader, is taken out), weighted and smoothed
-    over N_SMOOTH points, above PEAK_EXCESS_SIGMA in runs narrower than
-    N_FWHM_PEAK peak widths, widened by one width on each side. The
-    weights (calc_background_weights) keep the uncertainty of the
-    calculated peaks."""
-    x = numpy.asarray(x, dtype=float)
-    residual = numpy.asarray(target, dtype=float) - background
-    step = float(numpy.median(numpy.diff(x))) if x.size > 1 else 1.
-    n_window = 2 * int(0.5 * N_FWHM_BASELINE * float(numpy.median(fwhm)) / step) + 1
-    baseline = scipy.ndimage.median_filter(residual, size=max(n_window, 3), mode="nearest")
-    z_value = (residual - baseline) * numpy.sqrt(weight)
-    smooth = numpy.convolve(z_value, numpy.ones(N_SMOOTH) / N_SMOOTH, mode="same") * numpy.sqrt(N_SMOOTH)
-    flag_excess = smooth > PEAK_EXCESS_SIGMA
+def calc_least_distance(x, fwhm, x_where, least_distance: float = LEAST_DISTANCE) -> numpy.ndarray:
+    """Least distance between background points at x_where: least_distance,
+    and not less than N_FWHM_DISTANCE peak widths and N_STEP_DISTANCE steps
+    of the pattern."""
+    step = float(numpy.median(numpy.diff(x))) if x.size > 1 else 0.
+    return numpy.maximum(numpy.maximum(N_FWHM_DISTANCE * numpy.interp(x_where, x, fwhm), N_STEP_DISTANCE * step),
+                         float(least_distance))
+
+
+def smooth_values(values) -> numpy.ndarray:
+    """Running mean over N_SMOOTH points (the ends averaged over fewer)."""
+    kernel = numpy.ones(N_SMOOTH)
+    total = numpy.convolve(values, kernel, mode="same")
+    count = numpy.convolve(numpy.ones(len(values)), kernel, mode="same")
+    return total / count
+
+
+def flag_peak_points(x, target, weight, background, fwhm) -> numpy.ndarray:
+    """(n,) bool, the points of peaks above the background (see the module):
+    cores above PEAK_SIGMA, grown along the tails above TAIL_SIGMA, widened
+    by half a peak width."""
+    flag_weight = weight > 0.
+    z_value = numpy.where(flag_weight, (target - background) * numpy.sqrt(weight), 0.)
+    smooth = smooth_values(z_value) * numpy.sqrt(N_SMOOTH)  # in sigma of the mean
+    flag_core, flag_tail = smooth > PEAK_SIGMA, smooth > TAIL_SIGMA
     flag_peak = numpy.zeros(x.size, dtype=bool)
-    edges = numpy.flatnonzero(numpy.diff(numpy.concatenate(([0], flag_excess.astype(int), [0]))))
+    edges = numpy.flatnonzero(numpy.diff(numpy.concatenate(([0], flag_tail.astype(int), [0]))))
     for start, stop in zip(edges[::2], edges[1::2]):
-        width = float(numpy.median(fwhm[start:stop]))
-        if x[stop - 1] - x[start] < N_FWHM_PEAK * width:
-            flag_peak |= (x >= x[start] - width) & (x <= x[stop - 1] + width)
+        if not numpy.any(flag_core[start:stop]):
+            continue
+        half_width = 0.5 * float(numpy.median(fwhm[start:stop]))
+        flag_peak |= (x >= x[start] - half_width) & (x <= x[stop - 1] + half_width)
+    return flag_peak & flag_weight
+
+
+def free_lowest_points(x, target, weight, flag_peak, least) -> numpy.ndarray:
+    """flag_peak without the lowest points (smoothed target) of every
+    stretch of the least distance whose free share is below MIN_FREE_SHARE:
+    between overlapping peaks the floor of the valleys is the background
+    (without calculated peaks it keeps their tails)."""
+    flag_peak = numpy.array(flag_peak, dtype=bool)
+    target_smooth = smooth_values(target)
+    i_start = 0
+    while i_start < x.size:
+        i_stop = max(int(numpy.searchsorted(x, x[i_start] + least[i_start])), i_start + 1)
+        block = numpy.arange(i_start, i_stop)
+        block = block[weight[block] > 0.]
+        n_need = int(numpy.ceil(MIN_FREE_SHARE * block.size))
+        if block.size and numpy.count_nonzero(~flag_peak[block]) < n_need:
+            flag_peak[block[numpy.argsort(target_smooth[block])[:n_need]]] = False
+        i_start = i_stop
     return flag_peak
 
 
-def calc_least_distance(x, fwhm, x_where) -> numpy.ndarray:
-    """Least distance between background points at x_where: N_FWHM_DISTANCE
-    peak widths and N_STEP_DISTANCE steps of the pattern."""
-    step = float(numpy.median(numpy.diff(x))) if x.size > 1 else 0.
-    return numpy.maximum(N_FWHM_DISTANCE * numpy.interp(x_where, x, fwhm), N_STEP_DISTANCE * step)
+def find_peak_points(x, target, weight, fwhm, least, x_point) -> numpy.ndarray:
+    """(n,) bool, the peaks of target against the background of the points
+    x_point fitted without them, iterated until they no longer change."""
+    flag_peak = numpy.zeros(x.size, dtype=bool)
+    for _ in range(N_FLAG_CYCLES):
+        y_point = fit_background_points(x, target, numpy.where(flag_peak, 0., weight), x_point)[0]
+        background = calc_background_by_points(x, x_point, y_point)
+        flag_new = flag_peak_points(x, target, weight, background, fwhm)
+        flag_new = free_lowest_points(x, target, weight, flag_new, least)
+        if numpy.array_equal(flag_new, flag_peak):
+            break
+        flag_peak = flag_new
+    return flag_peak
 
 
-def thin_background_points(x, fwhm, x_point) -> tuple:
-    """The points from the left, each kept when it is at least the least
-    distance from the last one kept and from the last point (the ends are
-    kept): a quick start for remove_background_points from many points.
-    Returns (x_point, removed positions)."""
-    x_point = numpy.asarray(x_point, dtype=float)
-    least = calc_least_distance(x, fwhm, x_point)
-    l_kept, l_removed = [x_point[0]], []
-    for x_value, least_value in zip(x_point[1:-1], least[1:-1]):
-        if x_value - l_kept[-1] >= least_value and x_point[-1] - x_value >= least_value:
-            l_kept.append(x_value)
-        else:
-            l_removed.append(float(x_value))
-    l_kept.append(x_point[-1])
-    return numpy.array(l_kept), l_removed
+def snap_position(x, position: float, half_window: float, flag_place, flag_weight, y_low):
+    """The free position (flag_place) nearest to position within the
+    window; without one, the lowest point (y_low) of the window; None when
+    the window has no weighted point."""
+    flag_window = (x >= position - half_window) & (x <= position + half_window)
+    flag = flag_window & flag_place
+    if numpy.any(flag):
+        x_free = x[flag]
+        return float(x_free[numpy.argmin(numpy.abs(x_free - position))])
+    flag = flag_window & flag_weight
+    if numpy.any(flag):
+        return float(x[flag][numpy.argmin(y_low[flag])])
+    return None
+
+
+def place_background_points(x, least, flag_place, flag_weight, y_low, x_point) -> numpy.ndarray:
+    """The points x_point (the first and the last are the ends of the
+    range, kept), the inner ones on a peak moved to a free position within
+    half the least distance, and the gaps filled by points the least
+    distance (n,) apart at free positions (snap_position)."""
+    l_point = [float(x_point[0]), float(x_point[-1])]
+    for position in x_point[1:-1]:
+        index = int(numpy.argmin(numpy.abs(x - position)))
+        snapped = position if flag_place[index] else snap_position(
+            x, position, 0.5 * least[index], flag_place, flag_weight, y_low)
+        l_point.append(position if snapped is None else snapped)
+    x_sorted = numpy.unique(l_point)
+    l_point = [float(x_sorted[0])]
+    for x_left, x_right in zip(x_sorted[:-1], x_sorted[1:]):
+        least_gap = float(numpy.interp(0.5 * (x_left + x_right), x, least))
+        n_new = max(int((x_right - x_left) / least_gap) - 1, 0)
+        spacing = (x_right - x_left) / (n_new + 1)
+        for i_new in range(1, n_new + 1):
+            snapped = snap_position(x, x_left + i_new * spacing, 0.5 * spacing, flag_place, flag_weight, y_low)
+            if snapped is not None:
+                l_point.append(snapped)
+        l_point.append(float(x_right))
+    return numpy.unique(l_point)
 
 
 def choose_points_to_remove(delta, flag) -> list:
@@ -161,7 +226,7 @@ def choose_points_to_remove(delta, flag) -> list:
     return l_index
 
 
-def remove_background_points(x, target, weight, fwhm, x_point) -> tuple:
+def remove_background_points(x, target, weight, fwhm, x_point, least_distance: float = LEAST_DISTANCE) -> tuple:
     """Remove the inner points, the least needed first, while some are
     closer than the least distance to a neighbour or their removal worsens
     chi_sq by less than DELTA_CHI_SQ_REMOVE; points not next to each other
@@ -175,7 +240,7 @@ def remove_background_points(x, target, weight, fwhm, x_point) -> tuple:
         delta = numpy.array([fit_background_points(x, target, weight, numpy.delete(x_point, ind))[1] - chi_sq
                              for ind in range(1, x_point.size - 1)])
         gap = numpy.diff(x_point)
-        least = calc_least_distance(x, fwhm, 0.5 * (x_point[1:] + x_point[:-1]))
+        least = calc_least_distance(x, fwhm, 0.5 * (x_point[1:] + x_point[:-1]), least_distance)
         # an inner point too close to a neighbour; the end points are kept
         flag_close = (gap[:-1] < least[:-1]) | (gap[1:] < least[1:])
         flag = flag_close if numpy.any(flag_close) else delta < DELTA_CHI_SQ_REMOVE
@@ -187,77 +252,11 @@ def remove_background_points(x, target, weight, fwhm, x_point) -> tuple:
     return x_point, l_removed
 
 
-def seed_background_points(x, fwhm, x_point) -> numpy.ndarray:
-    """The present points with the gaps between them filled by points the
-    least distance apart, at positions of the pattern: the start of the
-    removal (a pair of points that is needed where one is not is found by
-    removal, not by addition)."""
-    l_point = list(x_point)
-    position = float(x[0])
-    while position < x[-1]:
-        least = float(calc_least_distance(x, fwhm, numpy.array([position]))[0])
-        index = int(numpy.searchsorted(x, position + least))  # the first position at least that far
-        if index >= x.size:
-            break
-        position = float(x[index])
-        if position < x[-1] and numpy.min(numpy.abs(numpy.asarray(x_point) - position)) >= 0.5 * least:
-            l_point.append(position)
-        if position + least >= x[-1]:
-            break
-    return numpy.unique(l_point)
-
-
-def take_candidate_points(x, residual, weight, least, x_point) -> numpy.ndarray:
-    """Positions where a new point may go: at least the least distance
-    from the points, with weighted data, on a grid of half the least
-    distance and at the largest smoothed residual of every interval."""
-    distance = numpy.min(numpy.abs(x[:, numpy.newaxis] - x_point[numpy.newaxis, :]), axis=1)
-    flag = (distance >= least) & (weight > 0.)
-    if not numpy.any(flag):
-        return numpy.zeros(0, dtype=float)
-    smooth = numpy.abs(numpy.convolve(residual, numpy.ones(N_SMOOTH * 3) / (N_SMOOTH * 3), mode="same"))
-    interval = numpy.searchsorted(x_point, x, side="right")
-    l_candidate = []
-    for i_interval in numpy.unique(interval[flag]):
-        flag_interval = flag & (interval == i_interval)
-        x_interval = x[flag_interval]
-        l_candidate.append(float(x_interval[numpy.argmax(smooth[flag_interval])]))
-        # the grid: every point at least half the least distance from the last one taken
-        x_last = -numpy.inf
-        for x_value, least_value in zip(x_interval, least[flag_interval]):
-            if x_value - x_last >= 0.5 * least_value:
-                l_candidate.append(float(x_value))
-                x_last = x_value
-    return numpy.unique(l_candidate)
-
-
-def add_background_points(x, target, weight, fwhm, x_point) -> tuple:
-    """Add points one by one, each where it improves chi_sq most (of
-    take_candidate_points), while it improves chi_sq by more than
-    DELTA_CHI_SQ_ADD. Returns (x_point, added positions)."""
-    x_point = numpy.asarray(x_point, dtype=float)
-    least = calc_least_distance(x, fwhm, x)
-    l_added = []
-    for _ in range(MAX_ITERATIONS):
-        y_point, chi_sq = fit_background_points(x, target, weight, x_point)
-        residual = (target - calc_background_by_points(x, x_point, y_point)) * numpy.sqrt(weight)
-        best_delta, best_x = 0., None
-        for x_new in take_candidate_points(x, residual, weight, least, x_point):
-            delta = chi_sq - fit_background_points(x, target, weight, numpy.sort(numpy.append(x_point, x_new)))[1]
-            if delta > best_delta:
-                best_delta, best_x = delta, float(x_new)
-        if best_x is None or best_delta <= DELTA_CHI_SQ_ADD:
-            break
-        l_added.append(best_x)
-        x_point = numpy.sort(numpy.append(x_point, best_x))
-    return x_point, l_added
-
-
-def adapt_background_points(x, y_obs, sigma, y_peaks, flag_in, fwhm, x_point) -> dict:
-    """Points of the background of a powder pattern adapted to the
-    calculated peaks: their intensities fitted, points added where the
-    background bends and removed where they are not needed or too close
-    to be refined (see the module).
+def adapt_background_points(x, y_obs, sigma, y_peaks, flag_in, fwhm, x_point, y_point=None,
+                            least_distance: float = LEAST_DISTANCE) -> dict:
+    """Points of the background of a powder pattern between its peaks: the
+    peaks cut out, the points placed between them at least least_distance
+    apart, their intensities fitted (see the module).
 
     Parameters
     ----------
@@ -268,26 +267,32 @@ def adapt_background_points(x, y_obs, sigma, y_peaks, flag_in, fwhm, x_point) ->
         (n,) measured intensity and its sigma (for polarized neutrons the
         sum of up and down).
     y_peaks : numpy.ndarray
-        (n,) calculated intensity without the background (the same sum).
+        (n,) calculated intensity without the background (the same sum);
+        zeros before any crystal.
     flag_in : numpy.ndarray
-        (n,) bool, the points of chi_sq (the range, not excluded).
+        (n,) bool, the points of chi_sq (in the range, not excluded).
     fwhm : numpy.ndarray
         (n,) full width at half maximum of the peaks at x, in the units of x.
     x_point : numpy.ndarray
         (m,) positions of the present background points (may be empty);
         those outside the included points are dropped.
+    y_point : numpy.ndarray, optional
+        (m,) intensities of the present points, to measure how well they
+        describe the pattern ("chi_sq_present").
+    least_distance : float
+        Least distance between the points, in the units of x (not less than
+        N_FWHM_DISTANCE peak widths and N_STEP_DISTANCE steps).
 
     Returns
     -------
     dict
         "x_point", "y_point" (k,) the adapted points; "added", "removed"
         the positions of the adapted points that were not given and of the
-        given points left out (those out of the range are replaced by its
-        ends); "chi_sq_before" (the present points within
-        the range and the ends, intensities fitted) and "chi_sq" (the
-        adapted points): weighted chi_sq of the background fit;
-        "n_point" the number of points with weight; "n_peak_point" the
-        points of unexplained peaks left out.
+        given points left out; "chi_sq" the weighted chi_sq of the adapted
+        background and "chi_sq_present" that of the present points as they
+        are (None without y_point), both on the points that are not peaks;
+        "n_point" the number of these points; "n_peak_point" the points of
+        peaks left out.
     """
     x, y_obs, sigma, y_peaks, fwhm = (numpy.asarray(value, dtype=float) for value in (x, y_obs, sigma, y_peaks, fwhm))
     target = y_obs - y_peaks
@@ -297,24 +302,39 @@ def adapt_background_points(x, y_obs, sigma, y_peaks, flag_in, fwhm, x_point) ->
         raise ValueError("The pattern has fewer than 2 points in the range: no background can be fitted.")
     x_min, x_max = float(x[flag_weight].min()), float(x[flag_weight].max())
     x_input = numpy.asarray(x_point, dtype=float)
-    x_inner = numpy.unique(x_input[(x_input > x_min) & (x_input < x_max)])
-    x_point_before = numpy.concatenate(([x_min], x_inner, [x_max]))
-    x_flagged = x[flag_weight]
-    x_point = seed_background_points(x_flagged, numpy.interp(x_flagged, x, fwhm), x_point_before)
-    x_point = thin_background_points(x, fwhm, x_point)[0]
-    for _ in range(2):  # the unexplained peaks are found against the adapted background
-        y_point = fit_background_points(x, target, weight, x_point)[0]
-        flag_peak = flag_unexplained_peak_points(
-            x, target, weight, calc_background_by_points(x, x_point, y_point), fwhm) & flag_weight
+    x_given = numpy.concatenate(([x_min], numpy.unique(x_input[(x_input > x_min) & (x_input < x_max)]), [x_max]))
+    x_now = x_given
+    least = calc_least_distance(x, fwhm, x, least_distance)
+    y_low = smooth_values(target)
+    # no free position known yet: the first points go to the lowest places
+    x_now = place_background_points(x, least, numpy.zeros(x.size, dtype=bool), flag_weight, y_low, x_now)
+    for _ in range(N_OUTER):
+        flag_peak = find_peak_points(x, target, weight, fwhm, least, x_now)
         weight_fit = numpy.where(flag_peak, 0., weight)
-        x_point = remove_background_points(x, target, weight_fit, fwhm, x_point)[0]
-        x_point = add_background_points(x, target, weight_fit, fwhm, x_point)[0]
-        x_point = remove_background_points(x, target, weight_fit, fwhm, x_point)[0]
-    y_point, chi_sq = fit_background_points(x, target, weight_fit, x_point)
-    chi_sq_before = fit_background_points(x, target, weight_fit, x_point_before)[1]
-    return {"x_point": x_point, "y_point": y_point,
-            "added": sorted(float(value) for value in numpy.setdiff1d(x_point, x_input)),
-            "removed": sorted(float(value) for value in numpy.setdiff1d(x_input, x_point)),
-            "chi_sq_before": chi_sq_before, "chi_sq": chi_sq,
+        flag_place = flag_weight & ~flag_peak & (y_peaks <= sigma)
+        x_new = place_background_points(x, least, flag_place, flag_weight, y_low, x_now)
+        x_new = remove_background_points(x, target, weight_fit, fwhm, x_new, least_distance)[0]
+        if x_new.size == x_now.size and numpy.allclose(x_new, x_now):
+            break
+        x_now = x_new
+    flag_peak = find_peak_points(x, target, weight, fwhm, least, x_now)
+    weight_fit = numpy.where(flag_peak, 0., weight)
+    y_now, chi_sq = fit_background_points(x, target, weight_fit, x_now)
+    # the present positions stay unless the new ones fit significantly better (DELTA_CHI_SQ_KEEP for
+    # every added point, at least once): a repeated adaptation changes nothing
+    if x_given.size > 2 and numpy.all(
+            numpy.diff(x_given) >= calc_least_distance(x, fwhm, 0.5 * (x_given[1:] + x_given[:-1]), least_distance)):
+        y_given, chi_sq_given = fit_background_points(x, target, weight_fit, x_given)
+        if chi_sq_given - chi_sq < DELTA_CHI_SQ_KEEP * max(x_now.size - x_given.size, 1):
+            x_now, y_now, chi_sq = x_given, y_given, chi_sq_given
+    chi_sq_present = None
+    if y_point is not None and x_input.size > 0 and x_input.size == numpy.size(y_point):
+        order = numpy.argsort(x_input)
+        background = calc_background_by_points(x, x_input[order], numpy.asarray(y_point, dtype=float)[order])
+        chi_sq_present = float(numpy.sum(weight_fit * numpy.square(target - background)))
+    return {"x_point": x_now, "y_point": y_now,
+            "added": sorted(float(value) for value in numpy.setdiff1d(x_now, x_input)),
+            "removed": sorted(float(value) for value in numpy.setdiff1d(x_input, x_now)),
+            "chi_sq": chi_sq, "chi_sq_present": chi_sq_present,
             "n_point": int(numpy.count_nonzero(weight_fit > 0.)),
             "n_peak_point": int(numpy.count_nonzero(flag_peak))}

@@ -488,7 +488,24 @@ def tool_refine_parameters(cryspy_object, pattern: str) -> str:
     if len(l_free) == 0:
         ls_out.insert(0, "Error: none of the matching parameters can be "
                          "refined.")
+    s_warning = warn_wavelength_with_cell(cryspy_object)
+    if s_warning:
+        ls_out.append(s_warning)
     return "\n".join(ls_out)
+
+
+def warn_wavelength_with_cell(cryspy_object) -> str:
+    """A warning when a wavelength and a cell length are both refined: 2theta
+    of a reflection depends on their ratio only, so they correlate fully;
+    "" otherwise."""
+    l_path = [record.path for record in find_parameter_records(cryspy_object, "", flag_refined_only=True)]
+    l_wavelength = [path for path in l_path if path.endswith(".wavelength")]
+    if not (l_wavelength and any(".cell.length_" in path for path in l_path)):
+        return ""
+    return (f"Warning: the wavelength ({', '.join(l_wavelength)}) and the cell lengths are refined together: "
+            "2theta of a reflection depends on their ratio only, so they correlate fully and cannot be refined "
+            "at once. Refine the cell with a known wavelength, or the wavelength with the known cell of a "
+            "standard; fix one of them (fix_parameters).")
 
 
 def tool_fix_parameters(cryspy_object, pattern: str = "") -> str:
@@ -608,6 +625,8 @@ def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
                              flag_model_change=flag_model_change)
     keep_checkpoint(cryspy_object, d_metrics)
     text = form_calculation_text("Calculation finished.", result, cryspy_object, d_metrics)
+    for name in experiments.take_experiments_without_peaks(cryspy_object):
+        text += f"\nNote: {name}: {experiments.NO_PEAKS_TEXT}"
     if flag_model_change:
         text += ("\nThe model is changed, not refined: the change of chi_sq/n comes from the change; "
                  "do not undo it. Refine the parameters of the new model next.")
@@ -636,6 +655,9 @@ def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | Non
     they are marked first. progress(info) is called after every iteration
     (see rhochi_rietveld_refinement); returning False stops it."""
     from cryspy.refinement.rhochi import rhochi_rietveld_refinement
+    l_without_peaks = experiments.take_experiments_without_peaks(cryspy_object)
+    if l_without_peaks:
+        return {"text": f"Error: no Rietveld refinement: {', '.join(l_without_peaks)}: {experiments.NO_PEAKS_TEXT}"}
     s_marked = ""
     if len(cryspy_object.get_variable_names()) == 0:
         if parameters.strip() == "":
@@ -1327,6 +1349,18 @@ def form_procedure_result(name: str, result, cryspy_object) -> str:
     return f"{name:} finished.\n{text:}"
 
 
+def explain_unknown_procedure(cryspy_object, name: str) -> str:
+    """The error of run_procedure for a name that is no procedure: a tool
+    is called as an action of its own, a recipe is taken by get_recipe."""
+    if take_assistant_tool(name) is not None:
+        return (f"Error: '{name:}' is a tool, not a procedure: call it as an action of its own ({name:} with its "
+                "arguments), not through run_procedure.")
+    if take_recipe(name) is not None:
+        return (f"Error: '{name:}' is a recipe, not a procedure: take its steps with get_recipe "
+                f'{{"name": "{name:}"}} and do them.')
+    return f"Error: procedure '{name:}' is not known. Available:\n" + tool_list_procedures(cryspy_object)
+
+
 def tool_run_procedure(cryspy_object, name: str, **arguments) -> str:
     """Run a procedure: the object, and the items of the object found by
     their classes, are given at once; values without a default and items
@@ -1334,8 +1368,7 @@ def tool_run_procedure(cryspy_object, name: str, **arguments) -> str:
     the questions made from the docstring of the procedure."""
     d_function = take_procedures()
     if name not in d_function:
-        return (f"Error: procedure '{name:}' is not known. Available:\n"
-                + tool_list_procedures(cryspy_object))
+        return explain_unknown_procedure(cryspy_object, name)
     function = d_function[name]
     # a function of take_procedures has its parameters and its description
     d_param_type = {param: types for param, _, types, _ in take_procedure_parameters(function) or []}

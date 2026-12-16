@@ -16,25 +16,41 @@ building blocks: the recipes `profile_matching`, `refine_powder` and
 
 ## 1. A pattern without a crystal
 
-When the experiment has no crystal (no phase, or phases without crystals),
-its cell is found from the peaks. A measured pattern alone (a data block
-with `pd_meas` only, as a file of measured data, unpolarized or polarized)
-is indexed too: its wavelength is asked and its zero shift, not known, is
-refined with each cell; `add_indexed_phase` makes it a powder experiment
-(setup, resolution from the widths of its peaks, background points).
+When the experiment has no crystal (no phase, or phases without crystals,
+or a crystal without atoms that gives no peaks), its cell is found from
+the peaks. A measured pattern alone (a data block with `pd_meas` only, as
+a file of measured data, unpolarized or polarized) becomes a powder
+experiment first: `define_powder_experiment` (its wavelength and radiation;
+a resolution of 0.5 degrees to refine later, no background points).
 
-1. `index_powder_pattern`: the single peaks of the pattern above the
-   background (polarized data: the sum of up and down; broad blends of
-   reflections left out) and the unit cells that index them, cubic to
+0. The background, before the indexing and independently of it: the
+   method `adapt_background_points` of the experiment without calculated
+   peaks cuts the peaks of the measured pattern out and places the points
+   between them, at least 5 degrees apart (`least_distance`). The points
+   do not depend on the phases: the indexing and `add_indexed_phase` do
+   not change them; later the profile matching refines them (and
+   `adapt_background_points` again, after a calculation, moves them off
+   the calculated peaks). `index_powder_pattern` stops when the
+   experiment has no background points or when they sit on peaks (above
+   the measured pattern at a tenth of its points).
+1. `index_powder_pattern`: the single peaks of the pattern in its range
+   and outside its excluded regions, above the background points
+   (polarized data: the sum of up and down; broad blends of reflections
+   left out) and the unit cells that index them, cubic to
    monoclinic with their lattice centrings (P, I, F, C, R), ranked by the
    figure of merit M20 of de Wolff: the highest symmetry that indexes all
    lines with M20 above 10 first (usually right; a cell with the same
    lines and a much larger volume is a super-cell). The space group comes
-   later.
+   later. When the best M20 is below 10 no cell is reliable: ask the
+   person for the cell or the compound (`add_crystal_by_cell`) instead of
+   adding a row of the table.
 2. `add_indexed_phase` (rank): the cell becomes a new crystal and a phase
    of the experiment, with the space group of its lattice without other
    extinctions (F m -3 m for an F cubic one), for the profile matching. A
-   phase without a crystal gets it instead of a new phase.
+   phase without a crystal gets it instead of a new phase. When no cell
+   is reliable with the zero shift of the experiment (a default, no model
+   has fixed it), the indexing refines it with each cell, and
+   `add_indexed_phase` adds it to that of the experiment.
 3. Step 2 (the profile).
 
 ## 2. The profile, without the structure (profile matching)
@@ -49,14 +65,15 @@ are free (≥ 0), so only the profile is refined. `diagnose_fit` with
   (`offset_ttheta`), growing with 2theta the cell. A shift larger than the
   peak width: `scan_parameter` first.
 - Background: the method `adapt_background_points` of the experiment, after
-  a calculation (profile matching or Rietveld), fits the intensities of the
-  points to the measured pattern minus the calculated peaks, adds a point
-  where the background bends and removes the points that are not needed or
-  closer than three peak widths to each other (they correlate and cannot be
-  refined); then their intensities are refined with the profile. Do it again
-  when the profile has changed much. The present points are the start,
-  whatever their intensities; `define_background_points` (many points from
-  the pattern alone, for a first look) is not for the refinement.
+  a calculation (profile matching or Rietveld), places the points between
+  the peaks of the measured pattern minus the calculated peaks, at least
+  `least_distance` apart (5 degrees; not closer than three peak widths:
+  closer points correlate and cannot be refined), fits their intensities and
+  removes the points that are not needed; then their intensities are
+  refined with the profile. Do it again when the profile has changed much.
+  Points that describe the pattern are kept. `define_background_points`
+  (many points from the pattern alone, for a first look) is not for the
+  refinement.
 - Peak width: the resolution of the instrument (`U, V, W` of
   `pd_instr_resolution`, Gauss; `X, Y`, Lorentz) is often not known. Ask
   the person whether it is known from a standard (a measurement of a

@@ -12,7 +12,7 @@ For: powder_1d, polarized
 2. scale: Scale factor alone.
    Actions: refine_parameters {"pattern": "scale"}; refine
    Otherwise: Stop: without the scale nothing else can be refined.
-3. background: The background points adapted to the calculated pattern (intensities fitted, points added where the background bends, removed where not needed or too close to be refined), then refined.
+3. background: The background points adapted to the calculated pattern (placed between the peaks, at least 5 degrees apart, intensities fitted, points not needed removed), then refined.
    Actions: call_method {"method": "adapt_background_points"}; refine_parameters {"pattern": "pd_background"}; refine
 4. zero_cell: Zero shift, then the unit cell.
    Actions: refine_parameters {"pattern": "offset_ttheta"}; refine; refine_parameters {"pattern": "unit cell"}; refine

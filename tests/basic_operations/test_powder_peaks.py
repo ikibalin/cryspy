@@ -98,6 +98,39 @@ def test_widths_of_single_peaks_and_blends():
     assert list(flag_single_peaks(position, widths)) == list(~flag_blend)
 
 
+def test_width_of_a_peak_next_to_a_neighbour_is_measured_on_its_free_side():
+    # two Gaussian peaks of FWHM 0.3 degrees 0.4 degrees apart (as 20.95 and
+    # 21.63 degrees of a measured pattern of broader peaks): the valley
+    # between them is above half of the weaker one, so its half height is
+    # found only on its free side; the width is twice that half width, not
+    # the width of the pair
+    ttheta = numpy.arange(18., 25., 0.01)
+    fwhm = 0.3
+    gauss_sigma = fwhm / (2. * numpy.sqrt(2. * numpy.log(2.)))
+    intensity = (100. + 1000. * numpy.exp(-0.5 * numpy.square((ttheta - 21.) / gauss_sigma))
+                 + 600. * numpy.exp(-0.5 * numpy.square((ttheta - 21.4) / gauss_sigma)))
+    widths = calc_peak_widths(ttheta, intensity, numpy.full(ttheta.size, 100.), [21., 21.4])
+    assert numpy.allclose(widths, fwhm, atol=0.02)
+
+
+def test_single_peaks_of_low_angles_are_kept_when_high_angles_are_blends():
+    # single peaks of the Caglioti width (FWHM^2 = U tan^2 + V tan + W:
+    # flat at low angles, steep at high ones) every 3 degrees; above 70
+    # degrees two of three peaks are blends twice as wide. A straight line
+    # through the widths, pulled up by the high angles, takes the single
+    # peaks below 33 degrees for blends: the indexing would lose its first
+    # lines. The 20 lines of the lowest angles, those of the indexing, are
+    # all right (at high angles, where most peaks are blends, a blend may
+    # pass for a single peak)
+    position = numpy.arange(20., 140., 3.)
+    tan_theta = numpy.tan(numpy.radians(0.5 * position))
+    single = numpy.sqrt(0.5 * tan_theta ** 2 - 0.3 * tan_theta + 0.15)
+    flag_blend = (position > 70.) & (numpy.arange(position.size) % 3 != 0)
+    widths = numpy.where(flag_blend, 2. * single, single)
+    flag_single = flag_single_peaks(position, widths)
+    assert list(flag_single[:20]) == list(~flag_blend[:20])
+
+
 def test_background_points_of_an_experiment_without_background():
     # Pd.define_background_points makes pd_background when there is none
     file_name = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "examples",

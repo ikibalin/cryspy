@@ -19,7 +19,7 @@ For: any
 4. width: Peak width. Ask the user (ask_user) whether the resolution of the instrument is known from a standard (a sample with narrow peaks on the same instrument); when nobody knows, it is not known. Not known: W, then U and V. Known: keep U, V, W and refine instead only the broadening of the phase (phase.igsize, then phase.x and phase.y).
    Actions: refine_parameters {"pattern": "pd_instr_resolution.w"}; profile_matching; refine_parameters {"pattern": "pd_instr_resolution.u, pd_instr_resolution.v"}; profile_matching
    Otherwise: undo_refinement (U, V, W correlate strongly) and keep W only.
-5. background: The background points adapted to the calculated profile, then their intensities refined (broad free peaks and the background correlate: refine it last). adapt_background_points fits the intensities of the points, adds a point where the background bends and removes the points not needed or too close to each other to be refined (without points it places them itself).
+5. background: The background points adapted to the calculated profile, then their intensities refined (broad free peaks and the background correlate: refine it last). adapt_background_points places the points between the peaks (the measured pattern minus the calculated peaks), at least 5 degrees apart, fits their intensities and removes the points not needed; points that describe the pattern are kept.
    Actions: call_method {"method": "adapt_background_points"}; refine_parameters {"pattern": "pd_background"}; profile_matching
    Otherwise: undo_refinement
 6. check: The misfit of the profile alone; NEXT names what is left (the profile steps above again, or the peaks the model does not explain).

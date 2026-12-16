@@ -121,7 +121,8 @@ def diagnose_widths_of_reflections(cryspy_object, block) -> list[str]:
     return ls_out
 
 
-NEXT_INDEX = ("no crystal describes the pattern: find its cell from the peaks (index_powder_pattern), add "
+NEXT_INDEX = ("no crystal describes the pattern: define the background from the measured pattern first "
+              "(call_method adapt_background_points), find its cell from the peaks (index_powder_pattern), add "
               "the cell of the best figure of merit (add_indexed_phase) and describe the profile by profile "
               "matching (diagnose_fit with profile_matching true).")
 NEXT_PROFILE = ("the profile first, without the structure: profile matching (recipe profile_matching; "
@@ -145,8 +146,8 @@ def form_profile_steps(l_key) -> str:
         ls_step.append("the zero shift (offset_ttheta) or the cell (as SHIFT says)")
     if "BACKGROUND" in l_key:
         ls_step.append("the background points: adapt them to the calculated pattern first (call_method "
-                       "adapt_background_points: fits their intensities, adds and removes points), then refine "
-                       "their intensities")
+                       "adapt_background_points: places them between the peaks and fits their intensities), then "
+                       "refine their intensities")
     if "WIDTH" in l_key:
         ls_step.append("the peak width: the resolution of the instrument (W, then U and V) unless it is known "
                        "from a standard (ask the person); when it is known, the broadening of the phase "
@@ -209,6 +210,10 @@ def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = F
             continue
         if flag_pd and not experiments.take_experiment_crystals(cryspy_object, block):
             ls_out += [f"{name:}:", f"- NEXT: {NEXT_INDEX}"]
+            continue
+        # a profile matching fits free intensities: its peaks need no scattering atom
+        if not flag_matching and name in experiments.take_experiments_without_peaks(cryspy_object):
+            ls_out += [f"{name:}:", f"- NO_CALCULATED_PEAKS: {experiments.NO_PEAKS_TEXT}"]
             continue
         try:
             if block.is_attribute("pd_proc") or block.is_attribute("tof_proc"):
