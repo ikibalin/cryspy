@@ -45,7 +45,6 @@ from cryspy.cif.categories.texture_sh import (
 from cryspy.cif.functions.report_powder import (
     report_powder_experiment,
 )
-from cryspy.exceptions import CrysPyError
 from cryspy.numerics.fit_diagnostics import find_unexplained_peaks
 from cryspy.numerics.plot_peak_labels import (
     add_interactive_peak_labels,
@@ -488,79 +487,119 @@ class Pd(DataN):
         pd_background.define_points(pd_meas, step_ttheta)
         return
 
-    def adapt_background_points(self) -> str:
-        """Adapt the background points to the calculated pattern: fit their intensities, add and remove points.
+    def adapt_background_points(self, least_distance: float = 5.) -> str:
+        """Place the background points between the peaks, at least the given distance apart, and fit their intensities.
 
-        The background points of a Rietveld refinement or a profile
-        matching, made for their refinement: with the calculated peaks of
-        the last calculation (pd_proc; calculate the model or the profile
-        matching first) the intensities of the points are fitted to the
-        measured pattern minus the peaks, the points under strong peaks with
-        lower weights. A point is added where the background bends and the
-        fit gets significantly better; a point is removed when the fit does
-        not need it or when it is closer to its neighbour than three peak
-        widths (such points correlate and cannot be refined). The first and
-        the last points are at the ends of the range. Narrow peaks the model
-        does not explain (an impurity, satellites) are left out of the fit.
-        The present points are the start, whatever their intensities (also
-        a background taken from another pattern); without points the
-        background is found from the pattern. All the points are marked for
-        refinement: refine them next with the other parameters of the
-        profile (numerics/profiles/background_points.py).
+        Define the background before the indexing and adapt it again during
+        a profile matching or a Rietveld refinement. Without calculated
+        peaks (no crystal yet, or a crystal without atoms) the peaks of the
+        measured pattern are found and cut out; with the calculated pattern
+        of the last calculation (pd_proc) the calculated peaks are
+        subtracted, the points under strong peaks get lower weights, and
+        only the peaks the model does not explain (an impurity, satellites)
+        are cut out. The points lie between the peaks, at least the least
+        distance apart (and not closer than three peak widths: closer points
+        correlate and cannot be refined); the present points are kept or
+        moved off the peaks, gaps are filled, and the points the fit does not
+        need are removed. Nothing is assumed about the present intensities
+        (zero, or taken from another pattern). The first and the last points
+        are at the ends of the range. All the points are marked for
+        refinement (numerics/profiles/background_points.py).
+
+        Parameters
+        ----------
+        least_distance : float
+            Least distance between the background points, degrees of 2theta.
 
         Returns
         -------
         str
-            The points added and removed and the weighted chi_sq of the
-            background before and after.
+            The points, how they were found, and the weighted chi_sq of the
+            present and of the adapted background.
 
         Adds
         ----
         pd_background
             The adapted points (the old ones are replaced).
         """
-        from cryspy.numerics.profiles.background_points import adapt_background_points
-        if not self.is_attribute("pd_proc"):
-            raise CrysPyError(f"{self.get_name()} has no calculated pattern (pd_proc): calculate the model or the "
-                              "profile matching first.")
-        proc = self.pd_proc
-        ttheta = numpy.array(proc.ttheta, dtype=float)
-        y_obs, sigma = proc.take_intensity_sum()
-        y_peaks = numpy.array(proc.intensity_plus_net, dtype=float) + numpy.array(proc.intensity_minus_net, dtype=float)
-        flag_in = numpy.isfinite(y_obs) & numpy.isfinite(y_peaks)
-        if proc.is_attribute("excluded"):
-            flag_in &= ~numpy.array([bool(value) for value in proc.excluded], dtype=bool)
-        flag_in &= self.take_range_flags(ttheta)
-        if self.is_attribute("pd_background"):
-            pd_background = self.pd_background
-            x_point = numpy.array(pd_background.ttheta, dtype=float)
+        n_before = len(self.pd_background.items) if self.is_attribute("pd_background") else 0
+        d_result = self.take_background_adaptation(least_distance)
+        self.form_background_points(d_result)
+        n_point = max(d_result["n_point"], 1)
+        s_points = ", ".join(f"{x_point:.2f}" for x_point in d_result["x_point"])
+        text = (f"{self.get_name()}: {d_result['x_point'].size} background points (were {n_before}) at 2theta "
+                f"{s_points}°, at least {least_distance:g}° apart, all marked for refinement. ")
+        if d_result["flag_peaks"]:
+            text += "Found from the measured pattern minus the calculated peaks of the last calculation"
         else:
-            pd_background = PdBackgroundL()
-            self.add_items([pd_background])
-            x_point = numpy.zeros(0, dtype=float)
-        n_before = x_point.size
+            text += "Found from the measured pattern alone, its peaks cut out (no calculated peaks)"
+        text += f"; {d_result['n_peak_point']} points of peaks left out. Weighted chi_sq/n of the background: "
+        if d_result["chi_sq_present"] is not None:
+            text += f"{d_result['chi_sq_present'] / n_point:.4g} with the present points, "
+        text += f"{d_result['chi_sq'] / n_point:.4g} now."
+        return text
+
+    def take_background_adaptation(self, least_distance: float = 5.) -> dict:
+        """Background points between the peaks (adapt_background_points of
+        numerics/profiles/background_points.py) without changing the
+        experiment: with the calculated peaks of pd_proc when it has peaks,
+        from the measured pattern alone (range, exclusions) otherwise. The
+        result has also "flag_peaks", whether the calculated peaks were
+        used."""
+        from cryspy.numerics.profiles.background_points import adapt_background_points
+        y_peaks = None
+        if self.is_attribute("pd_proc"):
+            proc = self.pd_proc
+            y_peaks = (numpy.array(proc.intensity_plus_net, dtype=float)
+                       + numpy.array(proc.intensity_minus_net, dtype=float))
+        flag_peaks = y_peaks is not None and bool(numpy.any(numpy.abs(y_peaks) > 0.))
+        if flag_peaks:
+            ttheta = numpy.array(proc.ttheta, dtype=float)
+            y_obs, sigma = proc.take_intensity_sum()
+            flag_in = numpy.isfinite(y_peaks) & self.take_range_flags(ttheta)
+            if proc.is_attribute("excluded"):
+                flag_in &= ~numpy.array([bool(value) for value in proc.excluded], dtype=bool)
+        else:
+            ttheta = numpy.array(self.pd_meas.ttheta, dtype=float)
+            y_obs, sigma = self.pd_meas.take_intensity_sum()
+            y_peaks = numpy.zeros(ttheta.shape, dtype=float)
+            flag_in = self.take_included_flags(ttheta)
+        x_point, y_point = numpy.zeros(0, dtype=float), numpy.zeros(0, dtype=float)
+        if self.is_attribute("pd_background"):
+            x_point = numpy.array(self.pd_background.ttheta, dtype=float)
+            y_point = numpy.array(self.pd_background.intensity, dtype=float)
         order = numpy.argsort(ttheta)
         d_result = adapt_background_points(
             ttheta[order], numpy.asarray(y_obs, dtype=float)[order], numpy.asarray(sigma, dtype=float)[order],
-            y_peaks[order], flag_in[order], self.take_peak_width(ttheta[order]), x_point)
+            y_peaks[order], flag_in[order], self.take_peak_width(ttheta[order]), x_point, y_point,
+            least_distance=least_distance)
+        d_result["flag_peaks"] = flag_peaks
+        return d_result
+
+    def form_background_points(self, d_result: dict) -> None:
+        """Replace the background points by those of d_result
+        (take_background_adaptation), all marked for refinement."""
+        if self.is_attribute("pd_background"):
+            pd_background = self.pd_background
+        else:
+            pd_background = PdBackgroundL()
+            self.add_items([pd_background])
         pd_background.items = []
         pd_background.numpy_ttheta = numpy.round(d_result["x_point"], 4)
         pd_background.numpy_intensity = d_result["y_point"]
         pd_background.numpy_intensity_refinement = numpy.ones(d_result["x_point"].size, dtype=bool)
         pd_background.numpy_to_items()
         pd_background.form_missing_ids()
-        s_added = ", ".join(f"{value:.2f}" for value in d_result["added"]) or "none"
-        s_removed = ", ".join(f"{value:.2f}" for value in d_result["removed"]) or "none"
-        n_point = max(d_result["n_point"], 1)
-        text = (f"{self.get_name()}: {d_result['x_point'].size} background points (were {n_before}), from "
-                f"{d_result['x_point'][0]:.2f} to {d_result['x_point'][-1]:.2f}°, all marked for refinement. "
-                f"Added at 2theta {s_added}; removed at {s_removed}. Weighted chi_sq/n of the background "
-                f"(measured minus calculated peaks): {d_result['chi_sq_before'] / n_point:.4g} with the old points "
-                f"and fitted intensities, {d_result['chi_sq'] / n_point:.4g} now.")
-        if d_result["n_peak_point"] > 0:
-            text += (f" {d_result['n_peak_point']} points of narrow peaks above the calculated pattern (peaks the "
-                     "model does not explain, or misfits of its peaks) are left out of the background.")
-        return text
+
+    def take_included_flags(self, ttheta) -> numpy.ndarray:
+        """(n,) bool, 2theta (degrees) within the range of the experiment and
+        outside its excluded regions."""
+        ttheta = numpy.asarray(ttheta, dtype=float)
+        flag = self.take_range_flags(ttheta)
+        if self.is_attribute("exclude"):
+            for item_e in self.exclude.items:
+                flag &= ~((ttheta >= float(item_e.ttheta_min)) & (ttheta <= float(item_e.ttheta_max)))
+        return flag
 
     def take_range_flags(self, ttheta) -> numpy.ndarray:
         """(n,) bool, 2theta (degrees) within the range of the experiment

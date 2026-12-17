@@ -23,6 +23,7 @@ PEAK_SIGMA = 5.  # height of a peak above the background, in sigma
 N_SMOOTH = 3  # points of the smoothing of the residual in sigma
 # a peak wider than this times a single peak at its position is a blend of reflections
 MAX_WIDTH_RATIO = 1.5
+N_NEIGHBOUR_PEAKS = 8  # the nearest peaks the width of a single peak is estimated from
 
 
 def calc_background_point_indices(x, y_bkg, tolerance: float, min_distance: float = MIN_DISTANCE_BACKGROUND,
@@ -120,10 +121,14 @@ def calc_peak_widths(x, y, y_bkg, positions) -> numpy.ndarray:
     Returns
     -------
     numpy.ndarray
-        (n_peak,) widths in the units of x: between the points where the
-        intensity above the background falls to half of that at the peak
-        (linear interpolation); a blend of reflections gives the width of
-        the whole group.
+        (n_peak,) widths in the units of x: twice the narrower half width,
+        from the peak to the point where the intensity above the background
+        falls to half of that at the peak (linear interpolation). The
+        narrower side is the free one: a neighbouring peak widens only the
+        side towards it, and the top of a peak with a weak shoulder is the
+        position of its strong reflection, a good line. A blend of
+        reflections without a free side gives the width of the group; a
+        peak without half height on either side gives inf.
     """
     x = numpy.asarray(x, dtype=float)
     residual = numpy.asarray(y, dtype=float) - numpy.asarray(y_bkg, dtype=float)
@@ -133,13 +138,15 @@ def calc_peak_widths(x, y, y_bkg, positions) -> numpy.ndarray:
         half = 0.5 * residual[index]
         below = numpy.flatnonzero(residual <= half)
         left, right = below[below < index], below[below > index]
-        if half <= 0. or left.size == 0 or right.size == 0:
-            l_width.append(numpy.inf)  # no half height on a side: not a measured single peak
-            continue
-        i_left, i_right = left[-1], right[0]
-        x_left = numpy.interp(half, residual[i_left:i_left + 2], x[i_left:i_left + 2])
-        x_right = numpy.interp(half, residual[i_right - 1:i_right + 1][::-1], x[i_right - 1:i_right + 1][::-1])
-        l_width.append(float(x_right - x_left))
+        half_width = numpy.inf
+        if half > 0. and left.size:
+            i_left = left[-1]
+            half_width = x[index] - numpy.interp(half, residual[i_left:i_left + 2], x[i_left:i_left + 2])
+        if half > 0. and right.size:
+            i_right = right[0]
+            x_right = numpy.interp(half, residual[i_right - 1:i_right + 1][::-1], x[i_right - 1:i_right + 1][::-1])
+            half_width = min(half_width, x_right - x[index])
+        l_width.append(2. * float(half_width))
     return numpy.array(l_width)
 
 
@@ -164,30 +171,44 @@ def flag_single_peaks(positions, widths, max_ratio: float = MAX_WIDTH_RATIO) -> 
         (n_peak,) bool.
     """
     widths = numpy.asarray(widths, dtype=float)
-    return widths <= max_ratio * estimate_single_peak_widths(positions, widths, max_ratio)
+    return widths <= max_ratio * estimate_single_peak_widths(positions, widths)
 
 
-def estimate_single_peak_widths(positions, widths, max_ratio: float = MAX_WIDTH_RATIO,
-                                n_cycle: int = 5) -> numpy.ndarray:
-    """Width of a single reflection at the positions: a straight line in
-    the position through the peaks that are not much wider than it (the
-    width of the peaks grows slowly and smoothly with 2theta or time;
-    blends are much wider)."""
+def estimate_single_peak_widths(positions, widths, n_neighbour: int = N_NEIGHBOUR_PEAKS) -> numpy.ndarray:
+    """Width of a single reflection at the positions: the lower quartile of
+    the widths of the n_neighbour nearest peaks (the peak itself included).
+
+    Blends are wider than the single peaks around them, and the width of a
+    single peak changes slowly with 2theta or time, but not along a
+    straight line (it grows as tan(theta) at high angles, Caglioti, Paoletti
+    & Ricci, Nucl. Instrum. 3, 223 (1958), and the peaks at low angles are
+    broadened by the axial divergence): it is estimated among the
+    neighbours. At high angles, where most peaks are blends, the estimate is
+    too wide; the indexing takes the lines of the lowest angles.
+
+    Parameters
+    ----------
+    positions, widths : array-like
+        (n_peak,) positions and full widths at half maximum (inf: not
+        measured), units of x.
+    n_neighbour : int
+        Number of the nearest peaks the width is taken from.
+
+    Returns
+    -------
+    numpy.ndarray
+        (n_peak,) width of a single reflection, units of x (inf when no
+        neighbour has a measured width).
+    """
     positions = numpy.asarray(positions, dtype=float)
     widths = numpy.asarray(widths, dtype=float)
-    flag = numpy.isfinite(widths)
-    if numpy.count_nonzero(flag) == 0:
-        return numpy.full(positions.shape, numpy.inf)
-    # start from the narrower half: a pattern may have as many blends as single peaks
-    flag &= widths <= numpy.median(widths[flag])
-    expected = numpy.full(positions.shape, float(numpy.median(widths[flag])))
-    for _ in range(n_cycle):
-        if numpy.count_nonzero(flag) < 3:
-            break
-        coefficients = numpy.polyfit(positions[flag], widths[flag], 1)
-        expected = numpy.maximum(numpy.polyval(coefficients, positions), 0.5 * numpy.min(widths[flag]))
-        flag_new = numpy.isfinite(widths) & (widths <= max_ratio * expected)
-        if numpy.array_equal(flag_new, flag):
-            break
-        flag = flag_new
+    if positions.size == 0:
+        return numpy.zeros(0)
+    n_neighbour = min(int(n_neighbour), positions.size)
+    neighbour = numpy.argsort(numpy.abs(positions[:, numpy.newaxis] - positions[numpy.newaxis, :]),
+                              axis=1, kind="stable")[:, :n_neighbour]
+    width_neighbour = numpy.where(numpy.isfinite(widths), widths, numpy.nan)[neighbour]
+    flag_measured = numpy.any(numpy.isfinite(width_neighbour), axis=1)
+    expected = numpy.full(positions.shape, numpy.inf)
+    expected[flag_measured] = numpy.nanquantile(width_neighbour[flag_measured], 0.25, axis=1)
     return expected

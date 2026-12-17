@@ -76,6 +76,35 @@ def take_phases_without_crystal(cryspy_object, experiment: DataN) -> list[str]:
             if label.lower() not in l_name and (label != "" or not l_name)]
 
 
+def flag_scattering_crystal(crystal: Crystal) -> bool:
+    """Whether the crystal has an atom of nonzero occupancy: a crystal of a
+    known cell only (the placeholder atom X1 of zero occupancy, for the
+    profile matching) gives no calculated peaks."""
+    if not crystal.is_attribute("atom_site"):
+        return False
+    return any(not atom.is_attribute("occupancy") or float(atom.occupancy) != 0.
+               for atom in crystal.atom_site.items)
+
+
+def take_experiments_without_peaks(cryspy_object) -> list[str]:
+    """Names of the experiments whose phases have crystals, none of which
+    scatters (flag_scattering_crystal): their calculated pattern is the
+    background alone, only the profile matching describes their peaks."""
+    return [experiment.get_name() for experiment in take_experiments(cryspy_object)
+            if (l_crystal := take_experiment_crystals(cryspy_object, experiment))
+            and not any(flag_scattering_crystal(crystal) for crystal in l_crystal)]
+
+
+NO_PEAKS_TEXT = ("its phases have a cell but no atoms yet (only the placeholder X1 of zero occupancy), as "
+                 "before the structure is solved: nothing is missing from the file. Its intensities cannot be "
+                 "calculated, so calculate and diagnose_fit fit them to the pattern (profile matching): chi_sq/n and "
+                 "the findings are of the profile alone. The zero shift, the cell, the background, the peak width "
+                 "and the peak asymmetry are refined by the profile matching (run_procedure rhochi_profile_matching, "
+                 "recipe profile_matching) until diagnose_fit finds nothing more in the profile; a Rietveld "
+                 "refinement needs atoms. A cell not known yet is found by index_powder_pattern after the "
+                 "background is defined (call_method adapt_background_points).")
+
+
 def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:
     """What the phases without a crystal of the experiment mean and what to
     do; "" when every phase has a crystal."""
@@ -88,8 +117,9 @@ def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:
             "the model of this experiment cannot be calculated or refined, by Rietveld or by profile "
             "matching.\n- NEXT: ")
     if isinstance(experiment, Pd):
-        text += ("find the cell from the peaks (index_powder_pattern) and add the cell of the best figure of "
-                 "merit (add_indexed_phase: it becomes the crystal of this phase), then profile matching.")
+        text += ("define the background from the measured pattern (call_method adapt_background_points), find "
+                 "the cell from the peaks (index_powder_pattern) and add the cell of the best figure of merit "
+                 "(add_indexed_phase: it becomes the crystal of this phase), then profile matching.")
     else:
         text += "add the crystal of this phase (its cell, space group and atoms)."
     return text

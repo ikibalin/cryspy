@@ -2,8 +2,10 @@
 with known errors (shift, width, scale, background, a missing peak,
 extinction)."""
 import numpy
+import pytest
 
 from cryspy.numerics.fit_diagnostics import (
+    calc_chi_sq_decrease,
     diagnose_flip_ratios,
     diagnose_powder_profile,
     diagnose_single_crystal,
@@ -221,3 +223,49 @@ def test_integer_k_of_the_reflections_forbidden_by_the_centring():
     shift_c = [(0., 0., 0.), (0.5, 0.5, 0.)]
     assert take_centring_k(numpy.array([[1, 0, 0], [1, 1, 0]]).transpose(), shift_c).transpose().tolist() == [
         [0, 1, 0], [0, 0, 0]]
+
+
+def test_chi_sq_decrease_of_parameters_not_refined():
+    """A residual that is a step of two parameters along their derivatives
+    is removed by refining them: the decrease is the whole chi_sq and the
+    step is found; a derivative orthogonal to the residual gives nothing,
+    and points without sigma are left out."""
+    x = numpy.linspace(-3., 3., 201)
+    derivatives = numpy.array([numpy.exp(-x ** 2), x * numpy.exp(-x ** 2)])
+    sigma = numpy.full(x.size, 0.1)
+    residual = 0.3 * derivatives[0] - 0.2 * derivatives[1]
+    decrease, step = calc_chi_sq_decrease(residual, sigma, derivatives)
+    assert decrease == pytest.approx(numpy.sum(numpy.square(residual / sigma)), rel=1e-10)
+    assert numpy.allclose(step, [0.3, -0.2])
+    decrease, _ = calc_chi_sq_decrease(derivatives[0], sigma, derivatives[1:])  # even vs odd
+    assert decrease == pytest.approx(0., abs=1e-8)
+    sigma[:10] = 0.
+    decrease, step = calc_chi_sq_decrease(residual + numpy.where(sigma > 0, 0., 5.), sigma, derivatives)
+    assert numpy.allclose(step, [0.3, -0.2])
+
+
+def test_origin_of_an_asymmetry_decides_the_next_step():
+    """An asymmetry of all the peaks is the instrumental one (p1-p4); with
+    reflections of some hkl broad too (SELECTIVE_WIDTH) it is first that of
+    stacking faults."""
+    from cryspy.assistant.diagnostics import form_profile_steps
+    text = form_profile_steps({"ASYMMETRY"})
+    assert text.startswith("the peak asymmetry") and "pd_instr_reflex_asymmetry p1, p2" in text
+    text = form_profile_steps({"ASYMMETRY", "SELECTIVE_WIDTH"})
+    assert text.startswith("the asymmetric and broad reflections of some hkl: stacking faults first")
+    assert "add_stacking_fault" in text
+
+
+def test_broad_unexplained_peak_is_named_diffuse():
+    """A missing peak of the width of the others is a reflection; one four
+    times wider (FWHM ratio of the Gaussians) is diffuse scattering, as of
+    stacking faults."""
+    _, y_obs = pattern(extra=62.3)
+    text = diagnose(y_obs)["UNEXPLAINED_PEAK"]
+    assert "times wider" not in text and "diffuse" not in text
+    _, y_obs = pattern()
+    y_obs = y_obs + 3000. * numpy.exp(-0.5 * ((TTHETA - 62.3) / 0.6) ** 2)
+    text = diagnose(y_obs)["UNEXPLAINED_PEAK"]
+    ratio = float(text.split("sigma, ")[1].split(" times wider")[0])
+    assert ratio == pytest.approx(4., rel=0.05)
+    assert "diffuse scattering: the reflections of layers with stacking faults" in text

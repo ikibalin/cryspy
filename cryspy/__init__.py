@@ -294,6 +294,7 @@ from cryspy.refinement.magnetic_irreps import (
 from cryspy.refinement.powder_indexing import (
     add_crystal_by_cell,
     add_indexed_phase,
+    define_powder_experiment,
     index_powder_pattern,
 )
 from cryspy.refinement.rhochi import (
@@ -399,6 +400,7 @@ __all__ = [
     "classes",
     "common_string",
     "convert_assistant_answer",
+    "define_powder_experiment",
     "delete_package",
     "describe_attributes",
     "describe_classes",
@@ -658,6 +660,7 @@ L_FUNCTION = [
     find_propagation_vectors,
     rhochi_rank_magnetic_representations,
     rhochi_keep_ranked_magnetic_model,
+    define_powder_experiment,
     index_powder_pattern,
     add_indexed_phase,
     add_crystal_by_cell,

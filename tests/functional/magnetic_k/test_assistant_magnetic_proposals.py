@@ -141,7 +141,7 @@ def test_points_of_the_brillouin_zone():
 
 def test_k_zero_is_proposed_without_satellites():
     """An R-3m crystal with magnetic reflections at integer indices only: k
-    was asked with no proposal and R@R did not know what to answer. Without
+    was asked with no proposal and R&R did not know what to answer. Without
     satellites k = (0, 0, 0) is proposed."""
     obj = cryspy.str_to_globaln(CRYSTAL + form_diffrn("nuc", NUCLEAR))
     result = cryspy.call_assistant_tool(obj, "call_method", {"method": "add_propagation_vector"})
@@ -225,7 +225,7 @@ def test_procedure_named_in_call_method_is_run():
 
 
 def test_a_start_value_is_refined_first():
-    """R@R set extinction.radius to 30 and refined the scale: the fit got
+    """R&R set extinction.radius to 30 and refined the scale: the fit got
     worse. The result of set_parameter says to refine a start value first."""
     obj = form_object()
     text = cryspy.call_assistant_tool(obj, "set_parameter", {"path": "diffrn_nuc.phase.scale",

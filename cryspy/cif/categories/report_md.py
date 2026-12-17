@@ -13,7 +13,7 @@ class ReportMd(ItemN):
     A growing report kept in the rcif file: the checks, actions,
     parameters, results, interpretation, uncertainties and next steps of
     the analysis (the AI assistant of CrysPy Editor writes it in the mode
-    R@R). It is an item of the whole object (after ``global_``); the
+    R&R). It is an item of the whole object (after ``global_``); the
     Markdown is the content, the View tab shows it as html. Images are
     Markdown images, best as ``data:image/png;base64,...`` so that the
     file keeps them.
@@ -27,7 +27,7 @@ class ReportMd(ItemN):
     (``md_to_html``).
 
     Every image in base64 adds 20-60 kB to the file (a PNG of a figure at
-    72 dpi); CrysPy Editor keeps the images of the last session of R@R
+    72 dpi); CrysPy Editor keeps the images of the last session of R&R
     only, so the report takes at most a few hundred kB of the file.
 
     Attributes

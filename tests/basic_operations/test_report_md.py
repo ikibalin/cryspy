@@ -34,7 +34,7 @@ Si Si 0 0 0 Biso 0.5 1.0
 # a tag, blank lines and indentation (pycifstar strips the lines)
 REPORT = """# Analysis report
 
-## R@R 1
+## R&R 1
 
 - chi_sq/n = 2.3 before, 1.1 after
 ;a line that starts with a semicolon
@@ -87,7 +87,7 @@ def test_report_round_trip_through_a_file(tmp_path):
     assert obj_2["crystal_si"].cell.length_a == 5.43  # the rest of the file is read as before
 
     # change, save and load again
-    text_added = "\n\n## R@R 2\n\nThe refinement of the cell is stable."
+    text_added = "\n\n## R&R 2\n\nThe refinement of the cell is stable."
     take_report(obj_2).md += text_added
     f_name.write_text(obj_2.to_cif())
     obj_3 = cryspy.load_file(str(f_name))

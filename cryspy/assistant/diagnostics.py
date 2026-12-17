@@ -10,6 +10,7 @@ import numpy
 
 from cryspy.assistant import experiments
 from cryspy.numerics.fit_diagnostics import (
+    calc_chi_sq_decrease,
     diagnose_flip_ratios,
     diagnose_powder_profile,
     diagnose_single_crystal,
@@ -39,11 +40,11 @@ L_PROFILE_COLUMNS = ("ttheta", "ttheta_corrected", "time", "intensity", "intensi
                      "intensity_bkg_calc")
 
 
-def diagnose_profile(block) -> list[tuple]:
-    """Signatures of a 1D powder or time-of-flight experiment (the sum of
-    up and down intensities for polarized neutrons)."""
-    flag_time = block.is_attribute("tof_proc")
-    loop = block.tof_proc if flag_time else block.pd_proc
+def take_profile_arrays(block) -> tuple:
+    """(columns, y_obs, sigma, y_calc, net, flag) of the calculated profile
+    of a 1D powder or time-of-flight experiment (the sum of up and down
+    intensities for polarized neutrons; flag: the points included)."""
+    loop = block.tof_proc if block.is_attribute("tof_proc") else block.pd_proc
     columns = take_columns(loop, L_PROFILE_COLUMNS)
     if "intensity" in columns:
         y_obs, sigma = columns["intensity"], columns["intensity_sigma"]
@@ -54,6 +55,14 @@ def diagnose_profile(block) -> list[tuple]:
     net = columns["intensity_plus_net"] + columns["intensity_minus_net"]
     y_calc = net + columns["intensity_bkg_calc"]
     flag = take_included(loop) & numpy.isfinite(y_obs) & numpy.isfinite(y_calc)
+    return columns, y_obs, sigma, y_calc, net, flag
+
+
+def diagnose_profile(block) -> list[tuple]:
+    """Signatures of a 1D powder or time-of-flight experiment (the sum of
+    up and down intensities for polarized neutrons)."""
+    flag_time = block.is_attribute("tof_proc")
+    columns, y_obs, sigma, y_calc, net, flag = take_profile_arrays(block)
     if flag_time:
         x, sthovl = columns["time"], None
     else:
@@ -63,6 +72,49 @@ def diagnose_profile(block) -> list[tuple]:
         sthovl = sthovl[flag]
     return diagnose_powder_profile(x[flag], y_obs[flag], sigma[flag], y_calc[flag], net[flag],
                                    sthovl=sthovl, flag_time=flag_time)
+
+
+ASYMMETRY_STEP = 0.01  # step of the asymmetry parameters for their derivatives
+MIN_ASYMMETRY_SHARE = 0.02  # ASYMMETRY when refining it lowers chi_sq by more than this share
+
+
+def diagnose_asymmetry(block, calculate) -> list[tuple]:
+    """ASYMMETRY of a 1D powder pattern: refining its asymmetry parameters
+    not refined yet (pd_instr_reflex_asymmetry p1-p4) would lower chi_sq by
+    more than MIN_ASYMMETRY_SHARE (calc_chi_sq_decrease, derivatives by
+    a step of ASYMMETRY_STEP). calculate() recalculates the object as for
+    the diagnosis (one calculation per parameter and one to restore it)."""
+    if not block.is_attribute("pd_instr_reflex_asymmetry") or not block.is_attribute("pd_proc"):
+        return []
+    item = block.pd_instr_reflex_asymmetry
+    l_name = [name for name in item.ATTR_REF if not getattr(item, f"{name}_refinement", False)]
+    if not l_name:
+        return []
+    _, y_obs, sigma, y_calc, _, flag = take_profile_arrays(block)
+    l_derivative = []
+    try:
+        for name in l_name:
+            value = float(getattr(item, name))
+            setattr(item, name, value + ASYMMETRY_STEP)
+            try:
+                calculate()
+                l_derivative.append((take_profile_arrays(block)[3] - y_calc) / ASYMMETRY_STEP)
+            finally:
+                setattr(item, name, value)
+    finally:
+        calculate()
+    residual = y_obs - y_calc
+    chi_sq = float(numpy.sum(numpy.square(residual[flag] / sigma[flag])))
+    decrease, _ = calc_chi_sq_decrease(residual[flag], sigma[flag], numpy.array(l_derivative)[:, flag])
+    if chi_sq <= 0. or decrease < MIN_ASYMMETRY_SHARE * chi_sq:
+        return []
+    return [("ASYMMETRY", f"the observed peaks are more asymmetric than the calculated ones: refining the peak "
+             f"asymmetry ({', '.join(l_name)} of pd_instr_reflex_asymmetry; p1, p2 act on the peaks below 90°, "
+             f"p3, p4 above) would lower chi_sq by about {100. * decrease / chi_sq:.0f} %. Its origin decides "
+             "how to describe it: the axial divergence of the instrument makes all the peaks asymmetric, most at "
+             "low angles and the other way above 90° (p1-p4); stacking faults make only the reflections of some "
+             "hkl asymmetric and broad, at any angle (SELECTIVE_WIDTH; procedure diagnose_peak_widths, then "
+             "add_stacking_fault).")]
 
 
 def take_sthovl(cryspy_object, block, index_hkl) -> numpy.ndarray:
@@ -121,7 +173,8 @@ def diagnose_widths_of_reflections(cryspy_object, block) -> list[str]:
     return ls_out
 
 
-NEXT_INDEX = ("no crystal describes the pattern: find its cell from the peaks (index_powder_pattern), add "
+NEXT_INDEX = ("no crystal describes the pattern: define the background from the measured pattern first "
+              "(call_method adapt_background_points), find its cell from the peaks (index_powder_pattern), add "
               "the cell of the best figure of merit (add_indexed_phase) and describe the profile by profile "
               "matching (diagnose_fit with profile_matching true).")
 NEXT_PROFILE = ("the profile first, without the structure: profile matching (recipe profile_matching; "
@@ -130,9 +183,14 @@ NEXT_PROFILE = ("the profile first, without the structure: profile matching (rec
                 "moments) before the profile is described.")
 NEXT_PEAKS = ("the peaks the model does not explain: the satellites of a propagation vector or the "
               "reflections the space group forbids (find_propagation_vectors), an impurity phase "
-              "(index_powder_pattern); when nothing explains them and no change of the model is proposed, "
-              "exclude them (method exclude_unexplained_peaks) and describe the profile by profile "
-              "matching to the end.")
+              "(index_powder_pattern), and for the much wider ones stacking faults (procedure "
+              "diagnose_peak_widths, then add_stacking_fault); when nothing explains them and no change of "
+              "the model is proposed, exclude them (method exclude_unexplained_peaks) and describe the profile "
+              "by profile matching to the end.")
+NEXT_STRUCTURE = ("the profile is described and its parameters are kept (in Rock and Roll: in the report); the "
+                  "intensities need the structure now: the atoms of the crystal, from the person, from a known "
+                  "structure of the compound (add_crystal_from_cod with its formula) or from a structure solution, "
+                  "then the Rietveld refinement with the profile fixed.")
 NEXT_RIETVELD = ("the profile is described: the Rietveld refinement with the background, the zero shift, the "
                  "cell and the peak shape fixed, of the parameters of the intensities: the scale, the atomic "
                  "positions, then B_iso; texture and occupancy only when they really improve the fit.")
@@ -145,8 +203,16 @@ def form_profile_steps(l_key) -> str:
         ls_step.append("the zero shift (offset_ttheta) or the cell (as SHIFT says)")
     if "BACKGROUND" in l_key:
         ls_step.append("the background points: adapt them to the calculated pattern first (call_method "
-                       "adapt_background_points: fits their intensities, adds and removes points), then refine "
-                       "their intensities")
+                       "adapt_background_points: places them between the peaks and fits their intensities), then "
+                       "refine their intensities")
+    if "ASYMMETRY" in l_key and "SELECTIVE_WIDTH" in l_key:
+        ls_step.append("the asymmetric and broad reflections of some hkl: stacking faults first (procedure "
+                       "diagnose_peak_widths, then add_stacking_fault), the instrumental asymmetry "
+                       "(pd_instr_reflex_asymmetry p1-p4) only for what is left")
+    elif "ASYMMETRY" in l_key:
+        ls_step.append("the peak asymmetry after the zero shift and the peak width: the instrumental one "
+                       "(pd_instr_reflex_asymmetry p1, p2; p3, p4 for peaks above 90°) when all the peaks are "
+                       "asymmetric, stacking faults (diagnose_peak_widths) when only reflections of some hkl are")
     if "WIDTH" in l_key:
         ls_step.append("the peak width: the resolution of the instrument (W, then U and V) unless it is known "
                        "from a standard (ask the person); when it is known, the broadening of the phase "
@@ -170,9 +236,11 @@ def form_magnetic_note(cryspy_object, block) -> str:
     return f" Magnetic parameters only for the potentially magnetic atoms {', '.join(l_magnetic)}.{s_polarized}"
 
 
-def advise_powder_step(cryspy_object, block, l_sign: list, flag_matching: bool) -> str:
+def advise_powder_step(cryspy_object, block, l_sign: list, flag_matching: bool,
+                       flag_no_atoms: bool = False) -> str:
     """NEXT: the next step of the route of a powder refinement (help page
-    powder_strategy) by the findings of a 1D powder pattern."""
+    powder_strategy) by the findings of a 1D powder pattern; flag_no_atoms:
+    its crystals have no atoms yet."""
     l_key = {key for key, _ in l_sign}
     s_profile = form_profile_steps(l_key)
     if s_profile and not flag_matching:
@@ -183,6 +251,8 @@ def advise_powder_step(cryspy_object, block, l_sign: list, flag_matching: bool) 
         return f"NEXT: refine in the profile matching {s_profile}.{s_peaks}"
     if "UNEXPLAINED_PEAK" in l_key:
         return f"NEXT: {NEXT_PEAKS}"
+    if flag_no_atoms:
+        return f"NEXT: {NEXT_STRUCTURE}"
     if flag_matching:
         return f"NEXT: {NEXT_RIETVELD}{form_magnetic_note(cryspy_object, block)}"
     if l_key & {"SCALE", "INTENSITY_TREND", "INTENSITY_SCATTER"}:
@@ -192,11 +262,34 @@ def advise_powder_step(cryspy_object, block, l_sign: list, flag_matching: bool) 
     return "NEXT: nothing systematic is left; compare chi_sq/n with the quality of the data."
 
 
-def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = False) -> str:
+# what a profile matching fits: these findings of its free intensities say nothing
+L_INTENSITY_KEYS = ("SCALE", "INTENSITY_TREND", "INTENSITY_SCATTER")
+
+
+def take_signatures(cryspy_object, block, n_parameter: int) -> list[tuple] | str:
+    """Signatures of the calculated data of an experiment, or why there
+    is no diagnosis."""
+    try:
+        if block.is_attribute("pd_proc") or block.is_attribute("tof_proc"):
+            return diagnose_profile(block)
+        if block.is_attribute("diffrn_refln"):
+            return diagnose_diffrn(cryspy_object, block, n_parameter)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        return f"no diagnosis ({error:})."
+    return "no diagnosis for this kind of experiment."
+
+
+def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = False,
+                    calculate=None) -> str:
     """Text of the signatures of every experiment (or of the one named);
     flag_matching: the calculation was a profile matching (free
-    intensities), so the findings are of the profile alone."""
+    intensities), so the findings are of the profile alone. The patterns
+    whose crystals have no atoms yet are diagnosed so (their intensities
+    are fitted, NO_ATOMS). calculate(): the calculation of the object as
+    for the diagnosis, for the derivatives of ASYMMETRY (left out
+    without it)."""
     n_parameter = len(cryspy_object.get_variable_names())
+    l_without_peaks = experiments.take_experiments_without_peaks(cryspy_object)
     ls_out = []
     for block in experiments.take_experiments(cryspy_object):
         name = block.get_name()
@@ -210,23 +303,27 @@ def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = F
         if flag_pd and not experiments.take_experiment_crystals(cryspy_object, block):
             ls_out += [f"{name:}:", f"- NEXT: {NEXT_INDEX}"]
             continue
-        try:
-            if block.is_attribute("pd_proc") or block.is_attribute("tof_proc"):
-                l_sign = diagnose_profile(block)
-            elif block.is_attribute("diffrn_refln"):
-                l_sign = diagnose_diffrn(cryspy_object, block, n_parameter)
-            else:
-                ls_out.append(f"{name:}: no diagnosis for this kind of experiment.")
-                continue
-        except (AttributeError, KeyError, TypeError, ValueError) as error:
-            ls_out.append(f"{name:}: no diagnosis ({error:}).")
+        # without atoms the intensities are fitted (calculate_object): a profile matching
+        flag_matching_block = flag_matching or name in l_without_peaks
+        l_sign = take_signatures(cryspy_object, block, n_parameter)
+        if isinstance(l_sign, str):
+            ls_out.append(f"{name:}: {l_sign:}")
             continue
         ls_out.append(f"{name:}:")
+        if name in l_without_peaks:
+            ls_out.append(f"- NO_ATOMS: {experiments.NO_PEAKS_TEXT}")
+        if flag_matching_block:
+            l_sign = [(key, text) for key, text in l_sign if key not in L_INTENSITY_KEYS]
+            if flag_pd and calculate is not None:
+                l_sign = diagnose_asymmetry(block, calculate) + l_sign
         ls_out.extend(f"- {key:}: {text:}" for key, text in l_sign)
         if block.is_attribute("pd_proc") and flag_pd:
-            ls_out.extend(f"- {line:}" for line in diagnose_widths_of_reflections(
-                cryspy_object, block))
-            ls_out.append(f"- {advise_powder_step(cryspy_object, block, l_sign, flag_matching)}")
+            # SELECTIVE_WIDTH, ALL_BROAD: the widths of the reflections tell the origin of an asymmetry
+            l_width = [tuple(line.split(": ", 1)) for line in diagnose_widths_of_reflections(cryspy_object, block)]
+            ls_out.extend(f"- {key:}: {text:}" for key, text in l_width)
+            s_next = advise_powder_step(cryspy_object, block, l_sign + l_width, flag_matching_block,
+                                        name in l_without_peaks)
+            ls_out.append(f"- {s_next:}")
     if not ls_out:
         return f"Error: no experiment '{experiment:}' in the object."
     return "\n".join(ls_out)

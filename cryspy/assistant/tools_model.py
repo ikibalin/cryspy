@@ -2,6 +2,7 @@
 
 They are registered in tools.py (L_ASSISTANT_TOOLS).
 """
+import inspect
 import re
 
 import numpy
@@ -24,7 +25,7 @@ from cryspy.assistant.tool_base import (
     ArgumentsNeeded,
     format_value,
 )
-from cryspy.cif.base.attributes import take_allowed_values
+from cryspy.cif.base.attributes import is_hidden_from_assistant, take_allowed_values
 from cryspy.cif.base.datan import DataN
 from cryspy.cif.categories.atom_site import AtomSite
 from cryspy.model.crystal import Crystal
@@ -97,6 +98,22 @@ def tool_set_attribute(cryspy_object, path: str, value: str) -> str:
     return f"{record.path:}: {format_value(old_value):} -> {format_value(record.value):}"
 
 
+def explain_hidden_item(cryspy_object, path: str) -> str:
+    """Error for a path that names an item hidden from AI assistants (the
+    report of the analysis): what it is and where the results are; ''
+    for any other path."""
+    name = path.split(".")[0].strip().lower()
+    for item in getattr(cryspy_object, "items", []):
+        if is_hidden_from_assistant(item) and str(item.get_name()).lower() == name:
+            summary = (inspect.getdoc(type(item)) or "").split("\n")[0].rstrip(".")
+            return (f"Error: '{path:}' is not shown: {summary or type(item).__name__} (class "
+                    f"{type(item).__name__}), kept by the program and hidden from the assistant, as it records "
+                    "the analysis and describes neither the experiments nor the model. The results are in the "
+                    "object: list_parameters {\"refined_only\": true} gives the refined parameters, calculate "
+                    "the chi_sq of the experiments, diagnose_fit what the fit misses.")
+    return ""
+
+
 def tool_show_item(cryspy_object, path: str, max_length: int = 8000) -> str:
     block = take_block(cryspy_object, path)
     s_value = ""
@@ -106,6 +123,9 @@ def tool_show_item(cryspy_object, path: str, max_length: int = 8000) -> str:
             l_record = find_attribute_records(cryspy_object, path)
             record = l_record[0] if len(l_record) == 1 else None
         if record is None:
+            hidden = explain_hidden_item(cryspy_object, path)
+            if hidden:
+                return hidden
             l_name = [str(data.get_name()) for data in
                       getattr(take_visible_view(cryspy_object), "items", [])]
             return (f"Error: '{path:}' is not found. Give the path of a data block, a category, "

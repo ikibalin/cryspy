@@ -32,7 +32,7 @@ import numpy
 from cryspy.numerics.agreement_factors import calc_agreement_factors
 from cryspy.numerics.crystallography.magnetic_k_symmetry import flag_centring_forbidden, flag_fractional_indices
 from cryspy.numerics.plot_peak_labels import form_fractional_hkl_labels
-from cryspy.numerics.profiles.powder_peaks import find_pattern_peaks
+from cryspy.numerics.profiles.powder_peaks import calc_peak_widths, find_pattern_peaks
 
 na = numpy.newaxis
 
@@ -179,6 +179,39 @@ def _weighted_line(x, y, weight):
     return coefficient[1], coefficient[0], float(numpy.sqrt(max(covariance[1, 1], 0.)))
 
 
+def calc_chi_sq_decrease(residual, sigma, derivatives) -> tuple:
+    """Decrease of chi_sq expected when parameters not refined yet are
+    refined together: one Gauss-Newton step from the present values (the
+    score test of the parameters).
+
+    Parameters
+    ----------
+    residual : numpy.ndarray
+        (n,) y_obs - y_calc.
+    sigma : numpy.ndarray
+        (n,) sigma of y_obs (points with sigma <= 0 or not finite are left out).
+    derivatives : numpy.ndarray
+        (n_parameter, n) derivatives of y_calc by the parameters.
+
+    Returns
+    -------
+    (float, numpy.ndarray)
+        The decrease of chi_sq (>= 0) and the step of the parameters
+        (n_parameter,) that gives it.
+    """
+    residual, sigma = numpy.asarray(residual, dtype=float), numpy.asarray(sigma, dtype=float)
+    derivatives = numpy.atleast_2d(numpy.asarray(derivatives, dtype=float))
+    flag = numpy.isfinite(sigma) & (sigma > 0.) & numpy.isfinite(residual) & numpy.all(
+        numpy.isfinite(derivatives), axis=0)
+    weight = numpy.where(flag, 1. / numpy.square(numpy.where(flag, sigma, 1.)), 0.)
+    residual = numpy.where(flag, residual, 0.)
+    derivatives = numpy.where(flag[na, :], derivatives, 0.)
+    gradient = derivatives @ (weight * residual)
+    normal = (derivatives * weight[na, :]) @ derivatives.transpose()
+    step = numpy.linalg.lstsq(normal, gradient, rcond=None)[0]
+    return max(float(gradient @ step), 0.), step
+
+
 def find_unexplained_peaks(x, y_obs, sigma, y_calc, net, max_peaks: int = 3,
                            limit: float = UNEXPLAINED_SIGMA):
     """Peaks of the measured pattern that the model does not explain.
@@ -211,6 +244,37 @@ def find_unexplained_peaks(x, y_obs, sigma, y_calc, net, max_peaks: int = 3,
             l_peak.append((position, height))
     l_peak.sort(key=lambda peak: -peak[1])
     return l_peak if max_peaks is None else l_peak[:max_peaks]
+
+
+BROAD_RATIO = 2.  # an unexplained peak wider than this many calculated peaks is diffuse
+BROAD_RANGE = 10.  # the calculated peaks within this distance (units of x) give the width there
+
+
+def calc_width_ratios(x, y_obs, y_calc, positions, position_window, width_window) -> numpy.ndarray:
+    """FWHM of the excess y_obs - y_calc at the positions over the FWHM of
+    the calculated peaks around them (the median of the windows within
+    BROAD_RANGE, all of them when none is; 0 without windows).
+
+    Parameters
+    ----------
+    x, y_obs, y_calc : numpy.ndarray
+        (n,) position (sorted), measured and calculated intensity.
+    positions : array-like
+        (n_peak,) positions of the excess peaks.
+    position_window, width_window : numpy.ndarray
+        (n_window,) centre and rms width (units of x) of the calculated
+        peak groups (calc_window_signature); a Gaussian has FWHM 2.3548 s.
+    """
+    positions = numpy.atleast_1d(numpy.asarray(positions, dtype=float))
+    if position_window.size == 0:
+        return numpy.zeros(positions.size)
+    width_peak = calc_peak_widths(x, y_obs, y_calc, positions)
+    l_ratio = []
+    for position, width in zip(positions, width_peak):
+        flag = numpy.abs(position_window - position) <= BROAD_RANGE
+        width_calc = 2.3548 * float(numpy.median(width_window[flag] if flag.any() else width_window))
+        l_ratio.append(width / width_calc if width_calc > 0. and numpy.isfinite(width) else 0.)
+    return numpy.array(l_ratio)
 
 
 def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: C901, PLR0912, PLR0915
@@ -335,9 +399,19 @@ def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: 
                           + ": background points or coefficients."))
     l_peak = find_unexplained_peaks(x, y_obs, sigma, y_calc, net)
     if l_peak:
-        s_peak = ", ".join(f"{position:.4g}{unit:} ({height:.0f} sigma)" for position, height in l_peak)
+        position_window = numpy.array([sign["position"] for sign in l_sign])
+        width_window = numpy.array([sign["width_s"] for sign in l_sign])
+        ratio_width = calc_width_ratios(x, y_obs, y_calc, [position for position, _ in l_peak],
+                                        position_window, width_window)
+        s_peak = ", ".join(f"{position:.4g}{unit:} ({height:.0f} sigma"
+                           + (f", {ratio:.1f} times wider than the calculated peaks)" if ratio > BROAD_RATIO else ")")
+                           for (position, height), ratio in zip(l_peak, ratio_width))
+        s_broad = (" A peak much wider than the calculated ones is no reflection of a phase but diffuse "
+                   "scattering: the reflections of layers with stacking faults (a sharp edge and a long tail to "
+                   "one side, the Warren shape) or a short-range order."
+                   if numpy.any(ratio_width > BROAD_RATIO) else "")
         l_out.append(("UNEXPLAINED_PEAK", f"measured peaks without calculated ones at {s_peak:}: "
-                      "an impurity phase, a wrong cell or space group, or magnetic reflections."))
+                      f"an impurity phase, a wrong cell or space group, or magnetic reflections.{s_broad:}"))
     share = chi_sq_peaks / chi_sq_total if chi_sq_total > 0 else 0.
     l_out.append(("FIT", f"chi_sq/n = {chi_sq_total / max(x.size, 1):.4g}; {100 * share:.0f} % of chi_sq "
                   f"is in {len(l_sign):} peak groups, the rest in the background regions."))

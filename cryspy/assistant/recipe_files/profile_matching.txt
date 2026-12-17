@@ -19,13 +19,17 @@ For: any
 4. width: Peak width. Ask the user (ask_user) whether the resolution of the instrument is known from a standard (a sample with narrow peaks on the same instrument); when nobody knows, it is not known. Not known: W, then U and V. Known: keep U, V, W and refine instead only the broadening of the phase (phase.igsize, then phase.x and phase.y).
    Actions: refine_parameters {"pattern": "pd_instr_resolution.w"}; profile_matching; refine_parameters {"pattern": "pd_instr_resolution.u, pd_instr_resolution.v"}; profile_matching
    Otherwise: undo_refinement (U, V, W correlate strongly) and keep W only.
-5. background: The background points adapted to the calculated profile, then their intensities refined (broad free peaks and the background correlate: refine it last). adapt_background_points fits the intensities of the points, adds a point where the background bends and removes the points not needed or too close to each other to be refined (without points it places them itself).
+5. background: The background points adapted to the calculated profile, then their intensities refined (broad free peaks and the background correlate: refine it last). adapt_background_points places the points between the peaks (the measured pattern minus the calculated peaks), at least 5 degrees apart, fits their intensities and removes the points not needed; points that describe the pattern are kept.
    Actions: call_method {"method": "adapt_background_points"}; refine_parameters {"pattern": "pd_background"}; profile_matching
    Otherwise: undo_refinement
 6. check: The misfit of the profile alone; NEXT names what is left (the profile steps above again, or the peaks the model does not explain).
    Actions: diagnose_fit {"profile_matching": true}
-7. peaks: The peaks the model does not explain: satellites of a propagation vector or reflections the space group forbids; an impurity phase is found by run_procedure {"name": "index_powder_pattern"}; when nothing explains them and the user proposes no change of the model, call_method {"method": "exclude_unexplained_peaks"} and profile_matching again.
+7. asymmetry: Peak asymmetry. Its origin decides: stacking faults make only the reflections of some hkl asymmetric and broad, at any angle (diagnose_fit reports SELECTIVE_WIDTH too: run_procedure {"name": "diagnose_peak_widths"}, then add_stacking_fault, before p1-p4); the axial divergence of the instrument makes all the peaks asymmetric, most at low angles: p1 and p2 act on the peaks below 90 degrees, p3 and p4 above (refine p3, p4 only with peaks above 90 degrees). Then check again.
+   When: diagnose_fit reports ASYMMETRY
+   Actions: refine_parameters {"pattern": "pd_instr_reflex_asymmetry.p1, pd_instr_reflex_asymmetry.p2"}; profile_matching; diagnose_fit {"profile_matching": true}
+   Otherwise: undo_refinement
+8. peaks: The peaks the model does not explain: satellites of a propagation vector or reflections the space group forbids; an impurity phase is found by run_procedure {"name": "index_powder_pattern"}; when nothing explains them and the user proposes no change of the model, call_method {"method": "exclude_unexplained_peaks"} and profile_matching again.
    When: diagnose_fit reports UNEXPLAINED_PEAK
    Actions: run_procedure {"name": "find_propagation_vectors"}
 
-Final answer: chi_sq/n at the start and at the end, the refined cell, zero shift, widths and background with their errors, the peaks left unexplained or excluded; the fitted integrated intensities are in the loop pd_peak of every phase (intensity_plus + intensity_minus). The tool refine returns to the Rietveld refinement.
+Final answer: chi_sq/n at the start and at the end, the refined cell, zero shift, widths, asymmetry and background with their errors, the peaks left unexplained or excluded; the fitted integrated intensities are in the loop pd_peak of every phase (intensity_plus + intensity_minus). The tool refine returns to the Rietveld refinement.

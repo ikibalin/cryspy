@@ -126,6 +126,97 @@ def test_pattern_without_a_crystal_is_indexed_and_matched():
     assert d_out["chi_sq"] / 2910 < 8.
 
 
+def test_indexing_takes_the_range_and_the_background_defined_before():
+    """PbSO4 without its crystal, its range from 35 degrees and 45-50
+    degrees excluded. Background points on the peaks or of zero intensity
+    (far under the pattern) stop the indexing.
+    Defined first (adapt_background_points: between the peaks, at least 5
+    degrees apart, in the range), the background is kept by the indexing
+    and by the phase added; the lines are in the range and outside the
+    excluded region."""
+    from cryspy.cif.categories.exclude import Exclude, ExcludeL
+    obj = load_pbso4_without_crystal()
+    experiment = obj.pd_pd
+    experiment.phase.items.clear()
+    experiment.range.ttheta_min = 35.
+    exclude = ExcludeL()
+    exclude.items.append(Exclude(id="1", ttheta_min=45., ttheta_max=50.))
+    experiment.add_items([exclude])
+    # points at the tops of the strongest peaks, as a bad background of a session
+    ttheta = numpy.array(experiment.pd_meas.ttheta, dtype=float)
+    intensity = numpy.array(experiment.pd_meas.intensity, dtype=float)
+    l_top = [index for index in range(1, ttheta.size - 1) if ttheta[index] >= 35.
+             and intensity[index] == intensity[max(index - 25, 0):index + 26].max()]
+    l_top = sorted(sorted(l_top, key=lambda index: -intensity[index])[:15])
+    background = experiment.pd_background
+    background.numpy_ttheta = ttheta[l_top]
+    background.numpy_intensity = intensity[l_top]
+    background.numpy_intensity_refinement = numpy.zeros(len(l_top), dtype=bool)
+    background.items = []
+    background.numpy_to_items()
+    background.form_missing_ids()
+    with pytest.raises(cryspy.CrysPyError, match="sit on peaks"):
+        cryspy.index_powder_pattern(obj)
+    # two points of zero intensity, as a new experiment has them: the floors would be peaks
+    background.numpy_ttheta = numpy.array([4., 80.])
+    background.numpy_intensity = numpy.zeros(2)
+    background.numpy_intensity_refinement = numpy.zeros(2, dtype=bool)
+    background.items = []
+    background.numpy_to_items()
+    background.form_missing_ids()
+    with pytest.raises(cryspy.CrysPyError, match="lie far under even the lowest points"):
+        cryspy.index_powder_pattern(obj)
+    experiment.adapt_background_points()
+    l_ttheta = numpy.array(experiment.pd_background.ttheta, dtype=float)
+    assert l_ttheta.min() >= 35. and numpy.all(numpy.diff(l_ttheta) >= 5. - 1e-6)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        text = cryspy.index_powder_pattern(obj)
+    s_line = next(line for line in text.splitlines() if "lines of its single peaks" in line)
+    # 2theta of the lines corrected for the zero shift (-0.138 degrees)
+    position = numpy.array([float(value) for value in s_line.split(": ")[1].rstrip(".").split(", ")]) - 0.138
+    assert position.min() >= 35. and not numpy.any((position >= 45.) & (position <= 50.))
+    cryspy.add_indexed_phase(obj, 1)
+    assert numpy.allclose(experiment.pd_background.ttheta, l_ttheta)
+
+
+def test_assistant_names_a_crystal_without_atoms():
+    """A crystal of a known cell only (the placeholder atom X1) gives no
+    calculated intensities: calculate and diagnose_fit fit them to the
+    pattern (profile matching) and say so, refine (Rietveld) refuses, the
+    profile matching runs and, with nothing marked, says that only the
+    intensities were fitted. A wavelength refined with the cell is warned
+    of; a tool or a recipe given to run_procedure is named as such."""
+    from cryspy.assistant.tools import run_assistant_tool
+    obj = load_pbso4_without_crystal()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cryspy.add_crystal_by_cell(obj, "pbso4", "P n m a", 8.47793, 5.39682, 6.9581)
+        text = run_assistant_tool(obj, "calculate", {})["text"]
+        assert "Note: pd_pd: its phases have a cell but no atoms yet" in text
+        assert "nothing is missing from the file" in text
+        # the intensities are fitted: the right cell describes the pattern as the full model does
+        loop_peak = next(item for item in obj.pd_pd.items if type(item).__name__ == "PdPeakL")
+        assert sum(abs(value) for value in loop_peak.intensity_plus) > 0.
+        assert float(text.split("chi_sq/n = ")[1].split()[0].rstrip(",")) < 10.
+        text = run_assistant_tool(obj, "diagnose_fit", {})["text"]
+        assert "- NO_ATOMS: its phases have a cell but no atoms yet" in text and "- FIT: chi_sq/n" in text
+        assert not any(key in text for key in ("SCALE", "INTENSITY_TREND", "INTENSITY_SCATTER"))
+        run_assistant_tool(obj, "refine_parameters", {"pattern": "pd_background"})
+        assert run_assistant_tool(obj, "refine", {})["text"].startswith("Error: no Rietveld refinement: pd_pd")
+        text = run_assistant_tool(obj, "refine_parameters", {"pattern": "wavelength, cell"})["text"]
+        assert "Warning: the wavelength (pd_pd.setup.wavelength) and the cell lengths" in text
+        text = run_assistant_tool(obj, "run_procedure", {"name": "profile_matching"})["text"]
+        assert "is a tool, not a procedure" in text
+        text = run_assistant_tool(obj, "run_procedure", {"name": "refine_powder"})["text"]
+        assert "is a recipe, not a procedure" in text
+        run_assistant_tool(obj, "fix_parameters", {})
+        text = run_assistant_tool(obj, "profile_matching", {})["text"]
+        assert "chi_sq/n" in text and "No parameter is marked for refinement, so none was refined" in text
+        text = run_assistant_tool(obj, "run_procedure", {"name": "rhochi_profile_matching"})["text"]
+        assert "No parameter is marked for refinement" in text
+
+
 def test_diagnosis_names_the_next_step_of_the_route():
     """diagnose_fit of a 1D powder pattern ends with NEXT: the profile
     first when it misfits, the peaks the model does not explain, the
@@ -159,15 +250,16 @@ def test_polarized_pattern_without_a_crystal_is_indexed():
     """Polarized Ho2Ti2O7 (5 K, 1 T; 0.2 degree steps, broad peaks) without
     its crystal: the sum of up and down gives the F cubic cell of the
     pyrochlore (a = 10.27 Å at room temperature, Fd-3m). The peaks of two
-    points at the top are found, the blends of the high angles are left
-    out, and the F cubic lattice is not given as I tetragonal, R hexagonal
-    or a sub-cell of a lower symmetry."""
+    points at the top are found, the blends and the broad lines of the high
+    angles (above 36 degrees) are left out, and the F cubic lattice is not
+    given as I tetragonal, R hexagonal or a sub-cell of a lower symmetry."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         obj = cryspy.load_file(FILE_HO2TI2O7_POLARIZED)
         obj.items.remove(obj.crystal_phase1)
         text = cryspy.index_powder_pattern(obj)
-    assert "Left out:" in text
+    s_line = next(line for line in text.splitlines() if "lines of its single peaks" in line)
+    assert max(float(value) for value in s_line.split(": ")[1].rstrip(".").split(", ")) < 36.
     row = next(line for line in text.splitlines() if line.startswith("| 1 |"))
     assert "| cubic | F |" in row
     assert abs(float(row.split("|")[4].split(",")[0]) - 10.26) < 0.02
@@ -196,28 +288,34 @@ def form_measured_pattern_alone(flag_polarized: bool) -> str:
     return "global_\n\ndata_meas\nloop_\n" + s_head + "\n" + "\n".join(ls_row) + "\n"
 
 
-def test_measured_pattern_alone_is_indexed_and_becomes_an_experiment():
-    """A measured pattern without setup: its wavelength is asked for the
-    indexing, its radiation for the new powder experiment of the phase;
-    then the profile matching describes it."""
+def test_measured_pattern_alone_becomes_an_experiment_then_is_indexed():
+    """A measured pattern without setup: it becomes a powder experiment
+    (its wavelength and radiation asked), its background is defined, then
+    it is indexed and the phase added; each step is its own procedure."""
     obj = cryspy.str_to_globaln(form_measured_pattern_alone(False))
     assert type(obj.items[0]).__name__ == "DataN"
-    with pytest.raises(cryspy.ArgumentsNeeded) as error:
+    with pytest.raises(cryspy.CrysPyError, match="define_powder_experiment"):
         cryspy.index_powder_pattern(obj)
-    assert error.value.l_missing[0]["name"] == "wavelength"
-    text = cryspy.index_powder_pattern(obj, wavelength=1.912)
-    row = next(line for line in text.splitlines() if line.startswith("| 1 |"))
-    assert "| orthorhombic | P |" in row
     with pytest.raises(cryspy.ArgumentsNeeded) as error:
-        cryspy.add_indexed_phase(obj, 1)
+        cryspy.define_powder_experiment(obj, 0.)
+    assert error.value.l_missing[0]["name"] == "wavelength"
+    with pytest.raises(cryspy.ArgumentsNeeded) as error:
+        cryspy.define_powder_experiment(obj, 1.912)
     assert error.value.l_missing[0]["name"] == "radiation"
-    result = cryspy.add_indexed_phase(obj, 1, radiation="neutrons")
-    assert "is now a powder experiment (pd_meas" in result
+    result = cryspy.define_powder_experiment(obj, 1.912, radiation="neutrons")
+    assert "is now a powder experiment (pd_meas" in result and "adapt_background_points" in result
     experiment = obj.pd_meas
     assert float(experiment.setup.wavelength) == pytest.approx(1.912)
-    # the zero shift of PbSO4 (-0.138 degrees), refined with the cell
-    assert float(experiment.setup.offset_ttheta) == pytest.approx(-0.138, abs=0.05)
-    assert len(experiment.pd_background.items) >= 2 and len(experiment.phase.items) == 1
+    # the background is defined before the indexing, not by it
+    with pytest.raises(cryspy.CrysPyError, match="no background points"):
+        cryspy.index_powder_pattern(obj)
+    experiment.adapt_background_points()
+    l_background = list(experiment.pd_background.ttheta)
+    text = cryspy.index_powder_pattern(obj)
+    row = next(line for line in text.splitlines() if line.startswith("| 1 |"))
+    assert "| orthorhombic | P |" in row
+    cryspy.add_indexed_phase(obj, 1)
+    assert list(experiment.pd_background.ttheta) == l_background and len(experiment.phase.items) == 1
     cell = obj.crystal_phase_1.cell
     assert numpy.allclose(sorted([cell.length_a, cell.length_b, cell.length_c]), [5.40, 6.96, 8.48], rtol=5e-3)
     with warnings.catch_warnings():
@@ -231,8 +329,7 @@ def test_polarized_pattern_alone_becomes_a_neutron_experiment():
     magnetic field, polarization and flipping efficiency are named to give
     before a refinement of the magnetic structure."""
     obj = cryspy.str_to_globaln(form_measured_pattern_alone(True))
-    cryspy.index_powder_pattern(obj, wavelength=1.912)
-    result = cryspy.add_indexed_phase(obj, 1)
+    result = cryspy.define_powder_experiment(obj, 1.912)
     assert "neutrons" in result and "setup.field" in result
     assert obj.pd_meas.setup.radiation == "neutrons"
 
@@ -324,17 +421,47 @@ def test_adapted_background_from_zero_points_refines_as_well():
         result = rhochi_no_refinement(obj)
         assert result["chi_sq"] / result["n_point"] > 100.
         text = obj.pd_powder1.adapt_background_points()
-        assert "all marked for refinement" in text and "Added at 2theta" in text
+        assert "all marked for refinement" in text and "minus the calculated peaks" in text
         assert all(obj.pd_powder1.pd_background.intensity_refinement)
         n_point = len(obj.pd_powder1.pd_background.items)
         cryspy.rhochi_rietveld_refinement(obj)
         result = rhochi_no_refinement(obj)
     assert 3 <= n_point <= 8
     assert result["chi_sq"] / result["n_point"] < 4.33
-    # without a calculated pattern there is nothing to adapt to
+    # without a calculated pattern the points are found from the measured one, its peaks cut out
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         obj = cryspy.load_file(FILE_HO2TI2O7_POLARIZED)
     obj.pd_powder1.items.remove(obj.pd_powder1.pd_proc)
-    with pytest.raises(cryspy.CrysPyError, match="calculate the model"):
-        obj.pd_powder1.adapt_background_points()
+    text = obj.pd_powder1.adapt_background_points()
+    assert "Found from the measured pattern alone" in text
+    assert min(numpy.diff(obj.pd_powder1.pd_background.ttheta)) >= 5. - 1e-6
+
+
+def test_profile_matching_diagnosis_finds_the_peak_asymmetry():
+    """PbSO4 measured as its model with a known asymmetry (p1 = 0.3,
+    p2 = 0.05, Berar-Baldinozzi): diagnose_fit of the profile matching
+    reports ASYMMETRY with the asymmetry parameters at zero, and not at the
+    values of the pattern; the parameters are left as they were."""
+    from cryspy.assistant.tools import run_assistant_tool
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = cryspy.load_file(FILE_PBSO4)
+        experiment = obj.pd_pd
+        asymmetry = experiment.pd_instr_reflex_asymmetry
+        asymmetry.p1, asymmetry.p2 = 0.3, 0.05
+        rhochi_no_refinement(obj)
+        proc = experiment.pd_proc
+        y_model = sum(numpy.array(column, dtype=float) for column in (
+            proc.intensity_plus_net, proc.intensity_minus_net, proc.intensity_bkg_calc))
+        ttheta = numpy.array(experiment.pd_meas.ttheta, dtype=float)
+        y_meas = numpy.interp(ttheta, numpy.array(proc.ttheta, dtype=float), y_model)
+        for item, value in zip(experiment.pd_meas.items, y_meas):
+            item.intensity = float(value)
+        assert "ASYMMETRY" not in run_assistant_tool(obj, "diagnose_fit", {"profile_matching": True})["text"]
+        asymmetry.p1, asymmetry.p2 = 0., 0.
+        text = run_assistant_tool(obj, "diagnose_fit", {"profile_matching": True})["text"]
+    assert "- ASYMMETRY: the observed peaks are more asymmetric than the calculated ones" in text
+    assert "Its origin decides" in text and "stacking faults" in text
+    assert "the instrumental one (pd_instr_reflex_asymmetry p1, p2" in text.split("- NEXT: ")[1]
+    assert (asymmetry.p1, asymmetry.p2, asymmetry.p3, asymmetry.p4) == (0., 0., 0., 0.)

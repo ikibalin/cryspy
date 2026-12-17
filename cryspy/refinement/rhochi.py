@@ -129,6 +129,13 @@ def rhochi_profile_matching(
         The object with the crystals and the experiments.
     fixed_intensities : bool
         Keep the integrated intensities of pd_peak fixed (refine only the peak positions and shapes).
+
+    Returns
+    -------
+    dict
+        "chi_sq", "n_point" or the results of the refinement (as
+        rhochi_rietveld_refinement); "parameter_name" is empty when nothing
+        was marked.
     """
     rhochi_check_items(cryspy_object)
     matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
@@ -143,19 +150,23 @@ def rhochi_profile_matching(
             if fixed_intensities:
                 dict_pd["matching_peaks"] = experiment.get_matching_peaks()
 
-    if len(cryspy_object.get_variable_names()) == 0:
-        return calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary)
+    if len(cryspy_object.get_variable_names()) == 0:  # only the intensities are fitted
+        return dict(calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary),
+                    parameter_name=[])
     return refine_by_rhochi(
         cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
 
 
-def calc_profile_matching(cryspy_object: GlobalN) -> dict:
+def calc_profile_matching(cryspy_object: GlobalN, l_name: list[str] | None = None) -> dict:
     """The profile matching of the 1D powder patterns without a refinement:
     the integrated intensities are fitted (>= 0) at the present cell, zero
     shift, background and peak shape, and pd_proc gets the fit (for the
-    diagnosis of the profile)."""
+    diagnosis of the profile). l_name: the names of the experiments
+    (get_name) matched, the others are calculated from their model; None
+    for all."""
     rhochi_check_items(cryspy_object)
-    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd)]
+    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd)
+            and (l_name is None or item.get_name() in l_name)]
 
     def prepare_dictionary(obj_dict: dict):
         for experiment in l_pd:
@@ -321,7 +332,8 @@ def rhochi_no_refinement(cryspy_object: GlobalN) -> dict:
 def calculate_by_rhochi(cryspy_object: GlobalN, *, prepare_dictionary=None) -> dict:
     """Calculation of the object by RhoChi without refinement, common to the
     procedures (rhochi_no_refinement, rhochi_profile_matching);
-    prepare_dictionary: see refine_by_rhochi."""
+    prepare_dictionary: see refine_by_rhochi. Returns "chi_sq", "n_point"
+    and "experiments": {name of the dictionary (pd_pnpd): (chi_sq, n_point)}."""
     flag_calc_analytical_derivatives = False
     flag_use_precalculated_data = False
 
@@ -340,7 +352,9 @@ def calculate_by_rhochi(cryspy_object: GlobalN, *, prepare_dictionary=None) -> d
     cryspy_object.take_parameters_from_dictionary(obj_dict, l_parameter_name = None, l_sigma=None)
     cryspy_object.take_parameters_from_dictionary(dict_in_out, l_parameter_name = None, l_sigma=None)
 
-    dict_out = {"chi_sq": chi_sq, "n_point": n_point}
+    dict_out = {"chi_sq": chi_sq, "n_point": n_point,
+                "experiments": {name: (value["chi_sq"], value["n_point"]) for name, value in dict_in_out.items()
+                                if isinstance(value, dict) and "chi_sq" in value}}
     return dict_out
 
 DICT_PARAMS = {"previous_arg": (), "iteration": 0}

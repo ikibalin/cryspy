@@ -119,7 +119,7 @@ public function gets a numpydoc docstring with every parameter
   (several rows per atom, background points), the loop is keyed by an `id`
   with `FLAG_GIVE_MISSING_IDS = True`: rows read or made without it get
   1, 2, ... A repeated key gives a `CrysPyWarning` on reading.
-- A category that records the analysis (the report `_report_md` of R@R)
+- A category that records the analysis (the report `_report_md` of R&R)
   and describes neither the experiment nor the model sets
   `FLAG_HIDDEN_FROM_ASSISTANT = True` (default `False`, also for unknown
   categories): the tools of AI assistants don't show, change or add it
