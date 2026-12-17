@@ -623,13 +623,24 @@ def tool_add_constraint(cryspy_object, expression: str, parameters: str = "",
     return f"Constraint {item.id:} added: {item.expression:}\n" + tool_list_constraints(cryspy_object)
 
 
+def calculate_object(cryspy_object, flag_matching: bool = False) -> dict:
+    """The calculation of the object at the present parameters: a profile
+    matching (free intensities) of all the 1D powder patterns when
+    flag_matching, otherwise of those whose crystals have no atoms yet
+    (their intensities cannot be calculated), the model for the others."""
+    from cryspy.refinement.rhochi import calc_profile_matching, rhochi_no_refinement
+    l_without_peaks = experiments.take_experiments_without_peaks(cryspy_object)
+    if flag_matching or l_without_peaks:
+        return calc_profile_matching(cryspy_object, None if flag_matching else l_without_peaks)
+    return rhochi_no_refinement(cryspy_object)
+
+
 def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
     """flag_model_change: the model was changed on purpose before the
     calculation (set_chi_type): a worse chi_sq/n is expected, the next
     refinement is compared with this calculation."""
-    from cryspy.refinement.rhochi import rhochi_no_refinement
     history = take_history(cryspy_object)
-    result = rhochi_no_refinement(cryspy_object)
+    result = calculate_object(cryspy_object)
     d_metrics = form_metrics(result, cryspy_object, d_previous=history.d_metrics,
                              flag_model_change=flag_model_change)
     keep_checkpoint(cryspy_object, d_metrics)
@@ -750,10 +761,9 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
     except ValueError as error:
         return {"text": f"Error: {error:}"}
     result["text"] += (
-        "\nThe intensities are not calculated from the structure: the misfit tells about "
-        "the peak positions, widths and the background only (ignore the scale and "
-        "intensity findings of diagnose_fit). The tool 'refine' (or 'calculate') "
-        "returns to the Rietveld model.")
+        "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
+        "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "
+        "'refine' and 'calculate' return to the Rietveld model when the crystals have atoms.")
     return result
 
 
@@ -847,16 +857,13 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
 def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: bool = False) -> str:
     from cryspy.assistant.diagnostics import diagnose_object
     from cryspy.assistant.experiments import take_crystals
-    from cryspy.refinement.rhochi import calc_profile_matching, rhochi_no_refinement
     flag_missing = any(experiments.take_phases_without_crystal(cryspy_object, block)
                        for block in experiments.take_experiments(cryspy_object))
     # the calculated data of the present parameters (none while a phase has no crystal)
     if take_crystals(cryspy_object) and not flag_missing:
-        if profile_matching:
-            calc_profile_matching(cryspy_object)
-        else:
-            rhochi_no_refinement(cryspy_object)
-    return diagnose_object(cryspy_object, experiment, flag_matching=profile_matching)
+        calculate_object(cryspy_object, profile_matching)
+    return diagnose_object(cryspy_object, experiment, flag_matching=profile_matching,
+                           calculate=lambda: calculate_object(cryspy_object, profile_matching))
 
 
 MAX_SCAN_POINTS = 41

@@ -47,7 +47,7 @@ def test_text_with_arguments_and_description():
 
 
 def test_tools_acting_outside_the_object_are_marked():
-    """An analysis on a copy of the object (R@R of CrysPy Editor) leaves out
+    """An analysis on a copy of the object (R&R of CrysPy Editor) leaves out
     the tools that write files, read files into the object or use the
     internet; they are found by flag_outside_object, not by their names."""
     l_outside = {tool.name for tool in L_ASSISTANT_TOOLS if tool.flag_outside_object}

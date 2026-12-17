@@ -157,13 +157,16 @@ def rhochi_profile_matching(
         cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
 
 
-def calc_profile_matching(cryspy_object: GlobalN) -> dict:
+def calc_profile_matching(cryspy_object: GlobalN, l_name: list[str] | None = None) -> dict:
     """The profile matching of the 1D powder patterns without a refinement:
     the integrated intensities are fitted (>= 0) at the present cell, zero
     shift, background and peak shape, and pd_proc gets the fit (for the
-    diagnosis of the profile)."""
+    diagnosis of the profile). l_name: the names of the experiments
+    (get_name) matched, the others are calculated from their model; None
+    for all."""
     rhochi_check_items(cryspy_object)
-    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd)]
+    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd)
+            and (l_name is None or item.get_name() in l_name)]
 
     def prepare_dictionary(obj_dict: dict):
         for experiment in l_pd:

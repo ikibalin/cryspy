@@ -96,12 +96,13 @@ def take_experiments_without_peaks(cryspy_object) -> list[str]:
 
 
 NO_PEAKS_TEXT = ("its phases have a cell but no atoms yet (only the placeholder X1 of zero occupancy), as "
-                 "before the structure is solved: nothing is missing from the file. At this stage the cell, the "
-                 "zero shift and the peak shape are refined by the profile matching (run_procedure "
-                 "rhochi_profile_matching, recipe profile_matching): it fits the intensities of the reflections to "
-                 "the pattern and needs no atoms. calculate, a Rietveld refinement or a diagnosis of its misfit "
-                 "give the background alone and mean nothing. A cell not known yet is found by "
-                 "index_powder_pattern after the background is defined (call_method adapt_background_points).")
+                 "before the structure is solved: nothing is missing from the file. Its intensities cannot be "
+                 "calculated, so calculate and diagnose_fit fit them to the pattern (profile matching): chi_sq/n and "
+                 "the findings are of the profile alone. The zero shift, the cell, the background, the peak width "
+                 "and the peak asymmetry are refined by the profile matching (run_procedure rhochi_profile_matching, "
+                 "recipe profile_matching) until diagnose_fit finds nothing more in the profile; a Rietveld "
+                 "refinement needs atoms. A cell not known yet is found by index_powder_pattern after the "
+                 "background is defined (call_method adapt_background_points).")
 
 
 def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:

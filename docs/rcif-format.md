@@ -87,7 +87,7 @@ the Markdown hard line break of two spaces is lost; the View tab does not need
 it, every line of a paragraph stays a line there. CrysPy Editor
 shows the report as html in the View tab; images are kept in the file as
 `data:image/png;base64,...`, 20-60 kB each. CrysPy Editor keeps the images of
-the last session of R@R only (at most 4), so the report adds at most a few
+the last session of R&R only (at most 4), so the report adds at most a few
 hundred kB to the file.
 
 ```text

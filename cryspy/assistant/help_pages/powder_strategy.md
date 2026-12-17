@@ -1,6 +1,6 @@
 ---
 title: Strategy of a powder refinement (the route from the profile to the structure)
-keywords: powder strategy, route, order of refinement, refine the powder pattern, rietveld strategy, profile first, matching mode, le bail, background, peak shape, peak width, resolution known, instrumental resolution, unexplained peaks, unindexed peaks, superstructure, propagation vector powder, impurity, exclude peaks, indexing, unknown cell, no crystal, find the cell, magnetic phase, susceptibility powder
+keywords: powder strategy, route, order of refinement, refine the powder pattern, rietveld strategy, profile first, matching mode, le bail, background, peak shape, peak width, peak asymmetry, asymmetric peaks, stacking faults, resolution known, instrumental resolution, unexplained peaks, unindexed peaks, superstructure, propagation vector powder, impurity, exclude peaks, indexing, unknown cell, no crystal, find the cell, magnetic phase, susceptibility powder
 categories: pd, pd_background, pd_instr_resolution, phase, exclude
 ---
 A powder pattern holds two kinds of information: the profile (the
@@ -84,8 +84,24 @@ are free (≥ 0), so only the profile is refined. `diagnose_fit` with
     `phase`: size, Gauss; `x`, `y` of `phase`: strain and size, Lorentz).
   The magnetic broadening is not refined here (and for unpolarized data it
   is hardly ever needed at all).
-- Asymmetry (`p1 ... p4`) or axial divergence only when the low-angle
-  peaks are asymmetric.
+- Asymmetry (`p1 ... p4` of `pd_instr_reflex_asymmetry`, Bérar-Baldinozzi:
+  `p1`, `p2` act on the peaks below 90°, `p3`, `p4` above) when
+  `diagnose_fit` of the profile matching reports ASYMMETRY: it estimates
+  from the derivatives how much refining them would lower chi_sq, and
+  reports it when more than 2 %. Its origin decides how it is described:
+  - the axial divergence of the instrument: all the peaks are asymmetric,
+    most at low angles and the other way above 90°: `p1 ... p4`, refined
+    after the zero shift and the peak width, which they correlate with;
+  - stacking faults: only the reflections of some hkl are asymmetric and
+    broad, at any angle (`diagnose_fit` reports SELECTIVE_WIDTH too): the
+    procedure `diagnose_peak_widths` finds the layers and the fault vector,
+    `add_stacking_fault` describes them (in the profile matching too);
+    `p1 ... p4` only for what is left.
+
+The profile is described when `diagnose_fit` of the profile matching
+reports neither SHIFT, WIDTH, ASYMMETRY nor BACKGROUND. While the crystal
+has no atoms yet, `calculate` and `diagnose_fit` fit the intensities by
+themselves (a profile matching): their chi_sq/n is that of the profile.
 
 ## 3. The peaks the model does not explain
 

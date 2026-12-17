@@ -182,8 +182,8 @@ def test_indexing_takes_the_range_and_the_background_defined_before():
 
 def test_assistant_names_a_crystal_without_atoms():
     """A crystal of a known cell only (the placeholder atom X1) gives no
-    calculated peaks: calculate says so, refine (Rietveld) refuses,
-    diagnose_fit names the profile matching instead of a misfit, and the
+    calculated intensities: calculate and diagnose_fit fit them to the
+    pattern (profile matching) and say so, refine (Rietveld) refuses, the
     profile matching runs and, with nothing marked, says that only the
     intensities were fitted. A wavelength refined with the cell is warned
     of; a tool or a recipe given to run_procedure is named as such."""
@@ -195,7 +195,13 @@ def test_assistant_names_a_crystal_without_atoms():
         text = run_assistant_tool(obj, "calculate", {})["text"]
         assert "Note: pd_pd: its phases have a cell but no atoms yet" in text
         assert "nothing is missing from the file" in text
-        assert "NO_CALCULATED_PEAKS" in run_assistant_tool(obj, "diagnose_fit", {})["text"]
+        # the intensities are fitted: the right cell describes the pattern as the full model does
+        loop_peak = next(item for item in obj.pd_pd.items if type(item).__name__ == "PdPeakL")
+        assert sum(abs(value) for value in loop_peak.intensity_plus) > 0.
+        assert float(text.split("chi_sq/n = ")[1].split()[0].rstrip(",")) < 10.
+        text = run_assistant_tool(obj, "diagnose_fit", {})["text"]
+        assert "- NO_ATOMS: its phases have a cell but no atoms yet" in text and "- FIT: chi_sq/n" in text
+        assert not any(key in text for key in ("SCALE", "INTENSITY_TREND", "INTENSITY_SCATTER"))
         run_assistant_tool(obj, "refine_parameters", {"pattern": "pd_background"})
         assert run_assistant_tool(obj, "refine", {})["text"].startswith("Error: no Rietveld refinement: pd_pd")
         text = run_assistant_tool(obj, "refine_parameters", {"pattern": "wavelength, cell"})["text"]
@@ -430,3 +436,32 @@ def test_adapted_background_from_zero_points_refines_as_well():
     text = obj.pd_powder1.adapt_background_points()
     assert "Found from the measured pattern alone" in text
     assert min(numpy.diff(obj.pd_powder1.pd_background.ttheta)) >= 5. - 1e-6
+
+
+def test_profile_matching_diagnosis_finds_the_peak_asymmetry():
+    """PbSO4 measured as its model with a known asymmetry (p1 = 0.3,
+    p2 = 0.05, Berar-Baldinozzi): diagnose_fit of the profile matching
+    reports ASYMMETRY with the asymmetry parameters at zero, and not at the
+    values of the pattern; the parameters are left as they were."""
+    from cryspy.assistant.tools import run_assistant_tool
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = cryspy.load_file(FILE_PBSO4)
+        experiment = obj.pd_pd
+        asymmetry = experiment.pd_instr_reflex_asymmetry
+        asymmetry.p1, asymmetry.p2 = 0.3, 0.05
+        rhochi_no_refinement(obj)
+        proc = experiment.pd_proc
+        y_model = sum(numpy.array(column, dtype=float) for column in (
+            proc.intensity_plus_net, proc.intensity_minus_net, proc.intensity_bkg_calc))
+        ttheta = numpy.array(experiment.pd_meas.ttheta, dtype=float)
+        y_meas = numpy.interp(ttheta, numpy.array(proc.ttheta, dtype=float), y_model)
+        for item, value in zip(experiment.pd_meas.items, y_meas):
+            item.intensity = float(value)
+        assert "ASYMMETRY" not in run_assistant_tool(obj, "diagnose_fit", {"profile_matching": True})["text"]
+        asymmetry.p1, asymmetry.p2 = 0., 0.
+        text = run_assistant_tool(obj, "diagnose_fit", {"profile_matching": True})["text"]
+    assert "- ASYMMETRY: the observed peaks are more asymmetric than the calculated ones" in text
+    assert "Its origin decides" in text and "stacking faults" in text
+    assert "the instrumental one (pd_instr_reflex_asymmetry p1, p2" in text.split("- NEXT: ")[1]
+    assert (asymmetry.p1, asymmetry.p2, asymmetry.p3, asymmetry.p4) == (0., 0., 0., 0.)

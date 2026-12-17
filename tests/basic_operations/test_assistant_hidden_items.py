@@ -84,7 +84,7 @@ def test_report_cannot_be_changed(name, arguments):
 
 
 def test_show_item_of_the_report_says_where_the_results_are():
-    """R@R asked show_item report_md for the results of a profile matching:
+    """R&R asked show_item report_md for the results of a profile matching:
     the error says what the item is and which tools give the results."""
     result = call_assistant_tool(form_object(), "show_item", {"path": "report_md"})
     assert result["flag_error"] and REPORT_TEXT not in result["text"]
@@ -94,7 +94,7 @@ def test_show_item_of_the_report_says_where_the_results_are():
 
 def test_object_keeps_report():
     # the tools read a view: the object, saved by CrysPy Editor and read by
-    # R@R, keeps the report
+    # R&R, keeps the report
     obj = form_object()
     call_assistant_tool(obj, "show_model")
     call_assistant_tool(obj, "summarize_object")
