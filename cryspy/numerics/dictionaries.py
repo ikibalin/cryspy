@@ -899,7 +899,16 @@ class DictInOutPhaseDiffrn(DictInOutPhase, total=False):
 
 # what the calculation keeps (dict_in_out) for an experiment
 
-class DictInOutPd(TypedDict, total=False):
+class DictInOutExperiment(TypedDict, total=False):
+    """What the calculation keeps for every experiment."""
+
+    chi_sq: float
+    """chi_sq of the experiment at the last calculation (its weighting: sum, difference, up, down)."""
+    n_point: int
+    """Number of the points (or reflections) in chi_sq."""
+
+
+class DictInOutPd(DictInOutExperiment, total=False):
     """Cache of a 1D powder experiment."""
 
     ttheta: Annotated[FloatArray, Axes("n_point"), Unit("radians")]
@@ -926,7 +935,7 @@ class DictInOutPd(TypedDict, total=False):
     """Caches of the phases by their lower-case labels."""
 
 
-class DictInOutPd2d(TypedDict, total=False):
+class DictInOutPd2d(DictInOutExperiment, total=False):
     """Cache of a 2D powder experiment."""
 
     gamma: Annotated[FloatArray, Axes("n_gamma"), Unit("radians")]
@@ -955,7 +964,7 @@ class DictInOutPd2d(TypedDict, total=False):
     """Caches of the phases by their lower-case labels."""
 
 
-class DictInOutTof(TypedDict, total=False):
+class DictInOutTof(DictInOutExperiment, total=False):
     """Cache of a time-of-flight experiment."""
 
     time: Annotated[FloatArray, Axes("n_point"), Unit("μs")]
@@ -982,7 +991,7 @@ class DictInOutTof(TypedDict, total=False):
     """Caches of the phases by their lower-case labels."""
 
 
-class DictInOutDiffrn(TypedDict, total=False):
+class DictInOutDiffrn(DictInOutExperiment, total=False):
     """Cache of a single crystal experiment.
 
     With twins or magnetic domains the structure factors are calculated

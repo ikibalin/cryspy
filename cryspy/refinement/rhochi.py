@@ -332,7 +332,8 @@ def rhochi_no_refinement(cryspy_object: GlobalN) -> dict:
 def calculate_by_rhochi(cryspy_object: GlobalN, *, prepare_dictionary=None) -> dict:
     """Calculation of the object by RhoChi without refinement, common to the
     procedures (rhochi_no_refinement, rhochi_profile_matching);
-    prepare_dictionary: see refine_by_rhochi."""
+    prepare_dictionary: see refine_by_rhochi. Returns "chi_sq", "n_point"
+    and "experiments": {name of the dictionary (pd_pnpd): (chi_sq, n_point)}."""
     flag_calc_analytical_derivatives = False
     flag_use_precalculated_data = False
 
@@ -351,7 +352,9 @@ def calculate_by_rhochi(cryspy_object: GlobalN, *, prepare_dictionary=None) -> d
     cryspy_object.take_parameters_from_dictionary(obj_dict, l_parameter_name = None, l_sigma=None)
     cryspy_object.take_parameters_from_dictionary(dict_in_out, l_parameter_name = None, l_sigma=None)
 
-    dict_out = {"chi_sq": chi_sq, "n_point": n_point}
+    dict_out = {"chi_sq": chi_sq, "n_point": n_point,
+                "experiments": {name: (value["chi_sq"], value["n_point"]) for name, value in dict_in_out.items()
+                                if isinstance(value, dict) and "chi_sq" in value}}
     return dict_out
 
 DICT_PARAMS = {"previous_arg": (), "iteration": 0}
