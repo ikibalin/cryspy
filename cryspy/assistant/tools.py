@@ -107,6 +107,7 @@ from cryspy.assistant.refinement import (
 )
 from cryspy.assistant.refinement import (
     SIGNIFICANCE,
+    is_profile_parameter,
     refine_one_by_one,
     take_numerical_correlation,
 )
@@ -805,6 +806,44 @@ def form_step_lines(l_step: list[dict]) -> list[str]:
     return ls_out
 
 
+def choose_one_by_one_mode(cryspy_object, l_free: list, profile_matching: bool | None,
+                           last_mode: str) -> tuple[str, list[str], bool]:
+    """(matching_mode of refine_one_by_one, the paths of the candidates that
+    change only the intensities, True when these candidates turn the mode
+    of the last refinement, a profile matching, into Rietveld). A profile
+    matching does not see the intensities, so the parameters of the
+    structure are judged by the Rietveld refinement unless profile_matching
+    asks for it explicitly."""
+    if profile_matching is None:
+        matching_mode = last_mode
+    elif profile_matching:
+        matching_mode = last_mode or "refine_intensities"
+    else:
+        matching_mode = ""
+    if matching_mode and not experiments.take_powder_experiments(cryspy_object):
+        matching_mode = ""
+    l_intensity = [record.path for record in l_free if not is_profile_parameter(record.path)]
+    flag_rietveld = bool(matching_mode) and profile_matching is None and bool(l_intensity)
+    return ("" if flag_rietveld else matching_mode), l_intensity, flag_rietveld
+
+
+def form_one_by_one_mode_lines(matching_mode: str, l_intensity: list[str], flag_rietveld: bool) -> list[str]:
+    """Lines of refine_one_by_one on how its steps were refined."""
+    if flag_rietveld:
+        return ["Every step is a Rietveld refinement although the last refinement was a profile matching: "
+                "the candidates change the intensities, which a profile matching does not see "
+                f"({form_path_list(l_intensity):})."]
+    if not matching_mode:
+        return []
+    ls_out = ["Every step is a profile matching of the powder patterns ("
+              + ("fixed intensities" if matching_mode == "fixed_intensities" else "free intensities")
+              + "), as the last refinement; profile_matching false refines by the Rietveld method."]
+    if l_intensity:
+        ls_out.append("Warning: a profile matching does not depend on the intensities, so these candidates "
+                      f"cannot change chi_sq/n: {form_path_list(l_intensity):}.")
+    return ls_out
+
+
 def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFICANCE,  # noqa: PLR0913
                            correlation_limit: float = ONE_BY_ONE_CORRELATION_LIMIT,
                            start_value: float | None = None,
@@ -827,14 +866,8 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
                         "the parameters for which this value means 'absent' (e.g. "
                         "'atom_site_moment' with 0), or call without rejected_value."}
     history = take_history(cryspy_object)
-    if profile_matching is None:
-        matching_mode = history.matching_mode
-    elif profile_matching:
-        matching_mode = history.matching_mode or "refine_intensities"
-    else:
-        matching_mode = ""
-    if matching_mode and not experiments.take_powder_experiments(cryspy_object):
-        matching_mode = ""
+    matching_mode, l_intensity, flag_rietveld_by_candidates = choose_one_by_one_mode(
+        cryspy_object, l_free, profile_matching, history.matching_mode)
     l_value_before = [(record.path, record.value) for record in l_free]
     keep_snapshot(cryspy_object)
     try:
@@ -855,11 +888,9 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
     ls_out = [f"Refined one by one {len(d_out['steps']):} of {len(l_free):} {s_pattern:}: "
               f"{len(l_kept):} kept refined, {len(d_out['steps']) - len(l_kept):} fixed; "
               f"chi_sq/n {d_out['chi_sq_per_n_start']:.5g} -> {d_out['chi_sq_per_n']:.5g}."]
-    if matching_mode:
+    if matching_mode or flag_rietveld_by_candidates:
         history.matching_mode = matching_mode
-        ls_out.append("Every step is a profile matching of the powder patterns ("
-                      + ("fixed intensities" if matching_mode == "fixed_intensities" else "free intensities")
-                      + "), as the last refinement; profile_matching false refines by the Rietveld method.")
+    ls_out.extend(form_one_by_one_mode_lines(matching_mode, l_intensity, flag_rietveld_by_candidates))
     if d_out["stopped"]:
         ls_out.append("Stopped by the user: the parameters after the last step are not tried.")
     if len(d_out["unused"]) > 0:

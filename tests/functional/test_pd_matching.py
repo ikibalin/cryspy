@@ -175,3 +175,34 @@ def test_refine_one_by_one_follows_the_profile_matching():
         rcif, "refine_one_by_one", {"pattern": "pd_instr_resolution.w", "profile_matching": False})
     assert "profile matching" not in result["text"]
     assert result["metrics"]["chi_sq_per_n"] > chi_sq_matching
+
+
+def test_refine_one_by_one_of_the_structure_after_a_profile_matching():
+    """After a profile matching the parameters of the structure are tried
+    by the Rietveld refinement: a profile matching does not see the
+    intensities, so every candidate was fixed as "not reduced"."""
+    rcif, experiment, _ = load_pbso4(ttheta_max=40.)
+    phase = experiment.phase.items[0]
+    phase.scale = 0.5 * phase.scale  # the Rietveld refinement finds it again
+    cryspy.call_assistant_tool(rcif, "profile_matching")
+    result = cryspy.call_assistant_tool(rcif, "refine_one_by_one", {"pattern": "phase.scale"})
+    assert not result["flag_error"], result["text"]
+    assert "Every step is a Rietveld refinement" in result["text"]
+    assert "1 kept refined" in result["text"], result["text"]
+    # asked explicitly, the profile matching is kept and the candidates are named
+    cryspy.call_assistant_tool(rcif, "profile_matching")
+    result = cryspy.call_assistant_tool(
+        rcif, "refine_one_by_one", {"pattern": "phase.scale", "profile_matching": True})
+    assert "cannot change chi_sq/n" in result["text"]
+
+
+def test_parameters_of_the_profile():
+    from cryspy.assistant.refinement import is_profile_parameter
+    assert is_profile_parameter("pd_pd.pd_instr_resolution.u")
+    assert is_profile_parameter("crystal_pbso4.cell.length_a")
+    assert is_profile_parameter("pd_pd.pd_background[3].intensity")
+    assert is_profile_parameter("pd_pd.setup.offset_ttheta") and is_profile_parameter("pd_pd.phase[pbso4].igsize")
+    assert not is_profile_parameter("pd_pd.phase[pbso4].scale")
+    assert not is_profile_parameter("pd_pd.setup.field")
+    assert not is_profile_parameter("crystal_ho.atom_site_susceptibility[Ho1].chi_11")
+    assert not is_profile_parameter("crystal_pbso4.atom_site[Pb].fract_x")

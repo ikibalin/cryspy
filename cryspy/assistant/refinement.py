@@ -30,6 +30,15 @@ from cryspy.numerics.significance_test import calc_f_test_added_parameters
 
 logger = logging.getLogger(__name__)
 
+# parameters of the profile of a powder pattern: a profile matching (free or
+# fixed intensities) refines them; the other ones (atoms, scale, moments,
+# susceptibility, extinction) change only the intensities of a Rietveld model
+PROFILE_CATEGORIES = (
+    "cell", "pd_instr_resolution", "pd_instr_reflex_asymmetry", "pd_instr_axial_divergence", "pd_background",
+    "pd2d_instr_resolution", "pd2d_instr_reflex_asymmetry", "pd2d_background",
+    "tof_parameters", "tof_profile", "tof_background", "tof_backgroundpoint")
+D_PROFILE_ATTRIBUTES = {"setup": ("offset_ttheta", "offset_phi", "offset_sycos", "offset_sysin", "wavelength"),
+                        "phase": ("igsize",)}
 SIGNIFICANCE = 0.95  # confidence level of the F-test a kept parameter must pass
 CORRELATION_LIMIT = 0.9  # |r| of a new pair of refined parameters that rejects a parameter
 
@@ -119,6 +128,30 @@ def calc_chi_sq_per_n(chi_sq: float, n_point: int) -> float:
     if n_point <= 0 or not math.isfinite(float(chi_sq)):
         return math.inf
     return float(chi_sq) / n_point
+
+
+def is_profile_parameter(path: str) -> bool:
+    """A parameter of the profile of a powder pattern (the cell, the zero
+    shift, the resolution, the asymmetry, the background, the size
+    broadening), which a profile matching refines.
+
+    Parameters
+    ----------
+    path : str
+        Path of the parameter, "pd_pnpd.pd_instr_resolution.u" or
+        "crystal_fe.atom_site[Fe1].fract_x".
+
+    Returns
+    -------
+    bool
+        True for a parameter of the profile, False for one of the
+        intensities (atoms, scale, magnetic moments, extinction, ...).
+    """
+    l_part = [part.split("[")[0] for part in path.split(".")]
+    if len(l_part) < 3:
+        return False
+    category, attribute = l_part[-2], l_part[-1]
+    return category in PROFILE_CATEGORIES or attribute in D_PROFILE_ATTRIBUTES.get(category, ())
 
 
 def refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFICANCE,  # noqa: C901, PLR0912, PLR0915
