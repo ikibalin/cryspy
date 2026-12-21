@@ -86,6 +86,7 @@ def _setting(default, description: str, **limits):
         default=default, metadata=dict(description=description, **limits))
 
 
+K_FRACTION_TOLERANCE = 1e-4  # a component of k closer to a fraction is that fraction (as for satellites)
 MAX_VIEW_CELLS = 6  # the largest number of cells along an axis of the view
 INCOMMENSURATE_VIEW_CELLS = 4  # cells along an axis with an incommensurate component of k
 
@@ -121,7 +122,7 @@ def calc_view_cells(n_cells, k_vectors, max_cells: int = MAX_VIEW_CELLS) -> tupl
         period = 1
         for value in k_vectors[i_axis]:
             fraction = Fraction(float(value)).limit_denominator(2 * max_cells)
-            if abs(float(fraction) - value) > 1e-6:
+            if abs(float(fraction) - value) > K_FRACTION_TOLERANCE:  # 0.3333 typed for 1/3 is 1/3
                 period = max(period, INCOMMENSURATE_VIEW_CELLS)
                 continue
             period = period * fraction.denominator // gcd(period, fraction.denominator)

@@ -388,6 +388,7 @@ def test_view_cells_show_the_magnetic_period():
     assert calc_view_cells((5, 2, 2), k_vectors) == (5, 4, 2)  # the user's larger numbers are kept
     assert calc_view_cells((1, 1, 1), numpy.array([[0.5], [0.], [1. / 8.]])) == (2, 1, 6)  # at most 6
     assert calc_view_cells((1, 1, 1), numpy.array([[0.2817], [0.], [0.]])) == (4, 1, 1)  # incommensurate
+    assert calc_view_cells((1, 1, 1), numpy.array([[0.3333], [0.], [0.]])) == (3, 1, 1)  # typed for 1/3
 
 
 def test_uniform_moments_and_waves_add():
