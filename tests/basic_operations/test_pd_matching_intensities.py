@@ -18,7 +18,7 @@ def form_phase(ttheta_hkl, multiplicity, ttheta, width=0.3):
     column = column / (width * numpy.sqrt(2. * numpy.pi))
     return MatchingPhase(
         column=column, multiplicity=numpy.asarray(multiplicity),
-        ttheta_hkl=numpy.asarray(ttheta_hkl, dtype=float), dict_in_out_phase={})
+        position_hkl=numpy.asarray(ttheta_hkl, dtype=float), dict_in_out_phase={})
 
 
 TTHETA = numpy.linspace(0., 20., 401)

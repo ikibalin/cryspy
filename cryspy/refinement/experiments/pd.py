@@ -16,8 +16,7 @@ from cryspy.numerics.scattering.structure_factor_magnetic_k import (
 )
 from cryspy.refinement.experiments.pd_matching import (
     calc_matching_phase,
-    calc_matching_signal,
-    fit_matching_intensities,
+    sum_matching_signals,
     take_matching_mode,
 )
 from cryspy.refinement.magnetic_broadening import form_y_mag_by_hkl
@@ -409,24 +408,9 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         total_signal_minus += signal_minus
 
     measured = take_measured_signal(dict_pd, dict_in_out if flag_dict else None)
-    flag_chi_sq_sum, flag_chi_sq_difference = measured["flag_chi_sq_sum"], measured["flag_chi_sq_difference"]
-
-    in_points = numpy.logical_not(excluded_points)
-    if matching_mode == "refine_intensities":
-        signal_net_sum, sigma_sum, signal_diff, sigma_diff = None, None, None, None
-        if flag_chi_sq_sum:
-            signal_net_sum = measured["signal_exp"] - signal_background
-            sigma_sum = measured["signal_sigma"]
-        if flag_chi_sq_difference:
-            signal_exp_plus, signal_exp_minus = measured["signal_exp_plus"], measured["signal_exp_minus"]
-            signal_diff = signal_exp_plus[0, :] - signal_exp_minus[0, :]
-            sigma_diff = numpy.sqrt(numpy.square(signal_exp_plus[1, :])
-                                    + numpy.square(signal_exp_minus[1, :]))
-        fit_matching_intensities(
-            l_matching_phase, signal_net_sum, sigma_sum, in_points,
-            signal_diff=signal_diff, sigma_diff=sigma_diff)
-    for matching_phase in l_matching_phase:
-        signal_plus, signal_minus = calc_matching_signal(matching_phase)
+    if matching_mode != "off":
+        signal_plus, signal_minus = sum_matching_signals(
+            matching_mode, l_matching_phase, measured, signal_background, excluded_points)
         total_signal_plus += signal_plus
         total_signal_minus += signal_minus
 

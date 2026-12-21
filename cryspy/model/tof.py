@@ -200,6 +200,13 @@ class TOF(DataN):
 
         return dict_tof
 
+    def get_matching_peaks(self) -> dict:
+        """Reflections and integrated intensities of the loops tof_peak (one
+        per phase, keys are the phase labels in lower case) for the profile
+        matching with fixed intensities (rhochi_profile_matching)."""
+        from cryspy.model.pd import take_matching_peaks
+        return take_matching_peaks(self, TOFPeakL)
+
     def take_values_not_by_paths(self, ddict_diffrn, l_parameter_name: list = None, l_sigma: list = None):  # noqa: PLR0912, PLR0915
         keys = ddict_diffrn.keys()
         for name in ("texture_sh", "texture_sh_coefficient"):
@@ -245,14 +252,16 @@ class TOF(DataN):
                     time_hkl = dict_crystal["time_hkl"]
 
                     tof_peak = TOFPeakL(loop_name=item_phase.label)
+                    # the integrated intensities with all the factors (as pd_peak): a
+                    # pattern calculated from tof_peak is the calculated one
                     int_plus_max, int_minus_max = None, None
                     if "iint_plus_with_factors" in dict_crystal_keys:
-                        int_plus_max = dict_crystal["iint_plus"]
+                        int_plus_max = dict_crystal["iint_plus_with_factors"]
 
                     if "iint_minus_with_factors" in dict_crystal_keys:
-                        int_minus_max = dict_crystal["iint_minus"]
+                        int_minus_max = dict_crystal["iint_minus_with_factors"]
 
-                    if "f_nucl":
+                    if "f_nucl" in dict_crystal_keys:
                         refln = ReflnL(loop_name=item_phase.label)
                         refln.numpy_index_h = index_hkl[0]
                         refln.numpy_index_k = index_hkl[1]

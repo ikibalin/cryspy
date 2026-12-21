@@ -1,12 +1,15 @@
 ---
 title: Profile matching of powder patterns (Le Bail fit, fixed intensities)
 keywords: profile matching, matching mode, le bail, pawley, integrated intensities, free intensities, fixed intensities, pd_peak, intensities of reflections, cell without structure, peak shape, jbt 2
-categories: pd_peak
+categories: pd_peak, tof_peak, pd2d_peak
 ---
 Profile matching is a procedure, like the Rietveld refinement: nothing
-is written to the experiment except the results. It works for `pd`
-experiments (1D, constant wavelength, polarized or unpolarized neutrons,
-X-rays):
+is written to the experiment except the results. It works for the
+powder experiments `pd` (1D, constant wavelength, polarized or
+unpolarized neutrons, X-rays), `tof` (time of flight; the loop `tof_peak`)
+and `pd2d` (2D, gamma-nu grid; the loop `pd2d_peak`, where the intensity
+of a reflection is the same at all the azimuths and the sum of the
+polarized pattern must be fitted, `chi2.sum`):
 
 ```
 cryspy.rhochi_profile_matching(rcif)                          # free intensities

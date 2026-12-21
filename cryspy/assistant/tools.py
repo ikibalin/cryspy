@@ -626,7 +626,7 @@ def tool_add_constraint(cryspy_object, expression: str, parameters: str = "",
 
 def calculate_object(cryspy_object, flag_matching: bool = False) -> dict:
     """The calculation of the object at the present parameters: a profile
-    matching (free intensities) of all the 1D powder patterns when
+    matching (free intensities) of all the powder patterns (pd, tof, pd2d) when
     flag_matching, otherwise of those whose crystals have no atoms yet
     (their intensities cannot be calculated), the model for the others."""
     from cryspy.refinement.rhochi import calc_profile_matching, rhochi_no_refinement

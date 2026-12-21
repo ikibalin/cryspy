@@ -16,6 +16,8 @@ from cryspy.exceptions import RefinementError
 from cryspy.model.crystal import Crystal
 from cryspy.model.experiment_classes import EXPERIMENT_CLASSES
 from cryspy.model.pd import Pd
+from cryspy.model.pd2d import Pd2d
+from cryspy.model.tof import TOF
 from cryspy.numerics.inversed_hessian import (
     estimate_inversed_hessian_matrix,
 )
@@ -110,13 +112,16 @@ def rhochi_profile_matching(
         callback=None) -> dict:
     """Run profile matching (Le Bail fit) of the powder patterns by RhoChi procedure.
 
-    The integrated intensities of the reflections of the 1D powder patterns
-    (pd) are not calculated from the crystal structure. Without fixed
-    intensities they are fitted to the pattern (>= 0; up and down
+    The integrated intensities of the reflections of the powder patterns
+    (pd, tof, pd2d) are not calculated from the crystal structure, so a
+    crystal without atoms (a cell and a space group) is enough. Without
+    fixed intensities they are fitted to the pattern (>= 0; up and down
     separately for polarized neutrons) at every step, together with the
     parameters marked for refinement (cell, zero shift, peak width and
-    asymmetry, background), and written to the loop pd_peak of every
-    phase; with nothing marked only the intensities are fitted. With fixed
+    asymmetry, background), and written to the loop pd_peak, tof_peak or
+    pd2d_peak of every phase; with nothing marked only the intensities are
+    fitted. In a 2D pattern the intensity of a reflection is the same at
+    all the azimuths. With fixed
     intensities those of pd_peak are kept and the marked parameters of the
     peak positions and shapes are refined. The atoms and the scale factors
     of the phases are not used. Other experiments are refined as usual.
@@ -128,7 +133,7 @@ def rhochi_profile_matching(
     cryspy_object : GlobalN
         The object with the crystals and the experiments.
     fixed_intensities : bool
-        Keep the integrated intensities of pd_peak fixed (refine only the peak positions and shapes).
+        Keep the integrated intensities of the loops of peaks fixed (refine only the peak positions and shapes).
 
     Returns
     -------
@@ -139,9 +144,9 @@ def rhochi_profile_matching(
     """
     rhochi_check_items(cryspy_object)
     matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
-    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd)]
+    l_pd = [item for item in cryspy_object.items if isinstance(item, (Pd, TOF, Pd2d))]
     if len(l_pd) == 0:
-        raise ValueError("Profile matching needs a 1D powder experiment (pd).")
+        raise ValueError("Profile matching needs a powder experiment (pd, tof, pd2d).")
 
     def prepare_dictionary(obj_dict: dict):
         for experiment in l_pd:
@@ -158,14 +163,14 @@ def rhochi_profile_matching(
 
 
 def calc_profile_matching(cryspy_object: GlobalN, l_name: list[str] | None = None) -> dict:
-    """The profile matching of the 1D powder patterns without a refinement:
+    """The profile matching of the powder patterns (pd, tof, pd2d) without a refinement:
     the integrated intensities are fitted (>= 0) at the present cell, zero
     shift, background and peak shape, and pd_proc gets the fit (for the
     diagnosis of the profile). l_name: the names of the experiments
     (get_name) matched, the others are calculated from their model; None
     for all."""
     rhochi_check_items(cryspy_object)
-    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd)
+    l_pd = [item for item in cryspy_object.items if isinstance(item, (Pd, TOF, Pd2d))
             and (l_name is None or item.get_name() in l_name)]
 
     def prepare_dictionary(obj_dict: dict):

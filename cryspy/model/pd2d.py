@@ -166,6 +166,10 @@ def form_pd2d_peaks(dict_in_out_phase: dict, phase_label: str):
     for name in ("plus_perp", "minus_perp", "plus_par", "minus_par"):
         if f"iint_{name}" in dict_in_out_phase:
             setattr(pd2d_peak, f"numpy_intensity_{name}", dict_in_out_phase[f"iint_{name}"])
+    # the free intensities of the profile matching
+    if "iint_plus_with_factors" in dict_in_out_phase and "f_nucl" not in dict_in_out_phase:
+        pd2d_peak.numpy_intensity_plus = dict_in_out_phase["iint_plus_with_factors"]
+        pd2d_peak.numpy_intensity_minus = dict_in_out_phase["iint_minus_with_factors"]
     pd2d_peak.numpy_to_items()
     return pd2d_peak
 
@@ -423,6 +427,13 @@ class Pd2d(DataN):
                 l_pd2d_peak.append(pd2d_peak)
         if len(l_pd2d_peak) > 0:
             self.add_items(l_pd2d_peak)
+
+    def get_matching_peaks(self) -> dict:
+        """Reflections and integrated intensities of the loops pd2d_peak (one
+        per phase, keys are the phase labels in lower case) for the profile
+        matching with fixed intensities (rhochi_profile_matching)."""
+        from cryspy.model.pd import take_matching_peaks
+        return take_matching_peaks(self, Pd2dPeakL)
 
     def define_background_points(self, step_gamma: float = 10., step_nu: float = 10.) -> None:
         """Define the background grid of a 2D powder pattern from the measured intensity.

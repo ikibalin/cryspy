@@ -18,6 +18,13 @@ from cryspy.numerics.profiles.preferred_orientation import (
     calc_gamma_nu_for_textured_peaks,
     calc_preferred_orientation_pd2d,
 )
+from cryspy.refinement.experiments.pd import calc_index_hkl_multiplicity_for_phase
+from cryspy.refinement.experiments.pd_matching import (
+    MatchingPhase,
+    sum_matching_signals,
+    take_matching_mode,
+    take_matching_reflections,
+)
 from cryspy.refinement.results import ChiSqResult
 from cryspy.refinement.stages.chi_sq import (
     calc_chi_sq_of_pattern,
@@ -129,6 +136,53 @@ def calc_background(
         dder_b[:, :, arg_ga_2[:, na],arg_nu_2[na, :]] += (c_22/denom)[na, na, :, :]
         dder["background_intensity"] = dder_b
     return signal, dder
+
+
+def calc_matching_phase_of_pd2d(  # noqa: PLR0913
+        matching_mode: str, dict_pd: dict, dict_crystal: dict, dict_in_out_phase: dict, p_name: str,
+        unit_cell_parameters, sthovl_range: tuple, wavelength, ttheta_zs, phi_zs, lorentz_factor,
+        p_resolution, p_ig, p_phi) -> MatchingPhase:
+    """Peaks of one phase of a 2D powder pattern in the matching mode.
+
+    The columns are the pseudo-Voigt profiles at the points of the grid
+    (gamma, nu) times the Lorentz factor, flattened to (n_point, n_hkl): the
+    integrated intensity I_hkl of a reflection is the same at all the
+    azimuths (no texture, no dependence on the angle between Q and the
+    field) and absorbs the scale factor of the phase.
+
+    Parameters
+    ----------
+    sthovl_range : tuple
+        Least and largest sin(theta)/lambda (1/Å) of the reflections.
+    ttheta_zs, phi_zs : numpy.ndarray
+        2theta and the azimuth phi of the points (radians), shape (n_gamma, n_nu).
+    lorentz_factor : numpy.ndarray
+        Lorentz factor at the points, shape (n_gamma, n_nu).
+    p_resolution, p_ig, p_phi
+        Resolution (u, v, w, x, y) and IG of the phase, and the azimuthal
+        parameter of the profile.
+    """
+    index_hkl, multiplicity_hkl = None, None
+    if matching_mode == "refine_intensities":
+        index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_for_phase(
+            dict_crystal, sthovl_range[0], sthovl_range[1], unit_cell_parameters)
+    index_hkl, multiplicity_hkl, iint_plus, iint_minus = take_matching_reflections(
+        matching_mode, dict_pd, dict_in_out_phase, p_name, index_hkl, multiplicity_hkl)
+    wavelength = float(numpy.atleast_1d(wavelength)[0])
+    sthovl_hkl = calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters)[0]
+    # 2theta beyond the reflection limit (sin(theta)/lambda > 1/lambda) has no peak
+    flag_reached = sthovl_hkl * wavelength < 1.
+    ttheta_hkl = calc_ttheta_by_sthovl(numpy.where(flag_reached, sthovl_hkl, 0.), wavelength)
+    u, v, w, i_g, x, y, p_1, p_2, p_3, p_4 = form_cw_profile_parameters(
+        take_cw_profile(dict_pd, p_resolution, p_ig))
+    profile_pv = calc_profile_pseudo_voigt_2d(
+        ttheta_zs, phi_zs, ttheta_hkl, u, v, w, i_g, x, y, p_1, p_2, p_3, p_4, p_phi)[0]
+    column = numpy.where(flag_reached[na, na, :], lorentz_factor[:, :, na] * profile_pv, 0.)
+    dict_in_out_phase.update({"index_hkl": index_hkl, "multiplicity_hkl": multiplicity_hkl,
+                              "ttheta_hkl": ttheta_hkl, "profile_pv": profile_pv})
+    return MatchingPhase(
+        column=column.reshape(-1, index_hkl.shape[1]), multiplicity=multiplicity_hkl, position_hkl=ttheta_hkl,
+        dict_in_out_phase=dict_in_out_phase, iint_plus=iint_plus, iint_minus=iint_minus)
 
 
 def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
@@ -259,6 +313,8 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
     total_signal_plus = numpy.zeros_like(ttheta_zs)
     total_signal_minus = numpy.zeros_like(ttheta_zs)
+    matching_mode = take_matching_mode(dict_pd)
+    l_matching_phase = []
     for p_name, p_scale, p_resolution, p_ig, _flags_p_scale, flags_p_resolution, flags_p_ig in zip(pd_phase_name,
             pd_phase_scale, pd_phase_resolution_parameters.transpose(), pd_phase_ig,
             flags_pd_phase_scale, flags_pd_phase_resolution_parameters.transpose(), flags_pd_phase_ig):
@@ -279,6 +335,12 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_in_out_phase = dict_in_out.setdefault("phases", {}).setdefault(p_name, {})
         dict_in_out_phase_keys = dict_in_out_phase.keys()
         unit_cell_parameters, flag_unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)
+        if matching_mode != "off":
+            # free (or fixed) integrated intensities instead of the structure factors
+            l_matching_phase.append(calc_matching_phase_of_pd2d(
+                matching_mode, dict_pd, dict_crystal, dict_in_out_phase, p_name, unit_cell_parameters,
+                (sthovl_min, sthovl_max), wavelength, ttheta_zs, phi_zs, lorentz_factor, p_resolution, p_ig, p_phi))
+            continue
 
         # the range of sin(theta)/lambda follows the wavelength (or the conversion of time)
         index_hkl, multiplicity_hkl, flag_use_precalculated_data = take_reflections_of_phase(
@@ -404,10 +466,15 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         total_signal_plus += signal_plus
         total_signal_minus += signal_minus
 
+    measured = take_measured_signal(dict_pd, dict_in_out)
+    if matching_mode != "off":
+        signal_plus, signal_minus = sum_matching_signals(
+            matching_mode, l_matching_phase, measured, signal_background, excluded_points)
+        total_signal_plus += signal_plus
+        total_signal_minus += signal_minus
     dict_in_out["signal_plus"] = total_signal_plus
     dict_in_out["signal_minus"] = total_signal_minus
 
-    measured = take_measured_signal(dict_pd, dict_in_out)
     flag_chi_sq_sum = measured["flag_chi_sq_sum"]
     chi_sq, n_point, dder_chi_sq_sum = calc_chi_sq_of_pattern(
         measured, total_signal_plus, total_signal_minus, signal_background, excluded_points,

@@ -336,6 +336,10 @@ class DictExperiment(DictBlock, total=False):
 
     phase_name: Annotated[StrArray, Axes("n_phase")]
     """Labels of the phases (names of the crystals)."""
+    matching_mode: str
+    """Profile matching of a powder pattern: off, free or fixed integrated intensities (rhochi_profile_matching)."""
+    matching_peaks: dict
+    """Integrated intensities of the profile matching by phase."""
     phase_scale: Annotated[FloatArray, Axes("n_phase")]
     """Scale factors of the phases."""
     flags_phase_scale: Annotated[BoolArray, Axes("n_phase")]
@@ -454,10 +458,6 @@ class DictPd(DictPowder, total=False):
     """Intensities of the points of the background."""
     flags_background_intensity: Annotated[BoolArray, Axes("n_background")]
     """Refined intensities of the background."""
-    matching_mode: str
-    """Profile matching: off, free or fixed integrated intensities (rhochi_profile_matching)."""
-    matching_peaks: dict
-    """Integrated intensities of the profile matching by phase."""
 
 
 class DictPd2d(DictPowder, total=False):
