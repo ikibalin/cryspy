@@ -11,8 +11,11 @@ anywhere. A line "Menu:" in the docstring sets the menu by hand:
         Menu: Extinction
         '''
 
-"Menu: -" hides the function from the menus (it is still a procedure or a
-method for AI assistants and for scripts). The line is not a part of the
+A path, "Menu: File > Import > FullProf", puts the function into nested
+menus of the program: the last part names the action when the path has
+one function only (split_menu_path). "Menu: -" hides the function from
+the menus (it is still a procedure or a method for AI assistants and for
+scripts). The line is not a part of the
 summary and description of the docstring (procedures.parse_docstring).
 
     >>> import cryspy
@@ -81,6 +84,23 @@ def take_menu(function: Callable) -> str | None:
 def is_hidden_in_menu(function: Callable) -> bool:
     """True for "Menu: -" in the docstring."""
     return take_menu(function) == ""
+
+
+def split_menu_path(menu_path: str) -> list[str]:
+    """The parts of a menu set as a path: "File > Import > FullProf" ->
+    ["File", "Import", "FullProf"]; a plain menu gives one part.
+
+    Parameters
+    ----------
+    menu_path : str
+        The menu of group_procedures_for_menu or group_methods_for_menu.
+
+    Returns
+    -------
+    list[str]
+        The menus from the menu bar inwards.
+    """
+    return [part.strip() for part in menu_path.split(">") if part.strip() != ""]
 
 
 def take_first_word_menu(name: str) -> str:

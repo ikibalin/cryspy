@@ -923,7 +923,7 @@ def add_fullprof_files(rcif_object: GlobalN, file_pcr: str, file_data: str = "")
     of powders, TOF, other profiles, flipping ratios) are refused with a
     message, values that cannot be kept give a warning.
 
-    Menu: FullProf
+    Menu: File > Import > FullProf
 
     Parameters
     ----------
@@ -1289,7 +1289,7 @@ def save_fullprof_files(rcif_object: GlobalN, file_pcr: str):
     polarized neutrons, magnetic structures) are not written, with a
     warning.
 
-    Menu: FullProf
+    Menu: File > Export > FullProf
 
     Parameters
     ----------

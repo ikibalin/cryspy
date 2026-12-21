@@ -97,6 +97,7 @@ from cryspy.assistant.knowledge import search_knowledge
 from cryspy.assistant.menus import (
     group_methods_for_menu,
     group_procedures_for_menu,
+    split_menu_path,
 )
 from cryspy.assistant.procedures import (
     describe_procedure,
@@ -481,6 +482,7 @@ __all__ = [
     "set_document_folder",
     "set_parameter_marks",
     "set_user_recipe_folder",
+    "split_menu_path",
     "find_example_file",
     "simulation_current_experiments",
     "simulation_fliping_ratio",
