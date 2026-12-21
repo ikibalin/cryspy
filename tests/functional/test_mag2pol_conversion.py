@@ -263,6 +263,13 @@ def test_flipping_ratios_of_paramagnet(tmp_path):
         obj_copy = load_mag2pol(save_mag2pol_files(obj, str(tmp_path / "cu_copy.xml"))[0])
     cryspy.rhochi_no_refinement(obj_copy)
     assert numpy.allclose(take_diffrn(obj_copy).diffrn_refln.fr_calc, flip_ratio, rtol=1e-5)
+    # the flipper efficiency of CrysPy is not the cellEfficiency (3He filter) of Mag2Pol
+    diffrn.diffrn_radiation.efficiency = 0.9
+    with warnings.catch_warnings(record=True) as l_warning:
+        warnings.simplefilter("always")
+        save_mag2pol_files(obj, str(tmp_path / "cu_efficiency.xml"))
+    assert any("flipper efficiency 0.9" in str(warning.message) for warning in l_warning)
+    assert 'cellEfficiency="1"' in (tmp_path / "cu_efficiency.xml").read_text()
 
 
 INT_NUCLEAR = """TITLE invented moduli of F

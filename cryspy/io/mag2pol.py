@@ -230,6 +230,7 @@ def read_mag2pol_xml(file_xml: str) -> dict:  # noqa: C901, PLR0912, PLR0915
         "name": instrument.attrib.get("name", "") if instrument is not None else "",
         "wavelength": take_float(instrument, "wavelength", 1.),
         "polarization": take_float(instrument, "polarization", 0.),
+        # the 3He spin filter of spherical polarimetry, not a flipper: not converted
         "efficiency": take_float(instrument, "cellEfficiency", 1.),
         "ub": None if ub is None else numpy.array(
             [[take_float(ub, f"UB{i}{j}") for j in (1, 2, 3)] for i in (1, 2, 3)])}
@@ -1055,9 +1056,14 @@ def form_mag2pol_xml(crystal, l_diffrn: list, l_file_data: list) -> str:  # noqa
     radiation = diffrn_instrument.diffrn_radiation if diffrn_instrument.is_attribute("diffrn_radiation") else None
     polarization = float(radiation.polarization) if radiation is not None else 0.
     efficiency = float(radiation.efficiency) if radiation is not None else 1.
+    if abs(efficiency - 1.) > 1e-6:
+        warn_conversion(f"Mag2Pol: the flipper efficiency {efficiency:g} of {diffrn_instrument.data_name} is not "
+                        "written: the flipping ratios of Mag2Pol have the beam polarization only (its "
+                        "cellEfficiency is the 3He spin filter of spherical polarimetry).")
+    # cellEfficiency: the 3He spin filter, which CrysPy does not describe
     instrument = ElementTree.SubElement(root, "instrument", name="", polarization=f"{polarization:.6f}",
                                         wavelength=f"{float(diffrn_instrument.setup.wavelength):.6f}",
-                                        cellEfficiency=f"{efficiency:.6f}")
+                                        cellEfficiency="1")
     from cryspy.cif.categories.diffrn_orient_matrix import DiffrnOrientMatrix
     if diffrn_instrument.is_attribute("diffrn_orient_matrix"):
         ub_busing_levy = DiffrnOrientMatrix(type="BusingLevy").calc_matrix_from_ccsl(
