@@ -283,6 +283,92 @@ def find_flip_ratio_problems(cryspy_object, experiment: Diffrn) -> list[str]:
     return l_problem
 
 
+# categories of the models of the moments induced by a field (one model per atom)
+MOMENT_MODEL_CATEGORIES = ("atom_site_susceptibility", "atom_site_g_tensor", "atom_site_moment_table",
+                           "atom_site_crystal_field")
+POLARIZED_DIFFERENCE_TOLERANCE = 1e-6  # max |I_up - I_down| / max (I_up + I_down) below it: no magnetic scattering
+
+
+def take_induced_moment_atoms(crystal: Crystal) -> list[str]:
+    """Labels of the atoms with a model of the moment induced by the field
+    (susceptibility, g-tensor, table of moments or crystal field) and a
+    magnetic form factor (atom_site_scat)."""
+    if not crystal.is_attribute("atom_site_scat"):
+        return []
+    l_scat = [str(item.label) for item in crystal.atom_site_scat.items]
+    l_label = []
+    for name in MOMENT_MODEL_CATEGORIES:
+        if crystal.is_attribute(name):
+            l_label.extend(str(item.label) for item in getattr(crystal, name).items
+                           if str(item.label) in l_scat and str(item.label) not in l_label)
+    return l_label
+
+
+def take_polarized_powder_experiments(cryspy_object, name: str = "") -> list[DataN]:
+    """The 1D and 2D powder experiments with intensities for the two
+    polarizations of the beam (all of them, or the one named)."""
+    l_experiment = [experiment for experiment in take_experiments(cryspy_object)
+                    if isinstance(experiment, (Pd, Pd2d)) and
+                    "polarized" in take_experiment_kinds(cryspy_object, experiment)]
+    if name.strip() != "":
+        l_experiment = [experiment for experiment in l_experiment
+                        if str(experiment.data_name).lower() == name.strip().lower()]
+    return l_experiment
+
+
+def take_temperature(experiment: DataN) -> float | None:
+    setup = experiment.setup
+    return float(setup.temperature) if setup.is_attribute("temperature") else None
+
+
+def take_field_conditions(cryspy_object, crystal: Crystal) -> list[tuple]:
+    """The distinct (field in T, temperature in K or None) of the polarized
+    experiments (flip ratios, polarized powders) of the crystal: several of
+    them call for a model of the moments that is not linear in the field."""
+    l_condition: list[tuple] = []
+    for experiment in take_flip_ratio_experiments(cryspy_object) + take_polarized_powder_experiments(cryspy_object):
+        if crystal not in take_experiment_crystals(cryspy_object, experiment):
+            continue
+        temperature = take_temperature(experiment)
+        condition = (round(take_field(experiment), 4), None if temperature is None else round(temperature, 3))
+        if condition not in l_condition:
+            l_condition.append(condition)
+    return l_condition
+
+
+def calc_polarized_difference(experiment: DataN) -> float | None:
+    """max |I_up - I_down| / max (I_up + I_down) of the calculated net
+    intensities of a 1D powder pattern; None before a calculation or for
+    another experiment."""
+    if not (isinstance(experiment, Pd) and experiment.is_attribute("pd_proc")):
+        return None
+    pd_proc = experiment.pd_proc
+    if not (pd_proc.is_attribute("intensity_plus_net") and pd_proc.is_attribute("intensity_minus_net")):
+        return None
+    intensity_plus = numpy.array(pd_proc.intensity_plus_net, dtype=float)
+    intensity_minus = numpy.array(pd_proc.intensity_minus_net, dtype=float)
+    total = float(numpy.max(numpy.abs(intensity_plus + intensity_minus))) if intensity_plus.size else 0.
+    if total == 0.:
+        return 0.
+    return float(numpy.max(numpy.abs(intensity_plus - intensity_minus))) / total
+
+
+def take_lande_of_atom(crystal: Crystal, label: str) -> float:
+    """Lande factor of the ion of the atom from the knowledge base (the ion
+    of its type_symbol, otherwise the guess of the ion of its element); 2
+    (spin only) when it is not known."""
+    from cryspy.cif.functions.magnetic_ions import guess_magnetic_ion
+    from cryspy.numerics.knowledge_tables import take_magnetic_ions
+    from cryspy.numerics.strings import take_element
+    type_symbol = str(crystal.atom_site[label].type_symbol)
+    d_ion = take_magnetic_ions().get(type_symbol)
+    if d_ion is None or d_ion["moment"] == 0.:
+        d_ion = guess_magnetic_ion(crystal, take_element(type_symbol))["ion_data"]
+    if d_ion is None or d_ion["lande"] is None:
+        return 2.
+    return float(d_ion["lande"])
+
+
 def set_field(experiment: Diffrn, field: float):
     experiment.setup.field = field
 

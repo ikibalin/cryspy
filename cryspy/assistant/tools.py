@@ -1109,6 +1109,123 @@ def tool_ask_user(cryspy_object, question: str = "", questions: list[str] | None
     return "\n".join(ls_out)
 
 
+S_NONLINEAR_MODEL = (
+    "{crystal}: the polarized data are at {n} fields and temperatures ({conditions}): the susceptibility "
+    "(linear in the field) is the first step; then try the g-tensor of an effective spin 1/2 "
+    "(atom_site_g_tensor: the moment saturates in a strong field and follows the Curie law; remove_item "
+    "of the susceptibility rows and add_item of atom_site_g_tensor for the same atoms) and, for rare "
+    "earths, the crystal field (atom_site_crystal_field); keep the model with the clearly better chi_sq/n.")
+
+
+def tool_check_polarized_powder_model(cryspy_object, experiment: str = "",  # noqa: C901, PLR0912
+                                      field: float | None = None,
+                                      polarization: float | None = None,
+                                      magnetic_atoms: list[str] | None = None,
+                                      lande: float | None = None) -> dict:
+    l_experiment = experiments.take_polarized_powder_experiments(cryspy_object, experiment)
+    if len(l_experiment) == 0:
+        return {"text": "Error: no polarized powder experiment (intensities up and down)"
+                        + (f" named '{experiment:}'." if experiment.strip() else ".")}
+    ls_change, l_missing = [], []
+    l_crystal: list[Crystal] = []
+    for pd in l_experiment:
+        if field is not None and experiments.take_field(pd) == 0.:
+            experiments.set_field(pd, field)
+            ls_change.append(f"{pd.data_name:}: magnetic field = {field:} T")
+        if polarization is not None and experiments.take_polarization(pd) == 0.:
+            experiments.set_polarization(pd, polarization)
+            ls_change.append(f"{pd.data_name:}: polarization = {polarization:}")
+        if experiments.take_field(pd) == 0.:
+            l_missing.append({
+                "name": "field", "question": f"the magnetic field of {pd.data_name:} in tesla",
+                "type": "number", "hint": "a number in T, e.g. 1.0"})
+        if experiments.take_polarization(pd) == 0.:
+            l_missing.append({
+                "name": "polarization", "question": f"the polarization of the beam of {pd.data_name:}",
+                "type": "number", "minimum": -1., "maximum": 1., "hint": "a number from -1 to 1, e.g. 0.9"})
+        l_crystal.extend(crystal for crystal in experiments.take_experiment_crystals(cryspy_object, pd)
+                         if crystal not in l_crystal)
+    l_new: list = []
+    for crystal in l_crystal:
+        if len(experiments.take_induced_moment_atoms(crystal)) > 0:
+            continue
+        l_label = [str(item.label) for item in crystal.atom_site.items]
+        l_given = [label for label in (magnetic_atoms or []) if label in l_label]
+        if not l_given:
+            d_missing = {"name": "magnetic_atoms",
+                         "question": f"which atoms of {crystal.data_name:} are magnetic (they get a "
+                                     "susceptibility tensor)",
+                         "type": "array", "items": {"type": "string", "enum": l_label}, "minItems": 1,
+                         "hint": "labels of atoms: " + ", ".join(l_label)}
+            l_missing.append(propose_magnetic_atoms_question(crystal, d_missing))
+            continue
+        for label in l_given:
+            lande_atom = experiments.take_lande_of_atom(crystal, label) if lande is None else lande
+            ls_change.append(experiments.add_susceptibility(crystal, label, lande_atom))
+            l_new.append(crystal.atom_site_susceptibility[label])
+    l_missing = list({d_missing["name"]: d_missing for d_missing in l_missing}.values())
+    if len(l_missing) > 0:
+        raise ArgumentsNeeded(l_missing, "The model gives no magnetic scattering in the polarized powder "
+                                         "patterns: " + ", ".join(d["question"] for d in l_missing) + ".")
+    # new tensors and zero ones (up = down, no derivative step) get the best start value
+    for crystal in l_crystal:
+        if crystal.is_attribute("atom_site_susceptibility"):
+            l_new.extend(item for item in crystal.atom_site_susceptibility.items if item not in l_new and all(
+                float(getattr(item, f"chi_{ij:}", 0.)) == 0. for ij in ("11", "22", "33")))
+    if len(l_new) > 0:
+        for item in l_new:
+            item.chi_type = "Ciso"
+        chi_start = experiments.scan_chi_start(cryspy_object, l_new)
+        ls_change.append(f"start value chi_11 = {chi_start:g} mu_B/T (Ciso), the best of "
+                         f"{', '.join(f'{chi:g}' for chi in experiments.L_CHI_START):} for "
+                         + ", ".join(str(item.label) for item in l_new))
+    result = tool_calculate(cryspy_object)
+    ls_out = ["Changed:\n" + "\n".join(ls_change)] if ls_change else []
+    ls_check, flag_magnetic = form_polarized_powder_checks(cryspy_object, l_experiment, l_crystal)
+    ls_out.extend(ls_check)
+    if not flag_magnetic:
+        ls_out.insert(0, "Error: the model gives no magnetic scattering.")
+    ls_out.append(result["text"])
+    return {"text": "\n".join(ls_out), "metrics": result["metrics"]}
+
+
+def form_polarized_powder_checks(cryspy_object, l_experiment: list, l_crystal: list) -> tuple[list[str], bool]:
+    """Lines of check_polarized_powder_model after the calculation (does the
+    model give magnetic scattering, do the data call for a nonlinear model)
+    and False when a pattern has no magnetic scattering."""
+    ls_out, flag_magnetic = [], True
+    for pd in l_experiment:
+        difference = experiments.calc_polarized_difference(pd)
+        if difference is None:
+            continue
+        if difference < experiments.POLARIZED_DIFFERENCE_TOLERANCE:
+            flag_magnetic = False
+            ls_out.append(f"{pd.data_name:}: the calculated patterns up and down are equal although the "
+                          "field, the polarization and the magnetic atoms are given: check the magnetic atoms.")
+        else:
+            ls_out.append(f"{pd.data_name:}: the calculated patterns up and down differ "
+                          f"(max |up - down| / max (up + down) = {difference:.3g}): the model gives "
+                          "magnetic scattering.")
+    for crystal in l_crystal:
+        l_condition = experiments.take_field_conditions(cryspy_object, crystal)
+        if len(l_condition) > 1:
+            s_condition = "; ".join(f"{field_c:g} T" + ("" if temperature is None else f", {temperature:g} K")
+                                    for field_c, temperature in l_condition)
+            ls_out.append(S_NONLINEAR_MODEL.format(crystal=crystal.data_name, n=len(l_condition),
+                                                   conditions=s_condition))
+    return ls_out, flag_magnetic
+
+
+def propose_magnetic_atoms_question(crystal: Crystal, d_missing: dict) -> dict:
+    """The question of the magnetic atoms with the atoms of the magnetic
+    ions of the knowledge base as the proposal (proposals.py)."""
+    from cryspy.assistant.proposals import propose_magnetic_atoms
+    d_out = propose_magnetic_atoms(crystal, d_missing)
+    if isinstance(d_out.get("proposal"), str):
+        d_out["proposal"] = [label.strip() for label in d_out["proposal"].split(",") if label.strip()]
+    return d_out
+
+
 def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C901, PLR0912
                                 field: float | None = None,
                                 polarization: float | None = None,
@@ -2021,6 +2138,25 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
          "magnetic_atoms": {"type": "array", "items": {"type": "string"},
                             "description": "Labels of the magnetic atoms."},
          "lande": {"type": "number", "description": "Lande factor of the magnetic atoms."}},
+        flag_object_changed=True),
+    AssistantTool(
+        "check_polarized_powder_model",
+        "Polarized powder in a magnetic field (patterns up and down): check that the model gives "
+        "magnetic scattering; when no atom has a model of the induced moments, give the magnetic "
+        "atoms an isotropic susceptibility tensor (Lande factor of the ion from the knowledge base) "
+        "with the best start value; asks the user for a zero field or polarization and proposes "
+        "the magnetic atoms. Says when data at several fields and temperatures call for the "
+        "g-tensor or the crystal field.",
+        tool_check_polarized_powder_model,
+        {"experiment": {"type": "string",
+                        "description": "Name of the experiment; empty for all polarized powders."},
+         "field": {"type": "number", "description": "Magnetic field, T."},
+         "polarization": {"type": "number", "description": "Polarization of the beam."},
+         "magnetic_atoms": {"type": "array", "items": {"type": "string"},
+                            "description": "Labels of the magnetic atoms."},
+         "lande": {"type": "number", "description": (
+             "Lande factor of all the magnetic atoms; by default that of the ion of each atom "
+             "in the knowledge base (2 when not known).")}},
         flag_object_changed=True),
     AssistantTool(
         "check_twin_time_reversal",
