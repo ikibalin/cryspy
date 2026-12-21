@@ -17,6 +17,8 @@ with 'satellites' measured magnetic satellites H = h ± k: the magnetic
 structure with k is still to be found when its crystal is 'nuclear'.
 """
 
+from typing import Any
+
 import numpy
 
 from cryspy.cif.base.datan import DataN
@@ -253,12 +255,12 @@ def calc_flip_ratio_deviation(experiment: Diffrn) -> float | None:
     return float(numpy.max(l_deviation))
 
 
-def take_field(experiment: Diffrn) -> float:
+def take_field(experiment: DataN) -> float:
     setup = experiment.setup
     return float(setup.field) if setup.is_attribute("field") else 0.
 
 
-def take_polarization(experiment: Diffrn) -> float:
+def take_polarization(experiment: DataN) -> float:
     if not experiment.is_attribute("diffrn_radiation"):
         return 0.
     return float(experiment.diffrn_radiation.polarization)
@@ -303,7 +305,7 @@ def take_induced_moment_atoms(crystal: Crystal) -> list[str]:
     if not crystal.is_attribute("atom_site_scat"):
         return []
     l_scat = [str(item.label) for item in crystal.atom_site_scat.items]
-    l_label = []
+    l_label: list[str] = []
     for name in MOMENT_MODEL_CATEGORIES:
         if crystal.is_attribute(name):
             l_label.extend(str(item.label) for item in getattr(crystal, name).items
@@ -314,9 +316,9 @@ def take_induced_moment_atoms(crystal: Crystal) -> list[str]:
 def take_polarized_powder_experiments(cryspy_object, name: str = "") -> list[DataN]:
     """The 1D and 2D powder experiments with intensities for the two
     polarizations of the beam (all of them, or the one named)."""
-    l_experiment = [experiment for experiment in take_experiments(cryspy_object)
-                    if isinstance(experiment, (Pd, Pd2d)) and
-                    "polarized" in take_experiment_kinds(cryspy_object, experiment)]
+    l_experiment: list[DataN] = [experiment for experiment in take_experiments(cryspy_object)
+                                 if isinstance(experiment, (Pd, Pd2d)) and
+                                 "polarized" in take_experiment_kinds(cryspy_object, experiment)]
     if name.strip() != "":
         l_experiment = [experiment for experiment in l_experiment
                         if str(experiment.data_name).lower() == name.strip().lower()]
@@ -349,11 +351,11 @@ def calc_polarized_difference(experiment: DataN) -> float | None:
     another experiment."""
     if not (isinstance(experiment, Pd) and experiment.is_attribute("pd_proc")):
         return None
-    pd_proc = experiment.pd_proc
+    pd_proc: Any = experiment.pd_proc  # its columns are set by the calculation
     if not (pd_proc.is_attribute("intensity_plus_net") and pd_proc.is_attribute("intensity_minus_net")):
         return None
-    intensity_plus = numpy.array(pd_proc.intensity_plus_net, dtype=float)
-    intensity_minus = numpy.array(pd_proc.intensity_minus_net, dtype=float)
+    intensity_plus = numpy.asarray(pd_proc.intensity_plus_net, dtype=numpy.float64)
+    intensity_minus = numpy.asarray(pd_proc.intensity_minus_net, dtype=numpy.float64)
     total = float(numpy.max(numpy.abs(intensity_plus + intensity_minus))) if intensity_plus.size else 0.
     if total == 0.:
         return 0.
@@ -376,11 +378,11 @@ def take_lande_of_atom(crystal: Crystal, label: str) -> float:
     return float(d_ion["lande"])
 
 
-def set_field(experiment: Diffrn, field: float):
+def set_field(experiment: DataN, field: float):
     experiment.setup.field = field
 
 
-def set_polarization(experiment: Diffrn, polarization: float):
+def set_polarization(experiment: DataN, polarization: float):
     if experiment.is_attribute("diffrn_radiation"):
         experiment.diffrn_radiation.polarization = polarization
     else:

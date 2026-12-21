@@ -1146,7 +1146,8 @@ def tool_check_polarized_powder_model(cryspy_object, experiment: str = "",  # no
     if len(l_experiment) == 0:
         return {"text": "Error: no polarized powder experiment (intensities up and down)"
                         + (f" named '{experiment:}'." if experiment.strip() else ".")}
-    ls_change, l_missing = [], []
+    ls_change: list[str] = []
+    l_missing: list[dict] = []
     l_crystal: list[Crystal] = []
     for pd in l_experiment:
         if field is not None and experiments.take_field(pd) == 0.:
