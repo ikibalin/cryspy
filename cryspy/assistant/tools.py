@@ -1167,23 +1167,22 @@ def tool_check_polarized_powder_model(cryspy_object, experiment: str = "",  # no
         l_crystal.extend(crystal for crystal in experiments.take_experiment_crystals(cryspy_object, pd)
                          if crystal not in l_crystal)
     l_new: list = []
+    l_crystal_ask = []  # crystals without a model of the moments, their atoms not given
     for crystal in l_crystal:
         if len(experiments.take_induced_moment_atoms(crystal)) > 0:
             continue
         l_label = [str(item.label) for item in crystal.atom_site.items]
         l_given = [label for label in (magnetic_atoms or []) if label in l_label]
         if not l_given:
-            d_missing = {"name": "magnetic_atoms",
-                         "question": f"which atoms of {crystal.data_name:} are magnetic (they get a "
-                                     "susceptibility tensor)",
-                         "type": "array", "items": {"type": "string", "enum": l_label}, "minItems": 1,
-                         "hint": "labels of atoms: " + ", ".join(l_label)}
-            l_missing.append(propose_magnetic_atoms_question(crystal, d_missing))
+            l_crystal_ask.append(crystal)
             continue
         for label in l_given:
             lande_atom = experiments.take_lande_of_atom(crystal, label) if lande is None else lande
             ls_change.append(experiments.add_susceptibility(crystal, label, lande_atom))
             l_new.append(crystal.atom_site_susceptibility[label])
+    d_question = form_magnetic_atoms_question(l_crystal_ask, flag_answered=bool(l_new))
+    if d_question is not None:
+        l_missing.append(d_question)
     l_missing = list({d_missing["name"]: d_missing for d_missing in l_missing}.values())
     if len(l_missing) > 0:
         raise ArgumentsNeeded(l_missing, "The model gives no magnetic scattering in the polarized powder "
@@ -1235,6 +1234,35 @@ def form_polarized_powder_checks(cryspy_object, l_experiment: list, l_crystal: l
             ls_out.append(S_NONLINEAR_MODEL.format(crystal=crystal.data_name, n=len(l_condition),
                                                    conditions=s_condition))
     return ls_out, flag_magnetic
+
+
+def form_magnetic_atoms_question(l_crystal: list, flag_answered: bool) -> dict | None:
+    """One question of the magnetic atoms of the crystals that have no model
+    of the moments yet, or None when none is asked.
+
+    Only the crystals with ions of magnetic elements (the knowledge base)
+    are asked, so that a nonmagnetic phase (a can of Al, an impurity) needs
+    no answer; when no crystal has them, all are asked. Once the magnetic
+    atoms are given (flag_answered), the crystals they do not name are
+    nonmagnetic. The proposal joins the proposals of the crystals."""
+    if flag_answered or not l_crystal:
+        return None
+    l_with_ions = [crystal for crystal in l_crystal if propose_magnetic_atoms_question(crystal, {}).get("proposal")]
+    l_ask = l_with_ions or l_crystal
+    l_label = [str(item.label) for crystal in l_ask for item in crystal.atom_site.items]
+    s_crystal = ", ".join(crystal.data_name for crystal in l_ask)
+    d_missing = {"name": "magnetic_atoms",
+                 "question": f"which atoms of {s_crystal:} are magnetic (they get a susceptibility tensor)",
+                 "type": "array", "items": {"type": "string", "enum": l_label}, "minItems": 1,
+                 "hint": "labels of atoms: " + ", ".join(l_label)}
+    l_proposal, l_s_proposal = [], []
+    for crystal in l_with_ions:
+        d_crystal = propose_magnetic_atoms_question(crystal, {})
+        l_proposal.extend(d_crystal["proposal"])
+        l_s_proposal.append(str(d_crystal.get("s_proposal", "")))
+    if l_proposal:
+        d_missing.update(proposal=l_proposal, s_proposal="; ".join(l_s_proposal))
+    return d_missing
 
 
 def propose_magnetic_atoms_question(crystal: Crystal, d_missing: dict) -> dict:

@@ -38,6 +38,45 @@ def test_check_proposes_the_magnetic_atoms_and_adds_the_susceptibility():
     assert crystal.atom_site_susceptibility["Ho1"].chi_11 > 0.
 
 
+AL_CRYSTAL = """global_
+data_al
+_cell_length_a 4.05
+_cell_length_b 4.05
+_cell_length_c 4.05
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt "F m -3 m"
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_B_iso_or_equiv
+Al1 Al 0 0 0 0.5
+"""
+
+
+def test_a_nonmagnetic_phase_needs_no_magnetic_atoms():
+    """The pattern has a second phase without magnetic ions (a can of Al):
+    only the magnetic atoms of Ho2Ti2O7 are asked, and once given the check
+    goes on; before, the Al phase was asked for again at every call."""
+    from cryspy.cif.categories.phase import Phase
+    obj = load_without_magnetic_atoms()
+    obj.add_items([cryspy.str_to_globaln(AL_CRYSTAL).items[0]])
+    obj.pd_powder1.phase.items.append(Phase(label="al", scale=0.01, igsize=0.))
+    result = cryspy.call_assistant_tool(obj, "check_polarized_powder_model")
+    assert [d_missing["name"] for d_missing in result["missing"]] == ["magnetic_atoms"]
+    d_question = result["missing"][0]
+    assert "phase1" in d_question["question"] and "al" not in d_question["question"].split("of ")[1].split(" are")[0]
+    assert "Ho1" in d_question["proposal"] and "Al1" not in d_question["proposal"]
+    result = cryspy.call_assistant_tool(obj, "check_polarized_powder_model", {"magnetic_atoms": ["Ho1"]})
+    assert result["missing"] == [] and not result["flag_error"], result["text"]
+    assert "the model gives magnetic scattering" in result["text"]
+    assert not obj.crystal_al.is_attribute("atom_site_susceptibility")
+
+
 def test_check_keeps_a_present_model():
     obj = cryspy.load_file(F_HOTI)
     chi_11 = float(obj.crystal_phase1.atom_site_susceptibility["Ho1"].chi_11)
