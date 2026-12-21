@@ -297,6 +297,21 @@ def test_anisotropic_adp_with_constraints(tmp_path):
     assert numpy.allclose(diffrn.diffrn_refln.intensity, [9., 4., 2.25])
     assert diffrn.setup.wavelength == pytest.approx(1.2)
     assert numpy.all(numpy.isfinite(calc_intensities(obj)))
+    # ordered moments of k = 0 are not written, and it is said
+    crystal = obj.items[0]
+    crystal.add_items([cryspy.str_to_globaln("""global_
+data_m
+loop_
+_atom_site_moment_label
+_atom_site_moment_crystalaxis_x
+_atom_site_moment_crystalaxis_y
+_atom_site_moment_crystalaxis_z
+Fe1 0.0 0.0 3.0
+""").items[0].atom_site_moment])
+    with warnings.catch_warnings(record=True) as l_warning:
+        warnings.simplefilter("always")
+        save_mag2pol_files(obj, str(tmp_path / "nuclear_copy.xml"))
+    assert any("ordered moments (k = 0)" in str(warning.message) for warning in l_warning)
 
 
 def test_user_defined_element_is_refused(tmp_path):

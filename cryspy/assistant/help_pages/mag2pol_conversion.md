@@ -53,8 +53,11 @@ powder patterns, X-rays, magnetic space groups (MSG) and user-defined
 elements (give the atoms an element in Mag2Pol). Not converted, with a
 warning: magnetic structures given by basis vectors of irreducible
 representations, multipoles, absorption, user-defined form factors of known
-elements; on export: other extinction models, g-tensors, crystal fields,
-tables of moments, multipoles.
+elements; on export: other extinction models, ordered moments of k = 0
+(`atom_site_moment`), g-tensors, crystal fields, tables of moments,
+multipoles, the flipper efficiency (`cellEfficiency` of Mag2Pol is the ³He
+spin filter of spherical polarimetry, its flipping ratios have the beam
+polarization only).
 
 Checked with the tutorials of Mag2Pol: CrysPy reproduces their R factors
 without a refinement (two nuclear wavelengths; an antiferromagnet with

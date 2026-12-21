@@ -1150,6 +1150,10 @@ def save_mag2pol_files(rcif_object: GlobalN, file_xml: str) -> list[str]:
                      "atom_rho_multipole"):
             if crystal.is_attribute(name):
                 warn_conversion(f"Mag2Pol: {name} of {crystal.data_name} is not written.")
+        if crystal.is_attribute("atom_site_moment"):
+            # the convention of Mag2Pol for q = 0 (+q = -q) is not checked by a project
+            warn_conversion(f"Mag2Pol: the ordered moments (k = 0) of atom_site_moment of {crystal.data_name} "
+                            "are not written: give them in Mag2Pol with q = 0.")
         base_crystal = base if len(l_used) == 1 else f"{base}_{crystal.data_name}"
         l_diffrn_crystal = [diffrn for diffrn in l_diffrn if diffrn.phase.label.lower() == crystal.data_name.lower()]
         k_vector, _ = calc_fourier_moments(crystal)
