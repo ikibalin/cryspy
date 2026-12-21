@@ -32,6 +32,7 @@ from cryspy.refinement.stages.chi_sq import (
     take_measured_signal,
 )
 from cryspy.refinement.stages.phase import (
+    calc_extinction_of_phase,
     calc_index_hkl_multiplicity_for_phase,
     calc_phase_structure_factors,
     calc_powder_iint_1d_in_field_of_phase,
@@ -303,6 +304,13 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_in_out_phase["iint_plus"] = iint_plus
             dict_in_out_phase["iint_minus"] = iint_minus
 
+        # extinction in the crystallites (category extinction)
+        y_ext_plus, y_ext_minus = calc_extinction_of_phase(
+            dict_pd, dict_crystal, iint_plus, iint_minus, index_hkl, unit_cell_parameters,
+            numpy.cos(ttheta_hkl), wavelength, flag_xrays=radiation[0].startswith("X-rays"))
+        if y_ext_plus is not None:
+            iint_plus, iint_minus = iint_plus * y_ext_plus, iint_minus * y_ext_minus
+
         intensity_texture = calc_texture_correction_of_phase(
             dict_pd, dict_crystal, dict_in_out_phase, p_name, index_hkl, unit_cell_parameters, 0.5 * ttheta_hkl,
             flag_use_precalculated_data, flag_calc_analytical_derivatives)
@@ -368,9 +376,12 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             # |F_N|^2 keeps the profile of the phase, the rest (|F_M|^2, the
             # paramagnetic and the interference terms) is broadened
             weight_nucl = numpy.square(numpy.abs(f_nucl)) * multiplicity_hkl * texture_factor
-            weight_plus_mag = weight_plus - weight_nucl
-            weight_minus_mag = weight_minus - weight_nucl
-            weight_plus, weight_minus = weight_nucl, weight_nucl
+            weight_nucl_plus, weight_nucl_minus = weight_nucl, weight_nucl
+            if y_ext_plus is not None:
+                weight_nucl_plus, weight_nucl_minus = weight_nucl * y_ext_plus, weight_nucl * y_ext_minus
+            weight_plus_mag = weight_plus - weight_nucl_plus
+            weight_minus_mag = weight_minus - weight_nucl_minus
+            weight_plus, weight_minus = weight_nucl_plus, weight_nucl_minus
         signal_plus = (
             0.5
             * p_scale

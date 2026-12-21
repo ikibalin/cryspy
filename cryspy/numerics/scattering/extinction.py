@@ -1,6 +1,47 @@
 import numpy
 
 
+def calc_becker_coppens_y(x, coeff_x, coeff_a, coeff_b):
+    """Extinction factor of the fits of Becker and Coppens and its derivative by x.
+
+    y = (1 + c x + A x^2 / (1 + B x))^(-1/2) (Acta Cryst. (1974), A30, 129).
+    The fits hold while 1 + B x > 0 and y <= 1; for stronger extinction
+    (large x at back scattering, where A < 0) they give y > 1 or NaN, and
+    the leading term (1 + c x)^(-1/2) of Zachariasen is taken there.
+
+    Parameters
+    ----------
+    x : numpy.ndarray
+        Extinction argument (dimensionless), any shape.
+    coeff_x : float
+        Coefficient c of the linear term (2 or 2.12).
+    coeff_a : numpy.ndarray or float
+        Coefficient A(2theta), broadcast with x.
+    coeff_b : numpy.ndarray or float
+        Coefficient B(2theta), broadcast with x.
+
+    Returns
+    -------
+    y : numpy.ndarray
+        Extinction factor, 0 < y <= 1.
+    der_y_x : numpy.ndarray
+        Derivative of y by x.
+    """
+    x_sq = numpy.square(x)
+    one_bx = 1. + coeff_b * x
+    safe_one_bx = numpy.where(one_bx > 0., one_bx, 1.)
+    bracket = 1. + coeff_x * x + coeff_a * x_sq / safe_one_bx
+    flag_fit = (one_bx > 0.) & (bracket >= 1.)
+    bracket = numpy.where(flag_fit, bracket, 1. + coeff_x * x)
+    y = 1. / numpy.sqrt(bracket)
+    der_bracket_x = numpy.where(
+        flag_fit,
+        coeff_x + 2. * coeff_a * x / safe_one_bx - coeff_a * coeff_b * x_sq / numpy.square(safe_one_bx),
+        coeff_x)
+    der_y_x = -0.5 * numpy.power(y, 3) * der_bracket_x
+    return y, der_y_x
+
+
 def calc_extinction_sphere_primary(
         f_sq, radius, volume_unit_cell, cos_2theta, wavelength,
         flag_f_sq: bool = False, flag_radius: bool = False,
@@ -13,10 +54,8 @@ def calc_extinction_sphere_primary(
     A = 0.20 + 0.45 * cos_2theta
     B = 0.22 - 0.12 * (0.5-cos_2theta)**2
     x_sq = numpy.square(x)
-    y_p = 1./numpy.sqrt(1 + 2 * x + A * x_sq / (1.+ B*x))
+    y_p, der_yp_x = calc_becker_coppens_y(x, 2., A, B)
     dder = {}
-    der_yp_x = -0.5*numpy.power(y_p, 3)*(
-        2. + 2.*A*x / (1.+B*x) - A*B*x_sq / numpy.square(1.+ B*x))
     if flag_f_sq:
         ones_f_sq = numpy.ones_like(f_sq)
         dder["f_sq"] = der_yp_x * 1.5 * numpy.square(
@@ -68,12 +107,8 @@ def calc_extinction_sphere_secondary_gauss(  # noqa: PLR0913
             numpy.square(wavelength*radius/volume_unit_cell) * term_1
     A = 0.58 + 0.48 * cos_2theta + 0.24 * numpy.square(cos_2theta)
     B = 0.02 - 0.025 * cos_2theta
-    x_sq = numpy.square(x)
-    y_s = 1./numpy.sqrt(1 + 2.12 * x + A * x_sq / (1.+ B*x))
-    y_s[numpy.isnan(y_s)]=1.
+    y_s, der_ys_x = calc_becker_coppens_y(x, 2.12, A, B)
     dder = {}
-    der_ys_x = -0.5*numpy.power(y_s, 3)*(
-        2.12 + 2.*A*x / (1.+B*x) - A*B*x_sq / numpy.square(1.+ B*x))
     if flag_f_sq:
         ones_f_sq = numpy.ones_like(f_sq)
         dder["f_sq"] = der_ys_x * 1.5 * wavelength*numpy.square(
@@ -127,11 +162,8 @@ def calc_extinction_sphere_secondary_lorentz(  # noqa: PLR0913
     B_1 = -0.45 * cos_2theta # cos_2theta <= 0.
     B_2 = 0.15 - 0.2 * numpy.square(0.75 - cos_2theta) # cos_2theta > 0.
     B = numpy.where(cos_2theta> 0., B_2, B_1)
-    x_sq = numpy.square(x)
-    y_s = 1./numpy.sqrt(1 + 2 * x + A * x_sq / (1.+ B*x))
+    y_s, der_ys_x = calc_becker_coppens_y(x, 2., A, B)
     dder = {}
-    der_ys_x = -0.5*numpy.power(y_s, 3)*(
-        2. + 2.*A*x / (1.+B*x) - A*B*x_sq / numpy.square(1.+ B*x))
     if flag_f_sq:
         ones_f_sq = numpy.ones_like(f_sq)
         dder["f_sq"] = der_ys_x * 1.5 * wavelength*numpy.square(
@@ -276,3 +308,65 @@ def calc_extinction_qani(np_hkl,  # noqa: PLR0913
         )
 
     return y, dder
+
+
+R_ELECTRON = 0.28179403  # classical radius of the electron, 10^-12 cm (units of the neutron scattering lengths)
+
+
+def calc_extinction_of_powder(  # noqa: PLR0913
+        model: str, f_sq, cos_2theta, wavelength, volume_unit_cell, radius: float = 0.,
+        mosaicity: float = 0., q_ij=None, index_hkl_equivalent=None):
+    """Extinction factor of the reflections of a powder.
+
+    Every crystallite of the powder is a small crystal: the extinction of
+    a reflection is the one of a single crystal of the size of the
+    crystallites, for the squared structure factor of the reflection in
+    each polarization of the beam (averaged over the directions of the
+    field). The models are the ones of the single crystals:
+
+    - "gauss", "lorentz": a sphere of radius `radius` with the mosaicity
+      `mosaicity` (Becker & Coppens, Acta Cryst. A30, 129 (1974),
+      calc_extinction_sphere);
+    - "qani": the anisotropic extinction by the tensor q_ij
+      (calc_extinction_qani), averaged over the reflections equivalent by
+      symmetry, which have one intensity in a powder.
+
+    Parameters
+    ----------
+    model : str
+        "gauss", "lorentz" or "qani"; any other value gives no extinction.
+    f_sq : numpy.ndarray
+        Squared structure factor, 10^-12 cm units squared, shape (..., n_hkl).
+    cos_2theta : numpy.ndarray
+        cos(2θ) of the reflections, shape (n_hkl,) or broadcast with f_sq.
+    wavelength : float or numpy.ndarray
+        Wavelength, Å; shape (n_hkl,) for time-of-flight.
+    volume_unit_cell : float
+        Volume of the unit cell, Å^3.
+    radius : float
+        Radius of the crystallites, μm (models gauss, lorentz).
+    mosaicity : float
+        Mosaicity, minutes of arc (models gauss, lorentz).
+    q_ij : tuple
+        q_hh, q_kk, q_ll, q_hk, q_hl, q_kl (model qani).
+    index_hkl_equivalent : numpy.ndarray
+        Reflections equivalent by symmetry, shape (3, n_hkl, n_equivalent)
+        (model qani).
+
+    Returns
+    -------
+    numpy.ndarray
+        Extinction factor y (1 without extinction), the shape of f_sq.
+    """
+    model = str(model).lower()
+    f_sq = numpy.asarray(f_sq, dtype=float)
+    if model.startswith(("gauss", "lorentz")):
+        return calc_extinction_sphere(
+            f_sq, radius, mosaicity, volume_unit_cell, cos_2theta, wavelength, model)[0]
+    if model == "qani":
+        q_hh, q_kk, q_ll, q_hk, q_hl, q_kl = q_ij
+        l_y = [calc_extinction_qani(index_hkl_equivalent[:, :, i_eq], f_sq, q_hh, q_kk, q_ll, q_hk, q_hl, q_kl,
+                                    cos_2theta, wavelength)[0]
+               for i_eq in range(index_hkl_equivalent.shape[2])]
+        return numpy.mean(l_y, axis=0)
+    return numpy.ones_like(f_sq)

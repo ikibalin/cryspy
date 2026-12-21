@@ -33,6 +33,7 @@ from cryspy.refinement.stages.chi_sq import (
     take_measured_signal,
 )
 from cryspy.refinement.stages.phase import (
+    calc_extinction_of_phase,
     calc_phase_structure_factors,
     calc_powder_iint_2d_of_phase,
     choose_texture_correction,
@@ -373,6 +374,12 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         if not (iint_plus is iint_plus_cached and "iint_plus_perp" in dict_in_out_phase):
             take_iint_perp_par(d_factor, beam_polarization, flipper_efficiency, magnetic_field,
                                dict_in_out_phase, index_hkl.shape[1])
+        # extinction of the grains, on local copies: the cache keeps the intensities without it
+        y_ext_plus, y_ext_minus = calc_extinction_of_phase(
+            dict_pd, dict_crystal, iint_plus, iint_minus, index_hkl, unit_cell_parameters,
+            numpy.cos(ttheta_hkl), float(numpy.atleast_1d(wavelength)[0]))
+        if y_ext_plus is not None:
+            iint_plus, iint_minus = iint_plus * y_ext_plus, iint_minus * y_ext_minus
 
         if flag_phase_texture:
             flag_texture_g1 = numpy.any(flags_texture_g1)

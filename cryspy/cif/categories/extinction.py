@@ -7,7 +7,11 @@ from cryspy.numerics.objects import form_items_by_dictionary
 
 
 class Extinction(ItemN):
-    """Extinction.
+    """Extinction of a single crystal or of the crystallites of a powder.
+
+The strong reflections are weakened by extinction in single-crystal
+(diffrn) and powder (pd, pd2d, tof) experiments; in a powder every
+crystallite is a small crystal of the given radius.
 
 If model is "gauss" or "lorentz", then the following parameters are considered:
     - mosaicity in minutes

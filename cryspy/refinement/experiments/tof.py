@@ -24,6 +24,7 @@ from cryspy.refinement.stages.chi_sq import (
     take_measured_signal,
 )
 from cryspy.refinement.stages.phase import (
+    calc_extinction_of_phase,
     calc_phase_structure_factors,
     calc_powder_iint_1d_in_field_of_phase,
     calc_texture_correction_of_phase,
@@ -170,6 +171,13 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
     iint_plus, iint_minus = calc_powder_iint_1d_in_field_of_phase(
         dict_tof, dict_crystal, d_factor, index_hkl, unit_cell_parameters, p_name, dict_in_out_phase,
         flag_use_precalculated_data=flag_use_precalculated_data)
+    # extinction in the crystallites at the wavelength of every reflection, 2 d sin(theta_bank)
+    ttheta_bank = float(numpy.atleast_1d(dict_tof["ttheta_bank"])[0])
+    y_ext_plus, y_ext_minus = calc_extinction_of_phase(
+        dict_tof, dict_crystal, iint_plus, iint_minus, index_hkl, unit_cell_parameters,
+        numpy.full(d_hkl.shape, numpy.cos(ttheta_bank)), 2. * d_hkl * numpy.sin(0.5 * ttheta_bank))
+    if y_ext_plus is not None:
+        iint_plus, iint_minus = iint_plus * y_ext_plus, iint_minus * y_ext_minus
 
     intensity_texture = calc_texture_correction_of_phase(
         dict_tof, dict_crystal, dict_in_out_phase, p_name, index_hkl, unit_cell_parameters,

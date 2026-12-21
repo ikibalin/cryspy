@@ -9,6 +9,7 @@ from cryspy.cif.base.datan import DataN, take_items_by_class
 from cryspy.cif.categories.chi2 import Chi2
 from cryspy.cif.categories.diffrn_radiation import DiffrnRadiation
 from cryspy.cif.categories.exclude import ExcludeL
+from cryspy.cif.categories.extinction import Extinction
 from cryspy.cif.categories.field_averaging import FieldAveraging
 from cryspy.cif.categories.phase import PhaseL
 from cryspy.cif.categories.range import Range
@@ -66,6 +67,7 @@ class TOF(DataN):
         DiffrnRadiation,
         Chi2,
         Range,
+        Extinction,
         TextureL,
         TextureShL,
         TextureShCoefficientL,

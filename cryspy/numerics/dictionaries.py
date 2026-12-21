@@ -400,6 +400,30 @@ class DictExperiment(DictBlock, total=False):
     """Mosaicity."""
     flags_extinction_mosaicity: Annotated[BoolArray, Axes(1)]
     """Refined mosaicity."""
+    extinction_q_hh: Annotated[FloatArray, Axes(1)]
+    """Component hh of the anisotropic extinction (model qani)."""
+    flags_extinction_q_hh: Annotated[BoolArray, Axes(1)]
+    """Refined q_hh."""
+    extinction_q_kk: Annotated[FloatArray, Axes(1)]
+    """Component kk of the anisotropic extinction."""
+    flags_extinction_q_kk: Annotated[BoolArray, Axes(1)]
+    """Refined q_kk."""
+    extinction_q_ll: Annotated[FloatArray, Axes(1)]
+    """Component ll of the anisotropic extinction."""
+    flags_extinction_q_ll: Annotated[BoolArray, Axes(1)]
+    """Refined q_ll."""
+    extinction_q_hk: Annotated[FloatArray, Axes(1)]
+    """Component hk of the anisotropic extinction."""
+    flags_extinction_q_hk: Annotated[BoolArray, Axes(1)]
+    """Refined q_hk."""
+    extinction_q_hl: Annotated[FloatArray, Axes(1)]
+    """Component hl of the anisotropic extinction."""
+    flags_extinction_q_hl: Annotated[BoolArray, Axes(1)]
+    """Refined q_hl."""
+    extinction_q_kl: Annotated[FloatArray, Axes(1)]
+    """Component kl of the anisotropic extinction."""
+    flags_extinction_q_kl: Annotated[BoolArray, Axes(1)]
+    """Refined q_kl."""
     flag_asymmetry: bool | None
     """chi_sq of the asymmetry of polarized neutrons (chi2_asymmetry)."""
 
@@ -621,30 +645,6 @@ class DictDiffrn(DictExperiment, total=False):
     """Matrix UB."""
     magnetic_field: Annotated[FloatArray, Axes(3), Unit("T")]  # type: ignore[misc]
     """Field vector in the Cartesian system of the crystal: B times the third row of U."""
-    extinction_q_hh: Annotated[FloatArray, Axes(1)]
-    """Component hh of the anisotropic extinction (model qani)."""
-    flags_extinction_q_hh: Annotated[BoolArray, Axes(1)]
-    """Refined q_hh."""
-    extinction_q_kk: Annotated[FloatArray, Axes(1)]
-    """Component kk of the anisotropic extinction."""
-    flags_extinction_q_kk: Annotated[BoolArray, Axes(1)]
-    """Refined q_kk."""
-    extinction_q_ll: Annotated[FloatArray, Axes(1)]
-    """Component ll of the anisotropic extinction."""
-    flags_extinction_q_ll: Annotated[BoolArray, Axes(1)]
-    """Refined q_ll."""
-    extinction_q_hk: Annotated[FloatArray, Axes(1)]
-    """Component hk of the anisotropic extinction."""
-    flags_extinction_q_hk: Annotated[BoolArray, Axes(1)]
-    """Refined q_hk."""
-    extinction_q_hl: Annotated[FloatArray, Axes(1)]
-    """Component hl of the anisotropic extinction."""
-    flags_extinction_q_hl: Annotated[BoolArray, Axes(1)]
-    """Refined q_hl."""
-    extinction_q_kl: Annotated[FloatArray, Axes(1)]
-    """Component kl of the anisotropic extinction."""
-    flags_extinction_q_kl: Annotated[BoolArray, Axes(1)]
-    """Refined q_kl."""
     twin_fraction: Annotated[FloatArray, Axes("n_twin")]
     """Volume fractions of the twin domains."""
     flags_twin_fraction: Annotated[BoolArray, Axes("n_twin")]
