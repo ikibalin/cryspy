@@ -66,3 +66,18 @@ def test_recipe_gives_the_susceptibility_before_refining_it():
     assert "check_polarized_powder_model" in l_action
     assert ("call_method", {"method": "define_background_points"}) in recipe.steps[0].actions
     assert "nonlinear" in [step.name for step in recipe.steps]
+
+
+def test_peak_at_a_forbidden_reflection_is_named_and_kept():
+    """(200) of Fd-3m is forbidden for the nuclear structure; in a field the
+    local anisotropy of Ho gives it. find_propagation_vectors called it a
+    peak not explained by anything and proposed to exclude it: a single
+    peak is never significant among all candidates, and the reflections of
+    the k = 0 candidate were taken with the magnetic ones."""
+    from cryspy.refinement.magnetic_irreps import form_powder_propagation_text, take_powder_propagation_vectors
+    obj = load_without_magnetic_atoms()
+    d_found = take_powder_propagation_vectors(obj)
+    assert (2, 0, 0) in [hkl for _, hkl in d_found["forbidden"]["powder1"]]
+    text = form_powder_propagation_text(obj, d_found)
+    assert "(2 0 0)" in text and "do not exclude them" in text
+    assert "set_chi_type Cani" in text
