@@ -206,3 +206,28 @@ def test_parameters_of_the_profile():
     assert not is_profile_parameter("pd_pd.setup.field")
     assert not is_profile_parameter("crystal_ho.atom_site_susceptibility[Ho1].chi_11")
     assert not is_profile_parameter("crystal_pbso4.atom_site[Pb].fract_x")
+
+
+def test_profile_matching_defines_a_guessed_background():
+    """A small model asked for the recipe profile_matching called the tool
+    profile_matching alone, with the constant background of the file: the
+    tool now defines a guessed background from the measured pattern first
+    (kept by undo_refinement, as define_background_points of the recipe). A
+    background of points is kept."""
+    rcif, experiment, _ = load_pbso4(ttheta_max=40.)
+    background = experiment.pd_background
+    l_ttheta = list(background.ttheta)
+    background.items[:] = background.items[:2]
+    for item in background.items:
+        item.intensity = 100.
+    result = cryspy.call_assistant_tool(rcif, "profile_matching")
+    assert not result["flag_error"], result["text"]
+    assert "the background was a guess" in result["text"]
+    assert len(experiment.pd_background.items) > 2
+    assert numpy.ptp(numpy.array(experiment.pd_background.intensity)) > 1.
+    assert "undo_refinement keeps it" in result["text"]
+    # a background of points is not touched
+    rcif, experiment, _ = load_pbso4(ttheta_max=40.)
+    result = cryspy.call_assistant_tool(rcif, "profile_matching")
+    assert "the background was a guess" not in result["text"]
+    assert list(experiment.pd_background.ttheta) == l_ttheta

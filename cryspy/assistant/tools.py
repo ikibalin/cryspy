@@ -756,6 +756,9 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
         s_title = "Profile matching with the fixed intensities of pd_peak finished."
     else:
         s_title = "Profile matching finished: the intensities (>= 0) are written to pd_peak."
+    # before the snapshot, as define_background_points of the recipe: undo_refinement
+    # keeps the new points (the snapshot holds values, not the points of a loop)
+    ls_background = experiments.define_guessed_backgrounds(cryspy_object)
     try:
         result = run_refinement_with_history(
             cryspy_object,
@@ -765,6 +768,9 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
     except ValueError as error:
         return {"text": f"Error: {error:}"}
     take_history(cryspy_object).matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
+    if ls_background:
+        result["text"] = ("Changed before the profile matching (undo_refinement keeps it):\n"
+                          + "\n".join(ls_background) + "\n" + result["text"])
     result["text"] += (
         "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
         "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "

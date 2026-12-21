@@ -95,6 +95,30 @@ def take_powder_experiments(cryspy_object) -> list[DataN]:
             if isinstance(experiment, (Pd, Pd2d, TOF))]
 
 
+def is_background_guess(experiment: DataN) -> bool:
+    """The background of a 1D powder pattern is a guess: no points, two
+    points at most, or one intensity at all points (a constant)."""
+    if not experiment.is_attribute("pd_background"):
+        return True
+    intensity = numpy.asarray(experiment.pd_background.intensity, dtype=float)
+    return intensity.size <= 2 or bool(numpy.ptp(intensity) <= 1e-6 * max(float(numpy.abs(intensity).max()), 1.))
+
+
+def define_guessed_backgrounds(cryspy_object) -> list[str]:
+    """Define from the measured pattern (define_background_points) the
+    background of every 1D powder pattern whose background is a guess
+    (is_background_guess); the lines that say what changed. A profile
+    matching cannot make up for a guessed background with free intensities."""
+    ls_out = []
+    for experiment in take_powder_experiments(cryspy_object):
+        if isinstance(experiment, Pd) and experiment.is_attribute("pd_meas") and is_background_guess(experiment):
+            experiment.define_background_points()
+            ls_out.append(f"{experiment.get_name():}: the background was a guess (a constant or two points at "
+                          f"most): {len(experiment.pd_background.intensity):} points defined from the "
+                          "measured pattern.")
+    return ls_out
+
+
 def take_experiments_without_peaks(cryspy_object) -> list[str]:
     """Names of the experiments whose phases have crystals, none of which
     scatters (flag_scattering_crystal): their calculated pattern is the
