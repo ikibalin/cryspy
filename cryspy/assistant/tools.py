@@ -116,6 +116,7 @@ from cryspy.assistant.requirements import (
     form_requirements_text,
     has_requirements,
 )
+from cryspy.assistant.results import tool_read_result
 from cryspy.assistant.tool_base import (
     MAX_PARAMETERS_IN_LIST,
     ArgumentsNeeded,
@@ -2282,6 +2283,19 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         tool_run_procedure,
         {"name": {"type": "string"}}, required=("name", ),
         flag_object_changed=True, flag_extra_arguments=True),
+    AssistantTool(
+        "read_result",
+        "Read a part of a long result of an earlier action that was shown cut, with "
+        "\"[... more lines not shown: read_result id ...]\" at its end: the lines from a line, "
+        "or only the lines with some words (a parameter, a reflection, a data block).",
+        tool_read_result,
+        {"id": {"type": "string",
+                "description": "Id of the result, as \"r3\" in \"Result of refine [r3]\"."},
+         "from_line": {"type": "integer", "minimum": 1,
+                       "description": "First line to read (default 1)."},
+         "words": {"type": "string",
+                   "description": "Words, separated by spaces: only the lines with one of them."}},
+        required=("id", ), flag_object_needed=False),
 ]
 
 

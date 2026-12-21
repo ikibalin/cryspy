@@ -10,6 +10,8 @@ Groups:
     assistant (parse_recipe, take_recipes, run_recipe, ...);
   - tools: the tools given to a language model (L_ASSISTANT_TOOLS,
     AssistantTool, call_assistant_tool, form_matching_tools_text);
+  - long results of the tools given to a model in parts, read again with
+    the tool read_result (keep_result, give_result, shorten_observation);
   - procedures and methods: their parameters and descriptions for forms
     and menus (describe_procedure, take_procedure_parameters, ...);
   - refined parameters of an object (take_parameter_records);
@@ -54,6 +56,7 @@ from cryspy.assistant.recipes import (
     take_recipes,
     take_user_recipe_folder,
 )
+from cryspy.assistant.results import give_result, keep_result, shorten_observation
 from cryspy.assistant.tools import (
     L_ASSISTANT_TOOLS,
     AssistantTool,
@@ -92,6 +95,10 @@ __all__ = [
     "convert_assistant_answer",
     "form_matching_tools_text",
     "suggest_assistant_requests",
+    # long results of the tools given in parts (tool read_result)
+    "give_result",
+    "keep_result",
+    "shorten_observation",
     # procedures and methods
     "describe_procedure",
     "find_cif_objects",
