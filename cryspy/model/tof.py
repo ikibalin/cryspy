@@ -17,6 +17,7 @@ from cryspy.cif.categories.refine_ls import RefineLs
 from cryspy.cif.categories.refln import ReflnL
 from cryspy.cif.categories.refln_susceptibility import ReflnSusceptibilityL
 from cryspy.cif.categories.setup import Setup
+from cryspy.cif.categories.stacking_fault import StackingFaultL
 from cryspy.cif.categories.texture import TextureL
 from cryspy.cif.categories.texture_sh import (
     SampleGoniometer,
@@ -55,7 +56,7 @@ class TOF(DataN):
     ----------
         - setup, tof_profile, phase, tof_background, tof_meas (mandatory)
         - diffrn_radiation, chi2, range, extinction,
-          texture, exclude, tof_proc, tof_peak, refine_ls, refln_#phase_name
+          texture, stacking_fault, exclude, tof_proc, tof_peak, refine_ls, refln_#phase_name
           refln_susceptibility_#phase_name (optional)
     """
 
@@ -71,6 +72,7 @@ class TOF(DataN):
         TextureL,
         TextureShL,
         TextureShCoefficientL,
+        StackingFaultL,
         SampleGoniometer,
         TOFIntensityIncident,
         ExcludeL,
@@ -211,7 +213,7 @@ class TOF(DataN):
 
     def take_values_not_by_paths(self, ddict_diffrn, l_parameter_name: list = None, l_sigma: list = None):  # noqa: PLR0912, PLR0915
         keys = ddict_diffrn.keys()
-        for name in ("texture_sh", "texture_sh_coefficient"):
+        for name in ("texture_sh", "texture_sh_coefficient", "stacking_fault"):
             if self.is_attribute(name):
                 getattr(self, name).take_parameters_from_dictionary(
                     ddict_diffrn, l_parameter_name=list(l_parameter_name or []),

@@ -23,7 +23,7 @@ from cryspy.refinement.magnetic_broadening import form_y_mag_by_hkl
 from cryspy.refinement.results import ChiSqResult
 from cryspy.refinement.stacking_fault import (
     calc_stacking_fault_profile,
-    calc_stacking_fault_scale,
+    spread_faulted_reflections,
     take_stacking_fault_of_phase,
 )
 from cryspy.refinement.stages.chi_sq import (
@@ -327,20 +327,10 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 row_fault, dict_crystal, index_hkl, unit_cell_parameters,
                 wavelength, ttheta_zs, form_cw_profile_parameters(profile),
                 dict_cache=dict_in_out_phase, flag_xrays=flag_xrays, lorentz_parameters=(k, cthm))
-            if numpy.any(flag_faulted):
-                profile_pv = numpy.array(profile_pv, copy=True)
-                profile_pv[:, flag_faulted] = profile_faulted
-                # the intensity of a spread reflection is the one of its part
-                # of the rods (the Bragg |F|^2 is replaced, the magnetic part
-                # is kept and spread in the same way)
-                f2_structure = numpy.square(numpy.abs(f_charge if flag_xrays else f_nucl))
-                change = calc_stacking_fault_scale(
-                    f2_structure, f2_model, multiplicity_hkl) * iint_faulted - \
-                    f2_structure[flag_faulted]
-                iint_plus = numpy.array(iint_plus, dtype=float, copy=True)
-                iint_minus = numpy.array(iint_minus, dtype=float, copy=True)
-                iint_plus[flag_faulted] += change
-                iint_minus[flag_faulted] += change
+            profile_pv, iint_plus, iint_minus = spread_faulted_reflections(
+                profile_pv, iint_plus, iint_minus, multiplicity_hkl,
+                numpy.square(numpy.abs(f_charge if flag_xrays else f_nucl)),
+                flag_faulted, profile_faulted, iint_faulted, f2_model)
             dict_in_out_phase["stacking_fault_flag_hkl"] = flag_faulted
         dict_in_out_phase["profile_pv"] = profile_pv
 

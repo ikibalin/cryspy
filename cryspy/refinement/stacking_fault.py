@@ -1,4 +1,4 @@
-"""Stacking faults in 1D powder experiments (loop stacking_fault).
+"""Stacking faults in 1D powder experiments, pd and tof (loop stacking_fault).
 
 A phase built of layers normal to N = (h k l) can have stacking faults:
 the next layer is placed, with the probability alpha after a normal
@@ -11,7 +11,8 @@ cryspy/numerics/profiles/stacking_faults.py), the others stay sharp Bragg
 peaks. Rietveld: the intensity of the rods comes from the structure (the
 integrated intensity of a rod is kept); profile matching: the shapes come
 from the model, the intensities are free. The spread lines are convolved
-with the instrumental profile (resolution and asymmetry p1-p4).
+with the instrumental profile: the resolution and asymmetry p1-p4 at
+constant wavelength, the peak shape of the experiment in time of flight.
 
 The procedures add the rows and report them; diagnose_peak_widths finds
 the groups of reflections broader than the instrument and the fault
@@ -358,10 +359,9 @@ def combine_cells_of_rods(l_cell: list, primitive):
     return i_first, d_tau_cell, nearest, q_mid
 
 
-def calc_ttheta_of_points(q, metric, wavelength: float):
-    """Scattering angle 2theta (radians) of the points q (n, 3) of the reciprocal space."""
-    s = numpy.sqrt(numpy.maximum(numpy.einsum("ni,ij,nj->n", q, metric, q), 0.))
-    return calc_ttheta_by_sthovl(0.5 * s, wavelength)
+def calc_s_of_points(q, metric):
+    """|Q| = 1/d (1/angstrom) of the points q (n, 3) of the reciprocal space."""
+    return numpy.sqrt(numpy.maximum(numpy.einsum("ni,ij,nj->n", q, metric, q), 0.))
 
 
 def calc_terms_at_points(model: dict, q):
@@ -380,9 +380,8 @@ def calc_terms_at_points(model: dict, q):
     return f_layer, phase
 
 
-def form_stacking_fault_setup(model: dict, index_hkl, unit_cell_parameters, wavelength: float,
-                              reduced_symm_elems, centrosymmetry: bool, s_max: float,
-                              d_s: float) -> dict:
+def form_stacking_fault_setup(model: dict, index_hkl, reduced_symm_elems, centrosymmetry: bool,
+                              s_max: float, d_s: float) -> dict:
     """Points of the rods and the terms of the model that do not depend on alpha and beta.
 
     Parameters
@@ -395,6 +394,13 @@ def form_stacking_fault_setup(model: dict, index_hkl, unit_cell_parameters, wave
         Largest |Q| = 2 sin(theta) / lambda (1/angstrom) of the rods.
     d_s : float
         Wanted step in |Q| along the rods (1/angstrom).
+
+    Returns
+    -------
+    dict
+        The cells of the rods with their |Q| ("cell_s", 1/angstrom) and the
+        |Q| of the spread reflections ("s_hkl_faulted"): the positions in
+        the pattern follow from them (2theta or time of flight).
     """
     index_hkl = numpy.asarray(index_hkl, dtype=int)
     g = model["g"]
@@ -448,10 +454,9 @@ def form_stacking_fault_setup(model: dict, index_hkl, unit_cell_parameters, wave
     i_first, d_tau_cell, nearest, q_mid = combine_cells_of_rods(l_cell, primitive)
     flag_cell = nearest >= 0
     nearest = numpy.where(flag_cell, nearest, 0)
-    ttheta_mid = calc_ttheta_of_points(q_mid, metric, wavelength)
+    s_mid = calc_s_of_points(q_mid, metric)
     f_layer, phase = calc_terms_at_points(model, q)
-    ttheta_hkl = calc_ttheta_of_points(index_hkl[:, index_f].transpose().astype(float), metric,
-                                       wavelength)
+    s_hkl_faulted = calc_s_of_points(index_hkl[:, index_f].transpose().astype(float), metric)
     # every point belongs to a cell starting there (or, at the end of a rod,
     # ending there): the column of a sharp peak at that point
     point_cell = numpy.zeros(q.shape[0], dtype=int)
@@ -461,10 +466,10 @@ def form_stacking_fault_setup(model: dict, index_hkl, unit_cell_parameters, wave
     setup.update({
         "index_faulted": index_f, "f_layer": f_layer, "phase": phase, "point_cell": point_cell,
         "point_member": point_member,
-        "cell_first": i_first, "cell_d_tau": d_tau_cell, "cell_ttheta": ttheta_mid,
+        "cell_first": i_first, "cell_d_tau": d_tau_cell, "cell_s": s_mid,
         "cell_column": point_column[nearest],
         "cell_weight": numpy.where(flag_cell, point_weight[nearest], 0.),
-        "ttheta_hkl_faulted": ttheta_hkl, "n_point": q.shape[0],
+        "s_hkl_faulted": s_hkl_faulted, "n_point": q.shape[0],
     })
     return setup
 
@@ -500,17 +505,98 @@ def calc_stacking_fault_intensity(setup: dict, alpha: float, beta: float):
 
 
 def form_setup_key(row: dict, unit_cell_parameters, dict_crystal: dict, index_hkl,
-                   wavelength: float, s_max: float, flag_xrays: bool):
+                   s_max: float, d_s: float, flag_xrays: bool):
     """Parameters the setup depends on (all but alpha and beta)."""
     l_part = [numpy.asarray(row["normal_index"], dtype=float), numpy.asarray(row["shift"], dtype=float),
               numpy.array([numpy.nan if row.get("layer_cut") is None else row["layer_cut"],
-                           wavelength, round(s_max, 4), float(flag_xrays)]),
+                           round(s_max, 4), float(f"{d_s:.6g}"), float(flag_xrays)]),
               numpy.asarray(unit_cell_parameters, dtype=float),
               numpy.asarray(index_hkl, dtype=float).ravel()]
     for key in ("atom_fract_xyz", "atom_occupancy", "atom_b_iso", "atom_beta"):
         if key in dict_crystal:
             l_part.append(numpy.real(numpy.asarray(dict_crystal[key], dtype=complex)).ravel())
     return numpy.round(numpy.concatenate(l_part), 9).tobytes()
+
+
+def take_stacking_fault_setup(row: dict, dict_crystal: dict, index_hkl, unit_cell_parameters,
+                              s_max: float, d_s: float, dict_cache: dict = None,
+                              flag_xrays: bool = False) -> dict:
+    """The setup of form_stacking_fault_setup, kept in dict_cache ("stacking_fault_setup")
+    while only alpha, beta or the profile change."""
+    key = form_setup_key(row, unit_cell_parameters, dict_crystal, index_hkl, s_max, d_s, flag_xrays)
+    setup = None if dict_cache is None else dict_cache.get("stacking_fault_setup")
+    if setup is None or setup.get("key") != key:
+        reduced_symm_elems, centrosymmetry = take_symmetry_of_crystal(dict_crystal)
+        model = form_stacking_model(row, dict_crystal, unit_cell_parameters, flag_xrays)
+        setup = form_stacking_fault_setup(model, index_hkl, reduced_symm_elems, centrosymmetry,
+                                          s_max, d_s)
+        setup["key"] = key
+        if dict_cache is not None:
+            dict_cache["stacking_fault_setup"] = setup
+    return setup
+
+
+def calc_masses_on_grid(setup: dict, row: dict, grid, position_cell, position_hkl, factor_cell):
+    """Intensity of the spread reflections put on the points of a uniform grid.
+
+    Parameters
+    ----------
+    setup : dict
+        take_stacking_fault_setup.
+    row : dict
+        take_stacking_fault_of_phase (alpha, beta).
+    grid : array (n_grid,)
+        Uniform grid of the pattern (2theta or time).
+    position_cell, position_hkl : array (n_cell,), (n_faulted,)
+        Positions of the cells of the rods and of the spread reflections in
+        the units of the grid.
+    factor_cell : array (n_cell,)
+        Factor of the intensity of a cell relative to the one of its
+        reflection (Lorentz factor of the pattern).
+
+    Returns
+    -------
+    flag_faulted : array (n_hkl,) of bool
+    mass : array (n_grid, n_faulted)
+        Share of every reflection at the points of the grid (sum 1 inside
+        the grid, without the factor of the cells).
+    intensity : array (n_faulted,)
+        Intensity of the spread reflections (per equivalent, units of
+        |F|^2 of the model).
+    """
+    flag_faulted = setup["flag_faulted"]
+    if row["probability"] <= PROBABILITY_MIN:
+        # no faults: the Bragg reflections
+        flag_faulted = numpy.zeros_like(flag_faulted)
+    if not numpy.any(flag_faulted):
+        return flag_faulted, numpy.zeros((grid.size, 0)), numpy.zeros(0)
+    cell_mass, sharp = calc_stacking_fault_intensity(
+        setup, row["probability"], row["probability_repeat"])
+    column = setup["cell_column"]
+    n_faulted = int(numpy.count_nonzero(flag_faulted))
+    intensity = numpy.bincount(column, weights=cell_mass, minlength=n_faulted) + sharp
+    # a reflection without intensity (extinct in all the stackings) gets no line
+    norm = numpy.where(intensity > 1e-12 * max(float(numpy.max(numpy.abs(intensity))), 1e-300),
+                       intensity, numpy.inf)
+    step = float(grid[1] - grid[0])
+    mass = numpy.zeros((grid.size, n_faulted))
+    position = (position_cell - grid[0]) / step
+    flag = (position >= 0.) & (position < grid.size - 1)
+    index_low = numpy.floor(position[flag]).astype(int)
+    fraction = position[flag] - index_low
+    weight = (cell_mass * factor_cell)[flag] / norm[column[flag]]
+    numpy.add.at(mass, (index_low, column[flag]), weight * (1. - fraction))
+    numpy.add.at(mass, (index_low + 1, column[flag]), weight * fraction)
+    # the sharp part: a Bragg line at the reflection
+    position = (position_hkl - grid[0]) / step
+    flag = (position >= 0.) & (position < grid.size - 1) & (sharp != 0.)
+    index_low = numpy.floor(position[flag]).astype(int)
+    fraction = position[flag] - index_low
+    i_column = numpy.flatnonzero(flag)
+    weight = sharp[flag] / norm[flag]
+    numpy.add.at(mass, (index_low, i_column), weight * (1. - fraction))
+    numpy.add.at(mass, (index_low + 1, i_column), weight * fraction)
+    return flag_faulted, mass, intensity
 
 
 def calc_stacking_fault_profile(
@@ -555,54 +641,114 @@ def calc_stacking_fault_profile(
     s_max = 2. * numpy.sin(0.5 * min(float(ttheta_grid[-1]), numpy.pi)) / wavelength
     step = float(ttheta_grid[1] - ttheta_grid[0]) if ttheta_grid.size > 1 else 1e-3
     d_s = step * max(numpy.cos(0.5 * float(ttheta_grid[-1])), 0.2) / wavelength
-    key = form_setup_key(row, unit_cell_parameters, dict_crystal, index_hkl, wavelength, s_max,
-                         flag_xrays)
-    setup = None if dict_cache is None else dict_cache.get("stacking_fault_setup")
-    if setup is None or setup.get("key") != key:
-        reduced_symm_elems, centrosymmetry = take_symmetry_of_crystal(dict_crystal)
-        model = form_stacking_model(row, dict_crystal, unit_cell_parameters, flag_xrays)
-        setup = form_stacking_fault_setup(
-            model, index_hkl, unit_cell_parameters, wavelength, reduced_symm_elems,
-            centrosymmetry, s_max, d_s)
-        setup["key"] = key
-        if dict_cache is not None:
-            dict_cache["stacking_fault_setup"] = setup
-    flag_faulted = setup["flag_faulted"]
-    if row["probability"] <= PROBABILITY_MIN:
-        # no faults: the Bragg reflections
-        flag_faulted = numpy.zeros_like(flag_faulted)
-    if not numpy.any(flag_faulted):
-        return flag_faulted, numpy.zeros((ttheta_zs.size, 0)), numpy.zeros(0), setup["f2_bragg"]
-    cell_mass, sharp = calc_stacking_fault_intensity(
-        setup, row["probability"], row["probability_repeat"])
-    column = setup["cell_column"]
-    n_faulted = int(numpy.count_nonzero(flag_faulted))
-    intensity = numpy.bincount(column, weights=cell_mass, minlength=n_faulted) + sharp
-    # a reflection without intensity (extinct in all the stackings) gets no line
-    norm = numpy.where(intensity > 1e-12 * max(float(numpy.max(numpy.abs(intensity))), 1e-300),
-                       intensity, numpy.inf)
-    ttheta_cell = setup["cell_ttheta"]
+    setup = take_stacking_fault_setup(row, dict_crystal, index_hkl, unit_cell_parameters, s_max, d_s,
+                                      dict_cache, flag_xrays)
+    if not numpy.any(setup["flag_faulted"]) or row["probability"] <= PROBABILITY_MIN:
+        return (numpy.zeros_like(setup["flag_faulted"]), numpy.zeros((ttheta_zs.size, 0)), numpy.zeros(0),
+                setup["f2_bragg"])
+    ttheta_cell = calc_ttheta_by_sthovl(0.5 * setup["cell_s"], wavelength)
+    ttheta_hkl = calc_ttheta_by_sthovl(0.5 * setup["s_hkl_faulted"], wavelength)
     lf_ratio = calc_lorentz_factor(ttheta_cell, k=k, cthm=cthm)[0] / \
-        calc_lorentz_factor(setup["ttheta_hkl_faulted"], k=k, cthm=cthm)[0][column]
-    position = (ttheta_cell - ttheta_grid[0]) / step
-    flag = (position >= 0.) & (position < ttheta_grid.size - 1)
-    index_low = numpy.floor(position[flag]).astype(int)
-    fraction = position[flag] - index_low
-    weight = (cell_mass * lf_ratio)[flag] / norm[column[flag]]
-    mass = numpy.zeros((ttheta_grid.size, n_faulted))
-    numpy.add.at(mass, (index_low, column[flag]), weight * (1. - fraction))
-    numpy.add.at(mass, (index_low + 1, column[flag]), weight * fraction)
-    # the sharp part: a Bragg line at the reflection
-    position = (setup["ttheta_hkl_faulted"] - ttheta_grid[0]) / step
-    flag = (position >= 0.) & (position < ttheta_grid.size - 1) & (sharp != 0.)
-    index_low = numpy.floor(position[flag]).astype(int)
-    fraction = position[flag] - index_low
-    i_column = numpy.flatnonzero(flag)
-    weight = sharp[flag] / norm[flag]
-    numpy.add.at(mass, (index_low, i_column), weight * (1. - fraction))
-    numpy.add.at(mass, (index_low + 1, i_column), weight * fraction)
+        calc_lorentz_factor(ttheta_hkl, k=k, cthm=cthm)[0][setup["cell_column"]]
+    flag_faulted, mass, intensity = calc_masses_on_grid(
+        setup, row, ttheta_grid, ttheta_cell, ttheta_hkl, lf_ratio)
     profile_grid = calc_profile_pseudo_voigt(ttheta_zs, ttheta_grid, *profile_parameters)[0]
     return flag_faulted, profile_grid @ mass, intensity, setup["f2_bragg"]
+
+
+def form_virtual_grid_of_time(time):
+    """Uniform grid of time (microseconds) where the spread reflections are sampled.
+
+    The step is half the median step of the data; the grid covers the data
+    with a margin of 2 % on both sides.
+    """
+    time = numpy.sort(numpy.asarray(time, dtype=float))
+    step = 0.5 * float(numpy.median(numpy.diff(time))) if time.size > 1 else 1.
+    margin = 0.02 * float(time[-1] - time[0])
+    t_min, t_max = float(time[0]) - margin, float(time[-1]) + margin
+    n_point = min(int(numpy.ceil((t_max - t_min) / step)) + 1, MAX_GRID_POINTS)
+    return numpy.linspace(t_min, t_max, n_point)
+
+
+def calc_stacking_fault_profile_tof(
+        row: dict, dict_crystal: dict, index_hkl, unit_cell_parameters, dict_tof: dict, d_point,
+        dict_cache: dict = None, flag_xrays: bool = False):
+    """Profiles of the spread reflections of a phase in a time-of-flight pattern (Hendricks-Teller model).
+
+    The intensity along the rods is put on a fine grid of time of flight
+    (t = zero + dtt1 d + dtt2 d^2) and convolved with the peak shape of
+    the experiment (calc_tof_profile); a reflection without faults keeps
+    the profile of the phase. The intensity of a cell of the rods at d
+    gets the factor (d / d_hkl)^4 of the time-of-flight intensity relative
+    to the one of its reflection.
+
+    Parameters
+    ----------
+    row : dict
+        take_stacking_fault_of_phase.
+    dict_crystal : dict
+        Dictionary of the crystal of the phase.
+    index_hkl : array (3, n_hkl)
+        Reflections of the phase.
+    unit_cell_parameters : array (6,)
+        a, b, c (angstrom), alpha, beta, gamma (radians).
+    dict_tof : dict
+        Dictionary of the experiment: time (microseconds), zero, dtt1,
+        dtt2 and the peak shape.
+    d_point : array (n_point,)
+        d (angstrom) of the points of the pattern.
+    dict_cache : dict, optional
+        The setup of the rods is kept there.
+    flag_xrays : bool
+        The structure factors of the layers are the ones of X-rays.
+
+    Returns
+    -------
+    The same as calc_stacking_fault_profile, the profile in 1/microsecond.
+    """
+    from cryspy.numerics.profiles.powder_diffraction_tof import (
+        calc_d_by_time_for_thermal_neutrons,
+        calc_time_for_thermal_neutrons_by_d,
+    )
+    from cryspy.refinement.stages.profile import calc_tof_profile
+    zero, dtt1, dtt2 = dict_tof["zero"], dict_tof["dtt1"], dict_tof["dtt2"]
+    time_grid = None if dict_cache is None else dict_cache.get("stacking_fault_grid_time")
+    time = numpy.asarray(dict_tof["time"], dtype=float)
+    if time_grid is None or time_grid[0] > time.min() or time_grid[-1] < time.max():
+        time_grid = form_virtual_grid_of_time(time)
+        if dict_cache is not None:
+            dict_cache["stacking_fault_grid_time"] = time_grid
+    d_grid = numpy.atleast_1d(calc_d_by_time_for_thermal_neutrons(time_grid, zero, dtt1, dtt2))
+    d_min, d_max = float(numpy.min(d_grid)), float(numpy.max(d_grid))
+    s_max = 1. / max(d_min, 1e-3)
+    # the step in |Q| of one step of time at the largest d, at most 5 times
+    # finer than at the smallest d (as at constant wavelength)
+    step = float(time_grid[1] - time_grid[0])
+    dt_dd = numpy.abs(float(numpy.atleast_1d(dtt1)[0]) + 2. * float(numpy.atleast_1d(dtt2)[0]) *
+                      numpy.array([d_min, d_max]))
+    d_s_grid = step / (dt_dd * numpy.square(numpy.array([d_min, d_max])))
+    d_s = max(float(d_s_grid[1]), float(d_s_grid[0]) / 5.)
+    setup = take_stacking_fault_setup(row, dict_crystal, index_hkl, unit_cell_parameters, s_max, d_s,
+                                      dict_cache, flag_xrays)
+    n_point = time.size
+    if not numpy.any(setup["flag_faulted"]) or row["probability"] <= PROBABILITY_MIN:
+        return (numpy.zeros_like(setup["flag_faulted"]), numpy.zeros((n_point, 0)), numpy.zeros(0),
+                setup["f2_bragg"])
+    d_cell = 1. / numpy.maximum(setup["cell_s"], 1e-12)
+    d_hkl = 1. / setup["s_hkl_faulted"]
+    time_cell = calc_time_for_thermal_neutrons_by_d(d_cell, zero, dtt1, dtt2)
+    time_hkl = calc_time_for_thermal_neutrons_by_d(d_hkl, zero, dtt1, dtt2)
+    factor_cell = numpy.power(d_cell / d_hkl[setup["cell_column"]], 4)
+    flag_faulted, mass, intensity = calc_masses_on_grid(
+        setup, row, time_grid, time_cell, time_hkl, factor_cell)
+    # only the points of the grid with intensity, in parts (the profile is
+    # n_point x n_grid)
+    profile = numpy.zeros((n_point, mass.shape[1]))
+    rows = numpy.flatnonzero(numpy.any(mass != 0., axis=1))
+    for start in range(0, rows.size, 2000):
+        part = rows[start:start + 2000]
+        profile += calc_tof_profile(dict_tof, d_point, time_grid[part], d_grid[part]) @ mass[part]
+    return flag_faulted, profile, intensity, setup["f2_bragg"]
 
 
 def calc_stacking_fault_scale(f2_structure, f2_model, multiplicity) -> float:
@@ -612,6 +758,48 @@ def calc_stacking_fault_scale(f2_structure, f2_model, multiplicity) -> float:
     if model <= 0.:
         return 0.
     return float((numpy.asarray(f2_structure) * weight).sum()) / model
+
+
+def spread_faulted_reflections(  # noqa: PLR0913
+        profile, iint_plus, iint_minus, multiplicity_hkl, f2_structure,
+        flag_faulted, profile_faulted, iint_faulted, f2_model) -> tuple:
+    """Profiles and intensities of a phase with the faulted reflections spread.
+
+    The profiles of the faulted reflections are replaced by their lines along
+    the rods; their intensity becomes the one of their part of the rods: the
+    Bragg |F|^2 is replaced, the magnetic part is kept and spread in the
+    same way. The arrays given are not changed.
+
+    Parameters
+    ----------
+    profile : numpy.ndarray
+        Profiles of the reflections at the points, shape (n_point, n_hkl).
+    iint_plus, iint_minus : numpy.ndarray
+        Integrated intensities of the reflections for the beam up and down,
+        shape (n_hkl,).
+    multiplicity_hkl : numpy.ndarray
+        Multiplicities of the reflections, shape (n_hkl,).
+    f2_structure : numpy.ndarray
+        Bragg |F|^2 of the reflections (nuclear or charge), shape (n_hkl,).
+    flag_faulted, profile_faulted, iint_faulted, f2_model
+        Output of calc_stacking_fault_profile or calc_stacking_fault_profile_tof.
+
+    Returns
+    -------
+    tuple
+        profile, iint_plus, iint_minus.
+    """
+    if not numpy.any(flag_faulted):
+        return profile, iint_plus, iint_minus
+    profile = numpy.array(profile, copy=True)
+    profile[:, flag_faulted] = profile_faulted
+    change = calc_stacking_fault_scale(f2_structure, f2_model, multiplicity_hkl) * iint_faulted - \
+        f2_structure[flag_faulted]
+    iint_plus = numpy.array(iint_plus, dtype=float, copy=True)
+    iint_minus = numpy.array(iint_minus, dtype=float, copy=True)
+    iint_plus[flag_faulted] += change
+    iint_minus[flag_faulted] += change
+    return profile, iint_plus, iint_minus
 
 
 # ---------------------------------------------------------------------------
@@ -690,7 +878,8 @@ def add_stacking_fault(
     the plane of the layers); the others stay sharp. Rietveld: the
     intensities of the rods come from the structure; profile matching:
     the shapes from the model, the intensities free. The probabilities are
-    refined. Only the 1D powder experiments at constant wavelength (pd).
+    refined. The 1D powder experiments at constant wavelength (pd) and
+    of time of flight (tof).
 
     Parameters
     ----------
@@ -705,7 +894,7 @@ def add_stacking_fault(
     phase_label : str
         Label of the phase; empty for every phase of the experiments.
     experiment : str
-        Name of the powder experiment; empty for all pd experiments.
+        Name of the powder experiment; empty for all pd and tof experiments.
     probability_repeat : float
         Start value of the probability of a fault after a fault (0 ... 1); negative: not used (independent faults).
     layer_cut : float
@@ -716,11 +905,11 @@ def add_stacking_fault(
     str
         The phases with the faults, the stacking operation, the layer and the reflections they spread.
     """
-    l_experiment = take_powder_1d_experiments(rcif_object, experiment)
+    l_experiment = take_experiments_of_layers(rcif_object, experiment)
     if len(l_experiment) == 0:
-        if any(isinstance(item, (Pd2d, TOF)) for item in rcif_object.items):
+        if any(isinstance(item, Pd2d) for item in rcif_object.items):
             raise ValueError("The stacking faults are implemented only for the 1D "
-                             "powder experiments at constant wavelength (pd).")
+                             "powder experiments (pd, tof).")
         return "No powder experiments" + (f" named '{experiment:}'." if experiment else ".")
     normal_index, shift_vector = check_stacking_fault_input(
         normal, shift, probability, probability_repeat)
@@ -748,12 +937,35 @@ def add_stacking_fault(
             loop.items.append(row)
             s_line = f"{pd.data_name:}, phase {label:}: "
             if crystal is not None:
-                s_line += form_report_of_row(row, crystal, float(pd.setup.wavelength))[2:]
+                s_line += form_report_of_row(row, crystal, take_sthovl_max_of_experiment(pd))[2:]
             else:
                 s_line += (f"layers ({normal.strip():}), fault shift ({shift.strip():}), "
                            f"probability {float(probability):.3f}.")
             ls_out.append(s_line + " The probabilities are refined.")
     return "\n".join(ls_out)
+
+
+def take_experiments_of_layers(rcif_object: GlobalN, experiment: str = "") -> list:
+    """Powder experiments with stacking faults (pd, tof), or the one with the data name experiment."""
+    name = experiment.strip().lower()
+    l_experiment = take_powder_1d_experiments(rcif_object, experiment)
+    l_experiment += [item for item in rcif_object.items if isinstance(item, TOF)
+                     and (name == "" or item.data_name.lower() == name)]
+    return l_experiment
+
+
+def take_sthovl_max_of_experiment(experiment) -> float:
+    """Largest sin(theta)/lambda (1/angstrom) of the reflections of a pd (by the
+    wavelength) or tof (by the shortest time of the pattern) experiment."""
+    if isinstance(experiment, TOF):
+        from cryspy.numerics.profiles.powder_diffraction_tof import calc_d_by_time_for_thermal_neutrons
+        parameters = experiment.tof_parameters
+        dtt2 = float(parameters.dtt2) if parameters.is_attribute("dtt2") else 0.
+        time_min = float(numpy.min(numpy.array(experiment.tof_meas.time, dtype=float)))
+        d_min = float(numpy.atleast_1d(calc_d_by_time_for_thermal_neutrons(
+            time_min, float(parameters.zero), float(parameters.dtt1), dtt2))[0])
+        return 0.5 / max(d_min, 1e-3)
+    return 0.999 / float(experiment.setup.wavelength)
 
 
 def describe_rule(shift_vector) -> str:
@@ -775,7 +987,7 @@ def report_stacking_fault(rcif_object: GlobalN, experiment: str = ""):
     rcif_object : GlobalN
         The object with the crystals and the powder experiments.
     experiment : str
-        Name of the powder experiment; empty for all pd experiments.
+        Name of the powder experiment; empty for all pd and tof experiments.
 
     Returns
     -------
@@ -783,20 +995,20 @@ def report_stacking_fault(rcif_object: GlobalN, experiment: str = ""):
         Report in markdown.
     """
     ls_out = []
-    for pd in take_powder_1d_experiments(rcif_object, experiment):
+    for pd in take_experiments_of_layers(rcif_object, experiment):
         if not pd.is_attribute("stacking_fault"):
             continue
-        wavelength = float(pd.setup.wavelength)
+        sthovl_max = take_sthovl_max_of_experiment(pd)
         ls_out.append(f"# {pd.data_name:}")
         for row in pd.stacking_fault.items:
             crystal = take_crystal_by_label(rcif_object, row.phase_label)
             if crystal is None:
                 ls_out.append(f"- {row.phase_label:}: no crystal with this label.")
                 continue
-            ls_out.append(form_report_of_row(row, crystal, wavelength))
+            ls_out.append(form_report_of_row(row, crystal, sthovl_max))
         ls_out.append("")
     if len(ls_out) == 0:
-        return "No pd experiment has stacking faults (stacking_fault)."
+        return "No pd or tof experiment has stacking faults (stacking_fault)."
     return "\n".join(ls_out).strip()
 
 
@@ -818,8 +1030,8 @@ def describe_operation(rotation, translation) -> str:
     return ", ".join(l_part)
 
 
-def form_report_of_row(row, crystal, wavelength: float) -> str:
-    """Lines of the report for one phase."""
+def form_report_of_row(row, crystal, sthovl_max: float) -> str:
+    """Lines of the report for one phase (reflections up to sthovl_max, 1/angstrom)."""
     from cryspy.numerics.scattering.structure_factor import (
         calc_extinction_rule_by_symmetry_elements,
     )
@@ -855,7 +1067,7 @@ def form_report_of_row(row, crystal, wavelength: float) -> str:
     if model["variants"].shape[0] == 0:
         return s_line + ". The shift is a lattice vector: no reflection sees the faults."
     index_hkl = calc_index_hkl_multiplicity_for_phase(
-        dict_crystal, 1e-4, 0.999 / wavelength, ucp)[0]
+        dict_crystal, 1e-4, sthovl_max, ucp)[0]
     if "full_symm_elems" in dict_crystal:
         flag_absent = calc_extinction_rule_by_symmetry_elements(
             index_hkl, dict_crystal["full_symm_elems"], dict_crystal["translation_elems"], False)

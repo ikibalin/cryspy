@@ -18,6 +18,11 @@ from cryspy.refinement.experiments.pd_matching import (
     take_matching_reflections,
 )
 from cryspy.refinement.results import ChiSqResult
+from cryspy.refinement.stacking_fault import (
+    calc_stacking_fault_profile_tof,
+    spread_faulted_reflections,
+    take_stacking_fault_of_phase,
+)
 from cryspy.refinement.stages.chi_sq import (
     calc_chi_sq_of_pattern,
     form_unknown_derivatives,
@@ -190,6 +195,18 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
     else:
         profile_tof = calc_tof_profile(dict_tof, d, time_hkl, d_hkl)
         dict_in_out_phase["profile_tof"] = profile_tof
+
+    # stacking_fault: the reflections that see the fault shift are spread
+    # along the normal of the layers (local copies, the cache keeps the Bragg
+    # profile and intensities)
+    row_fault = take_stacking_fault_of_phase(dict_tof, p_name)
+    if row_fault is not None:
+        flag_faulted, profile_faulted, iint_faulted, f2_model = calc_stacking_fault_profile_tof(
+            row_fault, dict_crystal, index_hkl, unit_cell_parameters, dict_tof, d, dict_cache=dict_in_out_phase)
+        profile_tof, iint_plus, iint_minus = spread_faulted_reflections(
+            profile_tof, iint_plus, iint_minus, multiplicity_hkl, numpy.square(numpy.abs(d_factor["f_nucl"])),
+            flag_faulted, profile_faulted, iint_faulted, f2_model)
+        dict_in_out_phase["stacking_fault_flag_hkl"] = flag_faulted
 
     # 0.5 to have the same meaning for the scale factor as in FullProf
     lorentz_factor = calc_lorentz_factor(dict_tof["ttheta_bank"], flag_ttheta=False)[0]
