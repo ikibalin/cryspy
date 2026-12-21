@@ -379,3 +379,22 @@ def test_mem_density_isosurfaces_in_view():
     html = crystal.get_structure_view_html(
         dataclasses.replace(settings, density_file_subtracted=F_YTIO3_DEN), js="3Dmol-min.js")
     assert "addVolumetricData" not in html
+
+
+def test_view_cells_show_the_magnetic_period():
+    from cryspy.cif.functions.view_structure import calc_view_cells
+    k_vectors = numpy.array([[1. / 3., 0.], [0., 0.25], [0., 0.]])
+    assert calc_view_cells((1, 1, 1), k_vectors) == (3, 4, 1)
+    assert calc_view_cells((5, 2, 2), k_vectors) == (5, 4, 2)  # the user's larger numbers are kept
+    assert calc_view_cells((1, 1, 1), numpy.array([[0.5], [0.], [1. / 8.]])) == (2, 1, 6)  # at most 6
+    assert calc_view_cells((1, 1, 1), numpy.array([[0.2817], [0.], [0.]])) == (4, 1, 1)  # incommensurate
+
+
+def test_uniform_moments_and_waves_add():
+    from cryspy.model.crystal import add_moments_xyz
+    uniform = numpy.array([[1., numpy.nan, numpy.nan], [0., numpy.nan, numpy.nan], [0., numpy.nan, numpy.nan]])
+    waves = numpy.array([[0.5, 2., numpy.nan], [0., 0., numpy.nan], [1., 0., numpy.nan]])
+    total = add_moments_xyz(uniform, waves)
+    numpy.testing.assert_allclose(total[:, :2], [[1.5, 2.], [0., 0.], [1., 0.]])
+    assert numpy.all(numpy.isnan(total[:, 2]))
+    assert add_moments_xyz(None, waves) is waves

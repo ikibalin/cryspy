@@ -298,3 +298,24 @@ def test_powder_pattern_of_two_propagation_vectors_equals_supercell():
     n_cell_sq = float(numpy.prod(N_CELL)) ** 2
     numpy.testing.assert_allclose(signal_s, n_cell_sq * signal_k,
                                   rtol=1e-6, atol=1e-6 * signal_s.max())
+
+
+def test_view_of_two_propagation_vectors():
+    """The 3D view shows the magnetic supercell 3 x 4 x 1 by itself, with the
+    moments of the reference at every atom."""
+    from cryspy.cif.functions.view_structure import StructureViewSettings
+    crystal = form_crystal()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        scene = crystal.get_structure_scene(StructureViewSettings(show_boundary_atoms=False))
+    assert scene["n_cells"] == tuple(N_CELL)
+    m_m_norm = numpy.array(crystal.cell.m_m_norm, dtype=float)
+    n_site = 0
+    for l_site in take_reference_sites().values():
+        for position, moment in l_site:
+            distance = numpy.abs(scene["atom_fract_xyz"] - numpy.asarray(position)[:, None]).max(axis=0)
+            i_atom = int(numpy.argmin(distance))
+            assert distance[i_atom] < 1e-6
+            numpy.testing.assert_allclose(scene["moment_xyz"][:, i_atom], m_m_norm @ moment, atol=1e-8)
+            n_site += 1
+    assert n_site == 12 * (4 + 1 + 4)
