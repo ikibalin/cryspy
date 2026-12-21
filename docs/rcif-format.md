@@ -202,7 +202,8 @@ _atom_rho_orbital_radial_slater_coeff_4s
 A magnetic structure with a propagation vector `k` is described as in msCIF
 (J. M. Perez-Mato et al., J. Phys.: Condens. Matter 24 (2012) 163201), the
 format of the Bilbao MAGNDATA database and of Jana2006; MAGNDATA files with
-one or several wave vectors load directly. The moment of an atom at the position `r`
+one or several wave vectors load directly (multi-k structures: see "Several
+propagation vectors" below). The moment of an atom at the position `r`
 (fractional, the lattice translation included) is
 
 `M(x4) = cos * cos(2 pi x4) + sin * sin(2 pi x4)`, `x4 = k.r`,
@@ -263,6 +264,64 @@ diffraction with constant wavelength, single-crystal intensities and
 polarized flip ratios are calculated; magnetic satellites are not
 yet listed in the `pd_peak` loop, and time-of-flight and 2D powder
 experiments give an error.
+
+### Several propagation vectors (multi-k)
+
+CrysPy calculates structures with several propagation vectors at once
+(multi-k structures, a (3+d)-dimensional superspace group): every vector is a
+row of `cell_wave_vector`, the operations have one superspace coordinate per
+vector (`x4` for k1, `x5` for k2, ...), `atom_site_Fourier_wave_vector`
+names the wave of each vector (`q1_coeff`, `q2_coeff`) and every row of
+`atom_site_moment_Fourier` says its wave by `wave_vector_seq_id`. The moment
+of an atom is the sum of its waves,
+
+`M = sum_n (cos_n cos(2 pi x(3+n)) + sin_n sin(2 pi x(3+n)))`, `x(3+n) = k_n.r`,
+
+plus its uniform part `atom_site_moment`, when it has one.
+
+```text
+loop_
+_cell_wave_vector_seq_id
+_cell_wave_vector_x
+_cell_wave_vector_y
+_cell_wave_vector_z
+1 0.3333333333 0.0 0.0
+2 0.0 0.25 0.0
+
+loop_
+_space_group_symop_magn_ssg_operation.id
+_space_group_symop_magn_ssg_operation.algebraic
+1 x1,x2,x3,x4,x5,+1
+2 -x1,-x2,-x3,-x4,-x5,+1
+
+loop_
+_atom_site_Fourier_wave_vector.seq_id
+_atom_site_Fourier_wave_vector.q1_coeff
+_atom_site_Fourier_wave_vector.q2_coeff
+1 1 0
+2 0 1
+
+loop_
+_atom_site_moment_Fourier.atom_site_label
+_atom_site_moment_Fourier.axis
+_atom_site_moment_Fourier.wave_vector_seq_id
+_atom_site_moment_Fourier_param.cos
+_atom_site_moment_Fourier_param.sin
+Fe1 x 1 1.2 0.3
+Fe1 y 2 0.8 0.2
+```
+
+The satellites `h ± k_n` of all vectors are calculated for single crystals,
+1D powders and flip ratios (satellites of different vectors at the same
+position add coherently); `add_propagation_vector` adds a second vector to a
+crystal with a superspace group, `make_magnetic_supercell` writes a
+commensurate multi-k structure as a P1 supercell, and the 3D view
+(`view_structure`, CrysPy Editor) shows one magnetic period, for example
+3 x 4 x 1 cells for the vectors above. Limits: only the first harmonics
+(every wave is one of the vectors) and no operation exchanging the vectors
+(each `x(3+n)` goes to `+-x(3+n)`), so a multi-k structure of a star of
+equivalent arms is described with the operations of the group that keeps
+every arm.
 
 **Parameters not defined by the data.** When `2k` is integer (for example
 `(1/2, 0, 1/2)`), the atoms see only a few values of `x4`, so some
