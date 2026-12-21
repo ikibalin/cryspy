@@ -11,7 +11,7 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.io.mag2pol import Mag2PolFormatError, load_mag2pol, save_mag2pol_files
+from cryspy.io.mag2pol import Mag2PolFormatError, load_mag2pol, read_mag2pol_xml, save_mag2pol_files
 
 TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
 <mag2polSampleFile>
@@ -312,6 +312,33 @@ Fe1 0.0 0.0 3.0
         warnings.simplefilter("always")
         save_mag2pol_files(obj, str(tmp_path / "nuclear_copy.xml"))
     assert any("ordered moments (k = 0)" in str(warning.message) for warning in l_warning)
+
+
+def test_results_with_a_text_and_one_extinction_of_intensities(tmp_path):
+    """A text attribute of the results of the last fit is left out (it
+    stopped the import); the export takes the scale and the extinction of
+    the experiment with integrated intensities, not of the flipping ratios."""
+    atoms = [("MFE3", (0., 0., 0.), (0., 0., 0.), None), ("O", (0.5, 0.5, 0.), (0., 0., 0.), None)]
+    file_xml = write_project(tmp_path, "both", atoms, [("x,y,z", 1.)], {"int": INT_NUCLEAR, "fli": FLI},
+                             space_group="P4/mmm", k=(0., 0., 0.), polarization=0.9)
+    path_xml = tmp_path / "both.xml"
+    path_xml.write_text(path_xml.read_text().replace(
+        "</fitParameters>", '<results chiSquare="12.5" reducedChiSquare="1.25" date="Monday"/></fitParameters>'))
+    assert read_mag2pol_xml(file_xml)["results"] == {"chiSquare": 12.5, "reducedChiSquare": 1.25}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = load_mag2pol(file_xml)
+    l_diffrn = [item for item in obj.items if isinstance(item, cryspy.Diffrn)]
+    diffrn_int = next(diffrn for diffrn in l_diffrn if not diffrn.diffrn_refln.is_attribute("fr"))
+    diffrn_fr = next(diffrn for diffrn in l_diffrn if diffrn.diffrn_refln.is_attribute("fr"))
+    obj.items.remove(diffrn_int)
+    obj.items.append(diffrn_int)  # the flipping ratios first
+    diffrn_fr.extinction.q_hh = 0.
+    with warnings.catch_warnings(record=True) as l_warning:
+        warnings.simplefilter("always")
+        save_mag2pol_files(obj, str(tmp_path / "both_copy.xml"))
+    assert any("one extinction for all the data" in str(warning.message) for warning in l_warning)
+    assert 'x11="0.4"' in (tmp_path / "both_copy.xml").read_text()
 
 
 def test_user_defined_element_is_refused(tmp_path):

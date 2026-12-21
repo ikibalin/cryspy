@@ -70,6 +70,13 @@ def test_read_int_file_with_satellites_of_moduli(tmp_path):
     assert table["wavelength"] == pytest.approx(0.83)
 
 
+def test_short_int_file_is_refused(tmp_path):
+    file_int = tmp_path / "short.int"
+    file_int.write_text("TITLE cut\n(3i4,2F14.4,i5)\n")
+    with pytest.raises(Mag2PolFormatError, match="not an .int file"):
+        read_int_file(str(file_int))
+
+
 def test_read_fli_file(tmp_path):
     file_fli = tmp_path / "fr.fli"
     file_fli.write_text("   0   0   0  -1   0   0    0     0.8863     0.0091   0   0   0\n"

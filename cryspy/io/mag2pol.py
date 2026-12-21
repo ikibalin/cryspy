@@ -247,10 +247,20 @@ def read_mag2pol_xml(file_xml: str) -> dict:  # noqa: C901, PLR0912, PLR0915
                 "kind": kind, "path": path, "wavelength": take_float(element, "wavelength", 0.),
                 "scale": take_float(element, "scale", d_out["scale"])})
         results = fit.find("results")
-        d_out["results"] = {} if results is None else {key: float(value) for key, value in results.attrib.items()}
+        # the numbers of the last fit (a text attribute is left out)
+        d_out["results"] = {} if results is None else {
+            key: float(value) for key, value in results.attrib.items() if is_number_text(value)}
     else:
         d_out["results"] = {}
     return d_out
+
+
+def is_number_text(text: str) -> bool:
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
 
 
 def find_data_file(path: str, file_xml: str) -> str:
@@ -301,6 +311,9 @@ def read_int_file(file_int: str) -> dict:
     sigma(F))."""
     with open(file_int, errors="replace") as fid:
         l_line = [line.rstrip() for line in fid.read().splitlines()]
+    if len(l_line) < 4:
+        raise Mag2PolFormatError(f"{file_int} is not an .int file: it needs a title, a format, a line "
+                                 "'lambda ityp ipow' and the reflections.")
     l_field = parse_fortran_format(l_line[1])
     l_value = [float(word) for word in l_line[2].split("!")[0].split()]
     n_index = sum(1 for kind, width in l_field[:4] if kind == "i")
@@ -1014,7 +1027,12 @@ def form_mag2pol_xml(crystal, l_diffrn: list, l_file_data: list) -> str:  # noqa
     symmetry = ElementTree.SubElement(sample, "symmetry", spaceGroup=form_mag2pol_space_group(crystal))
     magnetic = ElementTree.SubElement(symmetry, "magneticSymmetry", numberOfIrreps="1", numberOfOperators="1",
                                       useBasisVectors="false", useIrrepsBasisVectors="false")
-    l_star, l_k_index = calc_k_star_of_domains(k_vector, l_diffrn[0])
+    # the sample (scale, extinction, domains) of the integrated intensities: Mag2Pol keeps one for all data
+    diffrn_first = next((diffrn for diffrn in l_diffrn if not diffrn.diffrn_refln.is_attribute("fr")), l_diffrn[0])
+    l_extinction = take_mag2pol_extinction(diffrn_first)
+    if any(not numpy.allclose(take_mag2pol_extinction(diffrn), l_extinction) for diffrn in l_diffrn):
+        warn_conversion(f"Mag2Pol: one extinction for all the data, that of {diffrn_first.data_name}.")
+    l_star, l_k_index = calc_k_star_of_domains(k_vector, diffrn_first)
     k_written = numpy.zeros(3) if k_vector is None else k_vector
     propagation = ElementTree.SubElement(magnetic, "propagationVector", inBrillouinZone="false", **{
         f"q{name}": f"{value:g}" for name, value in zip("xyz", k_written)})
@@ -1047,10 +1065,9 @@ def form_mag2pol_xml(crystal, l_diffrn: list, l_file_data: list) -> str:  # noqa
             ElementTree.SubElement(element, "magneticMoment", phase="0", **{
                 f"{part}{axis}": f"{value:.6f}" for part, values in (("R", moment.real), ("I", moment.imag))
                 for axis, value in zip("xyz", values)})
-    diffrn_first = l_diffrn[0]
     scale = 2. * float(diffrn_first.phase.scale)  # Mag2Pol: I = scale y F^2; CrysPy: 2 scale y F^2
     ElementTree.SubElement(sample, "scaleAndExtinction", scale=f"{scale:.8g}", **{
-        f"x{name}": f"{value:.8g}" for name, value in zip(EXTINCTION_NAMES, take_mag2pol_extinction(diffrn_first))})
+        f"x{name}": f"{value:.8g}" for name, value in zip(EXTINCTION_NAMES, l_extinction)})
     form_mag2pol_domains(sample, diffrn_first, l_k_index)
     diffrn_instrument = diffrn_fr if diffrn_fr is not None else diffrn_first
     radiation = diffrn_instrument.diffrn_radiation if diffrn_instrument.is_attribute("diffrn_radiation") else None
