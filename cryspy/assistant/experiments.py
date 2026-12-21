@@ -32,6 +32,7 @@ from cryspy.model.diffrn import Diffrn
 from cryspy.model.experiment_classes import EXPERIMENT_CLASSES
 from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
+from cryspy.model.tof import TOF
 from cryspy.numerics.crystallography.magnetic_k_symmetry import flag_fractional_indices
 
 KINDS = ("single_crystal", "powder", "powder_1d", "powder_2d", "tof",
@@ -84,6 +85,12 @@ def flag_scattering_crystal(crystal: Crystal) -> bool:
         return False
     return any(not atom.is_attribute("occupancy") or float(atom.occupancy) != 0.
                for atom in crystal.atom_site.items)
+
+
+def take_powder_experiments(cryspy_object) -> list[DataN]:
+    """The powder experiments (pd, pd2d, tof): those a profile matching fits."""
+    return [experiment for experiment in take_experiments(cryspy_object)
+            if isinstance(experiment, (Pd, Pd2d, TOF))]
 
 
 def take_experiments_without_peaks(cryspy_object) -> list[str]:

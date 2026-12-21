@@ -153,3 +153,25 @@ def test_assistant_tool_and_recipe():
     result = cryspy.run_recipe(rcif, "refine_with_fixed_intensities")
     d_status = {name: status for name, status, _ in result["steps"]}
     assert d_status["start"] == "done", result["text"]
+
+
+def test_refine_one_by_one_follows_the_profile_matching():
+    """After a profile matching the parameters are tried one by one with
+    free intensities too: the Rietveld refinement of a crystal whose
+    structure is not refined yet judged the peak widths by its intensities."""
+    rcif, experiment, _ = load_pbso4(ttheta_max=40.)
+    # a wrong scale spoils the Rietveld intensities only
+    phase = experiment.phase.items[0]
+    phase.scale = 0.5 * phase.scale
+    chi_sq_rietveld = cryspy.call_assistant_tool(rcif, "calculate")["metrics"]["chi_sq_per_n"]
+    chi_sq_matching = cryspy.call_assistant_tool(rcif, "profile_matching")["metrics"]["chi_sq_per_n"]
+    assert chi_sq_matching < 0.9 * chi_sq_rietveld
+    result = cryspy.call_assistant_tool(rcif, "refine_one_by_one", {"pattern": "pd_instr_resolution.w"})
+    assert not result["flag_error"], result["text"]
+    assert "profile matching" in result["text"]
+    assert result["metrics"]["chi_sq_per_n"] <= chi_sq_matching * (1. + 1e-6)
+
+    result = cryspy.call_assistant_tool(
+        rcif, "refine_one_by_one", {"pattern": "pd_instr_resolution.w", "profile_matching": False})
+    assert "profile matching" not in result["text"]
+    assert result["metrics"]["chi_sq_per_n"] > chi_sq_matching

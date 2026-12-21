@@ -125,7 +125,7 @@ def refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFI
                       correlation_limit: float = CORRELATION_LIMIT,
                       start_value: float | None = None,
                       rejected_value: float | None = None, *,
-                      progress: Callable | None = None) -> dict:
+                      progress: Callable | None = None, matching_mode: str = "") -> dict:
     """Refine the parameters matching the pattern one by one and keep only
     those that make the fit better (forward selection).
 
@@ -167,6 +167,11 @@ def refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFI
         progress(info) after every iteration of the minimizer; info as in
         rhochi_rietveld_refinement with "step", "n_step" and "path" of the
         candidate. Returning False stops the selection.
+    matching_mode : str, keyword-only
+        "" for the Rietveld refinement; "refine_intensities" (free
+        intensities) or "fixed_intensities" for a profile matching of the
+        powder patterns at every step (rhochi_profile_matching), e.g. for
+        the peak width or the background before the structure.
 
     Returns
     -------
@@ -181,8 +186,23 @@ def refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFI
     """
     from cryspy.refinement.rhochi import (
         rhochi_no_refinement,
+        rhochi_profile_matching,
         rhochi_rietveld_refinement,
     )
+    if matching_mode not in ("", "refine_intensities", "fixed_intensities"):
+        raise ValueError(f"unknown matching_mode '{matching_mode:}': '', 'refine_intensities' or "
+                         "'fixed_intensities'")
+
+    def run_refinement(callback=None) -> dict:
+        if matching_mode == "":
+            return rhochi_rietveld_refinement(cryspy_object, callback=callback)
+        return rhochi_profile_matching(cryspy_object, fixed_intensities=matching_mode == "fixed_intensities",
+                                       callback=callback)
+
+    def calculate() -> dict:
+        # a profile matching with nothing marked fits only the intensities
+        return rhochi_no_refinement(cryspy_object) if matching_mode == "" else run_refinement()
+
     l_candidate: list[ParameterRecord] = [
         record for record in find_parameter_records(cryspy_object, pattern)
         if not record.flag_constraint]
@@ -209,15 +229,15 @@ def refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFI
             if flag is False:
                 d_stop["stopped"] = True
             return flag
-        result = rhochi_rietveld_refinement(cryspy_object, callback=callback)
+        result = run_refinement(callback)
         return take_numerical_correlation(cryspy_object, result)
 
     def refine_or_calculate(i_step: int) -> dict:
         if len(cryspy_object.get_variable_names()) == 0:
-            return rhochi_no_refinement(cryspy_object)
+            return calculate()
         return refine({"step": i_step, "n_step": len(l_candidate), "path": ""})
 
-    n_point = int(rhochi_no_refinement(cryspy_object).get("n_point", 0))
+    n_point = int(calculate().get("n_point", 0))
     # the other refined parameters at their minimum: the candidates are compared with it
     result = refine_or_calculate(0)
     chi_sq_per_n_start = calc_chi_sq_per_n(result["chi_sq"], n_point)

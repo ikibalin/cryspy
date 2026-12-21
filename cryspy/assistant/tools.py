@@ -695,9 +695,11 @@ def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | Non
         s_marked = tool_refine_parameters(cryspy_object, parameters)
         if s_marked.startswith("Error"):
             return {"text": s_marked}
-    return run_refinement_with_history(
+    result = run_refinement_with_history(
         cryspy_object, lambda callback: rhochi_rietveld_refinement(cryspy_object, callback=callback),
         progress=progress, s_marked=s_marked)
+    take_history(cryspy_object).matching_mode = ""
+    return result
 
 
 def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
@@ -761,6 +763,7 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
             progress=progress, s_title=s_title)
     except ValueError as error:
         return {"text": f"Error: {error:}"}
+    take_history(cryspy_object).matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
     result["text"] += (
         "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
         "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "
@@ -802,13 +805,17 @@ def form_step_lines(l_step: list[dict]) -> list[str]:
     return ls_out
 
 
-def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFICANCE,
+def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFICANCE,  # noqa: PLR0913
                            correlation_limit: float = ONE_BY_ONE_CORRELATION_LIMIT,
                            start_value: float | None = None,
-                           rejected_value: float | None = None, *,
+                           rejected_value: float | None = None,
+                           profile_matching: bool | None = None, *,
                            progress: Callable | None = None) -> dict:
     """refine_one_by_one with a report; undo_refinement returns the state
-    before the whole selection."""
+    before the whole selection. profile_matching: every step by a profile
+    matching of the powder patterns (True) or by the Rietveld refinement
+    (False); by default as the last refinement (tool profile_matching or
+    refine)."""
     l_free = [record for record in find_parameter_records(cryspy_object, pattern)
               if not record.flag_constraint]
     if len(l_free) == 0:
@@ -820,13 +827,21 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
                         "the parameters for which this value means 'absent' (e.g. "
                         "'atom_site_moment' with 0), or call without rejected_value."}
     history = take_history(cryspy_object)
+    if profile_matching is None:
+        matching_mode = history.matching_mode
+    elif profile_matching:
+        matching_mode = history.matching_mode or "refine_intensities"
+    else:
+        matching_mode = ""
+    if matching_mode and not experiments.take_powder_experiments(cryspy_object):
+        matching_mode = ""
     l_value_before = [(record.path, record.value) for record in l_free]
     keep_snapshot(cryspy_object)
     try:
         d_out = refine_one_by_one(
             cryspy_object, pattern, significance=significance,
             correlation_limit=correlation_limit, start_value=start_value,
-            rejected_value=rejected_value, progress=progress)
+            rejected_value=rejected_value, progress=progress, matching_mode=matching_mode)
     except Exception:
         restore_snapshot(cryspy_object)
         raise
@@ -840,6 +855,11 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
     ls_out = [f"Refined one by one {len(d_out['steps']):} of {len(l_free):} {s_pattern:}: "
               f"{len(l_kept):} kept refined, {len(d_out['steps']) - len(l_kept):} fixed; "
               f"chi_sq/n {d_out['chi_sq_per_n_start']:.5g} -> {d_out['chi_sq_per_n']:.5g}."]
+    if matching_mode:
+        history.matching_mode = matching_mode
+        ls_out.append("Every step is a profile matching of the powder patterns ("
+                      + ("fixed intensities" if matching_mode == "fixed_intensities" else "free intensities")
+                      + "), as the last refinement; profile_matching false refines by the Rietveld method.")
     if d_out["stopped"]:
         ls_out.append("Stopped by the user: the parameters after the last step are not tried.")
     if len(d_out["unused"]) > 0:
@@ -2056,7 +2076,11 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
          "rejected_value": {"type": "number", "description":
                             "Value of a parameter that is not refined, e.g. 0 for moments: all "
                             "candidates get it first and the rejected ones keep it; by default "
-                            "they keep their values."}},
+                            "they keep their values."},
+         "profile_matching": {"type": "boolean", "description": (
+             "Each step by a profile matching of the powder patterns (free intensities: the peak "
+             "width, the background, the cell before the structure); false: by the Rietveld "
+             "refinement. By default as the last refinement (profile_matching or refine).")}},
         required=("pattern", ), flag_object_changed=True),
     AssistantTool(
         "undo_refinement",

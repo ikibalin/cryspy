@@ -39,6 +39,9 @@ class History:
         self.d_metrics: dict | None = None
         self.l_flag_checkpoint: list | None = None
         self.l_snapshot: list[dict] = []
+        # mode of the last refinement: "" (Rietveld), "refine_intensities" or
+        # "fixed_intensities" (profile matching); refine_one_by_one follows it
+        self.matching_mode: str = ""
 
 
 def take_history(cryspy_object) -> History:
