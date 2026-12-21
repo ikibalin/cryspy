@@ -87,3 +87,7 @@ def test_width_of_the_strongest_peak():
     y = 10. + 100. * numpy.exp(-4. * numpy.log(2.) * numpy.square((x - 8.) / 1.5)) + \
         30. * numpy.exp(-4. * numpy.log(2.) * numpy.square((x - 15.) / 3.))
     assert calc_width_of_strongest_peak(x, y) == pytest.approx(1.5, abs=0.02)
+    # a rise at low angles above the peaks (small-angle scattering) is no peak
+    y_rise = y + 500. * numpy.exp(-x / 0.7)
+    assert calc_width_of_strongest_peak(x, y_rise) == pytest.approx(1.5, abs=0.05)
+    assert calc_width_of_strongest_peak(x, 100. - x) == pytest.approx(10., abs=0.02)  # no peak: to the half

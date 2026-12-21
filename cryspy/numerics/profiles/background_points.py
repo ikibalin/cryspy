@@ -37,6 +37,7 @@ background: points taken from another pattern are refitted like any other.
 """
 import numpy
 import scipy.linalg
+import scipy.signal
 
 from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
 
@@ -449,10 +450,13 @@ def calc_background_by_smoothing(y_exp, step_n: int = 10) -> numpy.ndarray:
 def calc_width_of_strongest_peak(x, y_exp) -> float:
     """Full width at half maximum of the strongest peak of a pattern.
 
-    The half maximum is taken between the top of the strongest point and
-    the lowest intensity of the pattern; the width is the distance between
-    the first points below it on both sides of the top (0 when there are
-    fewer than three points).
+    The strongest peak is the local maximum of the largest prominence
+    (scipy.signal.find_peaks), so that a rise of the intensity at an end of
+    the pattern (small-angle scattering at low angles) is not taken for a
+    peak; its width is taken at half its prominence. Without a local
+    maximum the half maximum is taken between the top of the strongest
+    point and the lowest intensity, between the first points below it on
+    both sides (0 when there are fewer than three points).
 
     Parameters
     ----------
@@ -470,8 +474,15 @@ def calc_width_of_strongest_peak(x, y_exp) -> float:
     y_exp = numpy.asarray(y_exp, dtype=float)
     if x.size < 3:
         return 0.
-    i_top = int(numpy.nanargmax(y_exp))
-    half = 0.5 * (y_exp[i_top] + numpy.nanmin(y_exp))
+    y_exp = numpy.where(numpy.isfinite(y_exp), y_exp, numpy.nanmin(y_exp))
+    index_peak, d_property = scipy.signal.find_peaks(y_exp, prominence=0.)
+    if index_peak.size > 0:
+        i_top = int(index_peak[numpy.argmax(d_property["prominences"])])
+        _, _, left, right = scipy.signal.peak_widths(y_exp, [i_top], rel_height=0.5)
+        index = numpy.arange(x.size, dtype=float)
+        return float(numpy.interp(right[0], index, x) - numpy.interp(left[0], index, x))
+    i_top = int(numpy.argmax(y_exp))
+    half = 0.5 * (y_exp[i_top] + numpy.min(y_exp))
     l_below = numpy.flatnonzero(y_exp[:i_top] < half)
     r_below = numpy.flatnonzero(y_exp[i_top:] < half)
     x_left = x[l_below[-1]] if l_below.size > 0 else x[0]
