@@ -36,7 +36,7 @@ class Pd2dBackground(ItemN):
     -------
         - get_variable_names
         - get_variable_by_name, set_variable_by_name
-        - form_ttheta_phi_intensity
+        - form_gamma_nu_intensity, define_points
         - interpolate_by_points
     """
 
@@ -208,12 +208,14 @@ class Pd2dBackground(ItemN):
 
 
     def define_points(self, pd2d_meas: Pd2dMeas, step_gamma: float = 10., step_nu: float = 10.):
-        gamma = pd2d_meas.gamma
-        nu = pd2d_meas.nu
+        gamma = numpy.asarray(pd2d_meas.gamma, dtype=float)
+        nu = numpy.asarray(pd2d_meas.nu, dtype=float)
+        # the intensities of the grid (gamma, nu), shape (n_gamma, n_nu)
         if pd2d_meas.is_attribute("gamma_nu_intensity_plus"):
-            intensity = (pd2d_meas.intensity_plus + pd2d_meas.intensity_minus)
+            intensity = numpy.asarray(pd2d_meas.gn_intensity_plus, dtype=float) + \
+                numpy.asarray(pd2d_meas.gn_intensity_minus, dtype=float)
         else:
-            intensity = pd2d_meas.intensity
+            intensity = numpy.asarray(pd2d_meas.gn_intensity, dtype=float)
 
         points_tth = int((gamma.max()-gamma.min())/step_gamma + 2)
         points_phi = int((nu.max()-nu.min())/step_nu + 2)

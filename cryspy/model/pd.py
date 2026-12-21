@@ -699,27 +699,16 @@ class Pd(DataN):
         """Estimate the intensities of the background points.
 
         The 2theta of the points of pd_background are kept; their
-        intensities are found from the difference of the measured and the
-        calculated profiles (pd_proc, so the model must be calculated
-        first). The flags of refinement of the intensities are kept.
+        intensities are fitted by linear least squares to the difference of
+        the measured and the calculated profiles (pd_proc, so the model must
+        be calculated first). The flags of refinement of the intensities are
+        kept.
 
         Returns
         -------
-        The result of the minimization of PdProcL.estimate_background.
+        scipy.optimize.OptimizeResult
+            fun is chi_sq of the background (PdProcL.estimate_background).
         """
-        pd_background = self.pd_background
-        intensity_refinement = numpy.copy(
-            numpy.array(pd_background.intensity_refinement, dtype=bool)
-        )
-        pd_background.numpy_intensity_refinement = numpy.ones_like(
-            intensity_refinement, dtype=bool
-        )
-        pd_background.numpy_to_items()
         setup = self.setup
-        pd_proc = self.pd_proc
-        res = pd_proc.estimate_background(
-            pd_background, offset_ttheta=setup.offset_ttheta
-        )
-        pd_background.numpy_intensity_refinement = intensity_refinement
-        pd_background.numpy_to_items()
-        return res
+        offset = float(setup.offset_ttheta) if setup.is_attribute("offset_ttheta") else 0.
+        return self.pd_proc.estimate_background(self.pd_background, offset_ttheta=offset)

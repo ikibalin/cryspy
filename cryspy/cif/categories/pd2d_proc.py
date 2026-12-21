@@ -1,6 +1,6 @@
 
 import numpy
-import scipy
+import scipy.optimize
 
 from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.categories.pd2d_background import Pd2dBackground
@@ -12,6 +12,7 @@ from cryspy.numerics.matrices import (
     calc_bilinear_interpolation_on_grid,
 )
 from cryspy.numerics.optional_import import optional_module
+from cryspy.numerics.profiles.background_points import fit_background_grid
 from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
     calc_ttheta_phi_by_gamma_nu,
 )
@@ -486,35 +487,51 @@ class Pd2dProc(ItemN):
 
     def estimate_background(self,
             pd2d_background: Pd2dBackground, offset_gamma: float = 0, offset_nu: float = 0):
-        gamma = self.gamma
-        nu = self.nu
+        """Fit the intensities of the background grid to the measured minus the calculated pattern.
 
+        The background is the bilinear interpolation of the intensities at
+        the nodes of the grid (gamma, nu): they are found by linear least
+        squares (fit_background_grid; the nodes and the flags of refinement
+        are kept), intensity_bkg_calc is set.
+
+        Parameters
+        ----------
+        pd2d_background : Pd2dBackground
+            Background grid; its intensities are changed.
+        offset_gamma, offset_nu : float
+            Zero shifts of gamma and nu, degrees.
+
+        Returns
+        -------
+        scipy.optimize.OptimizeResult
+            fun is chi_sq of the background.
+        """
+        gamma = numpy.asarray(self.gamma, dtype=float) + offset_gamma
+        nu = numpy.asarray(self.nu, dtype=float) + offset_nu
         if self.is_attribute("intensity_plus"):
             signal_exp_sum = self.intensity_plus + self.intensity_minus
             signal_exp_sum_sigma = numpy.sqrt(
-                numpy.square(self.intensity_plus_sigma) +
-                numpy.square(self.intensity_minus_sigma))
-        elif self.is_attribute("intensity"):
+                numpy.square(self.intensity_plus_sigma) + numpy.square(self.intensity_minus_sigma))
+        else:
             signal_exp_sum = self.intensity
             signal_exp_sum_sigma = self.intensity_sigma
-
-        signal_sum_net = self.intensity_plus_net + self.intensity_minus_net
-        included_points = numpy.logical_not(self.excluded_points)
-
-        variable_names = pd2d_background.get_variable_names()
-        param_0 = [pd2d_background.get_variable_by_name(name) for name in variable_names]
-        def temp_func(param):
-            for name, value in zip(variable_names, param):
-                pd2d_background.set_variable_by_name(name, value)
-            model_bkgr = pd2d_background.interpolate_by_points(
-                gamma+offset_gamma, nu+offset_nu)
-            chi_sq_sum = calc_chi_sq_by_signal(
-                signal_exp_sum, signal_exp_sum_sigma, signal_sum_net + model_bkgr,
-                included_points=included_points, flag_skip_nan=True)[0]
-            return chi_sq_sum
-
-        res = scipy.optimize.minimize(temp_func, param_0, method="Nelder-Mead")
+        target = numpy.asarray(signal_exp_sum, dtype=float) - \
+            numpy.asarray(self.intensity_plus_net + self.intensity_minus_net, dtype=float)
+        sigma = numpy.asarray(signal_exp_sum_sigma, dtype=float)
+        flag_in = numpy.logical_not(numpy.asarray(self.excluded_points, dtype=bool)) & \
+            numpy.isfinite(target) & numpy.isfinite(sigma) & (sigma > 0.)
+        weight = numpy.where(flag_in, 1. / numpy.square(numpy.where(flag_in, sigma, 1.)), 0.)
+        gamma_grid = numpy.asarray(pd2d_background.gamma, dtype=float)
+        nu_grid = numpy.asarray(pd2d_background.nu, dtype=float)
+        order_gamma, order_nu = numpy.argsort(gamma_grid), numpy.argsort(nu_grid)
+        intensity_sorted, chi_sq = fit_background_grid(
+            gamma, nu, target, weight, gamma_grid[order_gamma], nu_grid[order_nu])
+        intensity = numpy.zeros_like(intensity_sorted)
+        intensity[numpy.ix_(order_gamma, order_nu)] = intensity_sorted
+        pd2d_background.intensity = numpy.round(intensity, decimals=5)
         pd2d_background.form_gamma_nu_intensity()
-        self.intensity_bkg_calc = pd2d_background.interpolate_by_points(gamma+offset_gamma, nu+offset_nu)
+        self.intensity_bkg_calc = pd2d_background.interpolate_by_points(gamma, nu)
         self.form_grid_texts()
-        return res
+        return scipy.optimize.OptimizeResult(
+            fun=chi_sq, success=True, nfev=1,
+            message=f"Linear least squares of the background: chi_sq {chi_sq:.6g} at {int(flag_in.sum())} points.")

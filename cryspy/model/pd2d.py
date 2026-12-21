@@ -424,16 +424,41 @@ class Pd2d(DataN):
         if len(l_pd2d_peak) > 0:
             self.add_items(l_pd2d_peak)
 
-    def estimate_background(self):
+    def define_background_points(self, step_gamma: float = 10., step_nu: float = 10.) -> None:
+        """Define the background grid of a 2D powder pattern from the measured intensity.
+
+        The nodes of the grid are spread over the measured gamma and nu
+        about step_gamma and step_nu apart; the intensity of a node is the
+        lowest measured intensity (for polarized data the sum of up and down)
+        within one step around it, below the peaks. All the intensities are
+        marked for refinement ('pd2d_background.intensity'); estimate_background
+        fits them after a calculation of the model.
+
+        Parameters
+        ----------
+        step_gamma : float
+            Distance between the nodes along gamma, degrees.
+        step_nu : float
+            Distance between the nodes along nu, degrees.
+        """
         pd2d_background = self.pd2d_background
-        intensity_refinement = numpy.copy(pd2d_background.intensity_refinement)
-        pd2d_background.intensity_refinement = numpy.ones_like(intensity_refinement, dtype=bool)
-        setup=self.setup
-        pd2d_proc = self.pd2d_proc
-        res = pd2d_proc.estimate_background(
-            pd2d_background,
-            offset_gamma=setup.offset_gamma,
-            offset_nu = setup.offset_nu)
-        pd2d_background.intensity_refinement = intensity_refinement
+        pd2d_background.define_points(self.pd2d_meas, step_gamma=step_gamma, step_nu=step_nu)
+        pd2d_background.intensity_refinement = numpy.ones(numpy.shape(pd2d_background.intensity), dtype=bool)
         pd2d_background.form_gamma_nu_intensity()
-        return res
+
+    def estimate_background(self):
+        """Estimate the intensities of the background grid of a 2D powder pattern.
+
+        The nodes of pd2d_background are kept; their intensities are fitted
+        by linear least squares to the difference of the measured and the
+        calculated patterns (pd2d_proc, so the model must be calculated
+        first). The flags of refinement of the intensities are kept.
+
+        Returns
+        -------
+        scipy.optimize.OptimizeResult
+            fun is chi_sq of the background (Pd2dProc.estimate_background).
+        """
+        setup = self.setup
+        return self.pd2d_proc.estimate_background(
+            self.pd2d_background, offset_gamma=setup.offset_gamma, offset_nu=setup.offset_nu)

@@ -4,6 +4,7 @@ import numpy
 from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.base.loopn import LoopN
 from cryspy.cif.categories.background_points import BackgroundPointsLoop
+from cryspy.cif.categories.tof_meas import TOFMeasL
 
 na = numpy.newaxis
 
@@ -73,6 +74,30 @@ class TOFBackgroundPointL(BackgroundPointsLoop, LoopN):
     ATTR_INDEX = "id"
     FLAG_GIVE_MISSING_IDS = True
     ATTR_POSITION = "time"
+
+    def define_points(self, tof_meas: TOFMeasL, step_time: float = 200.) -> None:
+        """Define the background points from a measured time-of-flight profile.
+
+        The peaks of the measured intensity (for polarized data the sum of
+        up and down) are cut off by smoothing in a window of step_time, and
+        the result, shifted to fit the profile best, is the background. It
+        is described by the fewest points whose linear interpolation stays
+        within the sigma of the data (at least 2 % of the range of the
+        background). The old points are replaced.
+
+        Parameters
+        ----------
+        tof_meas : TOFMeasL
+            The measured profile of the experiment.
+        step_time : float, optional
+            Width of the smoothing window in time, microseconds: wider than
+            the peaks, narrower than the changes of the background.
+        """
+        time = numpy.array(tof_meas.time, dtype=float)
+        intensity, intensity_sigma = tof_meas.take_intensity_sum()
+        order = numpy.argsort(time)
+        self.form_points_by_profile(time[order], numpy.asarray(intensity, dtype=float)[order],
+                                    numpy.asarray(intensity_sigma, dtype=float)[order], step_time)
 
     def get_dictionary(self):
         res = {}

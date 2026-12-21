@@ -1,13 +1,10 @@
 
 import numpy
-import scipy
-import scipy.optimize
 
 from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.base.loopn import LoopN
 from cryspy.cif.categories.pd_background import PdBackgroundL
 from cryspy.cif.categories.processed_intensity import ProcessedIntensityLoop
-from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
 
 
 class PdProc(ItemN):
@@ -108,28 +105,23 @@ class PdProcL(ProcessedIntensityLoop, LoopN):
     ATTR_INDEX = "ttheta"
     AXIS_LABEL = r"$2\theta$ (degrees)"
 
-    def estimate_background(self,
-            pd_background: PdBackgroundL, offset_ttheta: float = 0):
-        ttheta = numpy.array(self.ttheta, dtype=float)
-        signal_exp_sum, signal_exp_sum_sigma = self.take_intensity_sum()
+    def estimate_background(self, pd_background: PdBackgroundL, offset_ttheta: float = 0):
+        """Fit the intensities of the background points to the measured minus the calculated pattern.
 
-        signal_sum_net = numpy.array(self.intensity_plus_net, dtype=float) + \
-            numpy.array(self.intensity_minus_net, dtype=float)
-        included_points = numpy.logical_not(numpy.array(self.excluded, dtype=bool))
+        The background is linear in the intensities of the points: they are
+        found by linear least squares (the positions and the flags of
+        refinement are kept), intensity_bkg_calc is set.
 
-        variable_names = pd_background.get_variable_names()
-        param_0 = [pd_background.get_variable_by_name(name) for name in variable_names]
-        def temp_func(param):
-            for name, value in zip(variable_names, param):
-                pd_background.set_variable_by_name(name, value)
-            model_bkgr = pd_background.interpolate_by_points(ttheta+offset_ttheta)
-            chi_sq_sum = calc_chi_sq_by_signal(
-                signal_exp_sum, signal_exp_sum_sigma, signal_sum_net + model_bkgr,
-                included_points=included_points, flag_skip_nan=True)[0]
-            return chi_sq_sum
+        Parameters
+        ----------
+        pd_background : PdBackgroundL
+            Background points; their intensities are changed.
+        offset_ttheta : float
+            Zero shift of 2theta, degrees.
 
-        res = scipy.optimize.minimize(temp_func, param_0, method="Nelder-Mead")
-
-        self.numpy_intensity_bkg_calc = pd_background.interpolate_by_points(ttheta+offset_ttheta)
-        self.numpy_to_items()
-        return res
+        Returns
+        -------
+        scipy.optimize.OptimizeResult
+            fun is chi_sq of the background.
+        """
+        return self.form_background_estimate(pd_background, numpy.array(self.ttheta, dtype=float) + offset_ttheta)

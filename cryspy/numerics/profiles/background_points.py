@@ -38,6 +38,10 @@ background: points taken from another pattern are refitted like any other.
 import numpy
 import scipy.linalg
 
+from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
+
+na = numpy.newaxis
+
 LEAST_DISTANCE = 5.  # default least distance between points, degrees of 2theta
 N_FWHM_DISTANCE = 3.  # least distance between points, in peak widths
 N_STEP_DISTANCE = 10.  # least distance between points, in steps of the pattern
@@ -340,7 +344,8 @@ def adapt_background_points(x, y_obs, sigma, y_peaks, flag_in, fwhm, x_point, y_
         background and "chi_sq_present" that of the present points as they
         are (None without y_point), both on the points that are not peaks;
         "n_point" the number of these points; "n_peak_point" the points of
-        peaks left out.
+        peaks left out; "weight" (n,) the weights of the fit, zero on the
+        peaks.
     """
     x, y_obs, sigma, y_peaks, fwhm = (numpy.asarray(value, dtype=float) for value in (x, y_obs, sigma, y_peaks, fwhm))
     target = y_obs - y_peaks
@@ -385,4 +390,138 @@ def adapt_background_points(x, y_obs, sigma, y_peaks, flag_in, fwhm, x_point, y_
             "removed": sorted(float(value) for value in numpy.setdiff1d(x_input, x_now)),
             "chi_sq": chi_sq, "chi_sq_present": chi_sq_present,
             "n_point": int(numpy.count_nonzero(weight_fit > 0.)),
-            "n_peak_point": int(numpy.count_nonzero(flag_peak))}
+            "n_peak_point": int(numpy.count_nonzero(flag_peak)), "weight": weight_fit}
+
+
+def calc_background_by_smoothing(y_exp, step_n: int = 10) -> numpy.ndarray:
+    """Background under the peaks of a pattern (n,) by repeated smoothing.
+
+    Every point is replaced by the mean of its step_n neighbours on both
+    sides as long as the mean is lower (100 cycles), so the peaks narrower
+    than the window are cut off. The step of the pattern is taken as
+    uniform: step_n is the half width of the window in points.
+
+    Parameters
+    ----------
+    y_exp : numpy.ndarray
+        Measured intensity, shape (n,).
+    step_n : int
+        Half width of the smoothing window, points.
+
+    Returns
+    -------
+    numpy.ndarray
+        Background, shape (n,).
+    """
+    n_points = numpy.arange(1, step_n+1)
+    y_aver = y_exp.sum()/y_exp.size
+    y_min = y_exp.min()
+    flag = y_exp < y_aver + 2*(y_aver-y_min)
+
+    y_bkg_es = numpy.copy(y_exp)
+
+    n_total = y_bkg_es.size
+    for iii in range(100):
+        y_bkg_new = numpy.zeros_like(y_bkg_es)
+        for i_point in range(n_total):
+            ind_left = i_point - n_points
+            ind_right = i_point + n_points
+
+            flag_left = ind_left < 0
+            if numpy.any(flag_left):
+                ind_left[flag_left] = 0
+                ind_right[flag_left] = 0
+
+            flag_right = ind_right >= n_total
+            if numpy.any(flag_right):
+                ind_right[flag_right] = n_total-1
+                ind_left[flag_right] = n_total-1
+
+            y_left = y_bkg_es[ind_left]
+            y_right = y_bkg_es[ind_right]
+
+            y_bkg_new[i_point] = (y_left+y_right).sum()/(2*step_n)
+
+
+        if iii != 99:
+            flag = y_bkg_new > y_bkg_es
+            y_bkg_new[flag] = y_bkg_es[flag]
+        y_bkg_es = y_bkg_new
+    y_bkg = y_bkg_es
+    return y_bkg
+
+
+def calc_chi_sq_of_shifted_background(y_bkg, y_exp, sy_exp, delta) -> float:
+    """Chi-square of the background y_bkg (n,) shifted by delta against the
+    measured y_exp with the sigma sy_exp; points above it by more than one
+    sigma (peaks) count as one sigma."""
+    return calc_chi_sq_by_signal(y_exp, sy_exp, y_bkg + delta, residual_max=1.)[0]
+
+
+def fit_background_grid(x, y, target, weight, x_grid, y_grid) -> tuple:
+    """Intensities on a rectangular grid of points fitting a 2D pattern by linear least squares.
+
+    The background of a 2D powder pattern is the bilinear interpolation of
+    the intensities given at the nodes of the grid (x_grid, y_grid), the
+    value of the nearest edge outside of it (calc_bilinear_interpolation_on_grid).
+    It is linear in the intensities: the weighted least squares are solved
+    exactly. A node without weighted data around it is held near zero by a
+    tiny ridge and changes nothing.
+
+    Parameters
+    ----------
+    x, y : numpy.ndarray
+        Coordinates of the points of the pattern along its two axes,
+        shapes (n_x,) and (n_y,) (e.g. gamma and nu in degrees).
+    target : numpy.ndarray
+        Intensity to fit (measured minus calculated peaks), shape (n_x, n_y).
+    weight : numpy.ndarray
+        Weights 1/sigma^2, zero for the points left out, shape (n_x, n_y).
+    x_grid, y_grid : numpy.ndarray
+        Nodes of the grid along the two axes, shapes (n_x_grid,), (n_y_grid,),
+        the units of x and y, in increasing order.
+
+    Returns
+    -------
+    (numpy.ndarray, float)
+        Intensities at the nodes, shape (n_x_grid, n_y_grid), and
+        chi_sq = sum of weight (target - background)^2.
+    """
+    x_grid, y_grid = numpy.asarray(x_grid, dtype=float), numpy.asarray(y_grid, dtype=float)
+    n_x_grid, n_y_grid = x_grid.size, y_grid.size
+
+    def take_neighbours(coordinate, grid):
+        coordinate = numpy.clip(numpy.asarray(coordinate, dtype=float), grid[0], grid[-1])
+        if grid.size == 1:
+            return numpy.zeros(coordinate.shape, dtype=int), numpy.zeros(coordinate.shape, dtype=float)
+        index = numpy.clip(numpy.searchsorted(grid, coordinate, side="right") - 1, 0, grid.size - 2)
+        return index, (coordinate - grid[index]) / (grid[index + 1] - grid[index])
+
+    i_x, f_x = take_neighbours(x, x_grid)
+    i_y, f_y = take_neighbours(y, y_grid)
+    target = numpy.asarray(target, dtype=float)
+    weight = numpy.where(numpy.isfinite(target), numpy.asarray(weight, dtype=float), 0.)
+    target = numpy.where(weight > 0., target, 0.)
+    n_node = n_x_grid * n_y_grid
+    l_node, l_value = [], []
+    for d_x, w_x in ((0, 1. - f_x), (1, f_x)):
+        for d_y, w_y in ((0, 1. - f_y), (1, f_y)):
+            node_x = numpy.minimum(i_x + d_x, n_x_grid - 1)
+            node_y = numpy.minimum(i_y + d_y, n_y_grid - 1)
+            l_node.append(node_x[:, na] * n_y_grid + node_y[na, :])
+            l_value.append(w_x[:, na] * w_y[na, :])
+    node = numpy.stack(l_node, axis=0).reshape(4, -1)
+    value = numpy.stack(l_value, axis=0).reshape(4, -1)
+    weight_flat, target_flat = weight.ravel(), target.ravel()
+    normal = numpy.zeros((n_node, n_node), dtype=float)
+    rhs = numpy.zeros(n_node, dtype=float)
+    for i_corner in range(4):
+        rhs += numpy.bincount(node[i_corner], weight_flat * value[i_corner] * target_flat, n_node)
+        for j_corner in range(4):
+            numpy.add.at(normal, (node[i_corner], node[j_corner]),
+                         weight_flat * value[i_corner] * value[j_corner])
+    ridge = 1e-12 * max(float(numpy.max(numpy.diag(normal))), 1e-300)
+    z_flat = scipy.linalg.solve(normal + ridge * numpy.eye(n_node), rhs, assume_a="sym")
+    background = numpy.einsum("cn,cn->n", value, z_flat[node])
+    chi_sq = float(numpy.sum(weight_flat * numpy.square(target_flat - background)))
+    return z_flat.reshape(n_x_grid, n_y_grid), chi_sq
