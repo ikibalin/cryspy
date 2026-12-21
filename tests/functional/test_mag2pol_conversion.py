@@ -164,6 +164,62 @@ def test_magnetic_round_trip(tmp_path):
     assert numpy.allclose(calc_intensities(obj_copy), intensity, rtol=1e-4)
 
 
+def test_moments_of_an_incommensurate_complex_component(tmp_path, monkeypatch):
+    """Mag2Pol: mu(R) = 1/2 sum (S exp(2 pi i k.R) + c.c.) with S = (R + i I)
+    exp(2 pi i phase). With k = (0.3, 0, 0), a complex S and a phase the
+    moments of the converted crystal at r_0 + L are Re(S exp(2 pi i k.L)):
+    a wrong sign of the phase of Mcos - i Msin would give other moments
+    (with k = (1/2, 1/2, 0) and a real S they are the same)."""
+    int_k = INT_SATELLITES.replace("0.5000    0.5000    0.0000", "0.3000    0.0000    0.0000")
+    monkeypatch.setitem(globals(), "ATOM", ATOM.replace('Ix="0" Iy="0"', 'Ix="0" Iy="1.5"').replace(
+        'phase="0"', 'phase="0.1"'))
+    atoms = [("MFE3", (0.2, 0.1, 0.3), (2., 0., 0.), None)]
+    file_xml = write_project(tmp_path, "incommensurate", atoms, [("x,y,z", 1.)], {"int": int_k}, k=(0.3, 0., 0.))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        crystal = load_mag2pol(file_xml).items[0]
+    s_complex = numpy.array([2., 1.5j, 0.]) * numpy.exp(2j * numpy.pi * 0.1)
+    k_vector, fract_0 = numpy.array([0.3, 0., 0.]), numpy.array([0.2, 0.1, 0.3])
+    l_translation = numpy.array([[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0], [0, 1, 0]], dtype=float)
+    fract_xyz = fract_0[:, numpy.newaxis] + l_translation.transpose()
+    moment = numpy.asarray(crystal.take_scene_moments_xyz(fract_xyz), dtype=float)
+    phase_lattice = numpy.exp(2j * numpy.pi * k_vector @ l_translation.transpose())
+    moment_mag2pol = (s_complex[:, numpy.newaxis] * phase_lattice).real
+    assert moment.shape == (3, 5)
+    assert numpy.allclose(moment, moment_mag2pol, atol=1e-6)  # the tetragonal axes are the Cartesian ones
+
+
+def test_satellites_of_all_arms_are_exported(tmp_path):
+    """k = (1/2, 0, 0) with the domain -y, x, z (arm (0, 1/2, 0)): the .int
+    file written keeps the satellites of both arms with the numbers of the
+    arms of the xml (kDomain); before, those of the second arm were lost."""
+    int_arms = """TITLE two arms
+(3i4,i5,2F14.4,i5,4f8.2)
+  0.83000   0   0
+     2  ! Number of Propagation vectors (star_k)
+   1    0.5000    0.0000    0.0000
+   2    0.0000    0.5000    0.0000
+   0   0   1    1       10.0000        0.5000    1    0.00    0.00    0.00    0.00
+   0   0   1    2       10.0000        0.5000    1    0.00    0.00    0.00    0.00
+   1   0   1    2        5.0000        0.3000    1    0.00    0.00    0.00    0.00
+"""
+    atoms = [("MFE3", (0., 0., 0.), (0., 0., 2.), None)]
+    file_xml = write_project(tmp_path, "arms", atoms, [("x,y,z", 0.5), ("-y,x,z", 0.5)], {"int": int_arms},
+                             k=(0.5, 0., 0.))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = load_mag2pol(file_xml)
+        intensity = calc_intensities(obj)
+        l_file = save_mag2pol_files(obj, str(tmp_path / "arms_copy.xml"))
+        obj_copy = load_mag2pol(l_file[0])
+    with open(l_file[1]) as fid:
+        l_line = fid.read().splitlines()
+    assert l_line[3].split()[0] == "2"
+    assert [float(value) for value in l_line[5].split()[1:]] == pytest.approx([0., 0.5, 0.])
+    assert len(take_diffrn(obj_copy).diffrn_refln.items) == 3
+    assert numpy.allclose(calc_intensities(obj_copy), intensity, rtol=1e-4)
+
+
 def calc_ub_rows_monoclinic(cell) -> str:
     """Orientation matrix of Mag2Pol (rows a*, b*, c*, z vertical) with b*
     vertical for a monoclinic cell (b unique)."""

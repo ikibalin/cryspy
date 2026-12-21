@@ -970,7 +970,7 @@ def calc_moment_modulation_by_dictionary(dict_crystal):
             "k_vectors": k_vectors}
 
 
-def warn_not_satellites(index_hkl, k_vectors, tolerance: float = 1e-4):
+def warn_not_satellites(index_hkl, k_vectors, tolerance: float = 1e-4, index_hkl_domains=None):
     """Warn about measured fractional indices that are no satellites.
 
     A satellite ``h ± k`` given with rounded indices (0.282 for k = 0.2817)
@@ -987,13 +987,21 @@ def warn_not_satellites(index_hkl, k_vectors, tolerance: float = 1e-4):
         (3, n_k) propagation vectors (reciprocal lattice units).
     tolerance : float
         Tolerance on the indices.
+    index_hkl_domains : list of numpy.ndarray, optional
+        (3, n_hkl) indices of the same reflections in the other domains
+        (T hkl of the twins and magnetic domains): a reflection that is a
+        satellite in one domain (another arm of the star of k) is not
+        warned about.
     """
     index_hkl = numpy.asarray(index_hkl, dtype=float)
-    flag_known = numpy.all(numpy.abs(index_hkl - numpy.round(index_hkl)) < tolerance, axis=0)
-    for k_vector in numpy.asarray(k_vectors, dtype=float).transpose():
-        for sign in (1., -1.):
-            index_h = index_hkl - sign * k_vector[:, na]
-            flag_known |= numpy.all(numpy.abs(index_h - numpy.round(index_h)) < tolerance, axis=0)
+    flag_known = numpy.zeros(index_hkl.shape[1], dtype=bool)
+    for index_domain in [index_hkl, *(index_hkl_domains or [])]:
+        index_domain = numpy.asarray(index_domain, dtype=float)
+        flag_known |= numpy.all(numpy.abs(index_domain - numpy.round(index_domain)) < tolerance, axis=0)
+        for k_vector in numpy.asarray(k_vectors, dtype=float).transpose():
+            for sign in (1., -1.):
+                index_h = index_domain - sign * k_vector[:, na]
+                flag_known |= numpy.all(numpy.abs(index_h - numpy.round(index_h)) < tolerance, axis=0)
     if numpy.all(flag_known):
         return
     example = ", ".join(f"{value:g}" for value in index_hkl[:, ~flag_known][:, 0])

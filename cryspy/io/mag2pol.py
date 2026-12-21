@@ -863,10 +863,11 @@ def calc_k_star_of_domains(k_vector, diffrn) -> tuple:
     l_index = []
     for item in l_domain:
         rotation = numpy.asarray(parse_magnetic_operation(item.operation_xyz)[0], dtype=float).reshape(3, 3)
-        i_k = next((i_vector + 1 for i_vector in range(len(l_star)) if is_k_domain_of_rotation(
-            l_star, (rotation, False, 0., False, i_vector + 1))), None)
+        k_domain = l_star[0] @ numpy.linalg.inv(rotation)
+        i_k = next((i_vector + 1 for i_vector, k_arm in enumerate(l_star)
+                    if is_same_k(k_domain, k_arm) or is_same_k(-k_domain, k_arm)), None)
         if i_k is None:
-            l_star.append(l_star[0] @ numpy.linalg.inv(rotation))
+            l_star.append(k_domain)
             i_k = len(l_star)
         l_index.append(i_k)
     return l_star, l_index
@@ -918,27 +919,46 @@ def take_mag2pol_extinction(diffrn) -> list[float]:
             for name, factor in zip(Q_NAMES, EXTINCTION_FACTORS)]
 
 
-def write_mag2pol_int_file(diffrn, file_int: str, k_vector) -> None:
+def form_int_k_vectors(l_star: list) -> list:
+    """The propagation vectors of an .int file: the arms of the star in the
+    order of kDomain of the xml (1, 2, ...), then -k of every arm that is
+    not an arm itself up to a reciprocal lattice vector."""
+    l_vector = [numpy.asarray(k_arm, dtype=float) for k_arm in l_star]
+    for k_arm in list(l_vector):
+        if not any(is_same_k(-k_arm, k_other) for k_other in l_vector):
+            l_vector.append(-k_arm)
+    return l_vector
+
+
+def is_same_k(k_1, k_2) -> bool:
+    """Equal propagation vectors up to a reciprocal lattice vector."""
+    difference = numpy.asarray(k_1, dtype=float) - numpy.asarray(k_2, dtype=float)
+    return bool(numpy.allclose(difference, numpy.round(difference), atol=1e-4))
+
+
+def write_mag2pol_int_file(diffrn, file_int: str, l_star: list) -> None:
     """Integrated intensities of the experiment as an .int file of FullProf
-    (ityp 0: F^2); with a propagation vector the reflections are G + k (1)
-    or G - k (2)."""
+    (ityp 0: F^2). With propagation vectors (l_star: the arms of the star
+    of the magnetic domains, calc_k_star_of_domains) a reflection is G + k_n
+    with the number n of the arm as kDomain of the xml, then of -k_n
+    (form_int_k_vectors)."""
     refln = diffrn.diffrn_refln
     index_hkl = numpy.array([refln.index_h, refln.index_k, refln.index_l], dtype=float)
     intensity = numpy.array(refln.intensity, dtype=float)
     sigma = numpy.array(refln.intensity_sigma, dtype=float)
-    flag_k = k_vector is not None and numpy.any(numpy.abs(k_vector) > 1e-8)
+    l_vector = form_int_k_vectors(l_star) if l_star and numpy.any(numpy.abs(l_star[0]) > 1e-8) else []
     ls_out = [f"TITLE {diffrn.data_name} (CrysPy)"]
-    if flag_k:
+    if l_vector:
         ls_out.extend(["(3i4,i5,2f14.4,i5,4f8.2)", f"{diffrn.setup.wavelength:9.5f}   0   0",
-                       "     2  ! Number of Propagation vectors (star_k)",
-                       "   1 " + "".join(f"{value:10.4f}" for value in k_vector),
-                       "   2 " + "".join(f"{-value:10.4f}" for value in k_vector)])
+                       f"{len(l_vector):6d}  ! Number of Propagation vectors (star_k)"])
+        ls_out.extend(f"{i_k + 1:4d} " + "".join(f"{value:10.4f}" for value in k_arm)
+                      for i_k, k_arm in enumerate(l_vector))
     else:
         ls_out.extend(["(3i4,2f14.4,i5)", f"{diffrn.setup.wavelength:9.5f}   0   0"])
     n_skipped = 0
     for hkl, value, error in zip(index_hkl.transpose(), intensity, sigma):
-        if flag_k:
-            l_choice = [(i_k, hkl - sign * k_vector) for i_k, sign in ((1, 1.), (2, -1.))]
+        if l_vector:
+            l_choice = [(i_k + 1, hkl - k_arm) for i_k, k_arm in enumerate(l_vector)]
             l_choice = [(i_k, g) for i_k, g in l_choice if numpy.allclose(g, numpy.round(g), atol=1e-4)]
             if len(l_choice) == 0:
                 n_skipped += 1
@@ -952,8 +972,8 @@ def write_mag2pol_int_file(diffrn, file_int: str, k_vector) -> None:
                 continue
             ls_out.append("".join(f"{int(round(index)):4d}" for index in hkl) + f"{value:14.4f}{error:14.4f}    1")
     if n_skipped > 0:
-        warn_conversion(f"Mag2Pol: {n_skipped} reflections of {diffrn.data_name} are neither G nor G +- k: "
-                        "not written.")
+        warn_conversion(f"Mag2Pol: {n_skipped} reflections of {diffrn.data_name} are neither G nor G + k of the "
+                        "star: not written.")
     with open(file_int, "w") as fid:
         fid.write("\n".join(ls_out) + "\n")
 
@@ -1134,7 +1154,7 @@ def save_mag2pol_files(rcif_object: GlobalN, file_xml: str) -> list[str]:
             if flag_fr:
                 write_mag2pol_fli_file(diffrn, file_data)
             else:
-                write_mag2pol_int_file(diffrn, file_data, k_vector)
+                write_mag2pol_int_file(diffrn, file_data, calc_k_star_of_domains(k_vector, diffrn)[0])
             l_file_data.append(file_data)
         text = form_mag2pol_xml(crystal, l_diffrn_crystal, l_file_data)
         with open(base_crystal + ".xml", "w", encoding="utf-8") as fid:

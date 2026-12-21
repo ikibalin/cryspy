@@ -500,10 +500,12 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     unit_cell_parameters = dict_crystal["unit_cell_parameters"]
     index_hkl = dict_diffrn["index_hkl"]
     n_hkl = index_hkl.shape[1]
-    if "magnetic_k_vector" in dict_crystal_keys:
-        warn_not_satellites(index_hkl, dict_crystal["magnetic_k_vector"])
     # domains: structural twins (jana_twin) times magnetic domains
     d_domain = form_domains_by_dictionary(dict_diffrn)
+    if "magnetic_k_vector" in dict_crystal_keys:  # a satellite of another arm in a domain is one too
+        l_index_domain = [] if d_domain is None else [
+            calc_m_v(matrix, index_hkl)[0] for matrix in d_domain["matrices"][:, 1:].transpose()]
+        warn_not_satellites(index_hkl, dict_crystal["magnetic_k_vector"], index_hkl_domains=l_index_domain)
     flag_twin = d_domain is not None
     flag_twin_fraction = False
     if flag_twin:

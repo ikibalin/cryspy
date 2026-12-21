@@ -123,6 +123,23 @@ def test_rounded_satellite_index_warns():
     assert numpy.abs(f_m_perp[:, 1]).max() == 0.
 
 
+def test_satellite_of_another_arm_in_a_domain_does_not_warn():
+    """k = (1/2, 0, 0) and the magnetic domain -y, x, z (arm (0, 1/2, 0)):
+    (0, 1/2, 1) is a satellite in that domain, (0, 1/3, 1) in none."""
+    k_vectors = numpy.array([[0.5], [0.], [0.]])
+    matrix_domain = numpy.array([[0., 1., 0.], [-1., 0., 0.], [0., 0., 1.]])  # T on hkl
+    index_hkl = numpy.array([[0.5, 0.], [0., 0.5], [1., 1.]])
+    index_domain = matrix_domain @ index_hkl
+    with pytest.warns(UserWarning, match="not h ± k"):
+        warn_not_satellites(index_hkl, k_vectors)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        warn_not_satellites(index_hkl, k_vectors, index_hkl_domains=[index_domain])
+    index_hkl = numpy.array([[0.5, 0.], [0., 1. / 3.], [1., 1.]])
+    with pytest.warns(UserWarning, match="1 reflections"):
+        warn_not_satellites(index_hkl, k_vectors, index_hkl_domains=[matrix_domain @ index_hkl])
+
+
 def test_fraction_of_k_and_superposition():
     """'1/3' as k by the assistant, 0.3333 snapped to 1/3, Γ1⊕Γ2 keeps the
     operations with equal characters (half of the group of k of Pnma)."""
