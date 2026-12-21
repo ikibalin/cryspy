@@ -24,7 +24,7 @@ from cryspy.assistant.documents import (
     take_document_folder,
 )
 from cryspy.assistant.methods import form_matching_methods_text
-from cryspy.assistant.model_state import form_model_state
+from cryspy.assistant.model_state import form_fit_summary, form_model_state
 from cryspy.assistant.parameters import (
     ParameterRecord,
     is_number,
@@ -107,6 +107,7 @@ __all__ = [
     "take_procedure_parameters",
     "explain_unknown_data_block",
     # report of an analysis
+    "form_fit_summary",
     "form_model_state",
     # refined parameters
     "ParameterRecord",

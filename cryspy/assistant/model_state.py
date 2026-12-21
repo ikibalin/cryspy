@@ -165,3 +165,41 @@ def form_model_state(cryspy_object) -> str:
         ls_out += ["### Profile of the powder patterns", "", *l_profile, ""]
     ls_out += ["### Parameters marked for refinement", "", *form_refined_table(cryspy_object)]
     return "\n".join(ls_out).strip()
+
+
+def form_fit_summary(cryspy_object) -> str:
+    """chi_sq/n of every experiment in one line, to compare models.
+
+    A program that keeps the models tried in an analysis (Rock and Roll of
+    CrysPy Editor) writes this line next to every saved model, so that the
+    comparison uses numbers of a calculation and not of a language model.
+    The object is calculated once at its present parameters, as by
+    form_model_state.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object of the file.
+
+    Returns
+    -------
+    str
+        "pd_pd 2.31 (model); diffrn_h 1.05 (profile matching)" with
+        chi_sq/n to four digits; "-" for an experiment not calculated, the
+        error of a calculation that failed, "" without experiments.
+    """
+    l_experiment = experiments.take_experiments(cryspy_object)
+    if not l_experiment:
+        return ""
+    d_result, error = take_calculation(cryspy_object)
+    if error:
+        return f"calculation failed: {error}"
+    l_without_peaks = experiments.take_experiments_without_peaks(cryspy_object)
+    d_chi_sq = d_result.get("experiments", {})
+    ls_out = []
+    for block in l_experiment:
+        name = block.get_name()
+        chi_sq, n_point = d_chi_sq.get(name, (None, 0))
+        s_chi = f"{chi_sq / n_point:.4g}" if chi_sq is not None and n_point > 0 else "-"
+        ls_out.append(f"{name} {s_chi} ({describe_calculation(cryspy_object, block, l_without_peaks)})")
+    return "; ".join(ls_out)
