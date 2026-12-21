@@ -539,6 +539,7 @@ def rhochi_calc_chi_sq_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_in_out=dict_in_out_exp,
             flag_use_precalculated_data=flag_use_precalculated_data,
             flag_calc_analytical_derivatives=flag_calc_analytical_derivatives)
+        dict_in_out_exp["chi_sq"], dict_in_out_exp["n_point"] = float(chi_sq), int(n_point)
         l_chi_sq.append(chi_sq)
         l_n_point.append(n_point)
         l_der_chi_sq.append(der_chi_sq)

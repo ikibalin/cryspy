@@ -18,7 +18,7 @@ For: any
 4. width: Peak width W, then U and V.
    Actions: refine_parameters {"pattern": "pd_instr_resolution.w"}; profile_matching {"fixed_intensities": true}; refine_parameters {"pattern": "pd_instr_resolution.u, pd_instr_resolution.v"}; profile_matching {"fixed_intensities": true}
    Otherwise: undo_refinement and keep W only.
-5. background: The background points adapted to the calculated profile (intensities fitted, points added where the background bends, removed where not needed or too close to be refined), then refined.
+5. background: The background points adapted to the calculated profile (placed between the peaks, at least 5 degrees apart, intensities fitted, points not needed removed), then refined.
    Actions: call_method {"method": "adapt_background_points"}; refine_parameters {"pattern": "pd_background"}; profile_matching {"fixed_intensities": true}
    Otherwise: undo_refinement
 

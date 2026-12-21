@@ -637,8 +637,9 @@ def form_best_requirements_text(cryspy_object, d_best: dict) -> str:
         return ""
     d_check = check_requirements(cryspy_object, function, d_best.get("block"))
     text = ("\n" + form_requirements_text(d_check, d_best["name"], flag_short=True)
-            + "\nGive only the values that are not in the object; ask the user "
-              "(ask_user) when several values are possible and the request does not say which.")
+            + "\nGive only the values that are not in the object and have no default (a default "
+              "is used unless the request names another value); ask the user (ask_user) only when "
+              "such a value is missing, several values are possible and the request does not say which.")
     return text + form_generic_route_text(d_check)
 
 
@@ -661,13 +662,31 @@ def form_generic_route_text(d_check: dict) -> str:
     return ""
 
 
+def form_defaults_text(function: Callable | None) -> str:
+    """' (least_distance=5.0 by default)': the plain values a procedure or
+    a method takes when the call does not give them, so that a model calls
+    it at once rather than asks the user for them ('' without such
+    values; the first parameter, the object or self, is left out)."""
+    if function is None:
+        return ""
+    try:
+        l_param = list(inspect.signature(function).parameters.values())[1:]
+    except (TypeError, ValueError):
+        return ""
+    ls_default = [f"{param.name}={param.default!r}" for param in l_param
+                  if param.kind is param.POSITIONAL_OR_KEYWORD
+                  and isinstance(param.default, (bool, int, float, str))]
+    return f" ({', '.join(ls_default)} by default)" if ls_default else ""
+
+
 def form_candidates_text(kind: str, l_item: list[dict]) -> str:
     """Lines of the procedures, methods or categories for the prompt."""
     if kind == "procedure":
         ls_out = ["Procedures that may do this (action run_procedure):"]
         for d_item in l_item:
             ls_out.append(f"- {d_item['name']}: {d_item['summary']} "
-                          f"[run_procedure {{\"name\": \"{d_item['name']}\"}}]")
+                          f"[run_procedure {{\"name\": \"{d_item['name']}\"}}]"
+                          f"{form_defaults_text(d_item.get('function'))}")
         return "\n".join(ls_out)
     if kind == "method":
         ls_out = ["Methods of the opened file that may do this (action call_method):"]
@@ -678,7 +697,8 @@ def form_candidates_text(kind: str, l_item: list[dict]) -> str:
         s_path = ", ".join(l_path[:3]) + (", ..." if len(l_path) > 3 else "")
         if kind == "method":
             ls_out.append(f"- {d_item['name']} of {s_path}: {d_item['summary']} "
-                          f"[call_method {{\"method\": \"{d_item['name']}\"}}]")
+                          f"[call_method {{\"method\": \"{d_item['name']}\"}}]"
+                          f"{form_defaults_text(d_item.get('function'))}")
         else:
             ls_out.append(f"- {d_item['name']} in {s_path}: {d_item['summary']} "
                           f"[add_item {{\"category\": \"{d_item['name']}\"}}]")

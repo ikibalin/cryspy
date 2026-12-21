@@ -262,6 +262,13 @@ def form_refined_parameter_table(cryspy_object) -> str:
     return "\n".join(ls_out)
 
 
+NOTHING_MARKED_TEXT = (
+    "No parameter is marked for refinement, so none was refined: the model was calculated with the "
+    "present values (a profile matching fitted only the intensities of the reflections). Mark the "
+    "parameters first (refine_parameters with a pattern; for a profile matching the cell, the zero "
+    "shift, then the peak width, as in the recipe profile_matching) and run it again.")
+
+
 def format_rhochi_result(result: dict, cryspy_object) -> str:
     """Chi-square, refined parameters and strong correlations as text."""
     ls_out = []
@@ -275,6 +282,8 @@ def format_rhochi_result(result: dict, cryspy_object) -> str:
     if table != "":
         ls_out.append("Refined parameters:\n" + table)
     names = result.get("parameter_path", result.get("parameter_name", []))
+    if "parameter_name" in result and len(result["parameter_name"]) == 0:  # a refinement of nothing
+        ls_out.append(NOTHING_MARKED_TEXT)
     matrix = result.get("correlation_matrix", None)
     if matrix is not None and len(names) == len(matrix):
         l_pair = []
@@ -488,7 +497,24 @@ def tool_refine_parameters(cryspy_object, pattern: str) -> str:
     if len(l_free) == 0:
         ls_out.insert(0, "Error: none of the matching parameters can be "
                          "refined.")
+    s_warning = warn_wavelength_with_cell(cryspy_object)
+    if s_warning:
+        ls_out.append(s_warning)
     return "\n".join(ls_out)
+
+
+def warn_wavelength_with_cell(cryspy_object) -> str:
+    """A warning when a wavelength and a cell length are both refined: 2theta
+    of a reflection depends on their ratio only, so they correlate fully;
+    "" otherwise."""
+    l_path = [record.path for record in find_parameter_records(cryspy_object, "", flag_refined_only=True)]
+    l_wavelength = [path for path in l_path if path.endswith(".wavelength")]
+    if not (l_wavelength and any(".cell.length_" in path for path in l_path)):
+        return ""
+    return (f"Warning: the wavelength ({', '.join(l_wavelength)}) and the cell lengths are refined together: "
+            "2theta of a reflection depends on their ratio only, so they correlate fully and cannot be refined "
+            "at once. Refine the cell with a known wavelength, or the wavelength with the known cell of a "
+            "standard; fix one of them (fix_parameters).")
 
 
 def tool_fix_parameters(cryspy_object, pattern: str = "") -> str:
@@ -597,17 +623,30 @@ def tool_add_constraint(cryspy_object, expression: str, parameters: str = "",
     return f"Constraint {item.id:} added: {item.expression:}\n" + tool_list_constraints(cryspy_object)
 
 
+def calculate_object(cryspy_object, flag_matching: bool = False) -> dict:
+    """The calculation of the object at the present parameters: a profile
+    matching (free intensities) of all the 1D powder patterns when
+    flag_matching, otherwise of those whose crystals have no atoms yet
+    (their intensities cannot be calculated), the model for the others."""
+    from cryspy.refinement.rhochi import calc_profile_matching, rhochi_no_refinement
+    l_without_peaks = experiments.take_experiments_without_peaks(cryspy_object)
+    if flag_matching or l_without_peaks:
+        return calc_profile_matching(cryspy_object, None if flag_matching else l_without_peaks)
+    return rhochi_no_refinement(cryspy_object)
+
+
 def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
     """flag_model_change: the model was changed on purpose before the
     calculation (set_chi_type): a worse chi_sq/n is expected, the next
     refinement is compared with this calculation."""
-    from cryspy.refinement.rhochi import rhochi_no_refinement
     history = take_history(cryspy_object)
-    result = rhochi_no_refinement(cryspy_object)
+    result = calculate_object(cryspy_object)
     d_metrics = form_metrics(result, cryspy_object, d_previous=history.d_metrics,
                              flag_model_change=flag_model_change)
     keep_checkpoint(cryspy_object, d_metrics)
     text = form_calculation_text("Calculation finished.", result, cryspy_object, d_metrics)
+    for name in experiments.take_experiments_without_peaks(cryspy_object):
+        text += f"\nNote: {name}: {experiments.NO_PEAKS_TEXT}"
     if flag_model_change:
         text += ("\nThe model is changed, not refined: the change of chi_sq/n comes from the change; "
                  "do not undo it. Refine the parameters of the new model next.")
@@ -636,6 +675,9 @@ def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | Non
     they are marked first. progress(info) is called after every iteration
     (see rhochi_rietveld_refinement); returning False stops it."""
     from cryspy.refinement.rhochi import rhochi_rietveld_refinement
+    l_without_peaks = experiments.take_experiments_without_peaks(cryspy_object)
+    if l_without_peaks:
+        return {"text": f"Error: no Rietveld refinement: {', '.join(l_without_peaks)}: {experiments.NO_PEAKS_TEXT}"}
     s_marked = ""
     if len(cryspy_object.get_variable_names()) == 0:
         if parameters.strip() == "":
@@ -719,10 +761,9 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
     except ValueError as error:
         return {"text": f"Error: {error:}"}
     result["text"] += (
-        "\nThe intensities are not calculated from the structure: the misfit tells about "
-        "the peak positions, widths and the background only (ignore the scale and "
-        "intensity findings of diagnose_fit). The tool 'refine' (or 'calculate') "
-        "returns to the Rietveld model.")
+        "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
+        "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "
+        "'refine' and 'calculate' return to the Rietveld model when the crystals have atoms.")
     return result
 
 
@@ -816,16 +857,13 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
 def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: bool = False) -> str:
     from cryspy.assistant.diagnostics import diagnose_object
     from cryspy.assistant.experiments import take_crystals
-    from cryspy.refinement.rhochi import calc_profile_matching, rhochi_no_refinement
     flag_missing = any(experiments.take_phases_without_crystal(cryspy_object, block)
                        for block in experiments.take_experiments(cryspy_object))
     # the calculated data of the present parameters (none while a phase has no crystal)
     if take_crystals(cryspy_object) and not flag_missing:
-        if profile_matching:
-            calc_profile_matching(cryspy_object)
-        else:
-            rhochi_no_refinement(cryspy_object)
-    return diagnose_object(cryspy_object, experiment, flag_matching=profile_matching)
+        calculate_object(cryspy_object, profile_matching)
+    return diagnose_object(cryspy_object, experiment, flag_matching=profile_matching,
+                           calculate=lambda: calculate_object(cryspy_object, profile_matching))
 
 
 MAX_SCAN_POINTS = 41
@@ -1327,6 +1365,18 @@ def form_procedure_result(name: str, result, cryspy_object) -> str:
     return f"{name:} finished.\n{text:}"
 
 
+def explain_unknown_procedure(cryspy_object, name: str) -> str:
+    """The error of run_procedure for a name that is no procedure: a tool
+    is called as an action of its own, a recipe is taken by get_recipe."""
+    if take_assistant_tool(name) is not None:
+        return (f"Error: '{name:}' is a tool, not a procedure: call it as an action of its own ({name:} with its "
+                "arguments), not through run_procedure.")
+    if take_recipe(name) is not None:
+        return (f"Error: '{name:}' is a recipe, not a procedure: take its steps with get_recipe "
+                f'{{"name": "{name:}"}} and do them.')
+    return f"Error: procedure '{name:}' is not known. Available:\n" + tool_list_procedures(cryspy_object)
+
+
 def tool_run_procedure(cryspy_object, name: str, **arguments) -> str:
     """Run a procedure: the object, and the items of the object found by
     their classes, are given at once; values without a default and items
@@ -1334,8 +1384,7 @@ def tool_run_procedure(cryspy_object, name: str, **arguments) -> str:
     the questions made from the docstring of the procedure."""
     d_function = take_procedures()
     if name not in d_function:
-        return (f"Error: procedure '{name:}' is not known. Available:\n"
-                + tool_list_procedures(cryspy_object))
+        return explain_unknown_procedure(cryspy_object, name)
     function = d_function[name]
     # a function of take_procedures has its parameters and its description
     d_param_type = {param: types for param, _, types, _ in take_procedure_parameters(function) or []}

@@ -328,6 +328,8 @@ def form_requirements_text(d_check: dict, title: str = "", flag_short: bool = Fa
             elif d_item["column"]:
                 l_value = [value for values in d_block.values() for value in values]
                 state = f"rows {format_values(l_value)}"
+            elif key == "adds":  # a method that adds an item again rewrites or extends it
+                state = f"present in {', '.join(d_block)} (calling it again writes it anew)"
             else:
                 state = f"present in {', '.join(d_block)}"
             description = "" if flag_short or not d_item["description"] \

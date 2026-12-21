@@ -43,8 +43,8 @@ def test_list_methods_short_and_with_pattern(powder):
     result = call(powder, "list_methods")
     assert not result["flag_error"]
     # all methods, one line each: the model chooses by their meaning
-    assert ("path pd_powder1 (class Pd):\n  adapt_background_points: Adapt the background points to the "
-            "calculated pattern: fit their intensities, add and remove points.\n  define_background_points: "
+    assert ("path pd_powder1 (class Pd):\n  adapt_background_points: Place the background points between "
+            "the peaks, at least the given distance apart, and fit their intensities.\n  define_background_points: "
             "Define the background points from the measured profile.") in result["text"]
     assert "path pd_powder1.pd_background (class PdBackgroundL):\n  define_points: " in result["text"]
     result = call(powder, "list_methods", {"pattern": "background"})
@@ -182,6 +182,18 @@ def test_procedures_matching_a_request_are_found(powder):
     # the method stays first when its name fits better
     text = form_matching_methods_text(powder, "Add the propagation vector")
     assert "- add_propagation_vector of " in text.split("\n")[1]
+
+
+def test_defaults_of_a_method_are_given_with_it(powder):
+    """Asked to define the background by adapt_background_points, a model
+    asked the user for the least distance (it has a default, 5 degrees)
+    and the user cancelled: the default is given with the method, and the
+    model is told to ask only for values without a default."""
+    from cryspy.assistant.methods import form_matching_methods_text
+    text = form_matching_methods_text(powder, "Define the background using adapt_background_points.")
+    line = next(line for line in text.split("\n") if line.startswith("- adapt_background_points of "))
+    assert line.endswith('[call_method {"method": "adapt_background_points"}] (least_distance=5.0 by default)')
+    assert "have no default" in text and "(calling it again writes it anew)" in text
 
 
 LA2CUO4 = """global_

@@ -58,7 +58,8 @@ def form_missing_crystal_message(dict_crystals: list, l_label: list, experiment:
     return (f"The phase {s_label:}{s_experiment:} names no crystal: there is no data block {s_block:} "
             f"({s_crystal:}). Add the crystal (its cell, space group and atoms) with the label of the "
             "phase, or rename the phase; when the cell is not known, index the powder pattern "
-            "(index_powder_pattern) and add the indexed phase (add_indexed_phase).")
+            "(index_powder_pattern, after its background is defined: adapt_background_points) and add the "
+            "indexed phase (add_indexed_phase).")
 
 
 def check_phases_of_experiments(global_dict: dict) -> None:
