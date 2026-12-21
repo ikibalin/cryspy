@@ -426,22 +426,17 @@ def calc_background_by_smoothing(y_exp, step_n: int = 10) -> numpy.ndarray:
         for i_point in range(n_total):
             ind_left = i_point - n_points
             ind_right = i_point + n_points
-
-            flag_left = ind_left < 0
-            if numpy.any(flag_left):
-                ind_left[flag_left] = 0
-                ind_right[flag_left] = 0
-
-            flag_right = ind_right >= n_total
-            if numpy.any(flag_right):
-                ind_right[flag_right] = n_total-1
-                ind_left[flag_right] = n_total-1
-
-            y_left = y_bkg_es[ind_left]
-            y_right = y_bkg_es[ind_right]
-
-            y_bkg_new[i_point] = (y_left+y_right).sum()/(2*step_n)
-
+            # near the ends only the pairs inside the pattern; at an end
+            # point (no pair) its neighbours inside, so that a peak at an
+            # end is cut off as well
+            flag_pair = (ind_left >= 0) & (ind_right < n_total)
+            if numpy.any(flag_pair):
+                y_bkg_new[i_point] = 0.5 * (y_bkg_es[ind_left[flag_pair]] +
+                                            y_bkg_es[ind_right[flag_pair]]).mean()
+            else:
+                ind_side = ind_right if i_point == 0 else ind_left
+                ind_side = ind_side[(ind_side >= 0) & (ind_side < n_total)]
+                y_bkg_new[i_point] = y_bkg_es[ind_side].mean() if ind_side.size > 0 else y_bkg_es[i_point]
 
         if iii != 99:
             flag = y_bkg_new > y_bkg_es
@@ -449,6 +444,39 @@ def calc_background_by_smoothing(y_exp, step_n: int = 10) -> numpy.ndarray:
         y_bkg_es = y_bkg_new
     y_bkg = y_bkg_es
     return y_bkg
+
+
+def calc_width_of_strongest_peak(x, y_exp) -> float:
+    """Full width at half maximum of the strongest peak of a pattern.
+
+    The half maximum is taken between the top of the strongest point and
+    the lowest intensity of the pattern; the width is the distance between
+    the first points below it on both sides of the top (0 when there are
+    fewer than three points).
+
+    Parameters
+    ----------
+    x : numpy.ndarray
+        Positions of the points in increasing order, shape (n,).
+    y_exp : numpy.ndarray
+        Measured intensity, shape (n,).
+
+    Returns
+    -------
+    float
+        Width in the units of x.
+    """
+    x = numpy.asarray(x, dtype=float)
+    y_exp = numpy.asarray(y_exp, dtype=float)
+    if x.size < 3:
+        return 0.
+    i_top = int(numpy.nanargmax(y_exp))
+    half = 0.5 * (y_exp[i_top] + numpy.nanmin(y_exp))
+    l_below = numpy.flatnonzero(y_exp[:i_top] < half)
+    r_below = numpy.flatnonzero(y_exp[i_top:] < half)
+    x_left = x[l_below[-1]] if l_below.size > 0 else x[0]
+    x_right = x[i_top + r_below[0]] if r_below.size > 0 else x[-1]
+    return float(x_right - x_left)
 
 
 def calc_chi_sq_of_shifted_background(y_bkg, y_exp, sy_exp, delta) -> float:

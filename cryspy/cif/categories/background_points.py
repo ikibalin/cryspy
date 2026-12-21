@@ -11,6 +11,7 @@ from cryspy.numerics.profiles.background_points import (
     calc_background_by_points,
     calc_background_by_smoothing,
     calc_chi_sq_of_shifted_background,
+    calc_width_of_strongest_peak,
     fit_background_points,
 )
 from cryspy.numerics.profiles.powder_peaks import calc_background_point_indices
@@ -41,18 +42,25 @@ class BackgroundPointsLoop:
         """Points of the background found from a measured profile (positions in increasing order).
 
         The peaks of the measured intensity are cut off by smoothing in a
-        window of the width step (the units of the positions), and the
-        result, shifted to fit the profile best, is the background. It is
-        described by the fewest points whose linear interpolation stays
-        within the sigma of the data (at least 2 % of the range of the
-        background). The old points are replaced.
+        window of the width step (the units of the positions), at least
+        three widths of the strongest peak, and the result, kept under the
+        pattern within two sigmas and shifted to fit the profile best, is
+        the background. It is described by the fewest points whose linear
+        interpolation stays within the sigma of the data (at least 2 % of
+        the range of the background). The old points are replaced.
         """
         position = numpy.asarray(position, dtype=float)
         intensity = numpy.asarray(intensity, dtype=float)
         intensity_sigma = numpy.asarray(intensity_sigma, dtype=float)
         step_position = float(numpy.median(numpy.diff(position))) if position.size > 1 else 1.
+        # a window narrower than the peaks keeps them in the background
+        step = max(float(step), 3. * calc_width_of_strongest_peak(position, intensity))
         step_n = max(int(step / step_position), 1)
         intensity_bkg = calc_background_by_smoothing(intensity, step_n=step_n)
+        # where overlapping peaks keep the smoothed curve up it is put under
+        # the pattern (within the noise), else the shift fitted below drags the
+        # whole background far under the pattern when the sigmas are small
+        intensity_bkg = numpy.minimum(intensity_bkg, intensity + 2. * intensity_sigma)
         res = scipy.optimize.minimize(
             lambda p: calc_chi_sq_of_shifted_background(intensity_bkg, intensity, intensity_sigma, p), 0.)
         intensity_bkg += res["x"]

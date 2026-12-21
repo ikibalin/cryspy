@@ -56,3 +56,34 @@ def test_cosines_of_time_fitted_exactly():
     assert numpy.allclose(background.get_coefficients(), coefficients)
     assert chi_sq == pytest.approx(0., abs=1e-9)
     assert numpy.allclose(background.take_background_at(time), target)
+
+
+def test_background_from_a_pattern_with_broad_peaks_and_tiny_sigmas_stays_under_it():
+    """Broad overlapping peaks, a peak at the end and sigmas far below the
+    noise used to give a background thousands of counts below zero."""
+    from cryspy.cif.categories.pd_background import PdBackgroundL
+    ttheta = numpy.arange(4., 80.01, 0.2)
+    background = 60. + 0.5 * ttheta
+    l_center = [10.6, 12.3, 27.0, 32.3, 35.3, 52.0, 54.0, 55.3, 64.4, 67.3, 75.6, 77.3, 79.8]
+    peaks = sum(1.e5 * numpy.exp(-4. * numpy.log(2.) * numpy.square((ttheta - center) / 0.6)) for center in l_center)
+    intensity = background + peaks
+    sigma = numpy.full(ttheta.size, 0.1)
+    pd_background = PdBackgroundL()
+    pd_background.form_points_by_profile(ttheta, intensity, sigma, 1.)
+    position = numpy.array(pd_background.ttheta, dtype=float)
+    value = numpy.array(pd_background.intensity, dtype=float)
+    measured_at_points = numpy.interp(position, ttheta, intensity)
+    assert numpy.all(value > 0.)
+    # under the pattern within the noise: the fitted shift is of the order of sigma
+    assert numpy.all(value <= measured_at_points + 3. * 0.1)
+    # where the peaks leave the background free it is found within 5 counts
+    x_free = numpy.array([16., 20., 24., 42., 46.])
+    assert numpy.allclose(numpy.interp(x_free, position, value), 60. + 0.5 * x_free, atol=5.)
+
+
+def test_width_of_the_strongest_peak():
+    from cryspy.numerics.profiles.background_points import calc_width_of_strongest_peak
+    x = numpy.linspace(0., 20., 2001)
+    y = 10. + 100. * numpy.exp(-4. * numpy.log(2.) * numpy.square((x - 8.) / 1.5)) + \
+        30. * numpy.exp(-4. * numpy.log(2.) * numpy.square((x - 15.) / 3.))
+    assert calc_width_of_strongest_peak(x, y) == pytest.approx(1.5, abs=0.02)
