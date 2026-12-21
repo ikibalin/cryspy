@@ -165,6 +165,12 @@ from cryspy.io.fullprof import (
     load_fullprof,
     save_fullprof_files,
 )
+from cryspy.io.mag2pol import (
+    Mag2PolFormatError,
+    add_mag2pol_files,
+    load_mag2pol,
+    save_mag2pol_files,
+)
 from cryspy.io.powder_experiments import (
     report_powder_experiments,
 )
@@ -348,6 +354,7 @@ __all__ = [
     "L_ITEM_CLASS",
     "L_LOOP_CLASS",
     "LoopN",
+    "Mag2PolFormatError",
     "PROGRESS",
     "RcifFileNotFoundError",
     "RcifFormatError",
@@ -357,6 +364,7 @@ __all__ = [
     "add_crystal_by_cell",
     "add_crystal_from_cod",
     "add_fullprof_files",
+    "add_mag2pol_files",
     "add_indexed_phase",
     "add_magnetic_broadening",
     "add_package",
@@ -439,6 +447,7 @@ __all__ = [
     "load_cif_from_cod",
     "load_file",
     "load_fullprof",
+    "load_mag2pol",
     "load_packages",
     "magnetization_ellipsoid_by_u_ij",
     "md_to_html",
@@ -474,6 +483,7 @@ __all__ = [
     "rhochi_rietveld_refinement_with_parameters",
     "run_recipe",
     "save_fullprof_files",
+    "save_mag2pol_files",
     "save_to_den_file",
     "scalar_product",
     "search_documents",
@@ -656,6 +666,8 @@ L_FUNCTION = [
     report_powder_experiments,
     add_fullprof_files,
     save_fullprof_files,
+    add_mag2pol_files,
+    save_mag2pol_files,
     estimate_absorption_correction,
     apply_absorption_correction,
     calc_absorption_coefficient,
