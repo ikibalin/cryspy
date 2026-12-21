@@ -531,6 +531,7 @@ def delete_user_recipe(name: str) -> bool:
 
 # tools refining the marked parameters
 REFINING_TOOLS = ("refine", "profile_matching")
+RE_SUCCESS_NUMBERS = re.compile(r"\b(is a number|are numbers)\b")
 
 
 def find_recipe_advice(recipe: Recipe) -> list[str]:
@@ -753,6 +754,16 @@ def check_condition_kinds(cryspy_object, condition: str) -> bool | None:
     return any(set(group) <= kinds for group in l_group for kinds in l_kinds)
 
 
+def take_step_warnings(step: RecipeStep, l_warning: list) -> list:
+    """The warnings that fail the step: a step whose success asks only for
+    numbers ('chi_sq/n is a number', a start) is not failed by a chi_sq/n
+    or R_F2 worse than before (a start may replace a refined background by
+    one found from the pattern)."""
+    if RE_SUCCESS_NUMBERS.search(step.success) is None or "better" in step.success:
+        return list(l_warning)
+    return [warning for warning in l_warning if "got worse" not in warning]
+
+
 def run_recipe_steps(cryspy_object, recipe: Recipe, l_step: list, l_metrics: list, callback=None,  # noqa: PLR0912
                      prefix: str = "", depth: int = 0) -> bool:
     """Do the steps of the recipe (run_recipe); the steps of a recipe used
@@ -786,7 +797,8 @@ def run_recipe_steps(cryspy_object, recipe: Recipe, l_step: list, l_metrics: lis
                 break
             if "chi_sq_per_n" in result["metrics"]:
                 l_metrics.append(result["metrics"])
-            if result["metrics"].get("warnings") and action in REFINING_TOOLS:
+            l_warning = take_step_warnings(step, result["metrics"].get("warnings") or [])
+            if l_warning and action in REFINING_TOOLS:
                 status = "undone" if "undo_refinement" in step.on_fail else "failed"
                 if status == "undone":
                     result = call_assistant_tool(cryspy_object, "undo_refinement")
