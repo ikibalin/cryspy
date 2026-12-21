@@ -172,7 +172,7 @@ def calc_h_g(u, v, w, i_g, ttheta,
     tan_th_sq = numpy.square(tan_th)
     inv_c_th_sq = 1./numpy.square(numpy.cos(0.5*ttheta))
     hh = u*tan_th_sq + v*tan_th + w + i_g * inv_c_th_sq
-    hh[ hh<numpy.finfo(float).eps ] = numpy.finfo(float).eps # protection against negative variables
+    hh = numpy.maximum(hh, numpy.finfo(float).eps)  # protection against negative variables
     res = numpy.sqrt(hh)
     dder = {}
     if flag_u:
@@ -244,6 +244,41 @@ def calc_eta(h_l, h_pv, flag_h_l: bool = False, flag_h_pv: bool = False):
     if flag_h_l:
         dder["h_l"] = c_help/h_pv
     return res, dder
+
+
+def calc_resolution_by_ttheta(ttheta, u, v, w, i_g, x, y) -> tuple:  # noqa: PLR0913
+    """Widths of the pseudo-Voigt peaks of a constant-wavelength powder at 2θ.
+
+    H_G^2 = U tan^2θ + V tanθ + W + I_G/cos^2θ (Caglioti), H_L = X tanθ +
+    Y/cosθ, and the pseudo-Voigt width H and mixing η of Thompson, Cox and
+    Hastings, J. Appl. Cryst. 20, 79 (1987).
+
+    Parameters
+    ----------
+    ttheta : float or numpy.ndarray
+        Scattering angle 2θ, radians.
+    u, v, w, i_g : float
+        Gaussian parameters, degrees^2.
+    x, y : float
+        Lorentzian parameters, degrees.
+
+    Returns
+    -------
+    tuple
+        h_pv, eta, h_g, h_l (degrees, eta without unit) and the factors of
+        the normalized Gauss a_g, b_g and Lorentz a_l, b_l functions:
+        G = a_g exp(-b_g z^2), L = a_l / (1 + b_l z^2), z in degrees.
+    """
+    ttheta = numpy.asarray(ttheta, dtype=float)
+    h_g = calc_h_g(u, v, w, i_g, ttheta)[0]
+    h_l = calc_h_l(x, y, ttheta)[0]
+    h_pv = calc_h_pv(h_g, h_l)[0]
+    eta = calc_eta(h_l, h_pv)[0]
+    a_g = (2. / h_pv) * numpy.sqrt(numpy.log(2.) / numpy.pi)
+    b_g = 4. * numpy.log(2.) / numpy.square(h_pv)
+    a_l = 2. / (numpy.pi * h_pv)
+    b_l = 4. / numpy.square(h_pv)
+    return h_pv, eta, h_g, h_l, a_g, b_g, a_l, b_l
 
 
 def calc_profile_pseudo_voigt(ttheta, ttheta_hkl, u, v, w, i_g, x, y,  # noqa: PLR0913

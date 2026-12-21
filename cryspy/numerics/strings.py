@@ -468,3 +468,66 @@ def take_element(type_symbol: str) -> str:
     absorption.take_element_symbol for the isotope itself)."""
     match = re.match(r"\s*\d*([A-Za-z][a-z]?)", str(type_symbol))
     return match.group(1).capitalize() if match else ""
+
+
+def form_grid_text(column_values, row_values, values) -> str:
+    """Text table of the values on a grid of two angles (rcif of 2D powders).
+
+    The first line is the number of rows and the values of the columns,
+    every next line the value of a row and the values on it:
+
+        n_row  column_1 column_2 ...
+        row_1  value    value    ...
+
+    Parameters
+    ----------
+    column_values : array-like
+        Values of the columns, as gamma or 2theta (degrees), shape (n_column,).
+    row_values : array-like
+        Values of the rows, as nu or phi (degrees), shape (n_row,).
+    values : array-like
+        Values on the grid, shape (n_column, n_row): numbers, booleans
+        (written True/False) or texts already formatted.
+
+    Returns
+    -------
+    str
+        The table.
+    """
+    ls_out = [f"{len(row_values):12} " + " ".join(f"{column:6.2f}      " for column in column_values)]
+    for i_row, row in enumerate(row_values):
+        l_value = [values[i_column][i_row] for i_column in range(len(column_values))]
+        ls_out.append(f"{row:12.2f} " + " ".join(
+            f"{('True' if value else 'False') if isinstance(value, (bool, numpy.bool_)) else value:12}"
+            for value in l_value))
+    return "\n".join(ls_out)
+
+
+def parse_grid_text(text: str, dtype=float) -> tuple:
+    """Values of a text table on a grid of two angles (form_grid_text).
+
+    Parameters
+    ----------
+    text : str
+        The table.
+    dtype : type
+        float, bool (the words True/False) or str (the words as they are).
+
+    Returns
+    -------
+    tuple
+        (column_values, row_values, values): float arrays of shapes
+        (n_column,) and (n_row,), and the values of shape (n_column, n_row).
+    """
+    l_line = text.strip().split("\n")
+    column_values = numpy.array(l_line[0].split()[1:], dtype=float)
+    l_row, ll_value = [], []
+    for line in l_line[1:]:
+        l_word = line.split()
+        l_row.append(float(l_word[0]))
+        ll_value.append(l_word[1:])
+    if dtype is bool:
+        values = numpy.array([[word == "True" for word in l_word] for l_word in ll_value], dtype=bool)
+    else:
+        values = numpy.array(ll_value, dtype=dtype)
+    return column_values, numpy.array(l_row, dtype=float), values.transpose()

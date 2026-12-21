@@ -2,6 +2,7 @@ import numpy
 import scipy
 import scipy.special
 
+from cryspy.numerics.profiles.powder_diffraction_const_wavelength import calc_eta, calc_h_pv
 from cryspy.numerics.profiles.powder_diffraction_cutoff import cutoff_place, cutoff_select
 from cryspy.numerics.profiles.powder_diffraction_tof_ikeda_carpenter import (
     calc_ikeda_carpenter_alpha_beta_r,
@@ -107,20 +108,10 @@ def calc_d_min_max_by_time_thermal_neutrons(time, zero, dtt1, dtt2):
     return numpy.stack([d_min, d_max], axis=0)
 
 def calc_hpv_eta(h_g, h_l):
-    """pseudo-Voigt function
-
-    calculate h_pV and eta based on Gauss and Lorentz Size
-    """
-    h_g_2, h_l_2 = h_g**2, h_l**2
-    h_g_3, h_l_3 = h_g_2*h_g, h_l_2*h_l
-    h_g_4, h_l_4 = h_g_3*h_g, h_l_3*h_l
-    h_g_5, h_l_5 = h_g_4*h_g, h_l_4*h_l
-    c_2, c_3, c_4, c_5 = 2.69269, 2.42843, 4.47163, 0.07842
-    h_pv = (h_g_5 + c_2*h_g_4*h_l + c_3*h_g_3*h_l_2 +
-            c_4*h_g_2*h_l_3 + c_5*h_g*h_l_4 + h_l_5)**0.2
-    hh = h_l*1./h_pv
-    eta = 1.36603*hh - 0.47719*hh**2 + 0.11116*hh**3
-    return h_pv, eta
+    """Width h_pv and mixing eta of the pseudo-Voigt function from the
+    Gauss and Lorentz widths (calc_h_pv, calc_eta)."""
+    h_pv = calc_h_pv(h_g, h_l)[0]
+    return h_pv, calc_eta(h_l, h_pv)[0]
 
 
 def tof_Jorgensen(alpha, beta, sigma, time, time_hkl, cutoff_fwhm=0.):
