@@ -75,6 +75,7 @@ from cryspy.assistant.history import (
     restore_snapshot,
     take_history,
     take_last_fit,
+    take_values,
 )
 from cryspy.assistant.menus import group_methods_for_menu
 from cryspy.assistant.methods import (
@@ -818,6 +819,7 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
         history.l_snapshot.pop()  # nothing is changed: nothing to undo
         raise
     result = take_numerical_correlation(cryspy_object, result)
+    history.l_value_refined = take_values(cryspy_object)
     d_metrics = form_metrics(result, cryspy_object, n_point=d_last.get("n_point"),
                              d_previous=d_previous, d_value_before=dict(l_value_before), fit=fit)
     if flag_start:
@@ -868,6 +870,98 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
         "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
         "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "
         "'refine' and 'calculate' return to the Rietveld model when the crystals have atoms.")
+    return result
+
+
+MULTISTART_MAX_PARAMETER_LINES = 15
+
+
+def form_multistart_lines(d_multistart: dict, l_value_before: list) -> list[str]:
+    """Lines of refine_multistart: the minima, the parameters changed by
+    the deeper minimum, the estimate of the number of minima, the verdict."""
+    l_minimum = d_multistart["minima"]
+    chi_sq_first = d_multistart["chi_sq_first"] / d_multistart["n_point"]
+    ls_out = [f"Multistart: chi_sq at {d_multistart['n_start']:} quasi-random start values, "
+              f"{d_multistart['n_local']:} refinements (the first from the present values), "
+              f"{len(l_minimum):} distinct minima (chi_sq/n, times found):"]
+    for i_minimum, d_minimum in enumerate(l_minimum[:MAX_STEP_LINES]):
+        s_first = " (the usual refinement)" if abs(d_minimum["chi_sq_per_n"] - chi_sq_first) <= \
+            1e-9 * max(chi_sq_first, 1.) else ""
+        s_kept = " <- kept" if i_minimum == 0 else ""
+        ls_out.append(f"{i_minimum + 1:}. {d_minimum['chi_sq_per_n']:.5g}, found {d_minimum['n_found']:}"
+                      f"{s_first:}{s_kept:}")
+    d_before = dict(l_value_before)
+    if d_multistart["deeper"]:
+        ls_change = []
+        for path, value in zip(d_multistart["parameter_path"], l_minimum[0]["parameter_values"]):
+            value_before = d_before.get(path)
+            if value_before is not None and not math.isclose(float(value_before), value, rel_tol=1e-3,
+                                                             abs_tol=1e-6):
+                ls_change.append(f"{path:}: {format_value(float(value_before)):} -> {format_value(value):}")
+        ls_out.append(f"A deeper minimum is found and kept (chi_sq/n {chi_sq_first:.5g} -> "
+                      f"{l_minimum[0]['chi_sq_per_n']:.5g}): the usual refinement stopped in a local minimum. "
+                      "Changed parameters:")
+        ls_out.extend(ls_change[:MULTISTART_MAX_PARAMETER_LINES])
+        if len(ls_change) > MULTISTART_MAX_PARAMETER_LINES:
+            ls_out.append(f"... {len(ls_change) - MULTISTART_MAX_PARAMETER_LINES:} more.")
+    else:
+        ls_out.append("No deeper minimum: the usual refinement is at the deepest minimum found. A large chi_sq/n "
+                      "then comes from the model (a missing parameter or category, a wrong model) or from the "
+                      "errors of the data, not from the start values.")
+    n_estimate = d_multistart["n_minima_estimate"]
+    if math.isfinite(n_estimate):
+        ls_out.append(f"Estimated number of minima in the searched range: {n_estimate:.3g} "
+                      "(Boender, Rinnooy Kan); more than found means that more starts may find others.")
+    else:
+        ls_out.append("Too few refinements to estimate the number of minima (n_local larger gives more).")
+    return ls_out
+
+
+def tool_refine_multistart(cryspy_object, n_start: int = 64, n_local: int = 4,
+                           profile_matching: bool | None = None, *,
+                           progress: Callable | None = None) -> dict:
+    """rhochi_multistart of the marked parameters with a report; by
+    default the fit of the last refinement (a profile matching or the
+    Rietveld refinement), as refine_one_by_one."""
+    from cryspy.refinement.multistart import rhochi_multistart
+    if len(cryspy_object.get_variable_names()) == 0:
+        return {"text": "Error: no parameters are marked for refinement: mark those to search over first "
+                        "(refine_parameters)."}
+    last_mode = take_last_matching_mode(cryspy_object)
+    if profile_matching is None:
+        matching_mode = last_mode
+    else:
+        matching_mode = (last_mode or "refine_intensities") if profile_matching else ""
+    if matching_mode and not experiments.take_powder_experiments(cryspy_object):
+        matching_mode = ""
+    if not matching_mode:
+        l_without_peaks = experiments.take_experiments_without_peaks(cryspy_object)
+        if l_without_peaks:
+            return {"text": f"Error: no Rietveld refinement: {', '.join(l_without_peaks)}: "
+                            f"{experiments.NO_PEAKS_TEXT} (profile_matching true searches by profile matching)"}
+    n_start = int(min(max(int(n_start), 8), 1024))
+    n_local = int(min(max(int(n_local), 1), 50))
+    l_value_before = [(record.path, record.value) for record in take_parameter_records(cryspy_object)
+                      if record.flag_refinement]
+    d_out = {}
+
+    def run(callback):
+        result = rhochi_multistart(cryspy_object, n_start, n_local, profile_matching=bool(matching_mode),
+                                   fixed_intensities=matching_mode == "fixed_intensities", callback=callback)
+        d_out.update(result["multistart"])
+        return result
+    fit = FIT_PROFILE_MATCHING if matching_mode else FIT_MODEL
+    try:
+        result = run_refinement_with_history(cryspy_object, run, progress=progress,
+                                             s_title="Multistart finished.", fit=fit)
+    except ValueError as error:
+        return {"text": f"Error: {error:}"}
+    history = take_history(cryspy_object)
+    history.matching_mode = matching_mode
+    history.l_value_multistart = take_values(cryspy_object)
+    result["text"] += "\n" + "\n".join(form_multistart_lines(d_out, l_value_before))
+    result["metrics"]["multistart"] = {key: d_out[key] for key in ("deeper", "n_local", "n_start",
+                                                                   "n_minima_estimate")}
     return result
 
 
@@ -989,6 +1083,7 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
         restore_snapshot(cryspy_object)
         raise
     result = d_out["result"]
+    history.l_value_refined = take_values(cryspy_object)
     fit = FIT_PROFILE_MATCHING if matching_mode else FIT_MODEL
     d_previous = history.d_metrics
     flag_start = not is_same_fit(d_previous, fit)
@@ -1056,7 +1151,42 @@ def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: boo
             s_data = calculate_for_diagnosis(cryspy_object, flag_matching, s_reason)
     text = diagnose_object(cryspy_object, experiment, flag_matching=flag_matching,
                            calculate=lambda: calculate_object(cryspy_object, flag_matching))
+    s_local = describe_local_minimum_possible(cryspy_object)
+    if s_local and not text.startswith("Error"):
+        text += f"\n- LOCAL_MINIMUM_POSSIBLE: {s_local:}"
     return f"{s_data:}\n{text:}" if s_data else text
+
+
+LOCAL_MINIMUM_MIN_CHI_SQ_PER_N = 2.  # below it the fit is good enough to leave the start values alone
+LOCAL_MINIMUM_P_VALUE = 1e-3  # chi-squared test: a smaller p-value is not by chance
+
+
+def describe_local_minimum_possible(cryspy_object) -> str:
+    """A hint to refine_multistart when the last calculation fits worse than
+    the errors allow (chi_sq/n > LOCAL_MINIMUM_MIN_CHI_SQ_PER_N and the
+    chi-squared test of the marked parameters rejects the fit) at the
+    values where a refinement of this session stopped, and no multistart
+    was done at them; '' otherwise. The test
+    alone cannot tell a local minimum from an incomplete model: the
+    multistart does (no deeper minimum: the model)."""
+    from cryspy.numerics.multistart import calc_chi_sq_p_value
+    history = take_history(cryspy_object)
+    d_metrics = history.d_metrics or {}
+    n_parameter = len(cryspy_object.get_variable_names())
+    chi_sq_per_n, n_point = d_metrics.get("chi_sq_per_n"), d_metrics.get("n_point")
+    if n_parameter == 0 or chi_sq_per_n is None or not n_point or chi_sq_per_n <= LOCAL_MINIMUM_MIN_CHI_SQ_PER_N:
+        return ""
+    l_value = take_values(cryspy_object)
+    # a local minimum is of a refinement: at its values and before a multistart there
+    if history.l_value_refined != l_value or history.l_value_multistart == l_value:
+        return ""
+    p_value = calc_chi_sq_p_value(chi_sq_per_n * n_point, n_point, n_parameter)
+    if p_value >= LOCAL_MINIMUM_P_VALUE:
+        return ""
+    return (f"chi_sq/n = {chi_sq_per_n:.4g} is not explained by the errors (chi-squared test, p = {p_value:.2g}): "
+            f"the refinement of the {n_parameter:} marked parameters may have stopped in a local minimum, or the "
+            "model misses something. refine_multistart searches for a deeper minimum from many start values "
+            "(no deeper minimum: the model).")
 
 
 def calculate_for_diagnosis(cryspy_object, flag_matching: bool, s_reason: str) -> str:
@@ -2318,6 +2448,22 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
              "refinement. By default as the last refinement (profile_matching or refine).")},
          "keep_background": KEEP_BACKGROUND_PARAMETER},
         required=("pattern", ), flag_object_changed=True),
+    AssistantTool(
+        "refine_multistart",
+        "Search for a deeper (global) minimum of chi-square when a refinement may be stuck in a local "
+        "minimum: the marked parameters are refined, chi-square is calculated at many quasi-random "
+        "start values around them and the refinement is repeated from the most promising ones "
+        "(multistart, MLSL); the deepest minimum is kept. Returns the minima found and whether a "
+        "deeper one exists: none means that a large chi_sq/n comes from the model, not from the "
+        "start values.",
+        tool_refine_multistart,
+        {"n_start": {"type": "integer", "description": "Number of start values (64 by default)."},
+         "n_local": {"type": "integer", "description":
+                     "Largest number of refinements from the start values (4 by default)."},
+         "profile_matching": {"type": "boolean", "description": (
+             "Search by a profile matching of the powder patterns (true) or by the Rietveld "
+             "refinement (false); by default as the last refinement.")}},
+        flag_object_changed=True),
     AssistantTool(
         "undo_refinement",
         "Return the parameters and their refinement flags to the state "

@@ -51,6 +51,12 @@ class History:
         # a profile matching was done since the object was opened: the
         # profile is described (pd_peak of a file may be of an old one)
         self.flag_profile_matched: bool = False
+        # the parameters after the last multistart (refine_multistart): at
+        # these values the search for a deeper minimum is done
+        self.l_value_multistart: list | None = None
+        # the parameters at the end of the last refinement: a local minimum
+        # is possible only at the values a refinement stopped at
+        self.l_value_refined: list | None = None
 
 
 def take_history(cryspy_object) -> History:
