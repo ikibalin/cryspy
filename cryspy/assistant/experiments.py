@@ -472,6 +472,54 @@ def set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> list[str]:
     return l_changed
 
 
+def take_free_susceptibility_components(crystal: Crystal, label: str) -> list[str]:
+    """Components of the susceptibility tensor of the atom left free by the
+    symmetry of its site in an anisotropic tensor (Cani): 'chi_11' alone
+    when the site allows only an isotropic one."""
+    from cryspy.cif.categories.site_tensor import TENSOR_COMPONENTS, calc_constr_matrix, calc_independent_lines
+    sc_tensor = calc_constr_matrix(crystal.atom_site[label].calc_sc_chi(crystal.space_group, crystal.cell))
+    return [f"chi_{TENSOR_COMPONENTS[index]:}" for index in calc_independent_lines(sc_tensor)]
+
+
+def take_isotropic_anisotropic_sites(crystal: Crystal) -> dict[str, list[str]]:
+    """{label: free components} of the atoms with an isotropic susceptibility
+    (Ciso) whose site allows an anisotropic one (more than one component
+    free in Cani)."""
+    if not crystal.is_attribute("atom_site_susceptibility"):
+        return {}
+    d_out = {}
+    for item in crystal.atom_site_susceptibility.items:
+        if item.is_isotropic():
+            l_component = take_free_susceptibility_components(crystal, str(item.label))
+            if len(l_component) > 1:
+                d_out[str(item.label)] = l_component
+    return d_out
+
+
+ANISOTROPY_TEXT = ("the sites of {atoms} allow an anisotropic susceptibility (Cani, its free components "
+                   "in brackets) but their tensors are isotropic (Ciso): after chi_11 is refined, set_chi_type Cani "
+                   "for {labels}, refine the susceptibility and keep Cani when chi_sq/n gets clearly better "
+                   "(step chi_aniso of the recipe {recipe}). A local anisotropy (an Ising ion) is not "
+                   "described by Ciso, whatever chi_11, kappa or the Lande factor.")
+ANISOTROPY_MIN_CHI_SQ_PER_N = 2.  # a good fit needs no other model
+
+
+def describe_anisotropy_allowed(cryspy_object, experiment: DataN) -> str:
+    """ANISOTROPY_ALLOWED text of the polarized experiment (flip ratios or
+    polarized powder) whose crystals have Ciso atoms on sites that allow
+    Cani; "" otherwise."""
+    l_kind = take_experiment_kinds(cryspy_object, experiment)
+    if "polarized" not in l_kind:
+        return ""
+    d_atom = {label: l_component for crystal in take_experiment_crystals(cryspy_object, experiment)
+              for label, l_component in take_isotropic_anisotropic_sites(crystal).items()}
+    if not d_atom:
+        return ""
+    s_atom = ", ".join(f"{label:} ({', '.join(l_component):})" for label, l_component in d_atom.items())
+    recipe = "refine_flip_ratio_nuclear" if "flip_ratio" in l_kind else "refine_polarized_powder"
+    return ANISOTROPY_TEXT.format(atoms=s_atom, labels=" ".join(d_atom), recipe=recipe)
+
+
 def scan_chi_start(cryspy_object, l_item: list[AtomSiteSusceptibility]) -> float:
     """Set chi_11 of the isotropic tensors l_item (all to the same value)
     to the start value of L_CHI_START with the smallest chi_sq; returns it."""

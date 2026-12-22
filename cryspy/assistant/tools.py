@@ -1383,6 +1383,8 @@ def tool_check_polarized_powder_model(cryspy_object, experiment: str = "",  # no
     ls_out = ["Changed:\n" + "\n".join(ls_change)] if ls_change else []
     ls_check, flag_magnetic = form_polarized_powder_checks(cryspy_object, l_experiment, l_crystal)
     ls_out.extend(ls_check)
+    ls_out.extend(f"ANISOTROPY_ALLOWED: {s_anisotropy:}" for s_anisotropy in dict.fromkeys(
+        experiments.describe_anisotropy_allowed(cryspy_object, pd) for pd in l_experiment) if s_anisotropy)
     if not flag_magnetic:
         ls_out.insert(0, "Error: the model gives no magnetic scattering.")
     ls_out.append(result["text"])
@@ -1545,6 +1547,9 @@ def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C9
         else:
             ls_out.append(f"{diffrn.data_name:}: the calculated flip ratios differ from 1 "
                           f"(max |FR_calc - 1| = {deviation:.3g}): the model gives magnetic scattering.")
+        s_anisotropy = experiments.describe_anisotropy_allowed(cryspy_object, diffrn)
+        if s_anisotropy:
+            ls_out.append(f"ANISOTROPY_ALLOWED: {s_anisotropy:}")
     if not flag_magnetic:
         ls_out.insert(0, "Error: the model gives no magnetic scattering.")
     ls_out.append(result["text"])

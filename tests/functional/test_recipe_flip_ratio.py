@@ -95,3 +95,25 @@ def test_set_chi_type_is_not_a_worse_refinement():
     cryspy.call_assistant_tool(obj, "refine_parameters", {"pattern": "chi_11"})
     result = cryspy.call_assistant_tool(obj, "refine")
     assert result["metrics"]["chi_sq_per_n_change"] < 0., result["text"]
+
+
+def test_isotropic_susceptibility_of_an_anisotropic_site_is_named():
+    """Ho on the site -3m of F d -3 m (local <111> axis, an Ising ion): Ciso
+    gives chi_sq/n near 800, which kappa or the Lande factor cannot cure.
+    The check and the diagnosis name Cani with its free components; Cani
+    refined from the Ciso values gives the model of main.rcif (chi_11 =
+    3.329, chi_12 = 3.254, chi_sq/n near 12) and the hint goes away."""
+    obj = load_without_magnetic_atoms()
+    call = cryspy.call_assistant_tool
+    text = call(obj, "check_flip_ratio_model", {"magnetic_atoms": ["Ho1"]})["text"]
+    assert "ANISOTROPY_ALLOWED: the sites of Ho1 (chi_11, chi_12) allow" in text
+    call(obj, "refine_parameters", {"pattern": "chi_11"})
+    call(obj, "refine", {})
+    text = call(obj, "diagnose_fit", {})["text"]
+    assert "- ANISOTROPY_ALLOWED:" in text and "set_chi_type Cani for Ho1" in text
+    call(obj, "set_chi_type", {"chi_type": "Cani", "atoms": "Ho1"})
+    call(obj, "refine_parameters", {"pattern": "atom_site_susceptibility"})
+    result = call(obj, "refine", {})
+    item = obj.crystal_ho2ti2o7.atom_site_susceptibility["Ho1"]
+    assert abs(item.chi_11 - 3.329) < 0.1 and abs(item.chi_12 - 3.254) < 0.1, result["text"]
+    assert "ANISOTROPY_ALLOWED" not in call(obj, "diagnose_fit", {})["text"]

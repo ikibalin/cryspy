@@ -6,6 +6,8 @@ calculation: 1D powder (pd_proc), time of flight (tof_proc), single-crystal
 intensities and flip ratios (diffrn_refln).
 """
 
+import re
+
 import numpy
 
 from cryspy.assistant import experiments
@@ -363,6 +365,15 @@ def take_signatures(cryspy_object, block, n_parameter: int) -> list[tuple] | str
     return "no diagnosis for this kind of experiment."
 
 
+def take_fit_chi_sq_per_n(l_sign: list[tuple]) -> float:
+    """chi_sq/n of the FIT finding (0 without it)."""
+    for key, text in l_sign:
+        match = re.search(r"chi_sq/n = ([0-9]+(?:\.[0-9]+)?(?:e[-+]?[0-9]+)?)", text) if key == "FIT" else None
+        if match:
+            return float(match.group(1))
+    return 0.
+
+
 def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = False,
                     calculate=None) -> str:
     """Text of the signatures of every experiment (or of the one named);
@@ -401,6 +412,9 @@ def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = F
             if flag_pd and calculate is not None:
                 l_sign = diagnose_asymmetry(block, calculate) + l_sign
         ls_out.extend(f"- {key:}: {text:}" for key, text in l_sign)
+        s_anisotropy = experiments.describe_anisotropy_allowed(cryspy_object, block)
+        if s_anisotropy and take_fit_chi_sq_per_n(l_sign) > experiments.ANISOTROPY_MIN_CHI_SQ_PER_N:
+            ls_out.append(f"- ANISOTROPY_ALLOWED: {s_anisotropy:}")
         if block.is_attribute("pd_proc") and flag_pd:
             # SELECTIVE_WIDTH, ALL_BROAD: the widths of the reflections tell the origin of an asymmetry
             l_width = [tuple(line.split(": ", 1)) for line in diagnose_widths_of_reflections(cryspy_object, block)]
