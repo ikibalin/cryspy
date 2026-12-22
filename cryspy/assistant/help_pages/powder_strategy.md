@@ -40,7 +40,9 @@ a resolution of 0.5 degrees to refine later, no background points).
    monoclinic with their lattice centrings (P, I, F, C, R), ranked by the
    figure of merit M20 of de Wolff: the highest symmetry that indexes all
    lines with M20 above 10 first (usually right; a cell with the same
-   lines and a much larger volume is a super-cell). The space group comes
+   lines and a much larger volume is a super-cell), then the others by
+   M20 per degree of freedom (a lower symmetry fits the errors of the
+   lines by its parameters alone). The space group comes
    later. When the best M20 is below 10 no cell is reliable: ask the
    person for the cell or the compound (`add_crystal_by_cell`) instead of
    adding a row of the table.

@@ -31,7 +31,11 @@ conditions of International Tables for Crystallography A (2016), Table
 2.2.13.1 (R obverse, hexagonal axes). Without it a centred cell (the F
 cubic cell of a pyrochlore) has a quarter of the M20 of its lines and
 loses to the cells of a lower symmetry that index the same lines by
-chance. No other extinction of a space group is taken.
+chance. No other extinction of a space group is taken. Below M20 = 10
+(broad or few lines) the cells are ranked by M20 per degree of freedom,
+M20 (n - p) / n with p the parameters fitted to the n lines: otherwise a
+monoclinic cell fits the errors of the lines of a cubic one by its four
+parameters and comes first.
 
 When the zero shift z of 2theta is not known (a measured pattern alone),
 it is refined with the parameters of every cell (as in ITO and TREOR): Q
@@ -292,12 +296,13 @@ def choose_centring(system: str, param, q_obs, q_tolerance) -> tuple:
 
 def search_system(system: str, q_obs, q_tolerance, q_derivative, max_out: int = 5) -> list:
     """Trial cells of one lattice system: [{"system", "param", "centring",
-    "zero", "m20", "n_indexed"}]; q_derivative: dQ/d(2theta) of the lines,
+    "zero", "m20", "n_indexed", "n_free"}]; q_derivative: dQ/d(2theta) of the lines,
     Å^-2 per degree, to refine the zero shift (None: kept). Of the trial
     cells that index the check lines, the MAX_TRIAL_CELLS of the smallest
     misfit are refined."""
     basis = form_trial_basis(system)
     n_param = basis.shape[1]
+    n_free = n_param + (q_derivative is not None)  # the parameters fitted to the lines, with the zero shift
     n_check = min(N_CHECK_LINES, q_obs.size)
     grid = form_check_grid(system)
     l_param: list[tuple[float, numpy.ndarray]] = []
@@ -345,7 +350,7 @@ def search_system(system: str, q_obs, q_tolerance, q_derivative, max_out: int = 
         if system == "orthorhombic" and centring in D_TO_C_SETTING:
             param, centring = param[list(D_TO_C_SETTING[centring])], "C"
         l_out.append({"system": system, "param": param, "centring": centring, "zero": zero, "m20": m20,
-                      "n_indexed": n_indexed})
+                      "n_indexed": n_indexed, "n_free": n_free})
     l_out.sort(key=lambda d_cell: -d_cell["m20"])
     return l_out[:max_out]
 
@@ -380,9 +385,10 @@ def index_powder_lines(ttheta, wavelength: float, tolerance_ttheta=0.03, l_syste
         {"system", "centring" (P, I, F, C, A, B, R), "cell" (a, b, c in Å,
         alpha, beta, gamma in degrees), "volume" (Å^3), "zero" (zero shift
         of 2theta found with the cell, degrees: the true 2theta of a line
-        is its 2theta minus zero), "m20", "n_indexed", "n_line"}: the good cells (all lines indexed, M20 above
-        min_m20_to_stop) from the highest symmetry, then the others by M20;
-        a lattice found in several systems is given once, in the highest.
+        is its 2theta minus zero), "m20", "m20_per_freedom" (calc_m20_per_freedom), "n_indexed",
+        "n_line"}: the good cells (all lines indexed, M20 above min_m20_to_stop) from the highest
+        symmetry, then the others by M20 per degree of freedom; a lattice found in several systems is
+        given once, in the highest.
     """
     ttheta = numpy.sort(numpy.asarray(ttheta, dtype=float))[:N_FIGURE_LINES]
     if ttheta.size < 4:
@@ -395,6 +401,7 @@ def index_powder_lines(ttheta, wavelength: float, tolerance_ttheta=0.03, l_syste
         l_cell.extend(search_systems(ttheta - zero_start, wavelength, tolerance_ttheta, l_system, min_m20_to_stop,
                                      flag_zero_shift, zero_start))
     relative_tolerance = 2. * float(numpy.median(q_tolerance / q_obs))
+    n_line = min(ttheta.size, N_FIGURE_LINES)
     l_kept: list = []
     # the highest symmetry first: the same lattice found in a lower symmetry
     # (the F cubic one as I tetragonal or R hexagonal) fits the errors of
@@ -402,14 +409,16 @@ def index_powder_lines(ttheta, wavelength: float, tolerance_ttheta=0.03, l_syste
     for d_cell in sorted(l_cell, key=lambda d_cell: (D_RANK[d_cell["system"]], -d_cell["m20"])):
         d_out = form_cell_description(d_cell, float(q_obs[-1]), relative_tolerance)
         if not any(is_same_lattice(d_out, other, relative_tolerance) for other in l_kept):
-            d_out["n_line"] = min(ttheta.size, N_FIGURE_LINES)
+            d_out["n_line"] = n_line
+            d_out["m20_per_freedom"] = calc_m20_per_freedom(d_out["m20"], n_line, d_out.pop("n_free"))
             l_kept.append(d_out)
     # as DICVOL and TREOR, the highest symmetry that indexes all lines with a
     # good figure of merit first: with few lines a lower symmetry or a
-    # sub-cell indexes them as well and gets a higher M20 by its freedom
+    # sub-cell indexes them as well and gets a higher M20 by its freedom,
+    # so the others go by M20 per degree of freedom
     l_out = sorted(l_kept, key=lambda d_cell: (
         (0, D_RANK[d_cell["system"]]) if is_good_cell(d_cell, min_m20_to_stop) else (1, 0),
-        -round(d_cell["m20"], 1), D_RANK[d_cell["system"]]))
+        -round(d_cell["m20_per_freedom"], 1), D_RANK[d_cell["system"]]))
     for d_out in l_out:
         del d_out["q_calc"], d_out["q_max"], d_out["volume_primitive"]
     return l_out[:max_out]
@@ -445,6 +454,17 @@ def search_systems(ttheta, wavelength: float, tolerance_ttheta, l_system, min_m2
     return l_cell
 
 
+def calc_m20_per_freedom(m20: float, n_line: int, n_free: int) -> float:
+    """M20 (n - p) / n: the figure of merit with the mean misfit of the n
+    lines per degree of freedom, p the parameters fitted to them (the cell
+    and the zero shift). A least-squares fit of p parameters takes up p of
+    the n errors (the sum of squared misfits is (n - p) sigma^2 on
+    average), so a monoclinic cell (4 parameters) fits the lines of a cubic
+    one (1 parameter) with a smaller misfit by its freedom alone; M20
+    counts the calculated lines (N_20) but not this. 0 when p >= n."""
+    return m20 * max(n_line - n_free, 0) / max(n_line, 1)
+
+
 def is_good_cell(d_cell: dict, min_m20: float) -> bool:
     """The cell indexes all lines with the figure of merit above min_m20."""
     return d_cell["n_indexed"] == d_cell["n_line"] and d_cell["m20"] > min_m20
@@ -461,7 +481,7 @@ def form_cell_description(d_cell: dict, q_max: float, relative_tolerance: float)
             "cell": calc_cell_by_reciprocal_metric(g_recip), "volume": volume,
             "volume_primitive": volume / D_CENTRING_MULTIPLICITY[d_cell["centring"]],
             "q_calc": calc_lattice_q(g_recip, q_max * (1. + 2. * relative_tolerance), d_cell["centring"]),
-            "q_max": q_max, "m20": d_cell["m20"], "n_indexed": d_cell["n_indexed"]}
+            "q_max": q_max, "m20": d_cell["m20"], "n_indexed": d_cell["n_indexed"], "n_free": d_cell["n_free"]}
 
 
 def is_same_lattice(d_cell_1: dict, d_cell_2: dict, relative_tolerance: float) -> bool:

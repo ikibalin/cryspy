@@ -201,6 +201,11 @@ def take_indexed_experiment(rcif_object: GlobalN) -> Pd:
     return l_pattern[0]
 
 
+def take_best_m20(l_cell: list) -> float:
+    """The highest M20 of the cells (index_powder_lines)."""
+    return max(d_cell["m20"] for d_cell in l_cell)
+
+
 def index_powder_pattern(rcif_object: GlobalN) -> str:
     """Find the unit cell from the peaks of a powder pattern (indexing).
 
@@ -247,9 +252,10 @@ def index_powder_pattern(rcif_object: GlobalN) -> str:
     # without a model the zero shift of the experiment may be a default: when no cell is reliable with
     # it, it is refined with the cells (a free zero shift also lets wrong cells index the lines: not first)
     flag_zero_shift = False
-    if kind == "all" and (not l_cell or l_cell[0]["m20"] < MIN_RELIABLE_M20):
+    if kind == "all" and (not l_cell or take_best_m20(l_cell) < MIN_RELIABLE_M20):
         l_cell_zero = index_powder_lines(position, wavelength, d_line["tolerance"], flag_zero_shift=True)
-        if l_cell_zero and (not l_cell or l_cell_zero[0]["m20"] > l_cell[0]["m20"]):
+        # by the figure of the ranking: the zero shift is one more parameter fitted to the lines
+        if l_cell_zero and (not l_cell or l_cell_zero[0]["m20_per_freedom"] > l_cell[0]["m20_per_freedom"]):
             l_cell, flag_zero_shift = l_cell_zero, True
     D_LAST_INDEXING[id(rcif_object)] = {"object": weakref.ref(rcif_object), "cells": l_cell,
                                         "experiment": experiment.data_name, "flag_zero_shift": flag_zero_shift}
@@ -268,11 +274,13 @@ def index_powder_pattern(rcif_object: GlobalN) -> str:
         ls_out.append("No cell indexes them (cubic to monoclinic): a triclinic cell, several phases, or a "
                       "zero shift to correct first.")
         return "\n".join(ls_out)
-    if l_cell[0]["m20"] < MIN_RELIABLE_M20:
-        ls_out.append(f"No reliable cell: the best M20 is {l_cell[0]['m20']:.1f}, below {MIN_RELIABLE_M20:g}. "
-                      "Do not take a cell of the table without a check: ask the person for the cell or the "
-                      "compound (a known phase, a database), or check the lines (a second phase, a zero shift, "
-                      "blends).")
+    if take_best_m20(l_cell) < MIN_RELIABLE_M20:
+        ls_out.append(f"No reliable cell: the best M20 is {take_best_m20(l_cell):.1f}, below "
+                      f"{MIN_RELIABLE_M20:g}. Do not take a cell of the table without a check: ask the person for "
+                      "the cell or the compound (a known phase, a database), or check the lines (a second phase, "
+                      "a zero shift, blends). The cells are ranked by M20 per degree of freedom, M20 (n - p)/n "
+                      "with p the parameters of the cell and the zero shift fitted to the n lines: a lower "
+                      "symmetry fits the errors of the lines by its freedom alone.")
     s_zero_head, s_zero_line = (" Zero shift (°) |", "---|") if flag_zero_shift else ("", "")
     ls_out += ["", "| Rank | System | Lattice | a, b, c (Å) | alpha, beta, gamma (°) | Volume (Å^3) |"
                f"{s_zero_head} M20 | Lines indexed |", f"|---|---|---|---|---|---|{s_zero_line}---|---|"]
