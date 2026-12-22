@@ -403,3 +403,32 @@ def test_refinement_after_a_change_by_hand_is_compared_with_its_start():
     # without a change the previous calculation is kept as the reference
     result = cryspy.call_assistant_tool(rcif, "refine")
     assert "previous_label" not in result["metrics"], result["text"]
+
+
+def test_diagnosis_reads_the_calculated_data_of_the_last_step():
+    """diagnose_fit calculated the object again in the kind given by its
+    argument (the structure model by default), also right after a profile
+    matching: a small model got the diagnosis of another calculation than
+    the one it had made. Now it reads the calculated data of the last step
+    and calculates only when there are none, the object was changed since,
+    or the other kind is asked."""
+    rcif, _, _ = load_pbso4(ttheta_max=40.)
+    text = cryspy.call_assistant_tool(rcif, "diagnose_fit")["text"]
+    assert text.startswith("Diagnosed: a model calculated at the present parameters "
+                           "(no calculation in this session)."), text
+    cryspy.call_assistant_tool(rcif, "profile_matching")
+    text = cryspy.call_assistant_tool(rcif, "diagnose_fit")["text"]
+    assert text.startswith("Diagnosed: the calculated data of the last step (profile matching), "
+                           "not calculated again."), text
+    assert "INTENSITY_TREND" not in text and "SCALE:" not in text  # free intensities
+    # a change without a calculation makes the data stale
+    cryspy.call_assistant_tool(rcif, "set_parameter", {"path": "pd_pd.pd_instr_resolution.w", "value": 0.3})
+    text = cryspy.call_assistant_tool(rcif, "diagnose_fit")["text"]
+    assert "(the object was changed after the last calculation)" in text.splitlines()[0], text
+    assert text.startswith("Diagnosed: a profile matching calculated"), text
+    # the other kind when it is asked
+    text = cryspy.call_assistant_tool(rcif, "diagnose_fit", {"profile_matching": False})["text"]
+    assert text.startswith("Diagnosed: a model calculated at the present parameters "
+                           "(a model is asked, the last step was a profile matching)."), text
+    text = cryspy.call_assistant_tool(rcif, "diagnose_fit")["text"]
+    assert text.startswith("Diagnosed: the calculated data of the last step (model)"), text

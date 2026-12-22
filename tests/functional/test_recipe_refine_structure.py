@@ -63,5 +63,6 @@ def test_single_crystal_recipe_gives_extinction_start_values():
 def test_diagnose_fit_names_the_findings():
     obj = cryspy.file_to_globaln(F_MNF2)
     text = cryspy.call_assistant_tool(obj, "diagnose_fit")["text"]
-    assert text.startswith("diffrn_exp1:")
+    assert text.startswith("Diagnosed: a model calculated at the present parameters")
+    assert text.splitlines()[1] == "diffrn_exp1:"
     assert "- SCALE:" in text and "- EXTINCTION:" in text and "- WORST:" in text

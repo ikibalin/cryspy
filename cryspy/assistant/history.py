@@ -35,9 +35,15 @@ class History:
     """Metrics of the last calculation, the refinement flags at that
     moment (checkpoint) and the snapshots before the refinements."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.d_metrics: dict | None = None
         self.l_flag_checkpoint: list | None = None
+        # the parameters at the last calculation and whether the calculated
+        # data (pd_proc, ...) are still of the present object: a tool that
+        # changes the object without calculating it makes them stale
+        self.l_value_checkpoint: list | None = None
+        self.flag_data_current: bool = False
+        self.n_checkpoint: int = 0
         self.l_snapshot: list[dict] = []
         # mode of the last refinement: "" (Rietveld), "refine_intensities" or
         # "fixed_intensities" (profile matching); refine_one_by_one follows it
@@ -58,11 +64,42 @@ def take_flags(cryspy_object) -> list:
             for record in take_parameter_records(cryspy_object)]
 
 
+def take_values(cryspy_object) -> list:
+    return [(record.path, record.value) for record in take_parameter_records(cryspy_object)]
+
+
 def keep_checkpoint(cryspy_object, d_metrics: dict):
-    """Remember the metrics and the refinement flags after a calculation."""
+    """Remember the metrics, the refinement flags and the values of the
+    parameters after a calculation: its calculated data are current."""
     history = take_history(cryspy_object)
     history.d_metrics = d_metrics
     history.l_flag_checkpoint = take_flags(cryspy_object)
+    history.l_value_checkpoint = take_values(cryspy_object)
+    history.flag_data_current = True
+    history.n_checkpoint += 1
+
+
+def mark_data_stale(cryspy_object):
+    """The object was changed after its last calculation (a tool that does
+    not calculate it): its calculated data are not of the present object."""
+    take_history(cryspy_object).flag_data_current = False
+
+
+def take_last_fit(cryspy_object) -> str | None:
+    """The kind of fit (FIT_MODEL, FIT_PROFILE_MATCHING) of the last
+    calculation in this session, None without one."""
+    d_metrics = take_history(cryspy_object).d_metrics
+    return None if d_metrics is None else d_metrics.get("fit", FIT_MODEL)
+
+
+def is_data_current(cryspy_object) -> bool:
+    """The calculated data of the object are of its last calculation in this
+    session and nothing was changed since: no tool changed the object
+    without calculating it, and the parameters have the values of the
+    calculation (an exact comparison: the same values are stored back, any
+    change by hand or by the editor shows)."""
+    history = take_history(cryspy_object)
+    return history.flag_data_current and history.l_value_checkpoint == take_values(cryspy_object)
 
 
 def keep_snapshot(cryspy_object):

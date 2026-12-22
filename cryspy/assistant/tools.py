@@ -67,11 +67,14 @@ from cryspy.assistant.history import (
     find_stuck_at_zero,
     form_metrics,
     format_metrics,
+    is_data_current,
     is_same_fit,
     keep_checkpoint,
     keep_snapshot,
+    mark_data_stale,
     restore_snapshot,
     take_history,
+    take_last_fit,
 )
 from cryspy.assistant.menus import group_methods_for_menu
 from cryspy.assistant.methods import (
@@ -1010,16 +1013,47 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
     return {"text": "\n".join(ls_out), "metrics": d_metrics, "steps": d_out["steps"]}
 
 
-def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: bool = False) -> str:
+def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: bool | None = None) -> str:
+    """The residuals of the calculated data of the last step, however they
+    were calculated (a Rietveld refinement, a profile matching, a procedure
+    of the user that writes pd_proc, ...): the data are calculated again
+    only when there are none of this session, the object was changed since,
+    or profile_matching asks for another kind of fit than the last one."""
     from cryspy.assistant.diagnostics import diagnose_object
     from cryspy.assistant.experiments import take_crystals
+    fit_last = take_last_fit(cryspy_object)
+    if profile_matching is None:
+        fit = fit_last or FIT_MODEL
+    else:
+        fit = FIT_PROFILE_MATCHING if profile_matching else FIT_MODEL
+    flag_matching = fit == FIT_PROFILE_MATCHING
     flag_missing = any(experiments.take_phases_without_crystal(cryspy_object, block)
                        for block in experiments.take_experiments(cryspy_object))
-    # the calculated data of the present parameters (none while a phase has no crystal)
+    s_data = ""
+    # nothing is calculated while a phase has no crystal
     if take_crystals(cryspy_object) and not flag_missing:
-        calculate_object(cryspy_object, profile_matching)
-    return diagnose_object(cryspy_object, experiment, flag_matching=profile_matching,
-                           calculate=lambda: calculate_object(cryspy_object, profile_matching))
+        if fit == fit_last and is_data_current(cryspy_object):
+            s_data = f"Diagnosed: the calculated data of the last step ({fit:}), not calculated again."
+        else:
+            s_reason = ("no calculation in this session" if fit_last is None else
+                        f"a {fit:} is asked, the last step was a {fit_last:}" if fit != fit_last else
+                        "the object was changed after the last calculation")
+            s_data = calculate_for_diagnosis(cryspy_object, flag_matching, s_reason)
+    text = diagnose_object(cryspy_object, experiment, flag_matching=flag_matching,
+                           calculate=lambda: calculate_object(cryspy_object, flag_matching))
+    return f"{s_data:}\n{text:}" if s_data else text
+
+
+def calculate_for_diagnosis(cryspy_object, flag_matching: bool, s_reason: str) -> str:
+    """Calculate the object for diagnose_fit (a profile matching when
+    flag_matching) and keep it as the last calculation; the line that says
+    so."""
+    history = take_history(cryspy_object)
+    result = calculate_object(cryspy_object, flag_matching)
+    flag_fitted = flag_matching or bool(experiments.take_experiments_without_peaks(cryspy_object))
+    fit = FIT_PROFILE_MATCHING if flag_fitted else FIT_MODEL
+    keep_checkpoint(cryspy_object, form_metrics(result, cryspy_object, d_previous=history.d_metrics, fit=fit))
+    return f"Diagnosed: a {fit:} calculated at the present parameters ({s_reason:})."
 
 
 MAX_SCAN_POINTS = 41
@@ -2124,8 +2158,10 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         tool_diagnose_fit,
         {"experiment": {"type": "string", "description": "Name of one experiment; all if empty."},
          "profile_matching": {"type": "boolean", "description": (
-             "Diagnose the profile matching (free integrated intensities: the background, the zero "
-             "shift, the cell and the peak shape alone) instead of the structure model.")}}),
+             "By default the calculated data of the last step are diagnosed, however they were "
+             "calculated; true: a profile matching (free integrated intensities: the background, the "
+             "zero shift, the cell and the peak shape alone), false: the structure model, calculated "
+             "again when the last step was the other one.")}}),
     AssistantTool(
         "scan_parameter",
         "Calculate chi_sq/n for n_point values of one parameter from start to stop "
@@ -2977,7 +3013,11 @@ def run_assistant_tool(cryspy_object, name: str, arguments: dict | None = None, 
     if progress is not None and "progress" in inspect.signature(tool.function).parameters:
         kwargs["progress"] = progress
     s_background = define_background_first(cryspy_object, name, kwargs)
+    n_checkpoint = take_history(cryspy_object).n_checkpoint if cryspy_object is not None else 0
     d_out = call_tool_function(tool, cryspy_object, kwargs)
+    if cryspy_object is not None and (d_out["flag_object_changed"] or s_background) \
+            and take_history(cryspy_object).n_checkpoint == n_checkpoint:
+        mark_data_stale(cryspy_object)  # changed without a calculation: diagnose_fit calculates again
     if s_background:  # an error stays first: a text starting with "Error" is a failed call
         flag_error = str(d_out["text"]).startswith("Error")
         d_out["text"] = (f"{d_out['text']:}\n{s_background:}" if flag_error
