@@ -104,3 +104,27 @@ def test_zero_shift_is_refined_with_the_cell():
     kept = index_powder_lines(ttheta, WAVELENGTH, 0.05, l_system=l_system)
     assert all(d_cell["zero"] == 0. for d_cell in kept)
     assert not kept or kept[0]["m20"] < best["m20"]
+
+
+def test_broad_lines_refine_a_bounded_number_of_trial_cells(monkeypatch):
+    """Broad lines of polarized Ho2Ti2O7 (F d -3 m, a = 10.27 Å, 0.84 Å, u
+    near 20) with four lines at high angles: thousands of orthorhombic trial
+    cells index the check lines, and refining all of them took minutes per
+    lattice system. Only those of the smallest misfit are refined, and the
+    cubic F cell is still found."""
+    import cryspy.numerics.profiles.powder_indexing as powder_indexing
+    ttheta = numpy.array([8.06, 9.34, 13.32, 15.61, 18.84, 20.54, 23.2, 24.55, 26.75, 28.07, 31.26, 34.08,
+                          36.58, 43.64, 71.72, 79.6])
+    tolerance = numpy.array([0.127, 0.127, 0.135, 0.145, 0.163, 0.175, 0.194, 0.205, 0.223, 0.235, 0.263,
+                             0.290, 0.314, 0.387, 0.737, 0.858])
+    q_obs = powder_indexing.calc_q_by_ttheta(ttheta, 0.84)
+    q_tolerance = powder_indexing.calc_q_tolerance(ttheta, 0.84, tolerance)
+    l_call = []
+    refine_parameters = powder_indexing.refine_parameters
+    monkeypatch.setattr(powder_indexing, "refine_parameters",
+                        lambda *args, **kwargs: l_call.append(1) or refine_parameters(*args, **kwargs))
+    powder_indexing.search_system("orthorhombic", q_obs, q_tolerance, None)
+    assert len(l_call) == powder_indexing.MAX_TRIAL_CELLS  # 17406 before
+    d_cubic = powder_indexing.search_system("cubic", q_obs, q_tolerance, None)[0]
+    assert d_cubic["centring"] == "F" and d_cubic["n_indexed"] == ttheta.size
+    assert 1. / numpy.sqrt(d_cubic["param"][0]) == pytest.approx(10.27, rel=0.01)

@@ -57,6 +57,9 @@ N_CHECK_LINES = 10  # the first lines a trial cell must index (all but one)
 N_FIGURE_LINES = 20  # lines of the figure of merit
 CHUNK = 4000  # trial cells checked at once
 MAX_ZERO_SHIFT = 0.5  # degrees: the largest zero shift of 2theta refined with a cell
+# trial cells of one system refined at most, those of the smallest misfit of the check lines: with broad
+# peaks (a large tolerance) thousands index them, and each refinement is a loop over its reflections
+MAX_TRIAL_CELLS = 300
 L_SYSTEM = ("cubic", "hexagonal", "tetragonal", "orthorhombic", "monoclinic")
 D_RANK = {"cubic": 0, "hexagonal": 1, "tetragonal": 1, "orthorhombic": 2, "monoclinic": 3}
 # the lattice centrings of a system tried on its cells (P first)
@@ -290,12 +293,14 @@ def choose_centring(system: str, param, q_obs, q_tolerance) -> tuple:
 def search_system(system: str, q_obs, q_tolerance, q_derivative, max_out: int = 5) -> list:
     """Trial cells of one lattice system: [{"system", "param", "centring",
     "zero", "m20", "n_indexed"}]; q_derivative: dQ/d(2theta) of the lines,
-    Å^-2 per degree, to refine the zero shift (None: kept)."""
+    Å^-2 per degree, to refine the zero shift (None: kept). Of the trial
+    cells that index the check lines, the MAX_TRIAL_CELLS of the smallest
+    misfit are refined."""
     basis = form_trial_basis(system)
     n_param = basis.shape[1]
     n_check = min(N_CHECK_LINES, q_obs.size)
     grid = form_check_grid(system)
-    l_param = []
+    l_param: list[tuple[float, numpy.ndarray]] = []
     for l_line in combinations(range(min(N_BASE_LINES, q_obs.size)), n_param):
         assignment = numpy.array(list(product(range(basis.shape[0]), repeat=n_param)))
         for start in range(0, assignment.shape[0], CHUNK):
@@ -316,9 +321,16 @@ def search_system(system: str, q_obs, q_tolerance, q_derivative, max_out: int = 
             distance = numpy.min(numpy.abs(q_obs[:n_check, numpy.newaxis, numpy.newaxis]
                                            - q_calc[numpy.newaxis, :, :]), axis=2)
             n_indexed = numpy.count_nonzero(distance <= q_tolerance[:n_check, numpy.newaxis], axis=0)
-            l_param.extend(param[n_indexed >= n_check - 1])
-    l_out, l_key = [], set()
-    for param in l_param:
+            flag_good = n_indexed >= n_check - 1
+            # misfit of the check lines in tolerances, a line not indexed counts as one tolerance
+            misfit = numpy.minimum(distance / q_tolerance[:n_check, numpy.newaxis], 1.).sum(axis=0)
+            l_param.extend(zip(misfit[flag_good], param[flag_good]))
+    l_param.sort(key=lambda misfit_param: misfit_param[0])
+    l_out: list[dict] = []
+    l_key: set[tuple] = set()
+    for _, param in l_param:
+        if len(l_key) >= MAX_TRIAL_CELLS:
+            break
         key = tuple(numpy.round(numpy.log(numpy.abs(param) + 1e-12), 2))
         if key in l_key:
             continue

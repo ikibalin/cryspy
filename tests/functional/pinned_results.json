@@ -1309,7 +1309,7 @@
   }
  },
  "procedures": {
-  "index_powder_pattern_pbso4": "# Indexing of pd\n\n20 lines of its single peaks (2theta corrected for the zero shift): 31.890, 33.327, 37.049, 40.469, 41.516, 46.724, 47.884, 49.660, 50.597, 51.696, 52.432, 53.332, 55.099, 56.207, 57.967, 64.447, 67.491, 75.063, 79.632, 81.413.\nA single peak at 31.89\u00b0 is 0.497\u00b0 wide (FWHM; the resolution of the experiment gives 0.531\u00b0).\n\n| Rank | System | Lattice | a, b, c (\u00c5) | alpha, beta, gamma (\u00b0) | Volume (\u00c5^3) | M20 | Lines indexed |\n|---|---|---|---|---|---|---|---|\n| 1 | orthorhombic | P | 5.3942, 8.4782, 6.9557 | 90.00, 90.00, 90.00 | 318.1 | 19.7 | 20 of 20 |\n| 2 | hexagonal | P | 13.9167, 13.9167, 11.9419 | 90.00, 90.00, 120.00 | 2003.0 | 5.3 | 18 of 20 |\n| 3 | hexagonal | P | 13.9082, 13.9082, 9.0650 | 90.00, 90.00, 120.00 | 1518.6 | 4.5 | 19 of 20 |\n| 4 | hexagonal | P | 13.9181, 13.9181, 10.0103 | 90.00, 90.00, 120.00 | 1679.3 | 4.4 | 18 of 20 |\n| 5 | tetragonal | P | 12.0008, 12.0008, 6.9583 | 90.00, 90.00, 90.00 | 1002.1 | 4.3 | 17 of 20 |\n\nM20 above 10 with all lines indexed: usually the right cell; a cell of the same lines with a much larger volume is a super-cell. Add one with add_indexed_phase (rank), then refine it by profile matching.",
+  "index_powder_pattern_pbso4": "# Indexing of pd\n\n20 lines of its single peaks (2theta corrected for the zero shift): 31.890, 33.327, 37.049, 40.469, 41.516, 46.724, 47.884, 49.660, 50.597, 51.696, 52.432, 53.332, 55.099, 56.207, 57.967, 64.447, 67.491, 75.063, 79.632, 81.413.\nA single peak at 31.89\u00b0 is 0.497\u00b0 wide (FWHM; the resolution of the experiment gives 0.531\u00b0).\n\n| Rank | System | Lattice | a, b, c (\u00c5) | alpha, beta, gamma (\u00b0) | Volume (\u00c5^3) | M20 | Lines indexed |\n|---|---|---|---|---|---|---|---|\n| 1 | orthorhombic | P | 5.3942, 8.4782, 6.9557 | 90.00, 90.00, 90.00 | 318.1 | 19.7 | 20 of 20 |\n| 2 | hexagonal | P | 13.9167, 13.9167, 11.9419 | 90.00, 90.00, 120.00 | 2003.0 | 5.3 | 18 of 20 |\n| 3 | hexagonal | P | 13.9136, 13.9136, 18.0011 | 90.00, 90.00, 120.00 | 3017.9 | 5.0 | 20 of 20 |\n| 4 | hexagonal | P | 13.9118, 13.9118, 11.9968 | 90.00, 90.00, 120.00 | 2010.8 | 4.8 | 19 of 20 |\n| 5 | hexagonal | P | 13.9082, 13.9082, 9.0650 | 90.00, 90.00, 120.00 | 1518.6 | 4.5 | 19 of 20 |\n\nM20 above 10 with all lines indexed: usually the right cell; a cell of the same lines with a much larger volume is a super-cell. Add one with add_indexed_phase (rank), then refine it by profile matching.",
   "propagation_vectors_ho2banio5": {
    "vectors": [
     {
@@ -1448,14 +1448,14 @@
     "system": "tetragonal",
     "centring": "I",
     "cell": [
-     10.259871768711788,
-     10.259871768711788,
-     7.254968977867782,
+     10.260030404923059,
+     10.260030404923059,
+     7.254822104585261,
      90.0,
      90.0,
      90.0
     ],
-    "m20": 4327.016482520252,
+    "m20": 3683.839361585072,
     "zero": 0.0,
     "n_indexed": 12
    },
@@ -1478,14 +1478,14 @@
     "system": "hexagonal",
     "centring": "R",
     "cell": [
-     14.509699530997292,
-     14.509699530997292,
-     17.77117632334988,
+     14.509918980921308,
+     14.509918980921308,
+     17.770607464488666,
      90.0,
      90.0,
      120.00000000000001
     ],
-    "m20": 1945.0101256253056,
+    "m20": 2242.7511169260874,
     "zero": 0.0,
     "n_indexed": 12
    }
