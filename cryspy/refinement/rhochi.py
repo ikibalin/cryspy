@@ -31,7 +31,7 @@ from cryspy.refinement.by_dictionary import (
     set_restraints_scale,
     split_parameters_by_constraints,
 )
-from cryspy.refinement.stages.phase import form_missing_crystal_message
+from cryspy.refinement.stages.phase import form_missing_crystal_message, form_no_phase_message
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,10 @@ def rhochi_check_items(cryspy_object: GlobalN):
                    for phase in getattr(item.phase, "items", [item.phase]) if phase.is_attribute("label")]
         if l_label:
             raise RefinementError(form_missing_crystal_message([], l_label))
+        l_no_phase = [item.get_name() for item in cryspy_object.items
+                      if isinstance(item, Pd) and not item.is_attribute("phase")]
+        if l_no_phase:
+            raise RefinementError(form_no_phase_message(", ".join(l_no_phase)))
         raise RefinementError("Crystal is not defined")
 
     if not(f_experiment):

@@ -40,7 +40,7 @@ def take_calculation(cryspy_object) -> tuple[dict, str]:
     An object with a phase that names no crystal is not calculated."""
     from cryspy.assistant.tools import calculate_object
     if not experiments.take_crystals(cryspy_object) or any(
-            experiments.take_phases_without_crystal(cryspy_object, block)
+            experiments.flag_experiment_without_crystal(cryspy_object, block)
             for block in experiments.take_experiments(cryspy_object)):
         return {}, ""
     try:
@@ -54,6 +54,8 @@ def describe_calculation(cryspy_object, block, l_without_peaks: list) -> str:
     matching (no atoms yet), or not (a phase without a crystal)."""
     if experiments.take_phases_without_crystal(cryspy_object, block):
         return "not calculated: a phase names no crystal"
+    if experiments.flag_experiment_without_crystal(cryspy_object, block):
+        return "not calculated: the pattern has no phase"
     if block.get_name() in l_without_peaks:
         return "profile matching (no atoms yet)"
     return "model"

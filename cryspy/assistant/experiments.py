@@ -79,6 +79,13 @@ def take_phases_without_crystal(cryspy_object, experiment: DataN) -> list[str]:
             if label.lower() not in l_name and (label != "" or not l_name)]
 
 
+def flag_experiment_without_crystal(cryspy_object, experiment: DataN) -> bool:
+    """Whether no crystal can calculate the experiment: a phase names no
+    crystal, or a powder pattern has no phase at all."""
+    return bool(take_phases_without_crystal(cryspy_object, experiment)) or (
+        isinstance(experiment, Pd) and not experiment.is_attribute("phase"))
+
+
 def flag_scattering_crystal(crystal: Crystal) -> bool:
     """Whether the crystal has an atom of nonzero occupancy: a crystal of a
     known cell only (the placeholder atom X1 of zero occupancy, for the
@@ -138,10 +145,18 @@ NO_PEAKS_TEXT = ("its phases have a cell but no atoms yet (only the placeholder 
                  "background is defined (call_method adapt_background_points).")
 
 
+NEXT_INDEX_PHASE = ("define the background from the measured pattern (call_method adapt_background_points), "
+                    "find the cell from the peaks (index_powder_pattern) and add the cell of the best figure of "
+                    "merit (add_indexed_phase), then profile matching.")
+
+
 def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:
     """What the phases without a crystal of the experiment mean and what to
     do; "" when every phase has a crystal."""
     l_label = take_phases_without_crystal(cryspy_object, experiment)
+    if isinstance(experiment, Pd) and not experiment.is_attribute("phase"):
+        return ("NO_PHASE: the powder pattern has no phase, no crystal describes it yet: its model cannot be "
+                f"calculated or refined, by Rietveld or by profile matching.\n- NEXT: {NEXT_INDEX_PHASE:}")
     if not l_label:
         return ""
     s_label = ", ".join(f"'{label:}'" for label in l_label)
@@ -150,9 +165,8 @@ def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:
             "the model of this experiment cannot be calculated or refined, by Rietveld or by profile "
             "matching.\n- NEXT: ")
     if isinstance(experiment, Pd):
-        text += ("define the background from the measured pattern (call_method adapt_background_points), find "
-                 "the cell from the peaks (index_powder_pattern) and add the cell of the best figure of merit "
-                 "(add_indexed_phase: it becomes the crystal of this phase), then profile matching.")
+        text += NEXT_INDEX_PHASE.replace("(add_indexed_phase)", "(add_indexed_phase: it becomes the crystal of "
+                                         "this phase)")
     else:
         text += "add the crystal of this phase (its cell, space group and atoms)."
     return text

@@ -1038,7 +1038,7 @@ def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: boo
     else:
         fit = FIT_PROFILE_MATCHING if profile_matching else FIT_MODEL
     flag_matching = fit == FIT_PROFILE_MATCHING
-    flag_missing = any(experiments.take_phases_without_crystal(cryspy_object, block)
+    flag_missing = any(experiments.flag_experiment_without_crystal(cryspy_object, block)
                        for block in experiments.take_experiments(cryspy_object))
     s_data = ""
     # nothing is calculated while a phase has no crystal
