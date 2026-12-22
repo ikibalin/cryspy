@@ -34,6 +34,7 @@ that is not given; a chat model gets an error instead and corrects its call.
 import inspect
 import json
 import logging
+import math
 import os
 import re
 import traceback
@@ -62,6 +63,7 @@ from cryspy.assistant.history import (
     FIT_PROFILE_MATCHING,
     START_OF_REFINEMENT,
     add_other_fit,
+    calc_change,
     find_stuck_at_zero,
     form_metrics,
     format_metrics,
@@ -736,6 +738,27 @@ def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | Non
     return result
 
 
+MODEL_CHANGE_TOLERANCE = 1e-6  # relative change of chi_sq/n taken as the same model
+
+
+def take_start_metrics(d_start: dict, d_previous: dict | None, fit: str = FIT_MODEL) -> tuple[dict, str]:
+    """(the metrics a refinement of the model is compared with, a note or
+    ''): the previous calculation when the model at the start of the
+    refinement gives its chi_sq/n, otherwise the start (labeled
+    START_OF_REFINEMENT). A small model set three parameters back by hand
+    after a refinement; the next refinement improved the fit but was
+    compared with the refinement before and undone as "worse"."""
+    d_start = dict(d_start, label=START_OF_REFINEMENT)
+    if d_previous is None or not is_same_fit(d_previous, fit) or "chi_sq_per_n" not in d_previous:
+        return d_start, ""
+    change = calc_change(d_start.get("chi_sq_per_n", math.nan), d_previous["chi_sq_per_n"])
+    if change is not None and abs(change) <= MODEL_CHANGE_TOLERANCE:
+        return d_previous, ""
+    return d_start, (f"The model was changed after the previous calculation (set_parameter, ...): chi_sq/n "
+                     f"{d_previous['chi_sq_per_n']:.5g} then, {d_start.get('chi_sq_per_n', math.nan):.5g} at the "
+                     "start of this refinement, which this refinement is compared with.")
+
+
 def form_profile_after_matching_note(l_path: list[str]) -> list[str]:
     """A note when the first refinement of the model after a profile
     matching refines the parameters of the profile still marked by it
@@ -757,16 +780,20 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
                                 s_title: str = "Refinement finished.", fit: str = FIT_MODEL) -> dict:
     """Refinement run_refinement(callback) of the object with a snapshot for
     undo_refinement and the metrics compared with the previous calculation;
-    fit: FIT_MODEL or FIT_PROFILE_MATCHING. A refinement of the model after
-    a profile matching is compared with the model at its start values (the
-    chi_sq/n of a profile matching is not comparable)."""
+    fit: FIT_MODEL or FIT_PROFILE_MATCHING. A refinement of the model is
+    compared with the model at its start values when the previous
+    calculation is of a profile matching (not comparable) or of another
+    model (changed since by set_parameter, ...; see take_start_metrics)."""
     from cryspy.refinement.rhochi import rhochi_no_refinement
     history = take_history(cryspy_object)
     d_previous = history.d_metrics
     flag_start = fit == FIT_MODEL and not is_same_fit(d_previous, fit)
-    if flag_start:
-        result_start = rhochi_no_refinement(cryspy_object)
-        d_previous = dict(form_metrics(result_start, cryspy_object), label=START_OF_REFINEMENT)
+    l_note = []
+    if fit == FIT_MODEL:
+        d_start = form_metrics(rhochi_no_refinement(cryspy_object), cryspy_object)
+        d_previous, s_changed = take_start_metrics(d_start, history.d_metrics)
+        if s_changed:
+            l_note.append(s_changed)
     d_last = {}  # the last iteration of the minimizer: chi_sq and the number of points
     l_value_before = [(record.path, record.value) for record in take_parameter_records(cryspy_object)
                       if record.flag_refinement]
@@ -790,7 +817,6 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
         add_other_fit(d_metrics, history.d_metrics)
     if "n_point" in d_metrics:
         result = dict(result, n_point=d_metrics["n_point"])
-    l_note = []
     l_stuck = find_stuck_at_zero(l_value_before, cryspy_object)
     if l_stuck:
         l_note.append(
@@ -948,13 +974,16 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
     fit = FIT_PROFILE_MATCHING if matching_mode else FIT_MODEL
     d_previous = history.d_metrics
     flag_start = not is_same_fit(d_previous, fit)
-    if flag_start:  # the start of the steps is of the same fit
-        d_previous = {"chi_sq_per_n": d_out["chi_sq_per_n_start"], "n_point": d_out["n_point"],
-                      "fit": fit, "label": START_OF_REFINEMENT}
+    # the start of the steps is of the same fit and of the present model
+    d_previous, s_changed = take_start_metrics(
+        {"chi_sq_per_n": d_out["chi_sq_per_n_start"], "n_point": d_out["n_point"], "fit": fit},
+        d_previous, fit)
     d_metrics = form_metrics(result, cryspy_object, n_point=d_out["n_point"],
                              d_previous=d_previous, d_value_before=dict(l_value_before), fit=fit)
     if flag_start:
         add_other_fit(d_metrics, history.d_metrics)
+    if s_changed:
+        d_metrics["notes"] = [*d_metrics.get("notes", []), s_changed]
     keep_checkpoint(cryspy_object, d_metrics)
     l_kept = [d_step for d_step in d_out["steps"] if d_step["decision"] == "kept"]
     n_nonzero = sum(1 for _, value in l_value_before if value != 0.)

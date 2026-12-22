@@ -383,3 +383,23 @@ def test_fit_of_a_polarized_powder_says_it_is_of_the_sum():
     text = cryspy.call_assistant_tool(rcif, "diagnose_fit")["text"]
     assert "chi_sq/n of the sum up + down = " in text, text
     assert "compare a diagnosis with a diagnosis" in text
+
+
+def test_refinement_after_a_change_by_hand_is_compared_with_its_start():
+    """A small model set parameters back by hand after a refinement; the
+    next refinement improved the fit but was compared with the refinement
+    before and undone as "worse". It is compared with its own start."""
+    rcif, experiment, _ = load_pbso4(ttheta_max=40.)
+    cryspy.call_assistant_tool(rcif, "refine", {"parameters": "scale"})
+    path = "pd_pd.pd_instr_resolution.w"
+    record_value = cryspy.call_assistant_tool(rcif, "set_parameter", {"path": path, "value": 0.5})
+    assert not record_value["flag_error"], record_value["text"]
+    cryspy.call_assistant_tool(rcif, "fix_parameters")
+    result = cryspy.call_assistant_tool(rcif, "refine", {"parameters": "scale"})
+    d_metrics = result["metrics"]
+    assert d_metrics["previous_label"] == "the start of this refinement", result["text"]
+    assert not any("got worse" in warning for warning in d_metrics["warnings"]), result["text"]
+    assert "The model was changed after the previous calculation" in result["text"]
+    # without a change the previous calculation is kept as the reference
+    result = cryspy.call_assistant_tool(rcif, "refine")
+    assert "previous_label" not in result["metrics"], result["text"]
