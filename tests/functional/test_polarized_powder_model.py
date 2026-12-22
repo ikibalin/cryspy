@@ -120,3 +120,19 @@ def test_peak_at_a_forbidden_reflection_is_named_and_kept():
     text = form_powder_propagation_text(obj, d_found)
     assert "(2 0 0)" in text and "do not exclude them" in text
     assert "set_chi_type Cani" in text
+
+
+def test_a_negative_susceptibility_is_unphysical():
+    """Ti of Ho2Ti2O7 got a negative susceptibility in a run of R&R and
+    nothing said so: the refinement warns and proposes the model without
+    the susceptibility of the atom."""
+    from cryspy.assistant.history import find_warnings
+    rcif = cryspy.file_to_globaln(os.path.join(
+        os.path.dirname(__file__), "Ho2Ti2O7_5K_1T_powder_1d_test", "main.rcif"))
+    crystal = [block for block in rcif.items if type(block).__name__ == "Crystal"][0]
+    item = crystal.atom_site_susceptibility.items[0]
+    item.chi_11 = -2.7
+    item.chi_11_refinement = True
+    l_warning = find_warnings({}, rcif)
+    assert any(warning.startswith("Negative susceptibility") and "remove_item" in warning
+               for warning in l_warning), l_warning

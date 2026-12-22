@@ -294,7 +294,11 @@ def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
          lambda value: not KAPPA_RANGE[0] <= value <= KAPPA_RANGE[1]),
         ("Polarization or flipper efficiency outside [-1, 1]",
          [record for record in l_refined if record.attribute in ("polarization", "efficiency")],
-         lambda value: abs(value) > 1.)]
+         lambda value: abs(value) > 1.),
+        # the diagonal of a susceptibility tensor of a paramagnet is positive in every basis
+        ("Negative susceptibility (unphysical for a paramagnet)",
+         [record for record in l_refined if record.attribute in ("chi_11", "chi_22", "chi_33")],
+         lambda value: value < 0.)]
     for title, l_record, is_unphysical in l_check:
         warning = form_value_warning(title, l_record, is_unphysical, d_value_before)
         if warning is not None:
@@ -333,6 +337,11 @@ def format_change(change: float | None) -> str:
 
 # what an unphysical value may say: it is judged by the user or the assistant, not undone by itself
 D_UNPHYSICAL_HINT = {
+    "Negative susceptibility (unphysical for a paramagnet)":
+        "The atom may carry no moment (an ion without a moment by the charge balance, as Ti4+): compare "
+        "with a model without its susceptibility (save_model, remove_item of its row of "
+        "atom_site_susceptibility, refine, compare chi_sq/n); keep the simpler model when it is not "
+        "significantly worse.",
     "Negative isotropic thermal parameters (unphysical)":
         "With a good fit they may point to an absorption or an extinction not corrected (or to sigmas "
         "of the data): judge them before undoing.",
