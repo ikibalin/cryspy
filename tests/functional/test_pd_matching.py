@@ -476,3 +476,29 @@ def test_profile_matching_names_the_cell_never_refined():
     call(rcif, "refine_parameters", {"pattern": "cell.length, offset_ttheta"})
     text = call(rcif, "profile_matching", {"keep_background": True})["text"]
     assert "Not refined yet" not in text, text
+
+
+def test_background_under_overlapping_peaks_is_kept_in_the_profile_matching():
+    """Polarized Ho2Ti2O7 to 82 degrees: above 60 degrees the reflections
+    overlap into a continuum, and with free intensities a lower background
+    is made up by higher intensities. R&R refined the background with them
+    and the point at 80 degrees went to -21000 under measured counts of
+    600. The points the peaks make up are kept (their marks stay), the
+    others are refined."""
+    rcif = cryspy.file_to_globaln(F_HO2TI2O7)
+    rcif.fix_variables()
+    experiment = take_block(rcif, "Pd")
+    l_point = experiment.pd_background.items
+    for point in l_point:
+        point.intensity_refinement = True
+    l_before = [point.intensity for point in l_point]
+    result = cryspy.rhochi_profile_matching(rcif)
+    l_kept = result["background_not_refined"][experiment.data_name]
+    assert 82. in numpy.round(l_kept, 2) and 5. not in numpy.round(l_kept, 2)
+    for point, before in zip(l_point, l_before):
+        assert point.intensity_refinement
+        if numpy.any(numpy.isclose(point.ttheta, l_kept)):
+            assert point.intensity == before
+    assert l_point[0].intensity != l_before[0]
+    text = cryspy.call_assistant_tool(rcif, "profile_matching", {"keep_background": True})
+    assert "Background points kept, not refined" in str(text)

@@ -22,6 +22,11 @@ from cryspy.model.tof import TOF
 from cryspy.numerics.inversed_hessian import (
     estimate_inversed_hessian_matrix,
 )
+from cryspy.numerics.profiles.background_points import (
+    MAX_BACKGROUND_INFLATION,
+    calc_background_basis,
+    calc_background_inflation,
+)
 from cryspy.numerics.progress import PROGRESS
 from cryspy.refinement.by_dictionary import (
     calc_punishment_function,
@@ -32,6 +37,7 @@ from cryspy.refinement.by_dictionary import (
     set_restraints_scale,
     split_parameters_by_constraints,
 )
+from cryspy.refinement.stages.chi_sq import take_measured_signal
 from cryspy.refinement.stages.phase import form_missing_crystal_message, form_no_phase_message
 
 logger = logging.getLogger(__name__)
@@ -125,7 +131,12 @@ def rhochi_profile_matching(
     parameters marked for refinement (cell, zero shift, peak width and
     asymmetry, background), and written to the loop pd_peak, tof_peak or
     pd2d_peak of every phase; with nothing marked only the intensities are
-    fitted. In a 2D pattern the intensity of a reflection is the same at
+    fitted. The background points of a 1D pattern that the free
+    intensities make up (a sum of the peaks gives their background:
+    variance inflation above MAX_BACKGROUND_INFLATION, where the peaks
+    overlap into a continuum) are kept at their values in this fit, the
+    others are refined; their marks stay for the next refinement. In a 2D
+    pattern the intensity of a reflection is the same at
     all the azimuths. With fixed
     intensities those of pd_peak are kept and the marked parameters of the
     peak positions and shapes are refined. The atoms and the scale factors
@@ -145,15 +156,69 @@ def rhochi_profile_matching(
     dict
         "chi_sq", "n_point" or the results of the refinement (as
         rhochi_rietveld_refinement); "parameter_name" is empty when nothing
-        was marked.
+        was marked; "background_not_refined": {data name of the
+        experiment: 2theta (degrees) of the marked background points kept}.
     """
     rhochi_check_items(cryspy_object)
     prepare_dictionary = form_matching_preparation(cryspy_object, fixed_intensities)
-    if len(cryspy_object.get_variable_names()) == 0:  # only the intensities are fitted
-        return dict(calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary),
-                    parameter_name=[])
-    return refine_by_rhochi(
-        cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
+    d_kept = {} if fixed_intensities else take_background_points_not_determined(cryspy_object, prepare_dictionary)
+    l_item = [item for experiment in cryspy_object.items
+              if isinstance(experiment, Pd) and experiment.data_name in d_kept
+              for item in experiment.pd_background.items
+              if numpy.any(numpy.isclose(item.ttheta, d_kept[experiment.data_name]))]
+    for item in l_item:
+        item.intensity_refinement = False
+    try:
+        if len(cryspy_object.get_variable_names()) == 0:  # only the intensities are fitted
+            result = dict(calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary),
+                          parameter_name=[])
+        else:
+            result = refine_by_rhochi(
+                cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
+    finally:
+        for item in l_item:
+            item.intensity_refinement = True
+    result["background_not_refined"] = d_kept
+    return result
+
+
+def take_background_points_not_determined(cryspy_object: GlobalN, prepare_dictionary: Callable) -> dict:
+    """{data name of a 1D powder experiment (Pd): 2theta (degrees) of its
+    marked background points not determined by a profile matching with
+    free intensities}: their variance inflation by the peaks
+    (calc_background_inflation) is above MAX_BACKGROUND_INFLATION at the
+    present parameters."""
+    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd) and item.is_attribute("pd_background")
+            and any(bool(point.intensity_refinement) for point in item.pd_background.items)]
+    if len(l_pd) == 0:
+        return {}
+    obj_dict = cryspy_object.get_dictionary()
+    prepare_dictionary(obj_dict)
+    dict_in_out: dict = {}
+    rhochi_calc_chi_sq_by_dictionary(obj_dict, dict_in_out=dict_in_out)
+    d_kept = {}
+    for experiment in l_pd:
+        dict_pd, dict_in_out_pd = obj_dict[experiment.get_name()], dict_in_out[experiment.get_name()]
+        l_profile = [dict_phase["profile_pv"] for dict_phase in dict_in_out_pd.get("phases", {}).values()
+                     if "profile_pv" in dict_phase]
+        if len(l_profile) == 0:
+            continue
+        sigma = take_measured_signal(dict_pd)["signal_sigma"]
+        rows = numpy.logical_not(dict_pd["excluded_points"]) & (sigma > 0.)
+        column = dict_in_out_pd["lorentz_factor"][:, na] * numpy.concatenate(l_profile, axis=1)
+        background_ttheta = dict_pd["background_ttheta"]
+        order = numpy.argsort(background_ttheta)  # the points of the loop may be in any order
+        basis = numpy.empty((int(numpy.count_nonzero(rows)), background_ttheta.size))
+        basis[:, order] = calc_background_basis(dict_pd["ttheta"][rows], background_ttheta[order])
+        inflation = calc_background_inflation(basis, column[rows], sigma[rows])
+        flag = dict_pd["flags_background_intensity"] & (inflation > MAX_BACKGROUND_INFLATION)
+        if numpy.any(flag):
+            d_kept[experiment.data_name] = numpy.degrees(dict_pd["background_ttheta"][flag])
+            logger.info("%s: background points at %s degrees kept in the profile matching (variance "
+                        "inflation by the peaks above %g)", experiment.data_name,
+                        ", ".join(f"{value:.2f}" for value in d_kept[experiment.data_name]),
+                        MAX_BACKGROUND_INFLATION)
+    return d_kept
 
 
 def form_matching_preparation(cryspy_object: GlobalN, fixed_intensities: bool = False) -> Callable:

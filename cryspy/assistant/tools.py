@@ -885,24 +885,40 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
         s_title = "Profile matching with the fixed intensities of pd_peak finished."
     else:
         s_title = "Profile matching finished: the intensities (>= 0) are written to pd_peak."
+    d_procedure: dict = {}
     try:
         result = run_refinement_with_history(
             cryspy_object,
-            lambda callback: rhochi_profile_matching(
-                cryspy_object, fixed_intensities=fixed_intensities, callback=callback),
+            lambda callback: d_procedure.setdefault("result", rhochi_profile_matching(
+                cryspy_object, fixed_intensities=fixed_intensities, callback=callback)),
             progress=progress, s_title=s_title, fit=FIT_PROFILE_MATCHING)
     except ValueError as error:
         return {"text": f"Error: {error:}"}
     take_history(cryspy_object).matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
     take_history(cryspy_object).flag_profile_matched = True
-    s_positions = form_positions_not_refined_note(cryspy_object)
-    if s_positions:
-        result["text"] += f"\n{s_positions:}"
+    for s_note in (form_background_kept_note(d_procedure.get("result", {})),
+                   form_positions_not_refined_note(cryspy_object)):
+        if s_note:
+            result["text"] += f"\n{s_note:}"
     result["text"] += (
         "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
         "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "
         "'refine' and 'calculate' return to the Rietveld model when the crystals have atoms.")
     return result
+
+
+def form_background_kept_note(result: dict) -> str:
+    """The marked background points the profile matching kept
+    (rhochi_profile_matching, "background_not_refined"), or ''."""
+    d_kept = result.get("background_not_refined") or {}
+    if len(d_kept) == 0:
+        return ""
+    s_points = "; ".join(f"{name:} at {', '.join(f'{value:.2f}' for value in values)}°"
+                         for name, values in d_kept.items())
+    return (f"Background points kept, not refined: {s_points:}. The free intensities of the overlapping "
+            "peaks make up their background (a lower background, higher intensities), so the profile "
+            "matching does not determine them; they keep their values (from the measured pattern: "
+            "adapt_background_points) and stay marked for the Rietveld refinement.")
 
 
 MULTISTART_MAX_PARAMETER_LINES = 15

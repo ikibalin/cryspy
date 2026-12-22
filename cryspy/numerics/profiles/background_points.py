@@ -37,6 +37,7 @@ background: points taken from another pattern are refitted like any other.
 """
 import numpy
 import scipy.linalg
+import scipy.optimize
 import scipy.signal
 
 from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
@@ -56,6 +57,10 @@ MIN_FREE_SHARE = 0.1  # least share of a stretch of the least distance taken as 
 MAX_FLOOR_EXCESS = 0.5  # a background fitted to the pattern leaves at most this share of its floor above it
 N_FLAG_CYCLES = 20  # iterations of the peaks and of the background fitted without them
 N_OUTER = 3  # iterations of the peaks and of the positions of the points
+# variance inflation above which a background point is not determined by a profile matching with free
+# intensities: a sum of peaks (>= 0) gives its background to 1 % (R^2 = 0.99), the usual limit of
+# a severe collinearity (Belsley, Kuh & Welsch, Regression Diagnostics, 1980)
+MAX_BACKGROUND_INFLATION = 100.
 MAX_ITERATIONS = 200  # removals of points in one adaptation
 
 
@@ -69,6 +74,64 @@ def calc_background_by_points(x, x_point, y_point) -> numpy.ndarray:
     index = numpy.clip(numpy.searchsorted(x_point, x, side="right") - 1, 0, x_point.size - 2)
     fraction = (x - x_point[index]) / (x_point[index + 1] - x_point[index])
     return (1. - fraction) * y_point[index] + fraction * y_point[index + 1]
+
+
+def calc_background_basis(x, x_point) -> numpy.ndarray:
+    """Derivatives (n, n_point) of the background at x (n,) by the
+    intensities of the points (calc_background_by_points is linear in
+    them): the hat functions of the points, extended linearly beyond the
+    end points."""
+    x_point = numpy.asarray(x_point, dtype=float)
+    return numpy.stack([calc_background_by_points(x, x_point, unit) for unit in numpy.eye(x_point.size)],
+                       axis=1)
+
+
+def calc_background_inflation(basis, column, sigma) -> numpy.ndarray:
+    """Variance inflation of the intensities of the background points in a
+    profile matching with free intensities of the reflections (>= 0).
+
+    The profile matching fits the integrated intensities of the
+    reflections at every step. Where the peaks overlap into a continuum (at
+    high angles), a lower background is made up by higher intensities and
+    the fit drifts along this direction (a background of -20000 under
+    measured counts of 600). For a point j the share of its hat function
+    b_j a sum of peaks c >= 0 does not give, |b_j - P c|^2 / |b_j|^2 (non-
+    negative least squares in the weights of the points), is 1 - R^2 of
+    the variance inflation factor VIF = 1 / (1 - R^2): a point with a high
+    one is not determined by the profile matching.
+
+    Parameters
+    ----------
+    basis : numpy.ndarray
+        Hat functions of the points at the measured points, shape
+        (n, n_point) (calc_background_basis).
+    column : numpy.ndarray
+        Peaks of the reflections at the measured points, shape (n, n_hkl),
+        in any scale.
+    sigma : numpy.ndarray
+        Sigma of the measured points, shape (n,), > 0.
+
+    Returns
+    -------
+    numpy.ndarray
+        VIF of every point (n_point,), >= 1; inf for a point the peaks
+        give exactly.
+    """
+    weight = 1. / numpy.asarray(sigma, dtype=float)
+    peaks = numpy.asarray(column, dtype=float) * weight[:, na]
+    norm = numpy.sqrt(numpy.square(peaks).sum(axis=0))
+    peaks = peaks[:, norm > 1e-12 * max(float(norm.max(initial=0.)), 1e-300)]
+    peaks = peaks / numpy.sqrt(numpy.square(peaks).sum(axis=0))[na, :]
+    inflation = numpy.ones(basis.shape[1])
+    for i_point in range(basis.shape[1]):
+        hat = basis[:, i_point] * weight
+        norm_hat = float(hat @ hat)
+        if peaks.shape[1] == 0 or norm_hat == 0.:
+            continue
+        residual = scipy.optimize.nnls(peaks, hat, maxiter=50 * peaks.shape[1])[1]
+        unexplained = residual ** 2 / norm_hat
+        inflation[i_point] = 1. / unexplained if unexplained > 0. else numpy.inf
+    return inflation
 
 
 def fit_background_points(x, target, weight, x_point) -> tuple:
