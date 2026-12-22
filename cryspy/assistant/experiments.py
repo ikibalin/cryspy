@@ -103,12 +103,19 @@ def take_powder_experiments(cryspy_object) -> list[DataN]:
 
 
 def is_background_guess(experiment: DataN) -> bool:
-    """The background of a 1D powder pattern is a guess: no points, two
-    points at most, or one intensity at all points (a constant)."""
+    """The background of a 1D powder pattern is a guess: no points, one
+    intensity at all points (a constant), or two points at most neither
+    marked for refinement nor refined (sigma 0). Two points placed by
+    adapt_background_points (marked) or refined are a fitted background."""
     if not experiment.is_attribute("pd_background"):
         return True
-    intensity = numpy.asarray(experiment.pd_background.intensity, dtype=float)
-    return intensity.size <= 2 or bool(numpy.ptp(intensity) <= 1e-6 * max(float(numpy.abs(intensity).max()), 1.))
+    l_point = experiment.pd_background.items
+    intensity = numpy.asarray([point.intensity for point in l_point], dtype=float)
+    if intensity.size == 0 or bool(numpy.ptp(intensity) <= 1e-6 * max(float(numpy.abs(intensity).max()), 1.)):
+        return True
+    flag_fitted = any(bool(getattr(point, "intensity_refinement", False))
+                      or float(getattr(point, "intensity_sigma", 0.) or 0.) > 0. for point in l_point)
+    return intensity.size <= 2 and not flag_fitted
 
 
 def define_guessed_backgrounds(cryspy_object) -> list[str]:
@@ -121,7 +128,7 @@ def define_guessed_backgrounds(cryspy_object) -> list[str]:
         if isinstance(experiment, Pd) and experiment.is_attribute("pd_meas") and is_background_guess(experiment):
             experiment.define_background_points()
             ls_out.append(f"{experiment.get_name():}: the background was a guess (a constant or two points at "
-                          f"most): {len(experiment.pd_background.intensity):} points defined from the "
+                          f"most, never fitted): {len(experiment.pd_background.intensity):} points defined from the "
                           "measured pattern.")
     return ls_out
 

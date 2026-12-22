@@ -255,6 +255,31 @@ def test_a_background_of_points_is_kept_by_a_fit():
     assert list(experiment.pd_background.ttheta) == l_ttheta
 
 
+def test_two_fitted_background_points_are_not_a_guess():
+    """In the R&R run on testRR adapt_background_points left two points
+    (4 and 80 degrees) and the profile matching refined them; then
+    refine_one_by_one took them for a guess, replaced them by 11 points of
+    the measured pattern alone, and every step diverged. Two points marked
+    or refined are a fitted background; two unmarked equal ones of a file
+    are still a guess."""
+    from cryspy.assistant.experiments import is_background_guess
+    rcif, experiment, _ = load_pbso4_with_guessed_background()
+    assert is_background_guess(experiment)
+    l_point = experiment.pd_background.items
+    l_point[1].intensity = 2. * l_point[0].intensity
+    for point in l_point:
+        point.intensity_sigma = 0.
+    assert is_background_guess(experiment)  # two points of a file, never fitted
+    l_point[0].intensity_refinement = True
+    assert not is_background_guess(experiment)
+    l_point[0].intensity_refinement = False
+    l_point[1].intensity_sigma = 0.03
+    assert not is_background_guess(experiment)
+    result = cryspy.call_assistant_tool(rcif, "refine", {"parameters": "scale"})
+    assert "the background was a guess" not in result["text"]
+    assert len(experiment.pd_background.items) == 2
+
+
 def test_an_error_of_a_fit_stays_an_error_after_the_background():
     """The text of a failed call starts with Error (flag_error) also when the
     background was defined before it."""
