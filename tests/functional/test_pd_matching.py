@@ -372,3 +372,14 @@ def test_profile_marked_by_a_profile_matching_is_named_in_the_next_refinement():
     # the next refinement of the model does not repeat it
     result = cryspy.call_assistant_tool(rcif, "refine")
     assert "parameters of the profile marked by the profile matching" not in result["text"]
+
+
+def test_fit_of_a_polarized_powder_says_it_is_of_the_sum():
+    """A small model found the chi_sq/n of the diagnosis of a polarized
+    powder (of the sum up + down) different from that of the refinement
+    (sum and difference) and took one for an error."""
+    rcif = cryspy.file_to_globaln(F_HO2TI2O7)
+    cryspy.call_assistant_tool(rcif, "calculate")
+    text = cryspy.call_assistant_tool(rcif, "diagnose_fit")["text"]
+    assert "chi_sq/n of the sum up + down = " in text, text
+    assert "compare a diagnosis with a diagnosis" in text

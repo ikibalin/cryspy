@@ -71,8 +71,16 @@ def diagnose_profile(block) -> list[tuple]:
         ttheta = columns.get("ttheta_corrected", x)
         sthovl = calc_sthovl_by_ttheta(numpy.radians(ttheta), float(block.setup.wavelength))
         sthovl = sthovl[flag]
-    return diagnose_powder_profile(x[flag], y_obs[flag], sigma[flag], y_calc[flag], net[flag],
-                                   sthovl=sthovl, flag_time=flag_time)
+    l_sign = diagnose_powder_profile(x[flag], y_obs[flag], sigma[flag], y_calc[flag], net[flag],
+                                     sthovl=sthovl, flag_time=flag_time)
+    if "intensity" not in columns:  # polarized: a small model compared it with chi_sq/n of the refinement
+        l_sign = [(key, text.replace("chi_sq/n = ", "chi_sq/n of the sum up + down = ", 1) + SUM_ONLY
+                   if key == "FIT" else text) for key, text in l_sign]
+    return l_sign
+
+
+SUM_ONLY = (" (the calculation and the refinement add the difference up - down to chi_sq, so their chi_sq/n "
+            "differs; compare a diagnosis with a diagnosis)")
 
 
 ASYMMETRY_STEP = 0.01  # step of the asymmetry parameters for their derivatives
