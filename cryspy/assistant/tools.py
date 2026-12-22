@@ -901,6 +901,17 @@ def form_step_lines(l_step: list[dict]) -> list[str]:
     return ls_out
 
 
+def take_last_matching_mode(cryspy_object) -> str:
+    """The matching mode of the last calculation of the session: "" when it
+    was of the model or there was none (Rietveld refinement), otherwise the
+    intensities of the last profile matching ("refine_intensities" or
+    "fixed_intensities"). The kind of fit of the calculation decides, not
+    the last tool: calculate, diagnose_fit and undo_refinement calculate too."""
+    if take_last_fit(cryspy_object) != FIT_PROFILE_MATCHING:
+        return ""
+    return take_history(cryspy_object).matching_mode or "refine_intensities"
+
+
 def choose_one_by_one_mode(cryspy_object, l_free: list, profile_matching: bool | None,
                            last_mode: str) -> tuple[str, list[str], bool]:
     """(matching_mode of refine_one_by_one, the paths of the candidates that
@@ -962,7 +973,7 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
                         "'atom_site_moment' with 0), or call without rejected_value."}
     history = take_history(cryspy_object)
     matching_mode, l_intensity, flag_rietveld_by_candidates = choose_one_by_one_mode(
-        cryspy_object, l_free, profile_matching, history.matching_mode)
+        cryspy_object, l_free, profile_matching, take_last_matching_mode(cryspy_object))
     l_value_before = [(record.path, record.value) for record in l_free]
     keep_snapshot(cryspy_object)
     try:
@@ -1105,13 +1116,13 @@ def tool_scan_parameter(cryspy_object, path: str, start: float, stop: float,
 
 
 def tool_undo_refinement(cryspy_object) -> dict:
-    from cryspy.refinement.rhochi import rhochi_no_refinement
     snapshot = restore_snapshot(cryspy_object)
     if snapshot is None:
         return {"text": "Error: there is no refinement to undo."}
-    # the calculated data of the object are those of the undone refinement
-    result = rhochi_no_refinement(cryspy_object)
-    d_metrics = form_metrics(result, cryspy_object)
+    # calculated again as the restored state was calculated (a profile matching or the model)
+    fit = take_last_fit(cryspy_object) or FIT_MODEL
+    result = calculate_object(cryspy_object, fit == FIT_PROFILE_MATCHING)
+    d_metrics = form_metrics(result, cryspy_object, fit=fit)
     keep_checkpoint(cryspy_object, d_metrics)
     n_refined = sum(1 for _, flag in snapshot["flags"] if flag)
     text = (f"The parameters and their refinement flags are returned to the state before the "

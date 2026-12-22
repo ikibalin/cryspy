@@ -432,3 +432,28 @@ def test_diagnosis_reads_the_calculated_data_of_the_last_step():
                            "(a model is asked, the last step was a profile matching)."), text
     text = cryspy.call_assistant_tool(rcif, "diagnose_fit")["text"]
     assert text.startswith("Diagnosed: the calculated data of the last step (model)"), text
+
+
+def test_one_by_one_and_undo_follow_the_kind_of_the_last_calculation():
+    """refine_one_by_one took its mode from the last of the tools
+    profile_matching and refine, and undo_refinement calculated the model:
+    a calculation of the model after a profile matching left the steps one
+    by one in the profile matching, and an undo inside the profile matching
+    left the object calculated as a model. Both follow the kind of fit of
+    the last calculation (Rietveld without one)."""
+    rcif, _, _ = load_pbso4(ttheta_max=40.)
+    cryspy.call_assistant_tool(rcif, "profile_matching")
+    cryspy.call_assistant_tool(rcif, "calculate")  # the model again
+    result = cryspy.call_assistant_tool(rcif, "refine_one_by_one", {"pattern": "pd_instr_resolution.w"})
+    assert not result["flag_error"], result["text"]
+    assert "Every step is a profile matching" not in result["text"]
+    assert result["metrics"]["fit"] == "model"
+    # an undo inside the profile matching calculates a profile matching
+    cryspy.call_assistant_tool(rcif, "fix_parameters")
+    cryspy.call_assistant_tool(rcif, "profile_matching")
+    cryspy.call_assistant_tool(rcif, "refine_parameters", {"pattern": "pd_instr_resolution.w"})
+    cryspy.call_assistant_tool(rcif, "profile_matching")
+    result = cryspy.call_assistant_tool(rcif, "undo_refinement")
+    assert result["metrics"]["fit"] == "profile matching", result["text"]
+    result = cryspy.call_assistant_tool(rcif, "refine_one_by_one", {"pattern": "pd_instr_resolution.w"})
+    assert "Every step is a profile matching" in result["text"]
