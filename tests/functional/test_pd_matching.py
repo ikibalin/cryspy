@@ -457,3 +457,22 @@ def test_one_by_one_and_undo_follow_the_kind_of_the_last_calculation():
     assert result["metrics"]["fit"] == "profile matching", result["text"]
     result = cryspy.call_assistant_tool(rcif, "refine_one_by_one", {"pattern": "pd_instr_resolution.w"})
     assert "Every step is a profile matching" in result["text"]
+
+
+def test_profile_matching_names_the_cell_never_refined():
+    """A cell from the indexing has sigma 0: a small model ran the profile
+    matching with the background alone and kept that cell to the end. The
+    tool names the cell lengths and the zero shift never refined, and not
+    after they are refined."""
+    rcif, experiment, crystal = load_pbso4(ttheta_max=40.)
+    for name in ("length_a", "length_b", "length_c"):
+        setattr(crystal.cell, f"{name:}_sigma", 0.)
+    experiment.setup.offset_ttheta_sigma = 0.
+    call = cryspy.call_assistant_tool
+    call(rcif, "refine_parameters", {"pattern": "pd_background"})
+    text = call(rcif, "profile_matching", {"keep_background": True})["text"]
+    assert "Not refined yet (sigma 0, not marked): " in text, text
+    assert "crystal_pbso4.cell.length_a" in text and "pd_pd.setup.offset_ttheta" in text
+    call(rcif, "refine_parameters", {"pattern": "cell.length, offset_ttheta"})
+    text = call(rcif, "profile_matching", {"keep_background": True})["text"]
+    assert "Not refined yet" not in text, text

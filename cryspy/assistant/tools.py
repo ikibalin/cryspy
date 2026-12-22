@@ -852,6 +852,29 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
     return {"text": text, "metrics": d_metrics}
 
 
+# the zero shift of the angle (pd, pd2d) and of the time of flight
+ZERO_SHIFT_SUFFIXES = (".setup.offset_ttheta", ".tof_parameters.zero")
+
+
+def form_positions_not_refined_note(cryspy_object) -> str:
+    """A note on the parameters of the peak positions of the powder
+    patterns never refined (not marked, sigma 0): the cell lengths of their
+    crystals and the zero shift, or ''. A cell from the indexing has
+    sigma 0; a small model ran the profile matching with the background
+    alone and kept the cell of the indexing to the end."""
+    s_crystal = {crystal.get_name() for block in experiments.take_powder_experiments(cryspy_object)
+                 for crystal in experiments.take_experiment_crystals(cryspy_object, block)}
+    l_path = [record.path for record in take_parameter_records(cryspy_object)
+              if not record.flag_refinement and not record.flag_constraint and not record.sigma
+              and ((record.path.split(".")[0] in s_crystal and ".cell.length_" in record.path)
+                   or record.path.endswith(ZERO_SHIFT_SUFFIXES))]
+    if not l_path:
+        return ""
+    return (f"Not refined yet (sigma 0, not marked): {form_path_list(l_path):}. They place the peaks: refine them "
+            "in the profile matching (refine_parameters, e.g. 'cell.length' and 'offset_ttheta') before the "
+            "peak shape.")
+
+
 def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
                           progress: Callable | None = None) -> dict:
     """Profile matching (rhochi_profile_matching) of the powder patterns
@@ -872,6 +895,9 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
         return {"text": f"Error: {error:}"}
     take_history(cryspy_object).matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
     take_history(cryspy_object).flag_profile_matched = True
+    s_positions = form_positions_not_refined_note(cryspy_object)
+    if s_positions:
+        result["text"] += f"\n{s_positions:}"
     result["text"] += (
         "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
         "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "
