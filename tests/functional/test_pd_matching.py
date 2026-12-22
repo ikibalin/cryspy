@@ -355,3 +355,19 @@ def test_a_polarized_powder_without_susceptibility_gets_it_first():
     text = advise_powder_step(rcif, experiment, l_sign, flag_matching=False)
     assert "check_polarized_powder_model" in text
     assert text.index("susceptibility") < text.index("B_iso")
+
+
+def test_profile_marked_by_a_profile_matching_is_named_in_the_next_refinement():
+    """A small model refined after a profile matching the scale with U, V
+    and the background still marked by it: they took unphysical values.
+    The first refinement of the model names them."""
+    rcif, experiment, _ = load_pbso4(ttheta_max=40.)
+    cryspy.call_assistant_tool(rcif, "refine_parameters", {"pattern": "pd_instr_resolution.w"})
+    cryspy.call_assistant_tool(rcif, "profile_matching")
+    cryspy.call_assistant_tool(rcif, "refine_parameters", {"pattern": "scale"})
+    result = cryspy.call_assistant_tool(rcif, "refine")
+    assert "parameters of the profile marked by the profile matching" in result["text"], result["text"]
+    assert "pd_instr_resolution.w" in result["text"]
+    # the next refinement of the model does not repeat it
+    result = cryspy.call_assistant_tool(rcif, "refine")
+    assert "parameters of the profile marked by the profile matching" not in result["text"]

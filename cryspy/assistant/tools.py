@@ -736,6 +736,22 @@ def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | Non
     return result
 
 
+def form_profile_after_matching_note(l_path: list[str]) -> list[str]:
+    """A note when the first refinement of the model after a profile
+    matching refines the parameters of the profile still marked by it
+    together with those of the intensities: the intensities of the model
+    are not right yet and pull the profile (a small model got negative U, V
+    and background so)."""
+    l_profile = [path for path in l_path if is_profile_parameter(path)]
+    if not l_profile or len(l_profile) == len(l_path):
+        return []
+    return [f"The parameters of the profile marked by the profile matching were refined with those of the "
+            f"intensities ({len(l_profile):}: {form_path_list(l_profile):}): the intensities of the model "
+            "are not right yet and can pull the peak width and the background. Refine the intensities with "
+            "the profile fixed (fix_parameters, then refine_parameters of the scale, ...) when this step "
+            "gives unphysical values."]
+
+
 def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
                                 progress: Callable | None = None, s_marked: str = "",
                                 s_title: str = "Refinement finished.", fit: str = FIT_MODEL) -> dict:
@@ -774,13 +790,18 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
         add_other_fit(d_metrics, history.d_metrics)
     if "n_point" in d_metrics:
         result = dict(result, n_point=d_metrics["n_point"])
+    l_note = []
     l_stuck = find_stuck_at_zero(l_value_before, cryspy_object)
     if l_stuck:
-        d_metrics["notes"] = [
+        l_note.append(
             "These parameters stayed exactly 0: at 0 their effect and its gradient vanish "
             "(extinction radius and mosaicity, magnetic moments), so the refinement cannot move "
             "them; set a start value first (set_parameter, e.g. radius 30, mosaicity 60, "
-            "moment 1): " + ", ".join(l_stuck[:10]) + "."]
+            "moment 1): " + ", ".join(l_stuck[:10]) + ".")
+    if flag_start and not is_same_fit(history.d_metrics, FIT_MODEL):
+        l_note.extend(form_profile_after_matching_note([path for path, _ in l_value_before]))
+    if l_note:
+        d_metrics["notes"] = l_note
     keep_checkpoint(cryspy_object, d_metrics)
     if result.get("stopped", False):
         s_title = "Refinement stopped by the user."
