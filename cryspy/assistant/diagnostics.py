@@ -9,7 +9,7 @@ intensities and flip ratios (diffrn_refln).
 import numpy
 
 from cryspy.assistant import experiments
-from cryspy.cif.categories.pd_peak import PdPeakL
+from cryspy.assistant.history import take_history
 from cryspy.numerics.fit_diagnostics import (
     calc_chi_sq_decrease,
     diagnose_flip_ratios,
@@ -285,15 +285,16 @@ def advise_powder_step(cryspy_object, block, l_sign: list, flag_matching: bool,
 
 
 PROFILE_MATCHED = (
-    "The profile was described by a profile matching (pd_peak): the background and the widths found now "
+    "The profile was described by a profile matching: the background and the widths found now "
     "follow the systematic misfit of the intensities (SCALE, INTENSITY_TREND: least squares lift the "
     "background under too weak peaks), so the intensities come first. ")
 
 
-def is_profile_matched(block) -> bool:
-    """A profile matching wrote the intensities of the reflections (pd_peak)
-    of the experiment."""
-    return any(isinstance(item, PdPeakL) for item in block.items)
+def is_profile_matched(cryspy_object) -> bool:
+    """A profile matching was done since the object was opened (pd_peak of
+    a file may be of an old profile: a small model skipped the profile
+    matching of a file with it)."""
+    return take_history(cryspy_object).flag_profile_matched
 
 
 def form_powder_step(cryspy_object, block, l_key: set, flag_matching: bool, flag_no_atoms: bool) -> str:
@@ -305,7 +306,7 @@ def form_powder_step(cryspy_object, block, l_key: set, flag_matching: bool, flag
     flag_intensity = bool(l_key & set(L_INTENSITY_KEYS))
     # a systematic error of the intensities (not a scatter of some peaks) lifts the background
     flag_systematic = bool(l_key & {"SCALE", "INTENSITY_TREND"})
-    if s_profile and not flag_matching and flag_systematic and not flag_no_atoms and is_profile_matched(block):
+    if s_profile and not flag_matching and flag_systematic and not flag_no_atoms and is_profile_matched(cryspy_object):
         s_intensity = form_intensity_step(cryspy_object, block)
         s_peaks = f" Then {NEXT_PEAKS}" if "UNEXPLAINED_PEAK" in l_key else ""
         return PROFILE_MATCHED + s_intensity[:1].upper() + s_intensity[1:] + s_peaks

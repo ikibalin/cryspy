@@ -316,12 +316,13 @@ def test_a_refined_background_off_between_the_peaks_is_not_advised_again():
 def test_a_model_after_a_profile_matching_goes_on_with_the_intensities():
     """After a profile matching the diagnosis of the model found the
     background off (the too weak peaks pull it) and sent a small model back
-    to the profile matching, again and again. When pd_peak holds the
-    matched intensities and the intensities are off, the intensities come
-    first."""
+    to the profile matching, again and again. After a profile matching, a
+    systematic misfit of the intensities comes first. pd_peak of the file is of an old profile: only a profile matching
+    since the file was opened counts (a small model skipped the profile
+    matching of a file with pd_peak)."""
     from cryspy.assistant.diagnostics import PROFILE_MATCHED, advise_powder_step
     rcif, experiment, _ = load_pbso4(ttheta_max=40.)
-    experiment.items[:] = [item for item in experiment.items if not isinstance(item, PdPeakL)]
+    assert any(isinstance(item, PdPeakL) for item in experiment.items)
     l_sign = [("SCALE", "observed peaks are 5 times the calculated ones"),
               ("BACKGROUND", "the calculated background is too high at 10-20 °")]
     text = advise_powder_step(rcif, experiment, l_sign, flag_matching=False)

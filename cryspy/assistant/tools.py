@@ -830,6 +830,7 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
     except ValueError as error:
         return {"text": f"Error: {error:}"}
     take_history(cryspy_object).matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
+    take_history(cryspy_object).flag_profile_matched = True
     result["text"] += (
         "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
         "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "
@@ -963,6 +964,7 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
               f"chi_sq/n {d_out['chi_sq_per_n_start']:.5g} -> {d_out['chi_sq_per_n']:.5g}."]
     if matching_mode or flag_rietveld_by_candidates:
         history.matching_mode = matching_mode
+        history.flag_profile_matched = history.flag_profile_matched or bool(matching_mode)
     ls_out.extend(form_one_by_one_mode_lines(matching_mode, l_intensity, flag_rietveld_by_candidates))
     if d_out["stopped"]:
         ls_out.append("Stopped by the user: the parameters after the last step are not tried.")

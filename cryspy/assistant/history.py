@@ -42,6 +42,9 @@ class History:
         # mode of the last refinement: "" (Rietveld), "refine_intensities" or
         # "fixed_intensities" (profile matching); refine_one_by_one follows it
         self.matching_mode: str = ""
+        # a profile matching was done since the object was opened: the
+        # profile is described (pd_peak of a file may be of an old one)
+        self.flag_profile_matched: bool = False
 
 
 def take_history(cryspy_object) -> History:
