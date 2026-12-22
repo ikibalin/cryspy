@@ -51,15 +51,40 @@ def guess_magnetic_atoms(crystal) -> list[str]:
         l_scat = [label for label in crystal.atom_site_scat.label if label in l_label]
         if l_scat:
             return l_scat
-    l_magnetic = take_magnetic_elements()
+    l_magnetic = [element for element in take_magnetic_elements() if not is_nonmagnetic_by_balance(crystal, element)]
     return [str(item.label) for item in crystal.atom_site.items
             if take_element(item.type_symbol) in l_magnetic]
+
+
+def is_nonmagnetic_by_balance(crystal, element: str) -> bool:
+    """The charge balance gives an integer valence of the element whose ion
+    has no moment (Ti4+ in Ho2Ti2O7): its atoms are not magnetic."""
+    if element not in take_unit_cell_composition(crystal):
+        return False
+    valence = calc_balance_valence(crystal, element)
+    if valence is None or abs(valence - round(valence)) > VALENCE_TOLERANCE:
+        return False
+    d_ion = take_magnetic_ions().get(f"{element}{int(round(valence))}+")
+    return d_ion is not None and d_ion["moment"] == 0.
+
+
+def take_fixed_charge(element: str, d_charge: dict) -> int | None:
+    """The charge of an element in the charge balance: of the non-magnetic
+    ions (ion_charges.md), or of the usual ion of a rare earth (R3+: the
+    4f shell keeps its valence; Ho in Ho2Ti2O7), otherwise None."""
+    if element in d_charge:
+        return d_charge[element]
+    d_usual = take_usual_ion(element)
+    if d_usual is not None and "4f" in d_usual["file"]:
+        return int(d_usual["charge"])
+    return None
 
 
 def calc_balance_valence(crystal, element: str) -> float | None:
     """Valence of the element from the charge balance of the unit cell,
     None when it does not apply: no anion of BALANCE_ANIONS, another
-    element without a fixed charge (a second magnetic element, Te, ...)."""
+    element without a fixed charge (take_fixed_charge: a second magnetic
+    element other than a rare earth, Te, ...)."""
     d_count = take_unit_cell_composition(crystal)
     d_charge = take_ion_charges()
     if element not in d_count or not any(anion in d_count for anion in BALANCE_ANIONS):
@@ -68,9 +93,10 @@ def calc_balance_valence(crystal, element: str) -> float | None:
     for other, number in d_count.items():
         if other == element:
             continue
-        if other not in d_charge:
+        charge = take_fixed_charge(other, d_charge)
+        if charge is None:
             return None
-        total += d_charge[other] * number
+        total += charge * number
     return -total / d_count[element]
 
 

@@ -6,6 +6,7 @@ import pytest
 import cryspy
 from cryspy.assistant.knowledge import split_knowledge_chunks
 from cryspy.cif.functions.magnetic_ions import (
+    calc_balance_valence,
     guess_magnetic_atoms,
     guess_magnetic_ion,
     has_form_factor,
@@ -126,6 +127,19 @@ def test_guess_magnetic_ion(atoms, element, ion, word):
 def test_guess_magnetic_atoms():
     crystal = form_p1_crystal("Tb1 Tb 0 0 0 1\nTe1 Te 0.5 0 0 1\nO1 O 0 0.5 0 1")
     assert guess_magnetic_atoms(crystal) == ["Tb1"]
+
+
+def test_atoms_without_moment_by_the_charge_balance_are_not_magnetic():
+    """Ti of Ho2Ti2O7 was proposed as magnetic (the usual Ti3+) and got a
+    negative susceptibility in a run of R&R: with Ho3+ the charge balance
+    gives Ti4+ (3d0). Ti of Ti2O3 stays magnetic (Ti3+)."""
+    l_atom = ["Ho1 Ho 0 0 0 1", "Ho2 Ho 0.5 0 0 1", "Ti1 Ti 0 0.5 0 1", "Ti2 Ti 0 0 0.5 1"]
+    l_atom += [f"O{i:} O 0.{i:} 0.{i:} 0.{i:} 1" for i in range(1, 8)]
+    crystal = form_p1_crystal("\n".join(l_atom))
+    assert calc_balance_valence(crystal, "Ti") == pytest.approx(4.)
+    assert guess_magnetic_atoms(crystal) == ["Ho1", "Ho2"]
+    crystal = form_p1_crystal("Ti1 Ti 0 0 0 1\nTi2 Ti 0.5 0 0 1\nO1 O 0 0.5 0 1\nO2 O 0 0 0.5 1\nO3 O 0.5 0.5 0 1")
+    assert guess_magnetic_atoms(crystal) == ["Ti1", "Ti2"]
 
 
 def test_table_rows_are_fragments():
