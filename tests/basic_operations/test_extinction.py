@@ -1,4 +1,5 @@
 import numpy
+import pytest
 
 from cryspy.numerics.scattering.extinction import (
     calc_extinction_sphere,
@@ -98,3 +99,15 @@ def test_extinction_qani_derivative_over_cos_2theta():
                  calc_extinction_qani(np_hkl, cos_2theta=cos_2theta - delta, **args)[0]) / (2. * delta)
     assert numpy.allclose(dder["cos_2theta"], numerical, rtol=1e-5)
     assert numpy.all(numpy.abs(numerical) > 1e-6)
+
+
+@pytest.mark.parametrize("func", [calc_extinction_sphere_secondary_gauss, calc_extinction_sphere_secondary_lorentz])
+def test_negative_radius_and_mosaicity_give_no_secondary_extinction(func):
+    """A trial step of a refinement can make both negative: their product is
+    positive, but the crystal has no secondary extinction (y = 1), as for one
+    negative value, and no square root of a negative number."""
+    for radius_trial, mosaicity_trial in ((-100., -200.), (-100., 200.), (100., -200.)):
+        y, dder = func(f_sq, numpy.array([radius_trial]), numpy.array([mosaicity_trial]), volume_unit_cell,
+                       cos_2theta, wavelength, flag_radius=True, flag_mosaicity=True)
+        assert numpy.allclose(y, 1.)
+        assert numpy.allclose(dder["radius"], 0.) and numpy.allclose(dder["mosaicity"], 0.)
