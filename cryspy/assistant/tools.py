@@ -1432,7 +1432,7 @@ def form_magnetic_atoms_question(l_crystal: list, flag_answered: bool) -> dict |
     l_label = [str(item.label) for crystal in l_ask for item in crystal.atom_site.items]
     s_crystal = ", ".join(crystal.data_name for crystal in l_ask)
     d_missing = {"name": "magnetic_atoms",
-                 "question": f"which atoms of {s_crystal:} are magnetic (they get a susceptibility tensor)",
+                 "question": f"the list of the magnetic atoms of {s_crystal:} (they get a susceptibility tensor)",
                  "type": "array", "items": {"type": "string", "enum": l_label}, "minItems": 1,
                  "hint": "labels of atoms: " + ", ".join(l_label)}
     l_proposal, l_s_proposal = [], []
@@ -1455,6 +1455,29 @@ def propose_magnetic_atoms_question(crystal: Crystal, d_missing: dict) -> dict:
     return d_out
 
 
+def add_flip_ratio_magnetic_atoms(cryspy_object, l_experiment: list, magnetic_atoms: list[str] | None,
+                                  lande: float | None, ls_change: list[str]) -> dict | None:
+    """The given magnetic atoms of the crystals of the flip ratio experiments
+    without a susceptibility get one, as for a polarized powder: the Lande
+    factor of the ion of each atom (2, spin only, when not known) unless
+    lande is given; the question of the magnetic atoms (the ions of the
+    knowledge base proposed) for the crystals without them, or None."""
+    l_crystal_ask, flag_answered = [], False
+    for diffrn in l_experiment:
+        for crystal in experiments.take_experiment_crystals(cryspy_object, diffrn):
+            if len(experiments.take_susceptible_atoms(crystal)) > 0 or crystal in l_crystal_ask:
+                continue
+            l_label = [str(item.label) for item in crystal.atom_site.items]
+            l_given = [label for label in (magnetic_atoms or []) if label in l_label]
+            for label in l_given:
+                lande_atom = experiments.take_lande_of_atom(crystal, label) if lande is None else lande
+                ls_change.append(experiments.add_susceptibility(crystal, label, lande_atom))
+            flag_answered = flag_answered or bool(l_given)
+            if not l_given:
+                l_crystal_ask.append(crystal)
+    return form_magnetic_atoms_question(l_crystal_ask, flag_answered=flag_answered)
+
+
 def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C901, PLR0912
                                 field: float | None = None,
                                 polarization: float | None = None,
@@ -1472,13 +1495,6 @@ def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C9
         if polarization is not None and experiments.take_polarization(diffrn) == 0.:
             experiments.set_polarization(diffrn, polarization)
             ls_change.append(f"{diffrn.data_name:}: polarization = {polarization:}")
-        for crystal in experiments.take_experiment_crystals(cryspy_object, diffrn):
-            if magnetic_atoms and len(experiments.take_susceptible_atoms(crystal)) == 0:
-                l_label = [str(item.label) for item in crystal.atom_site.items]
-                for label in magnetic_atoms:
-                    if label in l_label:
-                        ls_change.append(experiments.add_susceptibility(
-                            crystal, label, 2. if lande is None else lande))
     l_missing: list[dict[str, Any]] = []
     for diffrn in l_experiment:
         if experiments.take_field(diffrn) == 0.:
@@ -1489,18 +1505,9 @@ def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C9
             l_missing.append({
                 "name": "polarization", "question": f"the polarization of the beam of {diffrn.data_name:}",
                 "type": "number", "minimum": -1., "maximum": 1., "hint": "a number from -1 to 1, e.g. 0.9"})
-        for crystal in experiments.take_experiment_crystals(cryspy_object, diffrn):
-            if len(experiments.take_susceptible_atoms(crystal)) == 0:
-                l_label = [str(item.label) for item in crystal.atom_site.items]
-                l_missing.append({
-                    "name": "magnetic_atoms",
-                    "question": f"which atoms of {crystal.data_name:} are magnetic",
-                    "type": "array", "items": {"type": "string", "enum": l_label}, "minItems": 1,
-                    "hint": "labels of atoms: " + ", ".join(l_label)})
-                l_missing.append({
-                    "name": "lande", "question": "the Lande factor of the magnetic atoms",
-                    "type": "number", "proposal": 2., "s_proposal": "2.0 (spin only)",
-                    "hint": "a number, e.g. 2.0 for spin only"})
+    d_question = add_flip_ratio_magnetic_atoms(cryspy_object, l_experiment, magnetic_atoms, lande, ls_change)
+    if d_question is not None:
+        l_missing.append(d_question)
     l_missing = list({d_missing["name"]: d_missing for d_missing in l_missing}.values())
     if len(l_missing) > 0:
         l_problem = []
@@ -2365,9 +2372,10 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
     AssistantTool(
         "check_flip_ratio_model",
         "Calculate the model of the flip ratio experiments and check that it gives "
-        "magnetic scattering (not all calculated flip ratios equal to 1); asks the user for "
-        "a zero magnetic field or polarization and for the magnetic atoms when no atom has a "
-        "susceptibility tensor.",
+        "magnetic scattering (not all calculated flip ratios equal to 1); when no atom has a "
+        "susceptibility tensor, give the magnetic atoms an isotropic one (Lande factor of the ion "
+        "from the knowledge base) with the best start value; asks the user for a zero magnetic "
+        "field or polarization and proposes the magnetic atoms.",
         tool_check_flip_ratio_model,
         {"experiment": {"type": "string",
                         "description": "Name of the experiment; empty for all with flip ratios."},
@@ -2375,7 +2383,9 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
          "polarization": {"type": "number", "description": "Polarization of the beam."},
          "magnetic_atoms": {"type": "array", "items": {"type": "string"},
                             "description": "Labels of the magnetic atoms."},
-         "lande": {"type": "number", "description": "Lande factor of the magnetic atoms."}},
+         "lande": {"type": "number", "description": (
+             "Lande factor of all the magnetic atoms; by default that of the ion of each atom "
+             "in the knowledge base (2 when not known).")}},
         flag_object_changed=True),
     AssistantTool(
         "check_polarized_powder_model",
@@ -2786,6 +2796,17 @@ def take_text(value) -> str:
     return str(value)
 
 
+CONJUNCTIONS = frozenset(("and", "&", "и", "et", "und"))
+
+
+def take_array_words(text: str, d_param: dict) -> list[str]:
+    """The values of an array written as text: 'Ho1, Ti1', '[Ho1 Ti1]' or
+    'Ho1 and Ti1' (a conjunction is no value unless it is a possible one)."""
+    l_word = [word for word in re.split(r"[\s,;]+", text.strip(" []()")) if word != ""]
+    l_enum = [str(item).lower() for item in d_param.get("items", {}).get("enum", [])]
+    return [word for word in l_word if word.lower() not in CONJUNCTIONS or word.lower() in l_enum]
+
+
 def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
     """Value of the argument of the type given by its JSON schema; raises
     ValueError or TypeError when it does not fit.
@@ -2804,8 +2825,7 @@ def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
         return convert_argument(value, d_param)
     if s_type == "array":
         if isinstance(value, str):
-            value = [word for word in re.split(r"[\s,;]+", value.strip(" []()"))
-                     if word != ""]
+            value = take_array_words(value, d_param)
         l_value = [convert_argument(item, d_param.get("items", {}))
                    for item in value]
         n_min = d_param.get("minItems", 0)

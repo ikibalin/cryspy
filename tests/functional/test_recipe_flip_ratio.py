@@ -22,20 +22,30 @@ def test_suggest_recipes_for_flip_ratios():
 
 
 def test_check_asks_for_field_and_magnetic_atoms():
+    """The magnetic atoms are proposed from the knowledge base as for a
+    polarized powder (Ho3+, Ti in doubt by the charge balance), and each
+    one gets the Lande factor of its ion; no question of a Lande factor."""
     obj = load_without_magnetic_atoms()
     obj.diffrn_expho2ti2o7.setup.field = 0.
     result = cryspy.call_assistant_tool(obj, "check_flip_ratio_model")
-    assert [d_missing["name"] for d_missing in result["missing"]] == ["field", "magnetic_atoms", "lande"]
+    assert [d_missing["name"] for d_missing in result["missing"]] == ["field", "magnetic_atoms"]
     assert "magnetic field of expHo2Ti2O7 (setup.field) is zero" in result["text"]
     d_atoms = result["missing"][1]
+    assert d_atoms["question"].startswith("the list of the magnetic atoms of Ho2Ti2O7")
+    assert d_atoms["proposal"] == ["Ho1", "Ti1"] and "charge balance gives Ti" in d_atoms["s_proposal"]
     assert cryspy.convert_assistant_answer(d_atoms, "Ho1") == ["Ho1"]
+    assert cryspy.convert_assistant_answer(d_atoms, "Ho1 and Ti1") == ["Ho1", "Ti1"]
+    result = cryspy.call_assistant_tool(obj, "check_flip_ratio_model", {"field": 1., "magnetic_atoms": ["Ho1"]})
+    assert obj.crystal_ho2ti2o7.atom_site_scat.items[0].lande == 1.25
+    obj = load_without_magnetic_atoms()
+    obj.diffrn_expho2ti2o7.setup.field = 0.
     result = cryspy.call_assistant_tool(
-        obj, "check_flip_ratio_model", {"field": 1., "magnetic_atoms": ["Ho1"], "lande": 1.25})
+        obj, "check_flip_ratio_model", {"field": 1., "magnetic_atoms": ["Ho1"], "lande": 1.3})
     assert not result["flag_error"], result["text"]
     assert result["missing"] == []
     assert "the model gives magnetic scattering" in result["text"]
     assert obj.diffrn_expho2ti2o7.setup.field == 1.
-    assert obj.crystal_ho2ti2o7.atom_site_scat.items[0].lande == 1.25
+    assert obj.crystal_ho2ti2o7.atom_site_scat.items[0].lande == 1.3  # given: not that of the ion
 
 
 def test_recipe_refines_susceptibility_from_scratch():
