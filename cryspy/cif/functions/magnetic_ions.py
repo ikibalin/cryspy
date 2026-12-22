@@ -51,14 +51,16 @@ def guess_magnetic_atoms(crystal) -> list[str]:
         l_scat = [label for label in crystal.atom_site_scat.label if label in l_label]
         if l_scat:
             return l_scat
-    l_magnetic = [element for element in take_magnetic_elements() if not is_nonmagnetic_by_balance(crystal, element)]
+    l_magnetic = take_magnetic_elements()
     return [str(item.label) for item in crystal.atom_site.items
             if take_element(item.type_symbol) in l_magnetic]
 
 
 def is_nonmagnetic_by_balance(crystal, element: str) -> bool:
     """The charge balance gives an integer valence of the element whose ion
-    has no moment (Ti4+ in Ho2Ti2O7): its atoms are not magnetic."""
+    has no moment (Ti4+ in Ho2Ti2O7): its atoms are probably not magnetic.
+    They are still proposed (the usual ion has a moment): the comparison of
+    the models with and without them decides."""
     if element not in take_unit_cell_composition(crystal):
         return False
     valence = calc_balance_valence(crystal, element)

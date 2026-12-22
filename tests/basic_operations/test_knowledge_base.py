@@ -5,11 +5,13 @@ import pytest
 
 import cryspy
 from cryspy.assistant.knowledge import split_knowledge_chunks
+from cryspy.assistant.proposals import propose_magnetic_atoms
 from cryspy.cif.functions.magnetic_ions import (
     calc_balance_valence,
     guess_magnetic_atoms,
     guess_magnetic_ion,
     has_form_factor,
+    is_nonmagnetic_by_balance,
 )
 from cryspy.numerics.knowledge_tables import (
     take_ion_charges,
@@ -129,17 +131,22 @@ def test_guess_magnetic_atoms():
     assert guess_magnetic_atoms(crystal) == ["Tb1"]
 
 
-def test_atoms_without_moment_by_the_charge_balance_are_not_magnetic():
-    """Ti of Ho2Ti2O7 was proposed as magnetic (the usual Ti3+) and got a
-    negative susceptibility in a run of R&R: with Ho3+ the charge balance
-    gives Ti4+ (3d0). Ti of Ti2O3 stays magnetic (Ti3+)."""
+def test_atoms_without_moment_by_the_charge_balance_are_doubted():
+    """Ti of Ho2Ti2O7 got a negative susceptibility in a run of R&R: with
+    Ho3+ the charge balance gives Ti4+ (3d0). Ti is still proposed (the
+    comparison of the models with and without it decides), with the doubt.
+    Ti of Ti2O3 is not doubted (Ti3+)."""
     l_atom = ["Ho1 Ho 0 0 0 1", "Ho2 Ho 0.5 0 0 1", "Ti1 Ti 0 0.5 0 1", "Ti2 Ti 0 0 0.5 1"]
     l_atom += [f"O{i:} O 0.{i:} 0.{i:} 0.{i:} 1" for i in range(1, 8)]
     crystal = form_p1_crystal("\n".join(l_atom))
     assert calc_balance_valence(crystal, "Ti") == pytest.approx(4.)
-    assert guess_magnetic_atoms(crystal) == ["Ho1", "Ho2"]
+    assert guess_magnetic_atoms(crystal) == ["Ho1", "Ho2", "Ti1", "Ti2"]
+    assert is_nonmagnetic_by_balance(crystal, "Ti") and not is_nonmagnetic_by_balance(crystal, "Ho")
+    d_proposal = propose_magnetic_atoms(crystal, {})
+    assert "charge balance gives Ti an ion without a moment" in d_proposal["s_proposal"]
     crystal = form_p1_crystal("Ti1 Ti 0 0 0 1\nTi2 Ti 0.5 0 0 1\nO1 O 0 0.5 0 1\nO2 O 0 0 0.5 1\nO3 O 0.5 0.5 0 1")
-    assert guess_magnetic_atoms(crystal) == ["Ti1", "Ti2"]
+    assert not is_nonmagnetic_by_balance(crystal, "Ti")
+    assert "without a moment" not in propose_magnetic_atoms(crystal, {})["s_proposal"]
 
 
 def test_table_rows_are_fragments():
