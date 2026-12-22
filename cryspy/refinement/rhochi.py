@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 
 import numpy
 
@@ -147,6 +148,18 @@ def rhochi_profile_matching(
         was marked.
     """
     rhochi_check_items(cryspy_object)
+    prepare_dictionary = form_matching_preparation(cryspy_object, fixed_intensities)
+    if len(cryspy_object.get_variable_names()) == 0:  # only the intensities are fitted
+        return dict(calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary),
+                    parameter_name=[])
+    return refine_by_rhochi(
+        cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
+
+
+def form_matching_preparation(cryspy_object: GlobalN, fixed_intensities: bool = False) -> Callable:
+    """prepare_dictionary (see refine_by_rhochi) of the profile matching of
+    all the powder patterns (pd, tof, pd2d): free intensities, or the fixed
+    ones of their loops of peaks."""
     matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
     l_pd = [item for item in cryspy_object.items if isinstance(item, (Pd, TOF, Pd2d))]
     if len(l_pd) == 0:
@@ -158,12 +171,7 @@ def rhochi_profile_matching(
             dict_pd["matching_mode"] = matching_mode
             if fixed_intensities:
                 dict_pd["matching_peaks"] = experiment.get_matching_peaks()
-
-    if len(cryspy_object.get_variable_names()) == 0:  # only the intensities are fitted
-        return dict(calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary),
-                    parameter_name=[])
-    return refine_by_rhochi(
-        cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
+    return prepare_dictionary
 
 
 def calc_profile_matching(cryspy_object: GlobalN, l_name: list[str] | None = None) -> dict:

@@ -298,6 +298,7 @@ from cryspy.refinement.magnetic_irreps import (
     rhochi_keep_ranked_magnetic_model,
     rhochi_rank_magnetic_representations,
 )
+from cryspy.refinement.multistart import rhochi_multistart
 from cryspy.refinement.powder_indexing import (
     add_crystal_by_cell,
     add_indexed_phase,
@@ -476,6 +477,7 @@ __all__ = [
     "repr_function",
     "rhochi_inversed_hessian",
     "rhochi_keep_ranked_magnetic_model",
+    "rhochi_multistart",
     "rhochi_no_refinement",
     "rhochi_profile_matching",
     "rhochi_rank_magnetic_representations",
@@ -688,6 +690,7 @@ L_FUNCTION = [
     rhochi_rietveld_refinement,
     rhochi_rietveld_refinement_with_parameters,
     rhochi_profile_matching,
+    rhochi_multistart,
     rhochi_no_refinement,
     rhochi_inversed_hessian,
     mempy_nuclear_density_reconstruction,
