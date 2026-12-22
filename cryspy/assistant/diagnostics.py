@@ -9,6 +9,7 @@ intensities and flip ratios (diffrn_refln).
 import numpy
 
 from cryspy.assistant import experiments
+from cryspy.cif.categories.pd_peak import PdPeakL
 from cryspy.numerics.fit_diagnostics import (
     calc_chi_sq_decrease,
     diagnose_flip_ratios,
@@ -220,6 +221,21 @@ def form_profile_steps(l_key) -> str:
     return "; ".join(ls_step)
 
 
+SUSCEPTIBILITY_FIRST = (
+    " The magnetic atoms {atoms} have no susceptibility yet: give it first (tool check_polarized_powder_model, "
+    "recipe refine_polarized_powder). In a field their induced moments add a magnetic intensity that falls "
+    "with the magnetic form factor: a nuclear model shows it as SCALE and INTENSITY_TREND (I_obs/I_calc "
+    "falls), which displacement parameters must not take up.")
+
+
+def is_susceptibility_missing(cryspy_object, block) -> bool:
+    """A polarized experiment whose crystals have no susceptibility of
+    their atoms (atom_site_susceptibility)."""
+    return ("polarized" in experiments.take_experiment_kinds(cryspy_object, block)
+            and not any(crystal.is_attribute("atom_site_susceptibility")
+                        for crystal in experiments.take_experiment_crystals(cryspy_object, block)))
+
+
 def form_magnetic_note(cryspy_object, block) -> str:
     """Magnetic parameters only for the potentially magnetic atoms; the
     susceptibility first for polarized data."""
@@ -228,6 +244,8 @@ def form_magnetic_note(cryspy_object, block) -> str:
                          for label in guess_magnetic_atoms(crystal)})
     if not l_magnetic:
         return " No atom of the crystal is potentially magnetic: no magnetic parameter is refined."
+    if is_susceptibility_missing(cryspy_object, block):
+        return SUSCEPTIBILITY_FIRST.format(atoms=", ".join(l_magnetic))
     s_polarized = (" For polarized data describe the difference first by the susceptibility of these atoms, "
                    "then think of an ordered magnetic structure."
                    if "polarized" in experiments.take_experiment_kinds(cryspy_object, block) else
@@ -236,30 +254,87 @@ def form_magnetic_note(cryspy_object, block) -> str:
     return f" Magnetic parameters only for the potentially magnetic atoms {', '.join(l_magnetic)}.{s_polarized}"
 
 
+BACKGROUND_PULLED = (
+    "The background points were refined in this fit and are still off between the peaks: the misfit of the "
+    "peaks pulls them (least squares lift the background under badly described peaks), so placing them "
+    "again does not help; it is done after the peak shape is described.")
+
+
+def is_background_refined(block) -> bool:
+    """The intensities of all the background points of a 1D powder pattern
+    are marked for refinement (they were fitted with the last fit)."""
+    if not block.is_attribute("pd_background"):
+        return False
+    l_flag = [bool(getattr(item, "intensity_refinement", False)) for item in block.pd_background.items]
+    return len(l_flag) > 0 and all(l_flag)
+
+
 def advise_powder_step(cryspy_object, block, l_sign: list, flag_matching: bool,
                        flag_no_atoms: bool = False) -> str:
     """NEXT: the next step of the route of a powder refinement (help page
     powder_strategy) by the findings of a 1D powder pattern; flag_no_atoms:
-    its crystals have no atoms yet."""
+    its crystals have no atoms yet. A BACKGROUND of a profile matching
+    whose background points were refined is not advised again
+    (BACKGROUND_PULLED): an assistant placed them again and again."""
     l_key = {key for key, _ in l_sign}
+    s_pulled = ""
+    if flag_matching and "BACKGROUND" in l_key and is_background_refined(block):
+        l_key.discard("BACKGROUND")
+        s_pulled = f"{BACKGROUND_PULLED:} "
+    return f"NEXT: {s_pulled:}{form_powder_step(cryspy_object, block, l_key, flag_matching, flag_no_atoms):}"
+
+
+PROFILE_MATCHED = (
+    "The profile was described by a profile matching (pd_peak): the background and the widths found now "
+    "follow the systematic misfit of the intensities (SCALE, INTENSITY_TREND: least squares lift the "
+    "background under too weak peaks), so the intensities come first. ")
+
+
+def is_profile_matched(block) -> bool:
+    """A profile matching wrote the intensities of the reflections (pd_peak)
+    of the experiment."""
+    return any(isinstance(item, PdPeakL) for item in block.items)
+
+
+def form_powder_step(cryspy_object, block, l_key: set, flag_matching: bool, flag_no_atoms: bool) -> str:
+    """The next step of advise_powder_step by the keys of the findings. A
+    model whose profile was matched before and whose intensities are off
+    goes on with the intensities (PROFILE_MATCHED), not back to the
+    profile: a small model went back and forth."""
     s_profile = form_profile_steps(l_key)
+    flag_intensity = bool(l_key & set(L_INTENSITY_KEYS))
+    # a systematic error of the intensities (not a scatter of some peaks) lifts the background
+    flag_systematic = bool(l_key & {"SCALE", "INTENSITY_TREND"})
+    if s_profile and not flag_matching and flag_systematic and not flag_no_atoms and is_profile_matched(block):
+        s_intensity = form_intensity_step(cryspy_object, block)
+        s_peaks = f" Then {NEXT_PEAKS}" if "UNEXPLAINED_PEAK" in l_key else ""
+        return PROFILE_MATCHED + s_intensity[:1].upper() + s_intensity[1:] + s_peaks
     if s_profile and not flag_matching:
-        return f"NEXT: {NEXT_PROFILE} Here: {s_profile}."
+        return f"{NEXT_PROFILE} Here: {s_profile}."
     if s_profile:
         # the peaks the model does not explain also lift the background around them
         s_peaks = f" Then {NEXT_PEAKS}" if "UNEXPLAINED_PEAK" in l_key else ""
-        return f"NEXT: refine in the profile matching {s_profile}.{s_peaks}"
+        return f"refine in the profile matching {s_profile}.{s_peaks}"
     if "UNEXPLAINED_PEAK" in l_key:
-        return f"NEXT: {NEXT_PEAKS}"
+        return NEXT_PEAKS
     if flag_no_atoms:
-        return f"NEXT: {NEXT_STRUCTURE}"
+        return NEXT_STRUCTURE
     if flag_matching:
-        return f"NEXT: {NEXT_RIETVELD}{form_magnetic_note(cryspy_object, block)}"
-    if l_key & {"SCALE", "INTENSITY_TREND", "INTENSITY_SCATTER"}:
-        return ("NEXT: the parameters of the intensities with the profile fixed (scale, atomic positions, "
-                "B_iso; texture and occupancy only when they really improve the fit)."
-                + form_magnetic_note(cryspy_object, block))
-    return "NEXT: nothing systematic is left; compare chi_sq/n with the quality of the data."
+        return f"{NEXT_RIETVELD}{form_magnetic_note(cryspy_object, block)}"
+    if flag_intensity:
+        return form_intensity_step(cryspy_object, block)
+    return "nothing systematic is left; compare chi_sq/n with the quality of the data."
+
+
+def form_intensity_step(cryspy_object, block) -> str:
+    """The parameters of the intensities; the susceptibility before them
+    for a polarized experiment without it."""
+    s_magnetic = form_magnetic_note(cryspy_object, block)
+    s_intensity = ("the parameters of the intensities with the profile fixed (scale, atomic positions, "
+                   "B_iso; texture and occupancy only when they really improve the fit).")
+    if is_susceptibility_missing(cryspy_object, block) and "susceptibility yet" in s_magnetic:
+        return f"{s_magnetic.strip():} Then {s_intensity:}"
+    return s_intensity + s_magnetic
 
 
 # what a profile matching fits: these findings of its free intensities say nothing

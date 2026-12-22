@@ -93,6 +93,7 @@ def test_intensity_trend_points_to_displacement_parameters():
     y_obs = (y_calc - 100.) * numpy.exp(-2. * sthovl ** 2) + 100.
     d_sign = diagnose(y_obs, sthovl=sthovl)
     assert "larger displacement parameters" in d_sign["INTENSITY_TREND"]
+    assert "magnetic intensity missing" in d_sign["INTENSITY_TREND"]
 
 
 def reflections():

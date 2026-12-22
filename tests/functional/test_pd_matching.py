@@ -290,3 +290,68 @@ def test_refinement_of_the_model_after_a_profile_matching_is_not_worse():
     result = cryspy.call_assistant_tool(rcif, "refine", {"parameters": "scale"})
     assert result["metrics"]["chi_sq_per_n_previous"] == pytest.approx(d_metrics["chi_sq_per_n"], rel=1e-9)
     assert "not comparable" not in result["text"]
+
+
+def test_a_refined_background_off_between_the_peaks_is_not_advised_again():
+    """After a profile matching with the background points refined, the
+    background was still off between the peaks (the badly described peaks
+    pull it) and the diagnosis advised to place the points again: a small
+    model did so again and again. Now it says why and goes on."""
+    from cryspy.assistant.diagnostics import BACKGROUND_PULLED, advise_powder_step
+    rcif, experiment, _ = load_pbso4(ttheta_max=40.)
+    l_sign = [("BACKGROUND", "the calculated background is too high at 10-20 °")]
+    text = advise_powder_step(rcif, experiment, l_sign, flag_matching=True)
+    assert "adapt_background_points" in text
+    for item in experiment.pd_background.items:
+        item.intensity_refinement = True
+    text = advise_powder_step(rcif, experiment, l_sign, flag_matching=True)
+    assert "adapt_background_points" not in text
+    assert text.startswith(f"NEXT: {BACKGROUND_PULLED}")
+    assert "Rietveld" in text
+    # other findings of the profile are still advised
+    text = advise_powder_step(rcif, experiment, l_sign + [("WIDTH", "the peaks are wider")], flag_matching=True)
+    assert "adapt_background_points" not in text and "peak width" in text
+
+
+def test_a_model_after_a_profile_matching_goes_on_with_the_intensities():
+    """After a profile matching the diagnosis of the model found the
+    background off (the too weak peaks pull it) and sent a small model back
+    to the profile matching, again and again. When pd_peak holds the
+    matched intensities and the intensities are off, the intensities come
+    first."""
+    from cryspy.assistant.diagnostics import PROFILE_MATCHED, advise_powder_step
+    rcif, experiment, _ = load_pbso4(ttheta_max=40.)
+    experiment.items[:] = [item for item in experiment.items if not isinstance(item, PdPeakL)]
+    l_sign = [("SCALE", "observed peaks are 5 times the calculated ones"),
+              ("BACKGROUND", "the calculated background is too high at 10-20 °")]
+    text = advise_powder_step(rcif, experiment, l_sign, flag_matching=False)
+    assert "profile matching" in text and PROFILE_MATCHED not in text
+    cryspy.call_assistant_tool(rcif, "profile_matching")
+    text = advise_powder_step(rcif, experiment, l_sign, flag_matching=False)
+    assert text.startswith(f"NEXT: {PROFILE_MATCHED}"), text
+    assert "scale" in text
+    # a scatter of some peaks is no systematic error: the profile is advised as before
+    l_scatter = [("INTENSITY_SCATTER", "peak groups misfit one by one")] + l_sign[1:]
+    assert PROFILE_MATCHED not in advise_powder_step(rcif, experiment, l_scatter, flag_matching=False)
+    # the peaks the model does not explain are still named
+    text = advise_powder_step(rcif, experiment, l_sign + [("UNEXPLAINED_PEAK", "at 12.3°")], flag_matching=False)
+    assert "find_propagation_vectors" in text
+
+
+def test_a_polarized_powder_without_susceptibility_gets_it_first():
+    """A small model read INTENSITY_TREND of a polarized powder in a field
+    as displacement parameters: the induced moments, not described yet,
+    were the cause. Without atom_site_susceptibility the advice of the
+    intensities names the susceptibility first."""
+    from cryspy.assistant.diagnostics import advise_powder_step
+    from cryspy.cif.categories.atom_site_susceptibility import AtomSiteSusceptibilityL
+    rcif = cryspy.file_to_globaln(F_HO2TI2O7)
+    experiment = take_block(rcif, "Pd")
+    l_sign = [("INTENSITY_TREND", "I_obs/I_calc falls with sin(theta)/lambda")]
+    text = advise_powder_step(rcif, experiment, l_sign, flag_matching=False)
+    assert "check_polarized_powder_model" not in text  # the susceptibility is in the file
+    crystal = take_block(rcif, "Crystal")
+    crystal.items[:] = [item for item in crystal.items if not isinstance(item, AtomSiteSusceptibilityL)]
+    text = advise_powder_step(rcif, experiment, l_sign, flag_matching=False)
+    assert "check_polarized_powder_model" in text
+    assert text.index("susceptibility") < text.index("B_iso")
