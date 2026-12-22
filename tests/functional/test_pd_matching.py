@@ -168,13 +168,16 @@ def test_refine_one_by_one_follows_the_profile_matching():
     assert chi_sq_matching < 0.9 * chi_sq_rietveld
     result = cryspy.call_assistant_tool(rcif, "refine_one_by_one", {"pattern": "pd_instr_resolution.w"})
     assert not result["flag_error"], result["text"]
-    assert "profile matching" in result["text"]
+    assert "Every step is a profile matching" in result["text"]
     assert result["metrics"]["chi_sq_per_n"] <= chi_sq_matching * (1. + 1e-6)
 
     result = cryspy.call_assistant_tool(
         rcif, "refine_one_by_one", {"pattern": "pd_instr_resolution.w", "profile_matching": False})
-    assert "profile matching" not in result["text"]
+    assert "Every step is a profile matching" not in result["text"]
     assert result["metrics"]["chi_sq_per_n"] > chi_sq_matching
+    # the Rietveld steps are judged from their own start, not from the profile matching
+    assert result["metrics"]["previous_label"] == "the start of this refinement"
+    assert not any("got worse" in warning for warning in result["metrics"]["warnings"]), result["text"]
 
 
 def test_refine_one_by_one_of_the_structure_after_a_profile_matching():
@@ -231,3 +234,31 @@ def test_profile_matching_defines_a_guessed_background():
     result = cryspy.call_assistant_tool(rcif, "profile_matching")
     assert "the background was a guess" not in result["text"]
     assert list(experiment.pd_background.ttheta) == l_ttheta
+
+
+def test_refinement_of_the_model_after_a_profile_matching_is_not_worse():
+    """The first refinement of the model after a profile matching was
+    compared with the chi_sq/n of the profile matching (free intensities,
+    far lower): a recipe and a small model undid a good step of the scale
+    as "worse" and stopped. It is compared with the model at its start
+    values; the profile matching is named as not comparable."""
+    rcif, experiment, _ = load_pbso4(ttheta_max=40.)
+    for item in experiment.phase.items:
+        item.scale = 3. * item.scale  # a model far from the data
+    result = cryspy.call_assistant_tool(rcif, "profile_matching")
+    assert not result["flag_error"], result["text"]
+    chi_sq_per_n_matching = result["metrics"]["chi_sq_per_n"]
+    result = cryspy.call_assistant_tool(rcif, "refine", {"parameters": "scale"})
+    assert not result["flag_error"], result["text"]
+    d_metrics = result["metrics"]
+    assert not any("got worse" in warning for warning in d_metrics["warnings"]), result["text"]
+    assert d_metrics["fit"] == "model"
+    assert d_metrics["other_fit"] == "profile matching"
+    assert d_metrics["chi_sq_per_n"] > chi_sq_per_n_matching  # the profile matching fits better
+    assert d_metrics["chi_sq_per_n_change"] < 0.  # better than the model at the start
+    assert "the start of this refinement" in result["text"]
+    assert "not comparable" in result["text"]
+    # the next refinement of the model is compared with this one
+    result = cryspy.call_assistant_tool(rcif, "refine", {"parameters": "scale"})
+    assert result["metrics"]["chi_sq_per_n_previous"] == pytest.approx(d_metrics["chi_sq_per_n"], rel=1e-9)
+    assert "not comparable" not in result["text"]

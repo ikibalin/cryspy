@@ -58,9 +58,14 @@ from cryspy.assistant.constraints import (
 )
 from cryspy.assistant.help import get_help
 from cryspy.assistant.history import (
+    FIT_MODEL,
+    FIT_PROFILE_MATCHING,
+    START_OF_REFINEMENT,
+    add_other_fit,
     find_stuck_at_zero,
     form_metrics,
     format_metrics,
+    is_same_fit,
     keep_checkpoint,
     keep_snapshot,
     restore_snapshot,
@@ -643,8 +648,10 @@ def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
     refinement is compared with this calculation."""
     history = take_history(cryspy_object)
     result = calculate_object(cryspy_object)
+    # experiments without atoms are matched: their chi_sq is of a profile matching
+    fit = FIT_PROFILE_MATCHING if experiments.take_experiments_without_peaks(cryspy_object) else FIT_MODEL
     d_metrics = form_metrics(result, cryspy_object, d_previous=history.d_metrics,
-                             flag_model_change=flag_model_change)
+                             flag_model_change=flag_model_change, fit=fit)
     keep_checkpoint(cryspy_object, d_metrics)
     text = form_calculation_text("Calculation finished.", result, cryspy_object, d_metrics)
     for name in experiments.take_experiments_without_peaks(cryspy_object):
@@ -705,10 +712,19 @@ def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | Non
 
 def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
                                 progress: Callable | None = None, s_marked: str = "",
-                                s_title: str = "Refinement finished.") -> dict:
+                                s_title: str = "Refinement finished.", fit: str = FIT_MODEL) -> dict:
     """Refinement run_refinement(callback) of the object with a snapshot for
-    undo_refinement and the metrics compared with the previous calculation."""
+    undo_refinement and the metrics compared with the previous calculation;
+    fit: FIT_MODEL or FIT_PROFILE_MATCHING. A refinement of the model after
+    a profile matching is compared with the model at its start values (the
+    chi_sq/n of a profile matching is not comparable)."""
+    from cryspy.refinement.rhochi import rhochi_no_refinement
     history = take_history(cryspy_object)
+    d_previous = history.d_metrics
+    flag_start = fit == FIT_MODEL and not is_same_fit(d_previous, fit)
+    if flag_start:
+        result_start = rhochi_no_refinement(cryspy_object)
+        d_previous = dict(form_metrics(result_start, cryspy_object), label=START_OF_REFINEMENT)
     d_last = {}  # the last iteration of the minimizer: chi_sq and the number of points
     l_value_before = [(record.path, record.value) for record in take_parameter_records(cryspy_object)
                       if record.flag_refinement]
@@ -727,7 +743,9 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
         raise
     result = take_numerical_correlation(cryspy_object, result)
     d_metrics = form_metrics(result, cryspy_object, n_point=d_last.get("n_point"),
-                             d_previous=history.d_metrics, d_value_before=dict(l_value_before))
+                             d_previous=d_previous, d_value_before=dict(l_value_before), fit=fit)
+    if flag_start:
+        add_other_fit(d_metrics, history.d_metrics)
     if "n_point" in d_metrics:
         result = dict(result, n_point=d_metrics["n_point"])
     l_stuck = find_stuck_at_zero(l_value_before, cryspy_object)
@@ -764,7 +782,7 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
             cryspy_object,
             lambda callback: rhochi_profile_matching(
                 cryspy_object, fixed_intensities=fixed_intensities, callback=callback),
-            progress=progress, s_title=s_title)
+            progress=progress, s_title=s_title, fit=FIT_PROFILE_MATCHING)
     except ValueError as error:
         return {"text": f"Error: {error:}"}
     take_history(cryspy_object).matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
@@ -885,8 +903,16 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
         restore_snapshot(cryspy_object)
         raise
     result = d_out["result"]
+    fit = FIT_PROFILE_MATCHING if matching_mode else FIT_MODEL
+    d_previous = history.d_metrics
+    flag_start = not is_same_fit(d_previous, fit)
+    if flag_start:  # the start of the steps is of the same fit
+        d_previous = {"chi_sq_per_n": d_out["chi_sq_per_n_start"], "n_point": d_out["n_point"],
+                      "fit": fit, "label": START_OF_REFINEMENT}
     d_metrics = form_metrics(result, cryspy_object, n_point=d_out["n_point"],
-                             d_previous=history.d_metrics, d_value_before=dict(l_value_before))
+                             d_previous=d_previous, d_value_before=dict(l_value_before), fit=fit)
+    if flag_start:
+        add_other_fit(d_metrics, history.d_metrics)
     keep_checkpoint(cryspy_object, d_metrics)
     l_kept = [d_step for d_step in d_out["steps"] if d_step["decision"] == "kept"]
     n_nonzero = sum(1 for _, value in l_value_before if value != 0.)
@@ -2791,7 +2817,8 @@ def call_assistant_tool(cryspy_object, name: str,
         "chi_sq", "n_point", "chi_sq_per_n", "chi_sq_per_n_previous",
         "chi_sq_per_n_change", "r_f2" and "r_f2_previous" ({data block:
         R_F2} of single crystals), "n_refined", "max_correlation",
-        "warnings"; see history.form_metrics; empty for tools without
+        "warnings", "fit" ("model" or "profile matching": chi_sq/n of
+        different fits are not compared); see history.form_metrics; empty for tools without
         numbers) and, when the tool raised an exception, 'error_type' (its
         class name). Other keys of a tool's result are passed on as they
         are; the text always says everything the model needs.

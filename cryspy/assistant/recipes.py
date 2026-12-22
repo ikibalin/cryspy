@@ -850,7 +850,9 @@ def run_recipe(cryspy_object, name: str, *, callback=None) -> dict:
     ls_out = [f"Recipe {recipe.name:}:"]
     ls_out.extend(f"- {name:}: {status:}" for name, status, _ in l_step)
     if len(l_metrics) > 0:
-        d_start, d_end = l_metrics[0], l_metrics[-1]
+        d_end = l_metrics[-1]
+        # chi_sq/n of a profile matching is not comparable with the one of a model
+        d_start = next(d_metrics for d_metrics in l_metrics if d_metrics.get("fit") == d_end.get("fit"))
         ls_out.append(f"chi_sq/n: {d_start['chi_sq_per_n']:.5g} at the start, "
                       f"{d_end['chi_sq_per_n']:.5g} at the end.")
         for name, r_f2 in d_end.get("r_f2", {}).items():
