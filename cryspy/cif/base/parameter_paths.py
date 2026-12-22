@@ -99,39 +99,46 @@ def take_item_label(loop, item: ItemN, index: int) -> str:
     return str(index)
 
 
-def form_item_records(item: ItemN, prefix: str) -> list[ParameterRecord]:
-    """Records of the refinable attributes of an item that have a value."""
+def form_item_records(item: ItemN, prefix: str, flag_unset: bool = False) -> list[ParameterRecord]:
+    """Records of the refinable attributes of an item that have a value
+    (flag_unset: of those that have none, optional attributes absent from
+    the file)."""
     l_record = []
     for attribute in item.ATTR_REF:
-        if not item.is_attribute(attribute):
-            continue
-        if getattr(item, attribute) is None:
+        flag_set = item.is_attribute(attribute) and getattr(item, attribute) is not None
+        if flag_set == flag_unset:
             continue
         l_record.append(
             ParameterRecord(f"{prefix:}.{attribute:}", item, attribute))
     return l_record
 
 
-def form_block_records(block, prefix: str) -> list[ParameterRecord]:
-    """Records of an item or loop placed in a data block or global."""
+def form_block_records(block, prefix: str, flag_unset: bool = False) -> list[ParameterRecord]:
+    """Records of an item or loop placed in a data block or global
+    (flag_unset: see form_item_records)."""
     l_record = []
     if isinstance(block, LoopN):
         name = f"{prefix:}.{block.get_name():}".strip(".")
         for index, item in enumerate(block.items):
-            l_record.extend(form_item_records(item, f"{name:}[{take_item_label(block, item, index):}]"))
+            l_record.extend(form_item_records(
+                item, f"{name:}[{take_item_label(block, item, index):}]", flag_unset))
     elif isinstance(block, ItemN):
         name = f"{prefix:}.{block.get_name():}".strip(".")
-        l_record.extend(form_item_records(block, name))
+        l_record.extend(form_item_records(block, name, flag_unset))
     return l_record
 
 
-def take_parameter_records(cryspy_object) -> list[ParameterRecord]:
+def take_parameter_records(cryspy_object, flag_unset: bool = False) -> list[ParameterRecord]:
     """All refinable parameters which have a value in the object.
 
     Parameters
     ----------
     cryspy_object : GlobalN or DataN
         The object.
+    flag_unset : bool
+        Instead, the refinable attributes without a value (optional ones
+        absent from the file, e.g. the strain Y of a phase): a value is
+        given to them before they can be refined.
     """
     l_record = []
     if isinstance(cryspy_object, (GlobalN, DataN)):
@@ -143,11 +150,11 @@ def take_parameter_records(cryspy_object) -> list[ParameterRecord]:
             if isinstance(data, DataN):
                 data_name = data.get_name()
                 for block in data.items:
-                    l_record.extend(form_block_records(block, data_name))
+                    l_record.extend(form_block_records(block, data_name, flag_unset))
             else:
-                l_record.extend(form_block_records(data, ""))
+                l_record.extend(form_block_records(data, "", flag_unset))
     else:
-        l_record.extend(form_block_records(cryspy_object, ""))
+        l_record.extend(form_block_records(cryspy_object, "", flag_unset))
     return l_record
 
 

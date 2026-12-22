@@ -95,6 +95,7 @@ from cryspy.assistant.methods import (
 from cryspy.assistant.parameters import (
     explain_value_words,
     find_parameter_records,
+    find_unset_parameter_paths,
     is_all_pattern,
     suggest_parameter_names,
     take_parameter_record,
@@ -457,6 +458,11 @@ def tool_summarize_object(cryspy_object) -> str:
 
 def form_no_match_error(cryspy_object, pattern: str) -> str:
     """Error text with the names the model can use in the next call."""
+    l_unset = find_unset_parameter_paths(cryspy_object, pattern) if pattern.strip() else []
+    if l_unset:
+        return (f"Error: no parameters match '{pattern:}': {form_path_list(l_unset):} "
+                f"{'is' if len(l_unset) == 1 else 'are'} not set yet (optional, absent from the file). Give a "
+                f"start value first (set_attribute {l_unset[0]:} 0, or a better one), then refine_parameters.")
     l_name = suggest_parameter_names(cryspy_object, pattern)
     s_name = ", ".join(l_name) if len(l_name) > 0 else "none"
     s_explanation = explain_value_words(pattern)
