@@ -14,7 +14,7 @@ import numpy
 from cryspy.cif.base.globaln import GlobalN
 from cryspy.cif.base.parameter_paths import take_dict_paths, take_parameter_records
 from cryspy.exceptions import RefinementError
-from cryspy.numerics.multistart import calc_chi_sq_p_value, minimize_multistart, take_scale
+from cryspy.numerics.multistart import calc_chi_sq_p_value, minimize_multistart, take_radius, take_scale
 from cryspy.refinement.by_dictionary import (
     calc_punishment_function,
     rhochi_calc_chi_sq_by_dictionary,
@@ -36,7 +36,9 @@ logger = logging.getLogger(__name__)
 DEEPER_MINIMUM = 1e-3  # relative decrease of chi_sq that makes a minimum deeper (smaller: the tolerance of BFGS)
 MULTISTART_SEED = 0  # seed of the starts: the same object gives the same starts
 # a start far from the present values may make the calculation fail (a negative cell, a singular matrix)
-FAILED_START_ERRORS = (ArithmeticError, ValueError, IndexError, numpy.linalg.LinAlgError, RefinementError)
+# a start whose calculation does not fit in memory is a failed start too
+FAILED_START_ERRORS = (ArithmeticError, ValueError, IndexError, MemoryError, numpy.linalg.LinAlgError,
+                       RefinementError)
 
 
 class _MultistartProblem:
@@ -193,7 +195,8 @@ def rhochi_multistart(cryspy_object: GlobalN, n_start: int = 64, n_local: int = 
     else:
         scale = take_scale(values_first, problem.sigma_first)
         d_search = minimize_multistart(problem.calc_chi_sq, problem.refine_locally, values_first, scale,
-                                       n_start=n_start, n_local=n_local, seed=MULTISTART_SEED,
+                                       n_start=n_start, n_local=n_local,
+                                       radius=take_radius(scale, problem.sigma_first), seed=MULTISTART_SEED,
                                        f_value=chi_sq_first)
     l_path = form_hessian_labels(problem.names_free, d_path)
     # values in the units of the object (the dictionary keeps some in others), the deepest minimum last

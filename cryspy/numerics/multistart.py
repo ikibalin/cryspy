@@ -4,7 +4,8 @@ Purely numerical, the meaning of the parameters is not used. The starts are
 spread around the minimum found from the present values, on the scale of
 each parameter (its value or its standard deviation, whichever is larger):
 the magnitude from scale / e^radius to scale * e^radius on a logarithmic
-axis and the opposite sign for a share of the starts, sampled by a
+axis (radius at most MAX_SIGMAS standard deviations of the parameter)
+and the opposite sign for a share of the starts, sampled by a
 scrambled Sobol sequence (a quasi-random sequence that fills the space
 evenly). The function is calculated at every start, which is cheap; the
 local minimizations, which are not, start only from the points chosen by
@@ -37,6 +38,10 @@ SHARE_REDUCED = 0.2  # share of the best sample points from which local minimiza
 # stuck at a small value finds a minimum two orders of magnitude away)
 RADIUS = math.log(100.)
 SAME_MINIMUM = 1e-2  # two local minima are one when their parameters differ by less than this share of the scale
+# the starts of a parameter stay within this many standard deviations of the first minimum: a parameter
+# known to 1e-4 of its value (a cell length) is not taken 100 times larger, where chi_sq is higher by
+# ~1e12 and its calculation may not even fit in memory (the reflections of a 1000 Å cell)
+MAX_SIGMAS = 1000.
 
 
 def take_scale(value: numpy.ndarray, sigma: numpy.ndarray | None = None) -> numpy.ndarray:
@@ -48,39 +53,54 @@ def take_scale(value: numpy.ndarray, sigma: numpy.ndarray | None = None) -> nump
     return numpy.where(scale > 0., scale, 1.)
 
 
+def take_radius(scale: numpy.ndarray, sigma: numpy.ndarray | None = None) -> numpy.ndarray:
+    """Half-width of the logarithmic axis of every parameter, shape
+    (n_param,): RADIUS, or less, so that the magnitudes stay within
+    MAX_SIGMAS standard deviations of the scale, ln(1 + MAX_SIGMAS sigma /
+    scale); RADIUS for all without sigma."""
+    scale = numpy.asarray(scale, dtype=float)
+    if sigma is None:
+        return numpy.full(scale.shape, RADIUS)
+    relative = numpy.abs(numpy.asarray(sigma, dtype=float)) / scale
+    return numpy.minimum(RADIUS, numpy.log1p(MAX_SIGMAS * relative))
+
+
 def take_sign(value: numpy.ndarray) -> numpy.ndarray:
     """+1 or -1 of every value (+1 for 0)."""
     return numpy.where(numpy.asarray(value, dtype=float) < 0., -1., 1.)
 
 
 def map_unit_to_values(unit: numpy.ndarray, value: numpy.ndarray, scale: numpy.ndarray,
-                       radius: float = RADIUS) -> numpy.ndarray:
+                       radius: float | numpy.ndarray = RADIUS) -> numpy.ndarray:
     """Start points (n_point, n_param) of the points of the unit cube
     (n_point, 2 n_param): the first n_param coordinates give the magnitude
     scale * exp(radius (2 u - 1)), the others the sign, that of the value
     or the opposite one below SHARE_FLIPPED."""
     n_param = value.size
-    magnitude = scale[numpy.newaxis, :] * numpy.exp(radius * (2. * unit[:, :n_param] - 1.))
+    radius = numpy.broadcast_to(numpy.asarray(radius, dtype=float), (n_param,))
+    magnitude = scale[numpy.newaxis, :] * numpy.exp(radius[numpy.newaxis, :] * (2. * unit[:, :n_param] - 1.))
     sign = take_sign(value)[numpy.newaxis, :]
     return numpy.where(unit[:, n_param:] < SHARE_FLIPPED, -sign, sign) * magnitude
 
 
 def map_values_to_unit(point: numpy.ndarray, value: numpy.ndarray, scale: numpy.ndarray,
-                       radius: float = RADIUS) -> numpy.ndarray:
+                       radius: float | numpy.ndarray = RADIUS) -> numpy.ndarray:
     """Points of the unit cube (n_point, 2 n_param) of the points
     (n_point, n_param), the inverse of map_unit_to_values (a magnitude
     beyond the axis gives a coordinate outside [0, 1], a zero one 0)."""
     point = numpy.atleast_2d(numpy.asarray(point, dtype=float))
     magnitude = numpy.abs(point) / scale[numpy.newaxis, :]
-    u_magnitude = numpy.zeros_like(magnitude)
+    radius = numpy.broadcast_to(numpy.asarray(radius, dtype=float), (scale.size,))
     flag = magnitude > 0.
-    u_magnitude[flag] = 0.5 * (numpy.log(magnitude[flag]) / radius + 1.)
+    u_magnitude = numpy.where(
+        flag, 0.5 * (numpy.log(numpy.where(flag, magnitude, 1.)) / radius[numpy.newaxis, :] + 1.), 0.)
     flag_flipped = take_sign(point) != take_sign(value)[numpy.newaxis, :]
     u_sign = numpy.where(flag_flipped, 0.5 * SHARE_FLIPPED, 0.5 * (1. + SHARE_FLIPPED))
     return numpy.concatenate([u_magnitude, u_sign], axis=1)
 
 
-def form_start_points(value: numpy.ndarray, scale: numpy.ndarray, n_start: int, radius: float = RADIUS,
+def form_start_points(value: numpy.ndarray, scale: numpy.ndarray, n_start: int,
+                      radius: float | numpy.ndarray = RADIUS,
                       seed: int = 0) -> tuple[numpy.ndarray, numpy.ndarray]:
     """Start points (n_start, n_param) and their points of the unit cube
     (n_start, 2 n_param) from a scrambled Sobol sequence (seeded: the same
@@ -148,7 +168,7 @@ def calc_chi_sq_p_value(chi_sq: float, n_point: int, n_parameter: int) -> float:
 
 
 def minimize_multistart(func: Callable, local_minimize: Callable, value, scale, n_start: int = 64,  # noqa: PLR0913
-                        n_local: int = 4, radius: float = RADIUS, seed: int = 0,
+                        n_local: int = 4, radius: float | numpy.ndarray = RADIUS, seed: int = 0,
                         f_value: float | None = None) -> dict:
     """Minima of func from the present values and from quasi-random starts.
 
@@ -174,8 +194,9 @@ def minimize_multistart(func: Callable, local_minimize: Callable, value, scale, 
     n_local : int
         Largest number of local minimizations from the sample points (the
         one from the present values is not counted).
-    radius : float
-        Half-width of the logarithmic axis of the magnitudes.
+    radius : float or array-like
+        Half-width of the logarithmic axis of the magnitudes, one or of
+        every parameter (n_param,), take_radius.
     seed : int
         Seed of the scrambled Sobol sequence.
     f_value : float, optional
@@ -219,7 +240,8 @@ def add_minimum(l_minimum: list[dict], x_minimum: numpy.ndarray, f_minimum: floa
 
 
 def search_minima(func: Callable, local_minimize: Callable, l_minimum: list[dict], scale: numpy.ndarray,  # noqa: PLR0913
-                  d_count: dict, n_start: int, n_local: int, radius: float, seed: int) -> None:
+                  d_count: dict, n_start: int, n_local: int, radius: float | numpy.ndarray,
+                  seed: int) -> None:
     """Rounds of minimize_multistart: l_minimum and the counts d_count are
     changed in place. A deeper minimum found becomes the center of the
     starts of a new round while local minimizations are left."""

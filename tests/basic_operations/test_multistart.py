@@ -14,6 +14,7 @@ from cryspy.numerics.multistart import (
     map_values_to_unit,
     minimize_multistart,
     select_mlsl_starts,
+    take_radius,
     take_scale,
 )
 
@@ -122,3 +123,32 @@ def test_multistart_of_a_single_minimum_keeps_it():
     assert numpy.allclose(d_out["minima"][0]["x"], 2., atol=1e-4)
     assert len(d_out["minima"]) == 1
     assert d_out["minima"][0]["n_found"] == d_out["n_local"]
+
+
+def test_starts_of_a_well_known_parameter_stay_within_its_sigmas():
+    """A cell length 10.27 known to 0.002 and a parameter 0.5 known to 0.5:
+    the starts took the cell length 100 times larger (1000 Å), whose
+    reflections did not fit in memory (MemoryError in R&R). Its starts stay
+    within MAX_SIGMAS sigmas, the other one keeps two orders of magnitude."""
+    value, sigma = numpy.array([10.27, 0.5]), numpy.array([0.002, 0.5])
+    scale = take_scale(value, sigma)
+    radius = take_radius(scale, sigma)
+    assert radius[1] == pytest.approx(math.log(100.))
+    assert radius[0] == pytest.approx(math.log1p(1000. * 0.002 / 10.27))
+    assert numpy.all(take_radius(scale) == pytest.approx(math.log(100.)))
+    l_point = []
+
+    def func(x):
+        l_point.append(numpy.abs(x))
+        return float(numpy.sum(numpy.square((x - value) / sigma)))
+
+    def local_minimize(x):
+        return value.copy(), 0.
+
+    minimize_multistart(func, local_minimize, value, scale, n_start=32, n_local=2, radius=radius)
+    point = numpy.array(l_point)
+    assert numpy.all(point[:, 0] <= 10.27 * numpy.exp(radius[0]) * (1. + 1e-12))
+    assert numpy.all(point[:, 0] >= 10.27 * numpy.exp(-radius[0]) * (1. - 1e-12))
+    assert point[:, 1].max() > 5.  # the parameter of a large sigma is still taken far
+    start, unit = form_start_points(value, scale, 16, radius)
+    assert numpy.allclose(map_values_to_unit(start, value, scale, radius)[:, :2], unit[:, :2])
