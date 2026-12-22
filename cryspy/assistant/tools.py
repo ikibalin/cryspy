@@ -172,8 +172,12 @@ logger = logging.getLogger(__name__)
 
 CORRELATION_LIMIT = 0.7
 MISSING_KEYS = ("type", "items", "minItems", "maxItems", "enum", "aliases",
-                "minimum", "maximum", "hint", "proposal", "s_proposal")
+                "minimum", "maximum", "hint", "proposal", "s_proposal", "options", "not_known")
 NULL_WORDS = ("none", "null", "identity", "-")
+# an answer that the value is not known: the value "not_known" of the question, when it has one
+RE_NOT_KNOWN = re.compile(r"^\W*(not known|unknown|not sure|i am not sure|i'm not sure|(i )?(do not|don't) know|"
+                          r"no idea|n/a|неизвестно|не известно|не знаю|не уверен|inconnu|je ne sais pas|"
+                          r"unbekannt|weiß nicht)\W*$", re.IGNORECASE)
 RE_FRACTION = re.compile(r"^\s*[-+]?\d+\s*/\s*\d+\s*$")
 RE_NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
@@ -1613,12 +1617,18 @@ def tool_estimate_absorption(cryspy_object, experiment: str = "",
                 for diffrn in l_diffrn]
     l_unknown = [d_res for d_res in l_result
                  if d_res["verdict"] == "unknown" and "radius" not in d_res and d_res.get("mu") is not None]
-    if len(l_unknown) > 0 and not crystal_size:
+    if len(l_unknown) > 0 and crystal_size is None:
+        # 'not known' is an answer (0): the transmissions of a few sizes are given instead
         raise ArgumentsNeeded([{
             "name": "crystal_size", "question": "the mean size of the crystal in mm",
-            "type": "number", "minimum": 0., "hint": "a number in mm, e.g. 2"}],
+            "type": "number", "minimum": 0., "hint": "a number in mm, e.g. 2, or not known",
+            "options": ["not known"], "not_known": 0.}],
             "The size of the crystal is needed to estimate the absorption.")
     ls_out = []
+    if len(l_unknown) > 0:
+        ls_out.append("The size of the crystal is not known: the absorption is not judged and not corrected; "
+                      "the transmissions below for a few sizes show when it matters (give exptl_crystal "
+                      "size_rad or its sizes when they are known).")
     for d_res in l_result:
         ls_out.append(f"{d_res['name']:}: {D_VERDICT[d_res['verdict']]:}.")
         ls_out.extend(f"  {line:}" for line in d_res["lines"])
@@ -2896,10 +2906,13 @@ def convert_assistant_answer(d_missing: dict, text: str):
     Parameters
     ----------
     d_missing : dict
-        The question, an item of 'missing' of call_assistant_tool.
+        The question, an item of 'missing' of call_assistant_tool; its
+        key "not_known" is the value of an answer 'not known', 'not sure'.
     text : str
         The answer of the user.
     """
+    if "not_known" in d_missing and RE_NOT_KNOWN.match(text):
+        return d_missing["not_known"]  # 'not known', 'not sure': the value the question gives for it
     try:
         return convert_argument(text.strip(), d_missing)
     except (TypeError, ValueError) as error:
