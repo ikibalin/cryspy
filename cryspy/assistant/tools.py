@@ -678,6 +678,32 @@ def take_refine_proposals(cryspy_object) -> list[str]:
             if len(find_parameter_records(cryspy_object, pattern)) > 0]
 
 
+# tools that fit the pattern: a guessed background is defined from the measured pattern first
+BACKGROUND_FIRST_TOOLS = ("refine", "profile_matching", "refine_one_by_one")
+KEEP_BACKGROUND_PARAMETER = {
+    "type": "boolean", "description": (
+        "Keep a background of a constant or two points at most as it is (false by default: it is "
+        "first defined from the measured pattern, a step that does not depend on the model).")}
+
+
+def define_background_first(cryspy_object, name: str, kwargs: dict) -> str:
+    """The background of the 1D powder patterns is defined from the
+    measured pattern (define_guessed_backgrounds) before a tool of
+    BACKGROUND_FIRST_TOOLS when it is a guess and the argument
+    keep_background (taken out of kwargs) is not true: the background does
+    not depend on the model, a Rietveld refinement and a profile matching
+    need it alike. The text of the step, or ''. Before the snapshot:
+    undo_refinement keeps the points (the snapshot holds values, not the
+    points of a loop)."""
+    if name not in BACKGROUND_FIRST_TOOLS or kwargs.pop("keep_background", False):
+        return ""
+    ls_background = experiments.define_guessed_backgrounds(cryspy_object)
+    if not ls_background:
+        return ""
+    return ("Background defined before the fit (it does not depend on the model; undo_refinement keeps it, "
+            "keep_background true skips this step):\n" + "\n".join(ls_background))
+
+
 def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | None = None) -> dict:
     """Refinement of the marked parameters. When nothing is marked the
     user is asked which parameters to refine (options as buttons) and
@@ -774,9 +800,6 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
         s_title = "Profile matching with the fixed intensities of pd_peak finished."
     else:
         s_title = "Profile matching finished: the intensities (>= 0) are written to pd_peak."
-    # before the snapshot, as define_background_points of the recipe: undo_refinement
-    # keeps the new points (the snapshot holds values, not the points of a loop)
-    ls_background = experiments.define_guessed_backgrounds(cryspy_object)
     try:
         result = run_refinement_with_history(
             cryspy_object,
@@ -786,9 +809,6 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
     except ValueError as error:
         return {"text": f"Error: {error:}"}
     take_history(cryspy_object).matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
-    if ls_background:
-        result["text"] = ("Changed before the profile matching (undo_refinement keeps it):\n"
-                          + "\n".join(ls_background) + "\n" + result["text"])
     result["text"] += (
         "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
         "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "
@@ -2137,7 +2157,8 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         tool_refine,
         {"parameters": {"type": "string",
                         "description": "Pattern of the parameters to mark first when none "
-                                       "is marked (optional)."}},
+                                       "is marked (optional)."},
+         "keep_background": KEEP_BACKGROUND_PARAMETER},
         flag_object_changed=True),
     AssistantTool(
         "profile_matching",
@@ -2148,7 +2169,8 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         "the peak positions and shapes are refined.",
         tool_profile_matching,
         {"fixed_intensities": {"type": "boolean", "description":
-                               "Keep the intensities of pd_peak fixed (false by default)."}},
+                               "Keep the intensities of pd_peak fixed (false by default)."},
+         "keep_background": KEEP_BACKGROUND_PARAMETER},
         flag_object_changed=True),
     AssistantTool(
         "refine_one_by_one",
@@ -2172,7 +2194,8 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
          "profile_matching": {"type": "boolean", "description": (
              "Each step by a profile matching of the powder patterns (free intensities: the peak "
              "width, the background, the cell before the structure); false: by the Rietveld "
-             "refinement. By default as the last refinement (profile_matching or refine).")}},
+             "refinement. By default as the last refinement (profile_matching or refine).")},
+         "keep_background": KEEP_BACKGROUND_PARAMETER},
         required=("pattern", ), flag_object_changed=True),
     AssistantTool(
         "undo_refinement",
@@ -2901,6 +2924,20 @@ def run_assistant_tool(cryspy_object, name: str, arguments: dict | None = None, 
                 "flag_object_changed": False, "missing": l_missing}
     if progress is not None and "progress" in inspect.signature(tool.function).parameters:
         kwargs["progress"] = progress
+    s_background = define_background_first(cryspy_object, name, kwargs)
+    d_out = call_tool_function(tool, cryspy_object, kwargs)
+    if s_background:  # an error stays first: a text starting with "Error" is a failed call
+        flag_error = str(d_out["text"]).startswith("Error")
+        d_out["text"] = (f"{d_out['text']:}\n{s_background:}" if flag_error
+                         else f"{s_background:}\n{d_out['text']:}")
+        d_out["flag_object_changed"] = True
+    return d_out
+
+
+def call_tool_function(tool: AssistantTool, cryspy_object, kwargs: dict) -> dict:
+    """The answer of the tool to the arguments kwargs: a dict with 'text'
+    and 'flag_object_changed' (see run_assistant_tool)."""
+    name = tool.name
     try:
         text = tool.function(cryspy_object, **kwargs)
     except ArgumentsNeeded as error:
