@@ -96,6 +96,36 @@ def form_satellite_peaks(dict_in_out_phase: dict, phase_label: str):
     return satellite
 
 
+def take_matching_peaks(experiment: DataN, peak_class: type) -> dict:
+    """Reflections and integrated intensities of the loops of peaks of the
+    phases of a powder experiment (pd_peak, tof_peak, pd2d_peak; keys are
+    the phase labels in lower case) for the profile matching with fixed
+    intensities: "index_hkl" (3, n_hkl), "multiplicity", "intensity_plus",
+    "intensity_minus" (n_hkl,)."""
+    d_peaks = {}
+    l_phase_label = [item.label.lower() for item in experiment.phase.items]
+    for item in experiment.items:
+        if not (isinstance(item, peak_class) and item.loop_name is not None
+                and item.loop_name.lower() in l_phase_label):
+            continue
+        if not (item.is_attribute("intensity_plus") and item.is_attribute("intensity_minus")):
+            raise ValueError(
+                f"Profile matching with fixed intensities: the loop {peak_class.ITEM_CLASS.PREFIX:} of the phase "
+                f"'{item.loop_name:}' needs the columns intensity_plus and intensity_minus.")
+        index_hkl = numpy.array(
+            [item.index_h, item.index_k, item.index_l], dtype=int).reshape(3, -1)
+        if item.is_attribute("index_mult"):
+            multiplicity = numpy.array(item.index_mult, dtype=int)
+        else:
+            multiplicity = numpy.ones(index_hkl.shape[1], dtype=int)
+        d_peaks[item.loop_name.lower()] = {
+            "index_hkl": index_hkl,
+            "multiplicity": multiplicity,
+            "intensity_plus": numpy.array(item.intensity_plus, dtype=float),
+            "intensity_minus": numpy.array(item.intensity_minus, dtype=float)}
+    return d_peaks
+
+
 class Pd(DataN):
     """
     Powder diffraction experiment with polarized or unpolarized neutrons (1d).
@@ -301,28 +331,7 @@ class Pd(DataN):
         """Reflections and integrated intensities of the loops pd_peak (one
         per phase, keys are the phase labels in lower case) for the profile
         matching with fixed intensities (rhochi_profile_matching)."""
-        d_peaks = {}
-        l_phase_label = [item.label.lower() for item in self.phase.items]
-        for item in self.items:
-            if not (isinstance(item, PdPeakL) and item.loop_name is not None
-                    and item.loop_name.lower() in l_phase_label):
-                continue
-            if not (item.is_attribute("intensity_plus") and item.is_attribute("intensity_minus")):
-                raise ValueError(
-                    f"Profile matching with fixed intensities: the loop pd_peak of the phase "
-                    f"'{item.loop_name:}' needs the columns intensity_plus and intensity_minus.")
-            index_hkl = numpy.array(
-                [item.index_h, item.index_k, item.index_l], dtype=int).reshape(3, -1)
-            if item.is_attribute("index_mult"):
-                multiplicity = numpy.array(item.index_mult, dtype=int)
-            else:
-                multiplicity = numpy.ones(index_hkl.shape[1], dtype=int)
-            d_peaks[item.loop_name.lower()] = {
-                "index_hkl": index_hkl,
-                "multiplicity": multiplicity,
-                "intensity_plus": numpy.array(item.intensity_plus, dtype=float),
-                "intensity_minus": numpy.array(item.intensity_minus, dtype=float)}
-        return d_peaks
+        return take_matching_peaks(self, PdPeakL)
 
     def take_values_not_by_paths(  # noqa: C901, PLR0912, PLR0915
         self, ddict_diffrn, l_parameter_name: list = None, l_sigma: list = None
@@ -699,27 +708,16 @@ class Pd(DataN):
         """Estimate the intensities of the background points.
 
         The 2theta of the points of pd_background are kept; their
-        intensities are found from the difference of the measured and the
-        calculated profiles (pd_proc, so the model must be calculated
-        first). The flags of refinement of the intensities are kept.
+        intensities are fitted by linear least squares to the difference of
+        the measured and the calculated profiles (pd_proc, so the model must
+        be calculated first). The flags of refinement of the intensities are
+        kept.
 
         Returns
         -------
-        The result of the minimization of PdProcL.estimate_background.
+        scipy.optimize.OptimizeResult
+            fun is chi_sq of the background (PdProcL.estimate_background).
         """
-        pd_background = self.pd_background
-        intensity_refinement = numpy.copy(
-            numpy.array(pd_background.intensity_refinement, dtype=bool)
-        )
-        pd_background.numpy_intensity_refinement = numpy.ones_like(
-            intensity_refinement, dtype=bool
-        )
-        pd_background.numpy_to_items()
         setup = self.setup
-        pd_proc = self.pd_proc
-        res = pd_proc.estimate_background(
-            pd_background, offset_ttheta=setup.offset_ttheta
-        )
-        pd_background.numpy_intensity_refinement = intensity_refinement
-        pd_background.numpy_to_items()
-        return res
+        offset = float(setup.offset_ttheta) if setup.is_attribute("offset_ttheta") else 0.
+        return self.pd_proc.estimate_background(self.pd_background, offset_ttheta=offset)

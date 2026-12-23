@@ -81,12 +81,15 @@ Diffraction, ch. 13) with beta_H = 1 - alpha + alpha exp(2 pi i H.t).
 The points of the rods are given to the nearest reflection of the rod (a
 spread reflection keeps its own line in the profile matching), put on a
 fine 2theta grid with the Lorentz factor and convolved with the
-instrumental profile (resolution and asymmetry p1-p4). Rietveld: the
+instrumental profile (resolution and asymmetry p1-p4); in time of flight
+(tof) on a fine grid of time with the factor d^4 and convolved with the
+peak shape of the experiment. Rietveld: the
 intensity of the rods comes from the structure (the faults move
 intensity between the reflections of a rod; the magnetic part of a
 reflection keeps its Bragg intensity and is spread in the same way);
 profile matching: the shapes come from the model, the intensities are
-free. Neutrons and X-rays, 1D pd only, one kind of fault per phase.
+free. Neutrons and X-rays, 1D powder (pd, tof; profile matching and
+diagnose_peak_widths: pd), one kind of fault per phase.
 
 A wave of the chain that no fault changes (|lambda| = 1, for example an
 equivalent of a reflection that does not see the shift) stays a sharp

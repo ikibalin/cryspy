@@ -1,13 +1,10 @@
 
 import numpy
-import scipy
 
 from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.base.loopn import LoopN
 from cryspy.cif.categories.background_points import BackgroundPointsLoop
 from cryspy.cif.categories.pd_meas import PdMeasL
-from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
-from cryspy.numerics.profiles.powder_peaks import calc_background_point_indices
 
 na = numpy.newaxis
 
@@ -96,29 +93,9 @@ class PdBackgroundL(BackgroundPointsLoop, LoopN):
             Width of the smoothing window in 2theta, degrees: wider than
             the peaks, narrower than the changes of the background.
         """
-        ttheta = numpy.array(pd_meas.ttheta, dtype=float)
         intensity, intensity_sigma = pd_meas.take_intensity_sum()
-
-        step_n = int(step_ttheta/(ttheta[1]-ttheta[0]))
-        if step_n == 0:
-            step_n = 1
-        intensity_bkg = estimate_background(intensity, step_n=step_n)
-
-        delta_0 = 0.
-        res = scipy.optimize.minimize(
-            lambda p: calc_chi_sq(intensity_bkg, intensity, intensity_sigma, p),
-            delta_0)
-        delta_0 = res["x"]
-        intensity_bkg += delta_0
-
-        tolerance = max(float(numpy.median(intensity_sigma)), 0.02 * float(numpy.ptp(intensity_bkg)))
-        index = calc_background_point_indices(ttheta, intensity_bkg, tolerance)
-        self.numpy_ttheta = ttheta[index]
-        self.numpy_intensity = intensity_bkg[index]
-        self.items = []
-        self.numpy_to_items()
-        self.form_missing_ids()
-        return
+        self.form_points_by_profile(numpy.array(pd_meas.ttheta, dtype=float), intensity, intensity_sigma,
+                                      step_ttheta)
 
     def get_dictionary(self):
         res = {}
@@ -126,47 +103,3 @@ class PdBackgroundL(BackgroundPointsLoop, LoopN):
         res["background_intensity"] = numpy.array(self.intensity, dtype=float)
         res["flags_background_intensity"] = numpy.array(self.intensity_refinement, dtype=bool)
         return res
-
-def estimate_background(y_exp, step_n: int = 10):
-    n_points = numpy.arange(1, step_n+1)
-    y_aver = y_exp.sum()/y_exp.size
-    y_min = y_exp.min()
-    flag = y_exp < y_aver + 2*(y_aver-y_min)
-
-    y_bkg_es = numpy.copy(y_exp)
-
-    n_total = y_bkg_es.size
-    for iii in range(100):
-        y_bkg_new = numpy.zeros_like(y_bkg_es)
-        for i_point in range(n_total):
-            ind_left = i_point - n_points
-            ind_right = i_point + n_points
-
-            flag_left = ind_left < 0
-            if numpy.any(flag_left):
-                ind_left[flag_left] = 0
-                ind_right[flag_left] = 0
-
-            flag_right = ind_right >= n_total
-            if numpy.any(flag_right):
-                ind_right[flag_right] = n_total-1
-                ind_left[flag_right] = n_total-1
-
-            y_left = y_bkg_es[ind_left]
-            y_right = y_bkg_es[ind_right]
-
-            y_bkg_new[i_point] = (y_left+y_right).sum()/(2*step_n)
-
-
-        if iii != 99:
-            flag = y_bkg_new > y_bkg_es
-            y_bkg_new[flag] = y_bkg_es[flag]
-        y_bkg_es = y_bkg_new
-    y_bkg = y_bkg_es
-    return y_bkg
-
-
-def calc_chi_sq(y_bkg, y_exp, sy_exp, delta):
-    """Chi-square of the background shifted by delta; points above it by
-    more than one sigma (peaks) count as one sigma."""
-    return calc_chi_sq_by_signal(y_exp, sy_exp, y_bkg + delta, residual_max=1.)[0]

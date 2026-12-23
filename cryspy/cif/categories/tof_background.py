@@ -5,6 +5,8 @@ from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.base.loopn import LoopN
 from cryspy.numerics.objects import form_items_by_dictionary
 
+na = numpy.newaxis
+
 
 class TOFBackground(ItemN):
     """Background description for time-of-flight experiment.
@@ -159,6 +161,31 @@ class TOFBackground(ItemN):
             np_cos = numpy.cos(17.*time_rel)
             res += self.coeff18 * np_cos
         return res
+
+    def take_cosines(self, time) -> numpy.ndarray:
+        """cos(pi (i-1) time / time_max) of the coefficients 1 ... n given,
+        shape (n, n_time), with time_max the largest time of the pattern, as
+        in the calculation of the pattern (calc_background_by_cosines)."""
+        time = numpy.asarray(time, dtype=float)
+        n_coefficient = self.get_coefficients().size
+        time_rel = time / numpy.max(time) * numpy.pi
+        return numpy.cos(numpy.arange(n_coefficient)[:, na] * time_rel[na, :])
+
+    def form_intensities_by_fit(self, position, target, sigma, flag_in) -> float:
+        """Coefficients 1 ... n given fitted to target (n_time,) at the times
+        position by weighted linear least squares (sigma, points flag_in);
+        returns chi_sq. The flags of refinement are kept."""
+        position, target, sigma = (numpy.asarray(value, dtype=float) for value in (position, target, sigma))
+        flag = numpy.asarray(flag_in, dtype=bool) & numpy.isfinite(target) & (sigma > 0.)
+        basis = self.take_cosines(position)[:, flag] / sigma[na, flag]
+        coefficients = numpy.linalg.lstsq(basis.transpose(), target[flag] / sigma[flag], rcond=None)[0]
+        for number, value in enumerate(coefficients, start=1):
+            setattr(self, f"coeff{number:}", float(value))
+        return float(numpy.sum(numpy.square(target[flag] / sigma[flag] - basis.transpose() @ coefficients)))
+
+    def take_background_at(self, position) -> numpy.ndarray:
+        """Background at the times position (n_time,) as in the calculation of the pattern."""
+        return self.get_coefficients() @ self.take_cosines(position)
 
     def get_coefficients(self):
         l_coeff = []

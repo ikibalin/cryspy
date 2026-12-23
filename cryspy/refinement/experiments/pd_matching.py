@@ -1,8 +1,9 @@
-"""Profile matching of a 1D constant-wavelength powder pattern.
+"""Profile matching of a powder pattern (pd, tof, pd2d).
 
 The procedure rhochi_profile_matching sets ``matching_mode`` in the
-dictionary of every pd experiment ("refine_intensities" or
-"fixed_intensities", with ``matching_peaks`` from pd_peak). In the
+dictionary of every powder experiment ("refine_intensities" or
+"fixed_intensities", with ``matching_peaks`` from pd_peak, tof_peak or
+pd2d_peak). In the
 matching mode the integrated intensities of the reflections are not
 calculated from the crystal structure: the pattern is the sum of the peaks of
 all reflections of every phase with free integrated intensities
@@ -12,7 +13,11 @@ all reflections of every phase with free integrated intensities
 where P is the pseudo-Voigt profile of the phase, L the Lorentz factor and
 I_hkl the integrated intensity written to the loop pd_peak (the same value
 as ``intensity_plus + intensity_minus`` of a Rietveld calculation, so a
-pattern calculated from pd_peak is the Rietveld pattern).
+pattern calculated from pd_peak is the Rietveld pattern). In time of flight
+P is the peak shape of the experiment times the incident spectrum, in a 2D
+pattern the profile at every point of the grid (gamma, nu) times the
+Lorentz factor; there I_hkl is the same at all the azimuths (no texture, no
+dependence on the angle to the field).
 
 - ``refine_intensities``: for the current peak positions and shapes the
   model is linear in I_hkl, so the intensities minimizing chi_sq with
@@ -57,8 +62,10 @@ class MatchingPhase:
         Peaks of unit integrated intensity at the points, shape (n_point, n_hkl).
     multiplicity : numpy.ndarray
         Multiplicities of the reflections, shape (n_hkl,).
-    ttheta_hkl : numpy.ndarray
-        2θ of the reflections without the offsets (radians), shape (n_hkl,).
+    position_hkl : numpy.ndarray
+        Positions of the reflections, shape (n_hkl,): 2θ without the offsets
+        (radians) or time of flight (microseconds); equal positions of one
+        phase cannot be separated.
     dict_in_out_phase : dict
         Output dictionary of the phase (pd_peak is written from it).
     iint_plus, iint_minus : numpy.ndarray or None
@@ -67,7 +74,7 @@ class MatchingPhase:
     """
     column: numpy.ndarray
     multiplicity: numpy.ndarray
-    ttheta_hkl: numpy.ndarray
+    position_hkl: numpy.ndarray
     dict_in_out_phase: dict
     iint_plus: numpy.ndarray = None
     iint_minus: numpy.ndarray = None
@@ -89,10 +96,32 @@ def take_fixed_peaks(dict_pd: dict, p_name: str) -> dict:
     if dict_peaks is None:
         raise ValueError(
             f"Profile matching with fixed intensities: the experiment '{dict_pd['name']:}' "
-            f"has no loop pd_peak with intensities for the phase '{p_name:}'. "
+            f"has no loop of peaks (pd_peak, tof_peak, pd2d_peak) with intensities for the phase '{p_name:}'. "
             "Run a calculation or the profile matching with free intensities first: "
             "it writes the loop.")
     return dict_peaks
+
+
+def take_matching_reflections(matching_mode: str, dict_exp: dict, dict_in_out_phase: dict, p_name: str,
+                              index_hkl, multiplicity_hkl) -> tuple:
+    """Reflections of a phase in the matching mode and their fixed intensities.
+
+    The dictionary of the phase is cleared: it keeps only the matching
+    results (no structure factors of an earlier Rietveld calculation).
+
+    Returns
+    -------
+    tuple
+        index_hkl (3, n_hkl), multiplicity_hkl (n_hkl,) and the integrated
+        intensities up and down (n_hkl,) of the loop of peaks for
+        "fixed_intensities", None for "refine_intensities".
+    """
+    dict_in_out_phase.clear()
+    if matching_mode != "fixed_intensities":
+        return index_hkl, multiplicity_hkl, None, None
+    dict_peaks = take_fixed_peaks(dict_exp, p_name)
+    return (dict_peaks["index_hkl"], dict_peaks["multiplicity"], dict_peaks["intensity_plus"],
+            dict_peaks["intensity_minus"])
 
 
 def calc_matching_phase(  # noqa: PLR0913
@@ -124,16 +153,8 @@ def calc_matching_phase(  # noqa: PLR0913
     MatchingPhase
         Peaks of the phase; the intensities are set for "fixed_intensities".
     """
-    # the dictionary of the phase keeps only the matching results (no
-    # structure factors of an earlier Rietveld calculation)
-    dict_in_out_phase.clear()
-    iint_plus, iint_minus = None, None
-    if matching_mode == "fixed_intensities":
-        dict_peaks = take_fixed_peaks(dict_pd, p_name)
-        index_hkl = dict_peaks["index_hkl"]
-        multiplicity_hkl = dict_peaks["multiplicity"]
-        iint_plus = dict_peaks["intensity_plus"]
-        iint_minus = dict_peaks["intensity_minus"]
+    index_hkl, multiplicity_hkl, iint_plus, iint_minus = take_matching_reflections(
+        matching_mode, dict_pd, dict_in_out_phase, p_name, index_hkl, multiplicity_hkl)
 
     sthovl_hkl = calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters)[0]
     ttheta_hkl = calc_ttheta_by_sthovl(sthovl_hkl, wavelength)
@@ -151,7 +172,7 @@ def calc_matching_phase(  # noqa: PLR0913
     dict_in_out_phase["ttheta_hkl"] = ttheta_hkl + calc_ttheta_shift(dict_pd, ttheta_hkl)
     dict_in_out_phase["profile_pv"] = profile_pv
     return MatchingPhase(
-        column=column, multiplicity=multiplicity_hkl, ttheta_hkl=ttheta_hkl,
+        column=column, multiplicity=multiplicity_hkl, position_hkl=ttheta_hkl,
         dict_in_out_phase=dict_in_out_phase, iint_plus=iint_plus, iint_minus=iint_minus)
 
 
@@ -164,8 +185,8 @@ def group_equal_positions(l_phase: list[MatchingPhase]):
     """
     l_key = []
     for i_phase, phase in enumerate(l_phase):
-        ttheta_hkl = numpy.round(phase.ttheta_hkl / 1e-9)
-        l_key.append(numpy.stack([numpy.full(ttheta_hkl.shape, i_phase), ttheta_hkl], axis=1))
+        position_hkl = numpy.round(phase.position_hkl / 1e-9)
+        l_key.append(numpy.stack([numpy.full(position_hkl.shape, i_phase), position_hkl], axis=1))
     key = numpy.concatenate(l_key, axis=0)
     column = numpy.concatenate([phase.column for phase in l_phase], axis=1)
     multiplicity = numpy.concatenate(
@@ -234,7 +255,7 @@ def fit_matching_intensities(
     n_group = column.shape[1]
     flag_diff = signal_diff is not None
     if signal_sum is not None:
-        rows = numpy.logical_and(in_points, sigma_sum > 0)
+        rows = in_points & (sigma_sum > 0) & numpy.isfinite(signal_sum)
         a_sum = column[rows] / sigma_sum[rows, na]
         l_a.append(numpy.concatenate([a_sum, a_sum], axis=1) if flag_diff else a_sum)
         l_b.append(signal_sum[rows] / sigma_sum[rows])
@@ -246,7 +267,7 @@ def fit_matching_intensities(
                 "Profile matching needs the sum of the polarized "
                 "pattern (chi2 sum True): the difference alone does not define "
                 "the intensities.")
-        rows = sigma_diff > 0
+        rows = in_points & (sigma_diff > 0) & numpy.isfinite(signal_diff)
         a_diff = column[rows] / sigma_diff[rows, na]
         l_a.append(numpy.concatenate([a_diff, -a_diff], axis=1))
         l_b.append(signal_diff[rows] / sigma_diff[rows])
@@ -278,3 +299,50 @@ def calc_matching_signal(phase: MatchingPhase):
     dict_in_out_phase["signal_plus"] = signal_plus
     dict_in_out_phase["signal_minus"] = signal_minus
     return signal_plus, signal_minus
+
+
+def sum_matching_signals(matching_mode: str, l_phase: list[MatchingPhase], measured: dict,
+                         signal_background, excluded_points) -> tuple:
+    """Signals up and down of the phases in the matching mode, with their intensities fitted for "refine_intensities".
+
+    Parameters
+    ----------
+    matching_mode : str
+        "refine_intensities" or "fixed_intensities".
+    l_phase : list of MatchingPhase
+        Peaks of every phase; the columns have the points of the pattern
+        flattened (n_point, n_hkl).
+    measured : dict
+        take_measured_signal of the experiment.
+    signal_background : numpy.ndarray
+        Background at the points, the shape of the pattern.
+    excluded_points : numpy.ndarray
+        Points left out, the shape of the pattern.
+
+    Returns
+    -------
+    tuple
+        Signals up and down summed over the phases, the shape of the pattern.
+    """
+    shape = numpy.shape(signal_background)
+    in_points = numpy.logical_not(numpy.asarray(excluded_points, dtype=bool)).ravel()
+    if matching_mode == "refine_intensities":
+        signal_net_sum, sigma_sum, signal_diff, sigma_diff = None, None, None, None
+        if measured["flag_chi_sq_sum"]:
+            signal_net_sum = (numpy.asarray(measured["signal_exp"]) - signal_background).ravel()
+            sigma_sum = numpy.asarray(measured["signal_sigma"]).ravel()
+        if measured["flag_chi_sq_difference"]:
+            signal_exp_plus, signal_exp_minus = measured["signal_exp_plus"], measured["signal_exp_minus"]
+            signal_diff = (signal_exp_plus[0] - signal_exp_minus[0]).ravel()
+            sigma_diff = numpy.sqrt(numpy.square(signal_exp_plus[1]) + numpy.square(signal_exp_minus[1])).ravel()
+        fit_matching_intensities(l_phase, signal_net_sum, sigma_sum, in_points,
+                                 signal_diff=signal_diff, sigma_diff=sigma_diff)
+    total_signal_plus = numpy.zeros(int(numpy.prod(shape)), dtype=float)
+    total_signal_minus = numpy.zeros(int(numpy.prod(shape)), dtype=float)
+    for phase in l_phase:
+        signal_plus, signal_minus = calc_matching_signal(phase)
+        phase.dict_in_out_phase["signal_plus"] = signal_plus.reshape(shape)
+        phase.dict_in_out_phase["signal_minus"] = signal_minus.reshape(shape)
+        total_signal_plus += signal_plus
+        total_signal_minus += signal_minus
+    return total_signal_plus.reshape(shape), total_signal_minus.reshape(shape)

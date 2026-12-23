@@ -1,3 +1,4 @@
+import numpy
 
 from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.base.loopn import LoopN
@@ -103,4 +104,21 @@ class TOFProcL(ProcessedIntensityLoop, LoopN):
     AXIS_LABEL = "Time (microseconds)"
 
     def estimate_background(self, tof_background):
-        pass
+        """Fit the background to the measured minus the calculated pattern.
+
+        The background by points (tof_backgroundpoint) or by the cosines of
+        time (tof_background) is linear in its intensities or coefficients:
+        they are found by linear least squares (the positions and the flags
+        of refinement are kept), intensity_bkg_calc is set.
+
+        Parameters
+        ----------
+        tof_background : TOFBackgroundPointL or TOFBackground
+            The background; its intensities or coefficients are changed.
+
+        Returns
+        -------
+        scipy.optimize.OptimizeResult
+            fun is chi_sq of the background.
+        """
+        return self.form_background_estimate(tof_background, numpy.array(self.time, dtype=float))

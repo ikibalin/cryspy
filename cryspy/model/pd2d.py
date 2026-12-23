@@ -166,6 +166,10 @@ def form_pd2d_peaks(dict_in_out_phase: dict, phase_label: str):
     for name in ("plus_perp", "minus_perp", "plus_par", "minus_par"):
         if f"iint_{name}" in dict_in_out_phase:
             setattr(pd2d_peak, f"numpy_intensity_{name}", dict_in_out_phase[f"iint_{name}"])
+    # the free intensities of the profile matching
+    if "iint_plus_with_factors" in dict_in_out_phase and "f_nucl" not in dict_in_out_phase:
+        pd2d_peak.numpy_intensity_plus = dict_in_out_phase["iint_plus_with_factors"]
+        pd2d_peak.numpy_intensity_minus = dict_in_out_phase["iint_minus_with_factors"]
     pd2d_peak.numpy_to_items()
     return pd2d_peak
 
@@ -402,26 +406,17 @@ class Pd2d(DataN):
             pd2d_proc.intensity_minus_net = numpy.round(ddict_diffrn["signal_minus"], decimals=5)
             pd2d_proc.intensity_bkg_calc = numpy.round(ddict_diffrn["signal_background"], decimals=5)
             pd2d_proc.excluded_points = ddict_diffrn["excluded_points"][:, :]
-            pd2d_proc.form_gamma_nu_intensity_plus_net()
-            pd2d_proc.form_gamma_nu_intensity_minus_net()
-            pd2d_proc.form_gamma_nu_intensity_bkg_calc()
-            pd2d_proc.form_gamma_nu_excluded_points()
 
             if "signal_exp_plus" in keys:
                 pd2d_proc.intensity_plus = numpy.round(ddict_diffrn["signal_exp_plus"][0, :, :], decimals=5)
                 pd2d_proc.intensity_plus_sigma = numpy.round(ddict_diffrn["signal_exp_plus"][1, :, :], decimals=5)
                 pd2d_proc.intensity_minus = numpy.round(ddict_diffrn["signal_exp_minus"][0, :, :], decimals=5)
                 pd2d_proc.intensity_minus_sigma = numpy.round(ddict_diffrn["signal_exp_minus"][1, :, :], decimals=5)
-                pd2d_proc.form_gamma_nu_intensity_plus()
-                pd2d_proc.form_gamma_nu_intensity_plus_sigma()
-                pd2d_proc.form_gamma_nu_intensity_minus()
-                pd2d_proc.form_gamma_nu_intensity_minus_sigma()
             elif "signal_exp" in keys:
                 pd2d_proc.intensity = numpy.round(ddict_diffrn["signal_exp"][0, :, :], decimals=5)
                 pd2d_proc.intensity_sigma = numpy.round(ddict_diffrn["signal_exp"][1, :, :], decimals=5)
-                pd2d_proc.form_gamma_nu_intensity()
-                pd2d_proc.form_gamma_nu_intensity_sigma()
 
+            pd2d_proc.form_grid_texts()
             self.pd2d_proc = pd2d_proc
 
         l_pd2d_peak = []
@@ -433,16 +428,48 @@ class Pd2d(DataN):
         if len(l_pd2d_peak) > 0:
             self.add_items(l_pd2d_peak)
 
-    def estimate_background(self):
+    def get_matching_peaks(self) -> dict:
+        """Reflections and integrated intensities of the loops pd2d_peak (one
+        per phase, keys are the phase labels in lower case) for the profile
+        matching with fixed intensities (rhochi_profile_matching)."""
+        from cryspy.model.pd import take_matching_peaks
+        return take_matching_peaks(self, Pd2dPeakL)
+
+    def define_background_points(self, step_gamma: float = 10., step_nu: float = 10.) -> None:
+        """Define the background grid of a 2D powder pattern from the measured intensity.
+
+        The nodes of the grid are spread over the measured gamma and nu
+        about step_gamma and step_nu apart; the intensity of a node is the
+        lowest measured intensity (for polarized data the sum of up and down)
+        within one step around it, below the peaks. All the intensities are
+        marked for refinement ('pd2d_background.intensity'); estimate_background
+        fits them after a calculation of the model.
+
+        Parameters
+        ----------
+        step_gamma : float
+            Distance between the nodes along gamma, degrees.
+        step_nu : float
+            Distance between the nodes along nu, degrees.
+        """
         pd2d_background = self.pd2d_background
-        intensity_refinement = numpy.copy(pd2d_background.intensity_refinement)
-        pd2d_background.intensity_refinement = numpy.ones_like(intensity_refinement, dtype=bool)
-        setup=self.setup
-        pd2d_proc = self.pd2d_proc
-        res = pd2d_proc.estimate_background(
-            pd2d_background,
-            offset_gamma=setup.offset_gamma,
-            offset_nu = setup.offset_nu)
-        pd2d_background.intensity_refinement = intensity_refinement
+        pd2d_background.define_points(self.pd2d_meas, step_gamma=step_gamma, step_nu=step_nu)
+        pd2d_background.intensity_refinement = numpy.ones(numpy.shape(pd2d_background.intensity), dtype=bool)
         pd2d_background.form_gamma_nu_intensity()
-        return res
+
+    def estimate_background(self):
+        """Estimate the intensities of the background grid of a 2D powder pattern.
+
+        The nodes of pd2d_background are kept; their intensities are fitted
+        by linear least squares to the difference of the measured and the
+        calculated patterns (pd2d_proc, so the model must be calculated
+        first). The flags of refinement of the intensities are kept.
+
+        Returns
+        -------
+        scipy.optimize.OptimizeResult
+            fun is chi_sq of the background (Pd2dProc.estimate_background).
+        """
+        setup = self.setup
+        return self.pd2d_proc.estimate_background(
+            self.pd2d_background, offset_gamma=setup.offset_gamma, offset_nu=setup.offset_nu)

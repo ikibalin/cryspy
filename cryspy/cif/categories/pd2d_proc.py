@@ -1,6 +1,6 @@
 
 import numpy
-import scipy
+import scipy.optimize
 
 from cryspy.cif.base.itemn import ItemN
 from cryspy.cif.categories.pd2d_background import Pd2dBackground
@@ -12,9 +12,11 @@ from cryspy.numerics.matrices import (
     calc_bilinear_interpolation_on_grid,
 )
 from cryspy.numerics.optional_import import optional_module
+from cryspy.numerics.profiles.background_points import fit_background_grid
 from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
     calc_ttheta_phi_by_gamma_nu,
 )
+from cryspy.numerics.strings import form_grid_text, parse_grid_text
 
 matplotlib = optional_module("matplotlib")
 plt = optional_module("matplotlib.pyplot")
@@ -110,217 +112,42 @@ class Pd2dProc(ItemN):
         for key, attr in kwargs.items():
             setattr(self, key, attr)
 
-    def form_object(self) -> None:  # noqa: PLR0912, PLR0915
-        flag = True
-        if not(self.is_attribute("gamma_nu_intensity_plus_net")):
+    # text tables of the rcif file: (attribute of the text, array, type of the values)
+    GRID_TEXTS = (
+        ("gamma_nu_intensity_plus_net", "intensity_plus_net", float),
+        ("gamma_nu_intensity_minus_net", "intensity_minus_net", float),
+        ("gamma_nu_intensity_bkg_calc", "intensity_bkg_calc", float),
+        ("gamma_nu_excluded_points", "excluded_points", bool),
+        ("gamma_nu_intensity_plus", "intensity_plus", float),
+        ("gamma_nu_intensity_plus_sigma", "intensity_plus_sigma", float),
+        ("gamma_nu_intensity_minus", "intensity_minus", float),
+        ("gamma_nu_intensity_minus_sigma", "intensity_minus_sigma", float),
+        ("gamma_nu_intensity", "intensity", float),
+        ("gamma_nu_intensity_sigma", "intensity_sigma", float),
+    )
+
+    def form_object(self) -> bool:
+        """Take gamma, nu and the intensities from the text tables."""
+        if getattr(self, "gamma_nu_intensity_plus_net", None) is None:
             return False
-        l_1 = (self.gamma_nu_intensity_plus_net).strip().split("\n")
-        l_2 = (self.gamma_nu_intensity_minus_net).strip().split("\n")
-        l_3 = (self.gamma_nu_intensity_bkg_calc).strip().split("\n")
-        l_8 = (self.gamma_nu_excluded_points).strip().split("\n")
+        for text_name, array_name, dtype in self.GRID_TEXTS:
+            text = getattr(self, text_name, None)
+            if text is not None:
+                gamma, nu, values = parse_grid_text(text, dtype=dtype)
+                self.__dict__["gamma"] = gamma
+                self.__dict__["nu"] = nu
+                self.__dict__[array_name] = values
+        return True
 
-        flag_polarized, flag_unpolarized = False, False
-        if self.is_attribute("gamma_nu_intensity_plus"):
-            l_4 = (self.gamma_nu_intensity_plus).strip().split("\n")
-            l_5 = (self.gamma_nu_intensity_plus_sigma).strip().split("\n")
-            l_6 = (self.gamma_nu_intensity_minus).strip().split("\n")
-            l_7 = (self.gamma_nu_intensity_minus_sigma).strip().split("\n")
-            flag_polarized = True
-        elif self.is_attribute("gamma_nu_intensity"):
-            l_4 = (self.gamma_nu_intensity).strip().split("\n")
-            l_5 = (self.gamma_nu_intensity_sigma).strip().split("\n")
-            flag_unpolarized = True
-        else:
-            return False
-        l_gamma = numpy.array([_ for _ in l_1[0].strip().split()[1:]], dtype=float)
-        l_nu = []
-        ll_intensity_plus_net, ll_intensity_minus_net = [], []
-        ll_excluded_points = []
-        ll_intensity_bkg_calc = []
-        for line_1, line_2, line_3, line_8 in zip(l_1[1:], l_2[1:], l_3[1:], l_8[1:]):
-            _l_1 = line_1.strip().split()
-            _l_2 = line_2.strip().split()
-            _l_3 = line_3.strip().split()
-            _l_8 = line_8.strip().split()
-            l_nu.append(float(_l_1[0]))
-            ll_intensity_plus_net.append(_l_1[1:])
-            ll_intensity_minus_net.append(_l_2[1:])
-            ll_intensity_bkg_calc.append(_l_3[1:])
-            ll_excluded_points.append(_l_8[1:])
-
-        if flag_polarized:
-            ll_intensity_plus, ll_intensity_plus_sigma = [], []
-            ll_intensity_minus, ll_intensity_minus_sigma = [], []
-            for line_4, line_5, line_6, line_7 in zip(l_4[1:], l_5[1:], l_6[1:], l_7[1:]):
-                _l_4 = line_4.strip().split()
-                _l_5 = line_5.strip().split()
-                _l_6 = line_6.strip().split()
-                _l_7 = line_7.strip().split()
-                ll_intensity_plus.append(_l_4[1:])
-                ll_intensity_plus_sigma.append(_l_5[1:])
-                ll_intensity_minus.append(_l_6[1:])
-                ll_intensity_minus_sigma.append(_l_7[1:])
-        elif flag_unpolarized:
-            ll_intensity, ll_intensity_sigma = [], []
-            for line_4, line_5 in zip(l_4[1:], l_5[1:]):
-                _l_4 = line_4.strip().split()
-                _l_5 = line_5.strip().split()
-                ll_intensity.append(_l_4[1:])
-                ll_intensity_sigma.append(_l_5[1:])
-
-        ll_intensity_plus_net = numpy.array(ll_intensity_plus_net, dtype=float).transpose()
-        ll_intensity_minus_net = numpy.array(ll_intensity_minus_net, dtype=float).transpose()
-        ll_intensity_bkg_calc = numpy.array(ll_intensity_bkg_calc, dtype=float).transpose()
-        ll_excluded_points = numpy.array(
-            [[hhh == "True" for hhh in hh] for hh in ll_excluded_points], dtype=bool
-        ).transpose()
-
-        if flag_polarized:
-            ll_intensity_plus = numpy.array(ll_intensity_plus, dtype=float).transpose()
-            ll_intensity_plus_sigma = numpy.array(ll_intensity_plus_sigma, dtype=float).transpose()
-            ll_intensity_minus = numpy.array(ll_intensity_minus, dtype=float).transpose()
-            ll_intensity_minus_sigma = numpy.array(ll_intensity_minus_sigma, dtype=float).transpose()
-        elif flag_unpolarized:
-            ll_intensity = numpy.array(ll_intensity, dtype=float).transpose()
-            ll_intensity_sigma = numpy.array(ll_intensity_sigma, dtype=float).transpose()
-
-        self.__dict__["gamma"] = l_gamma
-        self.__dict__["nu"] = numpy.array(l_nu, dtype=float)
-        self.__dict__["intensity_plus_net"] = ll_intensity_plus_net
-        self.__dict__["intensity_minus_net"] = ll_intensity_minus_net
-        self.__dict__["intensity_bkg_calc"] = ll_intensity_bkg_calc
-        self.__dict__["excluded_points"] = ll_excluded_points
-
-        if flag_polarized:
-            self.__dict__["intensity_plus"] = ll_intensity_plus
-            self.__dict__["intensity_plus_sigma"] = ll_intensity_plus_sigma
-            self.__dict__["intensity_minus"] = ll_intensity_minus
-            self.__dict__["intensity_minus_sigma"] = ll_intensity_minus_sigma
-        elif flag_unpolarized:
-            self.__dict__["intensity"] = ll_intensity
-            self.__dict__["intensity_sigma"] = ll_intensity_sigma
-        return flag
-
-    def form_gamma_nu_intensity_plus_net(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_plus_net is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity_plus_net
-            ll_intensity = [
-                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_intensity_plus_net"] = "\n".join(ls_out)
-
-    def form_gamma_nu_intensity_minus_net(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_minus_net is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity_minus_net
-            ll_intensity = [
-                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_intensity_minus_net"] = "\n".join(ls_out)
-
-    def form_gamma_nu_excluded_points(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.excluded_points is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.excluded_points
-            ll_intensity = [
-                ["True" if ll_intensity[_2][_1] else "False" for _2 in range(len(ll_intensity))]
-                for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_excluded_points"] = "\n".join(ls_out)
-
-    def form_gamma_nu_intensity_bkg_calc(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_bkg_calc is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity_bkg_calc
-            ll_intensity = [
-                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_intensity_bkg_calc"] = "\n".join(ls_out)
-
-    def form_gamma_nu_intensity_plus(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_plus is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity_plus
-            ll_intensity = [
-                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_intensity_plus"] = "\n".join(ls_out)
-
-    def form_gamma_nu_intensity_plus_sigma(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_plus_sigma is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity_plus_sigma
-            ll_intensity = [
-                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_intensity_plus_sigma"] = "\n".join(ls_out)
-
-    def form_gamma_nu_intensity_minus(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_minus is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity_minus
-            ll_intensity = [
-                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_intensity_minus"] = "\n".join(ls_out)
-
-    def form_gamma_nu_intensity_minus_sigma(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_minus_sigma is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity_minus_sigma
-            ll_intensity = [
-                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_intensity_minus_sigma"] = "\n".join(ls_out)
-
-    def form_gamma_nu_intensity(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.intensity is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity
-            ll_intensity = [
-                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_intensity"] = "\n".join(ls_out)
-
-    def form_gamma_nu_intensity_sigma(self) -> bool:
-        if ((self.nu is not None) & (self.gamma is not None) & (self.intensity_sigma is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join([f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity_sigma
-            ll_intensity = [
-                [ll_intensity[_2][_1] for _2 in range(len(ll_intensity))] for _1 in range(len(ll_intensity[0]))
-            ]
-            for nu, l_intensity in zip(self.nu, ll_intensity):
-                ls_out.append(f"{nu:12.2f} " + " ".join([f"{_:12}" for _ in l_intensity]))
-            self.__dict__["gamma_nu_intensity_sigma"] = "\n".join(ls_out)
+    def form_grid_texts(self) -> None:
+        """Write the text tables of the intensities that are given."""
+        gamma, nu = getattr(self, "gamma", None), getattr(self, "nu", None)
+        if gamma is None or nu is None:
+            return
+        for text_name, array_name, _ in self.GRID_TEXTS:
+            values = getattr(self, array_name, None)
+            if values is not None:
+                self.__dict__[text_name] = form_grid_text(gamma, nu, values)
 
 
     def plots(self):
@@ -660,35 +487,51 @@ class Pd2dProc(ItemN):
 
     def estimate_background(self,
             pd2d_background: Pd2dBackground, offset_gamma: float = 0, offset_nu: float = 0):
-        gamma = self.gamma
-        nu = self.nu
+        """Fit the intensities of the background grid to the measured minus the calculated pattern.
 
+        The background is the bilinear interpolation of the intensities at
+        the nodes of the grid (gamma, nu): they are found by linear least
+        squares (fit_background_grid; the nodes and the flags of refinement
+        are kept), intensity_bkg_calc is set.
+
+        Parameters
+        ----------
+        pd2d_background : Pd2dBackground
+            Background grid; its intensities are changed.
+        offset_gamma, offset_nu : float
+            Zero shifts of gamma and nu, degrees.
+
+        Returns
+        -------
+        scipy.optimize.OptimizeResult
+            fun is chi_sq of the background.
+        """
+        gamma = numpy.asarray(self.gamma, dtype=float) + offset_gamma
+        nu = numpy.asarray(self.nu, dtype=float) + offset_nu
         if self.is_attribute("intensity_plus"):
             signal_exp_sum = self.intensity_plus + self.intensity_minus
             signal_exp_sum_sigma = numpy.sqrt(
-                numpy.square(self.intensity_plus_sigma) +
-                numpy.square(self.intensity_minus_sigma))
-        elif self.is_attribute("intensity"):
+                numpy.square(self.intensity_plus_sigma) + numpy.square(self.intensity_minus_sigma))
+        else:
             signal_exp_sum = self.intensity
             signal_exp_sum_sigma = self.intensity_sigma
-
-        signal_sum_net = self.intensity_plus_net + self.intensity_minus_net
-        included_points = numpy.logical_not(self.excluded_points)
-
-        variable_names = pd2d_background.get_variable_names()
-        param_0 = [pd2d_background.get_variable_by_name(name) for name in variable_names]
-        def temp_func(param):
-            for name, value in zip(variable_names, param):
-                pd2d_background.set_variable_by_name(name, value)
-            model_bkgr = pd2d_background.interpolate_by_points(
-                gamma+offset_gamma, nu+offset_nu)
-            chi_sq_sum = calc_chi_sq_by_signal(
-                signal_exp_sum, signal_exp_sum_sigma, signal_sum_net + model_bkgr,
-                included_points=included_points, flag_skip_nan=True)[0]
-            return chi_sq_sum
-
-        res = scipy.optimize.minimize(temp_func, param_0, method="Nelder-Mead")
+        target = numpy.asarray(signal_exp_sum, dtype=float) - \
+            numpy.asarray(self.intensity_plus_net + self.intensity_minus_net, dtype=float)
+        sigma = numpy.asarray(signal_exp_sum_sigma, dtype=float)
+        flag_in = numpy.logical_not(numpy.asarray(self.excluded_points, dtype=bool)) & \
+            numpy.isfinite(target) & numpy.isfinite(sigma) & (sigma > 0.)
+        weight = numpy.where(flag_in, 1. / numpy.square(numpy.where(flag_in, sigma, 1.)), 0.)
+        gamma_grid = numpy.asarray(pd2d_background.gamma, dtype=float)
+        nu_grid = numpy.asarray(pd2d_background.nu, dtype=float)
+        order_gamma, order_nu = numpy.argsort(gamma_grid), numpy.argsort(nu_grid)
+        intensity_sorted, chi_sq = fit_background_grid(
+            gamma, nu, target, weight, gamma_grid[order_gamma], nu_grid[order_nu])
+        intensity = numpy.zeros_like(intensity_sorted)
+        intensity[numpy.ix_(order_gamma, order_nu)] = intensity_sorted
+        pd2d_background.intensity = numpy.round(intensity, decimals=5)
         pd2d_background.form_gamma_nu_intensity()
-        self.intensity_bkg_calc = pd2d_background.interpolate_by_points(gamma+offset_gamma, nu+offset_nu)
-        self.form_gamma_nu_intensity_bkg_calc()
-        return res
+        self.intensity_bkg_calc = pd2d_background.interpolate_by_points(gamma, nu)
+        self.form_grid_texts()
+        return scipy.optimize.OptimizeResult(
+            fun=chi_sq, success=True, nfev=1,
+            message=f"Linear least squares of the background: chi_sq {chi_sq:.6g} at {int(flag_in.sum())} points.")

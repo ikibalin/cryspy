@@ -30,6 +30,8 @@ class Pd2dPeak(ItemN):
         - intensity_plus_par, intensity_minus_par: intensities at Q
           parallel to the field
         - sintlambda, d_spacing
+        - intensity_plus, intensity_minus: integrated intensities up and
+          down of the profile matching (the same at all the azimuths)
     """
 
     ATTR_MANDATORY_NAMES = ("index_h", "index_k", "index_l")
@@ -39,13 +41,13 @@ class Pd2dPeak(ItemN):
     ATTR_OPTIONAL_NAMES = ("index_mult", "ttheta", "gamma", "nu", "f_nucl_sq",
                            "intensity_plus_perp", "intensity_minus_perp",
                            "intensity_plus_par", "intensity_minus_par",
-                           "sintlambda", "d_spacing")
+                           "sintlambda", "d_spacing", "intensity_plus", "intensity_minus")
     ATTR_OPTIONAL_TYPES = (int, float, float, float, float, float, float, float, float,
-                           float, float)
+                           float, float, float, float)
     ATTR_OPTIONAL_CIF = ("index_mult", "2theta", "gamma", "nu", "f_nucl_sq",
                          "intensity_plus_perp", "intensity_minus_perp",
                          "intensity_plus_par", "intensity_minus_par",
-                         "sint/lambda", "d_spacing")
+                         "sint/lambda", "d_spacing", "intensity_plus", "intensity_minus")
 
     ATTR_NAMES = ATTR_MANDATORY_NAMES + ATTR_OPTIONAL_NAMES
     ATTR_TYPES = ATTR_MANDATORY_TYPES + ATTR_OPTIONAL_TYPES
@@ -65,6 +67,7 @@ class Pd2dPeak(ItemN):
     D_FORMATS = {"ttheta": "{:.3f}", "gamma": "{:.3f}", "nu": "{:.3f}", "f_nucl_sq": "{:.5f}",
                  "intensity_plus_perp": "{:.5f}", "intensity_minus_perp": "{:.5f}",
                  "intensity_plus_par": "{:.5f}", "intensity_minus_par": "{:.5f}",
+                 "intensity_plus": "{:.5f}", "intensity_minus": "{:.5f}",
                  "sintlambda": "{:.5f}", "d_spacing": "{:.5f}"}
 
     # constraints on the parameters

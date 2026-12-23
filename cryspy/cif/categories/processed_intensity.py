@@ -9,6 +9,7 @@ background intensity_bkg_calc and the flag excluded. The class here is a
 mixin: the loop categories (LoopN) take it as the first base class.
 """
 import numpy
+import scipy.optimize
 
 from cryspy.cif.categories.intensity_points import L_POLARIZED, L_UNPOLARIZED, IntensityPointsLoop
 from cryspy.numerics.agreement_factors import calc_agreement_factors
@@ -32,6 +33,31 @@ class ProcessedIntensityLoop(IntensityPointsLoop):
 
     def _take_excluded(self):
         return numpy.array(self.excluded, dtype=bool)
+
+    def take_background_target(self) -> tuple:
+        """Measured intensity (up + down) minus the calculated peaks, its
+        sigma and the points taken into account (not excluded, finite):
+        the target of a fit of the background, shapes (n,)."""
+        y_obs, sigma = (numpy.asarray(value, dtype=float) for value in self.take_intensity_sum())
+        net = numpy.array(self.intensity_plus_net, dtype=float) + numpy.array(self.intensity_minus_net, dtype=float)
+        target = y_obs - net
+        flag_in = numpy.isfinite(target) & (sigma > 0.)
+        if self.is_attribute("excluded"):
+            flag_in &= ~self._take_excluded()
+        return target, sigma, flag_in
+
+    def form_background_estimate(self, background, position) -> "scipy.optimize.OptimizeResult":
+        """Intensities of the background (points or coefficients) fitted to
+        the measured minus the calculated pattern by linear least squares at
+        the positions (n,) of the points of the pattern; intensity_bkg_calc
+        is set. The flags of refinement are kept."""
+        target, sigma, flag_in = self.take_background_target()
+        chi_sq = background.form_intensities_by_fit(position, target, sigma, flag_in)
+        self.numpy_intensity_bkg_calc = background.take_background_at(position)
+        self.numpy_to_items()
+        return scipy.optimize.OptimizeResult(
+            fun=chi_sq, success=True, nfev=1,
+            message=f"Linear least squares of the background: chi_sq {chi_sq:.6g} at {int(flag_in.sum())} points.")
 
     def calc_upper_curve(self):
         """Upper envelope of the unpolarized model and experiment.

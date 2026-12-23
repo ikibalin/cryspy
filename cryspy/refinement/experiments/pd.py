@@ -16,15 +16,14 @@ from cryspy.numerics.scattering.structure_factor_magnetic_k import (
 )
 from cryspy.refinement.experiments.pd_matching import (
     calc_matching_phase,
-    calc_matching_signal,
-    fit_matching_intensities,
+    sum_matching_signals,
     take_matching_mode,
 )
 from cryspy.refinement.magnetic_broadening import form_y_mag_by_hkl
 from cryspy.refinement.results import ChiSqResult
 from cryspy.refinement.stacking_fault import (
     calc_stacking_fault_profile,
-    calc_stacking_fault_scale,
+    spread_faulted_reflections,
     take_stacking_fault_of_phase,
 )
 from cryspy.refinement.stages.chi_sq import (
@@ -33,6 +32,7 @@ from cryspy.refinement.stages.chi_sq import (
     take_measured_signal,
 )
 from cryspy.refinement.stages.phase import (
+    calc_extinction_of_phase,
     calc_index_hkl_multiplicity_for_phase,
     calc_phase_structure_factors,
     calc_powder_iint_1d_in_field_of_phase,
@@ -304,6 +304,13 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             dict_in_out_phase["iint_plus"] = iint_plus
             dict_in_out_phase["iint_minus"] = iint_minus
 
+        # extinction in the crystallites (category extinction)
+        y_ext_plus, y_ext_minus = calc_extinction_of_phase(
+            dict_pd, dict_crystal, iint_plus, iint_minus, index_hkl, unit_cell_parameters,
+            numpy.cos(ttheta_hkl), wavelength, flag_xrays=radiation[0].startswith("X-rays"))
+        if y_ext_plus is not None:
+            iint_plus, iint_minus = iint_plus * y_ext_plus, iint_minus * y_ext_minus
+
         intensity_texture = calc_texture_correction_of_phase(
             dict_pd, dict_crystal, dict_in_out_phase, p_name, index_hkl, unit_cell_parameters, 0.5 * ttheta_hkl,
             flag_use_precalculated_data, flag_calc_analytical_derivatives)
@@ -320,20 +327,10 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
                 row_fault, dict_crystal, index_hkl, unit_cell_parameters,
                 wavelength, ttheta_zs, form_cw_profile_parameters(profile),
                 dict_cache=dict_in_out_phase, flag_xrays=flag_xrays, lorentz_parameters=(k, cthm))
-            if numpy.any(flag_faulted):
-                profile_pv = numpy.array(profile_pv, copy=True)
-                profile_pv[:, flag_faulted] = profile_faulted
-                # the intensity of a spread reflection is the one of its part
-                # of the rods (the Bragg |F|^2 is replaced, the magnetic part
-                # is kept and spread in the same way)
-                f2_structure = numpy.square(numpy.abs(f_charge if flag_xrays else f_nucl))
-                change = calc_stacking_fault_scale(
-                    f2_structure, f2_model, multiplicity_hkl) * iint_faulted - \
-                    f2_structure[flag_faulted]
-                iint_plus = numpy.array(iint_plus, dtype=float, copy=True)
-                iint_minus = numpy.array(iint_minus, dtype=float, copy=True)
-                iint_plus[flag_faulted] += change
-                iint_minus[flag_faulted] += change
+            profile_pv, iint_plus, iint_minus = spread_faulted_reflections(
+                profile_pv, iint_plus, iint_minus, multiplicity_hkl,
+                numpy.square(numpy.abs(f_charge if flag_xrays else f_nucl)),
+                flag_faulted, profile_faulted, iint_faulted, f2_model)
             dict_in_out_phase["stacking_fault_flag_hkl"] = flag_faulted
         dict_in_out_phase["profile_pv"] = profile_pv
 
@@ -369,9 +366,12 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             # |F_N|^2 keeps the profile of the phase, the rest (|F_M|^2, the
             # paramagnetic and the interference terms) is broadened
             weight_nucl = numpy.square(numpy.abs(f_nucl)) * multiplicity_hkl * texture_factor
-            weight_plus_mag = weight_plus - weight_nucl
-            weight_minus_mag = weight_minus - weight_nucl
-            weight_plus, weight_minus = weight_nucl, weight_nucl
+            weight_nucl_plus, weight_nucl_minus = weight_nucl, weight_nucl
+            if y_ext_plus is not None:
+                weight_nucl_plus, weight_nucl_minus = weight_nucl * y_ext_plus, weight_nucl * y_ext_minus
+            weight_plus_mag = weight_plus - weight_nucl_plus
+            weight_minus_mag = weight_minus - weight_nucl_minus
+            weight_plus, weight_minus = weight_nucl_plus, weight_nucl_minus
         signal_plus = (
             0.5
             * p_scale
@@ -409,24 +409,9 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         total_signal_minus += signal_minus
 
     measured = take_measured_signal(dict_pd, dict_in_out if flag_dict else None)
-    flag_chi_sq_sum, flag_chi_sq_difference = measured["flag_chi_sq_sum"], measured["flag_chi_sq_difference"]
-
-    in_points = numpy.logical_not(excluded_points)
-    if matching_mode == "refine_intensities":
-        signal_net_sum, sigma_sum, signal_diff, sigma_diff = None, None, None, None
-        if flag_chi_sq_sum:
-            signal_net_sum = measured["signal_exp"] - signal_background
-            sigma_sum = measured["signal_sigma"]
-        if flag_chi_sq_difference:
-            signal_exp_plus, signal_exp_minus = measured["signal_exp_plus"], measured["signal_exp_minus"]
-            signal_diff = signal_exp_plus[0, :] - signal_exp_minus[0, :]
-            sigma_diff = numpy.sqrt(numpy.square(signal_exp_plus[1, :])
-                                    + numpy.square(signal_exp_minus[1, :]))
-        fit_matching_intensities(
-            l_matching_phase, signal_net_sum, sigma_sum, in_points,
-            signal_diff=signal_diff, sigma_diff=sigma_diff)
-    for matching_phase in l_matching_phase:
-        signal_plus, signal_minus = calc_matching_signal(matching_phase)
+    if matching_mode != "off":
+        signal_plus, signal_minus = sum_matching_signals(
+            matching_mode, l_matching_phase, measured, signal_background, excluded_points)
         total_signal_plus += signal_plus
         total_signal_minus += signal_minus
 

@@ -8,6 +8,8 @@ from cryspy.numerics.matrices import (
     calc_bilinear_interpolation_on_grid,
 )
 from cryspy.numerics.strings import (
+    form_grid_text,
+    parse_grid_text,
     string_to_value_error_mark,
     value_error_mark_to_string,
 )
@@ -34,7 +36,7 @@ class Pd2dBackground(ItemN):
     -------
         - get_variable_names
         - get_variable_by_name, set_variable_by_name
-        - form_ttheta_phi_intensity
+        - form_gamma_nu_intensity, define_points
         - interpolate_by_points
     """
 
@@ -94,71 +96,32 @@ class Pd2dBackground(ItemN):
             setattr(self, key, attr)
 
     def form_object(self):
-        """Form object."""
-
-        l_1 = (self.gamma_nu_intensity).strip().split("\n")
-        l_gamma = [float(_) for _ in l_1[0].strip().split()[1:]]
-        l_nu, ll_intensity = [], []
-        for line in l_1[1:]:
-            l_1 = line.strip().split()
-            l_nu.append(float(l_1[0]))
-            ll_intensity.append(l_1[1:])
-        ll_intensity_2 = [[string_to_value_error_mark(ll_intensity[_2][_1])[:2]
-                         for _2 in range(len(ll_intensity))]
-                        for _1 in range(len(ll_intensity[0]))]
-        np_int_sigma = numpy.array(ll_intensity_2, dtype=float)
-        ll_mark = [[string_to_value_error_mark(ll_intensity[_2][_1])[2]
-                         for _2 in range(len(ll_intensity))]
-                        for _1 in range(len(ll_intensity[0]))]
-        np_int_mark = numpy.array(ll_mark, dtype=str)
-        self.__dict__["gamma"] = l_gamma
-        self.__dict__["nu"] = l_nu
-        self.__dict__["intensity"] = np_int_sigma[:, :, 0]
+        """Take gamma, nu and the background points from the text table."""
+        gamma, nu, words = parse_grid_text(self.gamma_nu_intensity, dtype=str)
+        np_value_sigma = numpy.array([[string_to_value_error_mark(word)[:2] for word in l_word]
+                                      for l_word in words], dtype=float)
+        self.__dict__["gamma"] = gamma.tolist()
+        self.__dict__["nu"] = nu.tolist()
+        self.__dict__["intensity"] = np_value_sigma[:, :, 0]
         self.__dict__["intensity_sigma"] = numpy.where(
-            numpy.isnan(np_int_sigma[:, :, 1]), 0., np_int_sigma[:, :, 1])
+            numpy.isnan(np_value_sigma[:, :, 1]), 0., np_value_sigma[:, :, 1])
         self.__dict__["intensity_refinement"] = numpy.where(
-            numpy.isnan(np_int_sigma[:, :, 1]), False, True)
+            numpy.isnan(np_value_sigma[:, :, 1]), False, True)
         self.__dict__["intensity_constraint"] = numpy.zeros(
-            shape=np_int_sigma[:, :, 0].shape, dtype=bool)
-        self.__dict__["intensity_mark"] = np_int_mark
+            shape=np_value_sigma[:, :, 0].shape, dtype=bool)
+        self.__dict__["intensity_mark"] = numpy.array(
+            [[string_to_value_error_mark(word)[2] for word in l_word] for l_word in words], dtype=str)
 
     def form_gamma_nu_intensity(self) -> None:
-        """Form 2theta_phi_intensity from internal attributes."""
-        if ((self.nu is not None) & (self.gamma is not None) &
-                (self.intensity is not None)):
-            ls_out = []
-            ls_out.append(f"{len(self.nu):12} " + " ".join(
-                [f"{_:6.2f}      " for _ in self.gamma]))
-            ll_intensity = self.intensity
-            ll_intensity_sigma = self.intensity_sigma
-            ll_intensity_refinement = self.intensity_refinement
-            ll_intensity_mark = self.intensity_mark
+        """Write the text table gamma_nu_intensity from the background points."""
+        if self.nu is None or self.gamma is None or self.intensity is None:
+            return
+        words = [[value_error_mark_to_string(value, sigma, mark) if flag_refinement else value
+                  for value, sigma, flag_refinement, mark in zip(*l_column)]
+                 for l_column in zip(self.intensity, self.intensity_sigma, self.intensity_refinement,
+                                     self.intensity_mark)]
+        self.__dict__["gamma_nu_intensity"] = form_grid_text(self.gamma, self.nu, words)
 
-            ll_intensity = [[ll_intensity[_2][_1] for _2 in
-                             range(len(ll_intensity))] for _1 in
-                            range(len(ll_intensity[0]))]
-            ll_intensity_sigma = [[ll_intensity_sigma[_2][_1] for _2 in
-                                   range(len(ll_intensity_sigma))] for _1 in
-                                  range(len(ll_intensity_sigma[0]))]
-            ll_intensity_refinement = [[ll_intensity_refinement[_2][_1] for _2
-                                        in range(len(ll_intensity_refinement))]
-                                       for _1 in range(len(
-                                               ll_intensity_refinement[0]))]
-            ll_intensity_mark = [[ll_intensity_mark[_2][_1] for _2
-                                        in range(len(ll_intensity_mark))]
-                                       for _1 in range(len(
-                                               ll_intensity_mark[0]))]
-            for nu, l_int, l_int_sig, l_int_ref, l_int_mark in \
-                zip(self.nu, ll_intensity, ll_intensity_sigma,
-                    ll_intensity_refinement, ll_intensity_mark):
-                ls_out.append(f"{nu:12.2f} " +
-                              " ".join(
-                                  [f"{value_error_mark_to_string(int, int_sig, int_mark):12}"
-                                   if int_ref else f"{int:12}"
-                                   for int, int_sig, int_ref, int_mark in
-                                   zip(l_int, l_int_sig, l_int_ref, l_int_mark)]))
-
-            self.__dict__["gamma_nu_intensity"] = "\n".join(ls_out)
 
     def get_variable_names(self) -> list:
         """
@@ -245,12 +208,14 @@ class Pd2dBackground(ItemN):
 
 
     def define_points(self, pd2d_meas: Pd2dMeas, step_gamma: float = 10., step_nu: float = 10.):
-        gamma = pd2d_meas.gamma
-        nu = pd2d_meas.nu
+        gamma = numpy.asarray(pd2d_meas.gamma, dtype=float)
+        nu = numpy.asarray(pd2d_meas.nu, dtype=float)
+        # the intensities of the grid (gamma, nu), shape (n_gamma, n_nu)
         if pd2d_meas.is_attribute("gamma_nu_intensity_plus"):
-            intensity = (pd2d_meas.intensity_plus + pd2d_meas.intensity_minus)
+            intensity = numpy.asarray(pd2d_meas.gn_intensity_plus, dtype=float) + \
+                numpy.asarray(pd2d_meas.gn_intensity_minus, dtype=float)
         else:
-            intensity = pd2d_meas.intensity
+            intensity = numpy.asarray(pd2d_meas.gn_intensity, dtype=float)
 
         points_tth = int((gamma.max()-gamma.min())/step_gamma + 2)
         points_phi = int((nu.max()-nu.min())/step_nu + 2)

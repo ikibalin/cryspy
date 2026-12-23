@@ -10,14 +10,26 @@ from cryspy.numerics.profiles.powder_diffraction_tof import (
     calc_lorentz_factor,
     calc_time_for_thermal_neutrons_by_d,
 )
-from cryspy.refinement.experiments.pd import calc_background
+from cryspy.refinement.experiments.pd import calc_background, calc_index_hkl_multiplicity_for_phase
+from cryspy.refinement.experiments.pd_matching import (
+    MatchingPhase,
+    sum_matching_signals,
+    take_matching_mode,
+    take_matching_reflections,
+)
 from cryspy.refinement.results import ChiSqResult
+from cryspy.refinement.stacking_fault import (
+    calc_stacking_fault_profile_tof,
+    spread_faulted_reflections,
+    take_stacking_fault_of_phase,
+)
 from cryspy.refinement.stages.chi_sq import (
     calc_chi_sq_of_pattern,
     form_unknown_derivatives,
     take_measured_signal,
 )
 from cryspy.refinement.stages.phase import (
+    calc_extinction_of_phase,
     calc_phase_structure_factors,
     calc_powder_iint_1d_in_field_of_phase,
     calc_texture_correction_of_phase,
@@ -164,6 +176,13 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
     iint_plus, iint_minus = calc_powder_iint_1d_in_field_of_phase(
         dict_tof, dict_crystal, d_factor, index_hkl, unit_cell_parameters, p_name, dict_in_out_phase,
         flag_use_precalculated_data=flag_use_precalculated_data)
+    # extinction in the crystallites at the wavelength of every reflection, 2 d sin(theta_bank)
+    ttheta_bank = float(numpy.atleast_1d(dict_tof["ttheta_bank"])[0])
+    y_ext_plus, y_ext_minus = calc_extinction_of_phase(
+        dict_tof, dict_crystal, iint_plus, iint_minus, index_hkl, unit_cell_parameters,
+        numpy.full(d_hkl.shape, numpy.cos(ttheta_bank)), 2. * d_hkl * numpy.sin(0.5 * ttheta_bank))
+    if y_ext_plus is not None:
+        iint_plus, iint_minus = iint_plus * y_ext_plus, iint_minus * y_ext_minus
 
     intensity_texture = calc_texture_correction_of_phase(
         dict_tof, dict_crystal, dict_in_out_phase, p_name, index_hkl, unit_cell_parameters,
@@ -176,6 +195,18 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
     else:
         profile_tof = calc_tof_profile(dict_tof, d, time_hkl, d_hkl)
         dict_in_out_phase["profile_tof"] = profile_tof
+
+    # stacking_fault: the reflections that see the fault shift are spread
+    # along the normal of the layers (local copies, the cache keeps the Bragg
+    # profile and intensities)
+    row_fault = take_stacking_fault_of_phase(dict_tof, p_name)
+    if row_fault is not None:
+        flag_faulted, profile_faulted, iint_faulted, f2_model = calc_stacking_fault_profile_tof(
+            row_fault, dict_crystal, index_hkl, unit_cell_parameters, dict_tof, d, dict_cache=dict_in_out_phase)
+        profile_tof, iint_plus, iint_minus = spread_faulted_reflections(
+            profile_tof, iint_plus, iint_minus, multiplicity_hkl, numpy.square(numpy.abs(d_factor["f_nucl"])),
+            flag_faulted, profile_faulted, iint_faulted, f2_model)
+        dict_in_out_phase["stacking_fault_flag_hkl"] = flag_faulted
 
     # 0.5 to have the same meaning for the scale factor as in FullProf
     lorentz_factor = calc_lorentz_factor(dict_tof["ttheta_bank"], flag_ttheta=False)[0]
@@ -196,6 +227,43 @@ def calc_signal_of_phase(dict_tof: dict, dict_crystal: dict, dict_in_out_phase: 
     dict_in_out_phase["signal_plus"] = signal_plus
     dict_in_out_phase["signal_minus"] = signal_minus
     return signal_plus, signal_minus
+
+
+def calc_matching_phase_of_tof(  # noqa: PLR0913
+        matching_mode: str, dict_tof: dict, dict_crystal: dict, dict_in_out_phase: dict, p_name: str,
+        d_range: tuple, spectrum_incident) -> MatchingPhase:
+    """Peaks of one phase of a time-of-flight pattern in the matching mode.
+
+    The columns are the peak shapes of the experiment (calc_tof_profile)
+    times the incident spectrum, so I_hkl is the integrated intensity of the
+    reflection as in a Rietveld calculation (iint_plus_with_factors).
+
+    Parameters
+    ----------
+    matching_mode : str
+        "refine_intensities" or "fixed_intensities".
+    d_range : tuple
+        calc_d_by_time_of_pattern: d of the points (Å) and the range of
+        sin(theta)/lambda (1/Å).
+    spectrum_incident : numpy.ndarray
+        Incident spectrum at the points, shape (n_point,).
+    """
+    d, sthovl_min, sthovl_max, _ = d_range
+    unit_cell_parameters = take_unit_cell_of_phase(dict_crystal)[0]
+    index_hkl, multiplicity_hkl = None, None
+    if matching_mode == "refine_intensities":
+        index_hkl, multiplicity_hkl = calc_index_hkl_multiplicity_for_phase(
+            dict_crystal, sthovl_min, sthovl_max, unit_cell_parameters)
+    index_hkl, multiplicity_hkl, iint_plus, iint_minus = take_matching_reflections(
+        matching_mode, dict_tof, dict_in_out_phase, p_name, index_hkl, multiplicity_hkl)
+    d_hkl = 0.5 / calc_sthovl_by_unit_cell_parameters(index_hkl, unit_cell_parameters)[0]
+    time_hkl = calc_time_for_thermal_neutrons_by_d(d_hkl, dict_tof["zero"], dict_tof["dtt1"], dict_tof["dtt2"])
+    profile_tof = calc_tof_profile(dict_tof, d, time_hkl, d_hkl)
+    dict_in_out_phase.update({"index_hkl": index_hkl, "multiplicity_hkl": multiplicity_hkl, "time_hkl": time_hkl,
+                              "d_hkl": d_hkl, "profile_tof": profile_tof})
+    return MatchingPhase(
+        column=profile_tof * numpy.asarray(spectrum_incident, dtype=float)[:, na], multiplicity=multiplicity_hkl,
+        position_hkl=time_hkl, dict_in_out_phase=dict_in_out_phase, iint_plus=iint_plus, iint_minus=iint_minus)
 
 
 def calc_chi_sq_for_tof_by_dictionary(
@@ -225,9 +293,17 @@ def calc_chi_sq_for_tof_by_dictionary(
 
     total_signal_plus = numpy.zeros_like(dict_tof["time"])
     total_signal_minus = numpy.zeros_like(dict_tof["time"])
+    matching_mode = take_matching_mode(dict_tof)
+    l_matching_phase = []
     for p_name, p_scale in zip(dict_tof["phase_name"], dict_tof["phase_scale"]):
         p_name = p_name.lower()
         dict_in_out_phase = dict_in_out.setdefault("phases", {}).setdefault(p_name, {})
+        if matching_mode != "off":
+            # free (or fixed) integrated intensities instead of the structure factors
+            l_matching_phase.append(calc_matching_phase_of_tof(
+                matching_mode, dict_tof, take_crystal_of_phase(dict_crystals, p_name), dict_in_out_phase, p_name,
+                d_range, spectrum_incident))
+            continue
         signal_plus, signal_minus = calc_signal_of_phase(
             dict_tof, take_crystal_of_phase(dict_crystals, p_name), dict_in_out_phase, p_name, p_scale, d_range,
             flag_use_precalculated_data=flag_use_precalculated_data,
@@ -237,11 +313,16 @@ def calc_chi_sq_for_tof_by_dictionary(
 
     total_signal_plus *= spectrum_incident
     total_signal_minus *= spectrum_incident
+    measured = take_measured_signal(dict_tof, dict_in_out)
+    if matching_mode != "off":
+        signal_plus, signal_minus = sum_matching_signals(
+            matching_mode, l_matching_phase, measured, signal_background, dict_tof["excluded_points"])
+        total_signal_plus += signal_plus
+        total_signal_minus += signal_minus
     dict_in_out["signal_plus"] = total_signal_plus
     dict_in_out["signal_minus"] = total_signal_minus
     chi_sq, n_point, _ = calc_chi_sq_of_pattern(
-        take_measured_signal(dict_tof, dict_in_out), total_signal_plus, total_signal_minus, signal_background,
-        dict_tof["excluded_points"])
+        measured, total_signal_plus, total_signal_minus, signal_background, dict_tof["excluded_points"])
 
     # no analytical derivatives of a powder pattern yet
     der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(

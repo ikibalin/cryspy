@@ -1,24 +1,11 @@
 import numpy
 from scipy.special import erfc, exp1
 
+from cryspy.numerics.profiles.powder_diffraction_const_wavelength import calc_eta, calc_h_pv
+
 
 def calc_n(alpha, beta):
     y = 0.5 * alpha * beta / (alpha + beta)
-    return y
-
-def calc_eta(h_l, h_com):
-    x = h_l/h_com
-    y = 1.36603 * x - 0.47719 * numpy.square(x) + 0.11116 * numpy.power(x, 3)
-    return y
-
-def calc_h_com(h_g, h_l):
-    y = numpy.power(
-        numpy.power(h_g, 5)
-        + 2.69269 * numpy.power(h_g, 4) * h_l
-        + 2.42843 * numpy.power(h_g, 3) * numpy.square(h_l)
-        + 4.47163 * numpy.square(h_g) * numpy.power(h_l, 3)
-        + 0.07842 * h_g * numpy.power(h_l, 4)
-        + numpy.power(h_l, 5), 0.2)
     return y
 
 def calc_h_g(sigma):
@@ -87,8 +74,8 @@ def calc_e_beta_l(delta_t, h_l, alpha, beta):
 
 def calc_profile(delta_t, sigma, h_l, alpha, beta_0, beta_1, r_0):
     h_g = calc_h_g(sigma)
-    h_com = calc_h_com(h_g, h_l)
-    eta = calc_eta(h_l, h_com)
+    h_com = calc_h_pv(h_g, h_l)[0]
+    eta = calc_eta(h_l, h_com)[0]
     e_beta_0_g = calc_e_beta_g(delta_t, sigma, alpha, beta_0)
     e_beta_1_g = calc_e_beta_g(delta_t, sigma, alpha, beta_1)
     e_beta_0_l = calc_e_beta_l(delta_t, h_l, alpha, beta_0)
@@ -148,7 +135,7 @@ def calc_profile_by_zcode_parameters(  # noqa: PLR0913
     h_l = calc_h_l(d, gamma_0, gamma_1, gamma_2)
 
     h_g = calc_h_g(sigma)
-    h_com = calc_h_com(h_g, h_l)
+    h_com = calc_h_pv(h_g, h_l)[0]
     alpha = 1./(alpha_prime * h_com)
     beta_0 = 1./(beta_0_prime * h_com)
     beta_1 = 1./(beta_1_prime * h_com)

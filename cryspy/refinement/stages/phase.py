@@ -11,7 +11,8 @@ z || c (CCS).
 import numpy
 
 from cryspy.exceptions import RefinementError
-from cryspy.numerics.crystallography.unit_cell import calc_matrix_t
+from cryspy.numerics.crystallography.symmetry_elements import calc_equivalent_reflections
+from cryspy.numerics.crystallography.unit_cell import calc_matrix_t, calc_volume_uc_by_unit_cell_parameters
 from cryspy.numerics.magnetism.induced_moments import has_nonlinear_moments
 from cryspy.numerics.matrix_operations import calc_m1_m2_m1t, calc_m_v
 from cryspy.numerics.profiles.integrated_intensity_powder_diffraction import (
@@ -23,6 +24,7 @@ from cryspy.numerics.profiles.integrated_intensity_powder_diffraction import (
     calc_powder_iint_2d_para,
 )
 from cryspy.numerics.profiles.preferred_orientation import calc_preferred_orientation_pd
+from cryspy.numerics.scattering.extinction import R_ELECTRON, calc_extinction_of_powder
 from cryspy.numerics.scattering.structure_factor import (
     calc_f_m_perp_ordered_by_dictionary,
     calc_f_nucl_by_dictionary,
@@ -315,6 +317,64 @@ def calc_powder_iint_2d_of_phase(d_factor: dict, beam_polarization, flipper_effi
     dict_in_out_phase["iint_plus"] = iint_plus
     dict_in_out_phase["iint_minus"] = iint_minus
     return iint_plus, iint_minus
+
+
+Q_IJ_NAMES = ("q_hh", "q_kk", "q_ll", "q_hk", "q_hl", "q_kl")
+
+
+def calc_extinction_of_phase(  # noqa: PLR0913
+        dict_exp: dict, dict_crystal: dict, iint_plus, iint_minus, index_hkl, unit_cell_parameters,
+        cos_2theta, wavelength, flag_xrays: bool = False) -> tuple:
+    """Extinction factors (y+, y-) of the reflections of a phase in a powder.
+
+    The extinction of the experiment (category extinction: model gauss or
+    lorentz with radius in μm and mosaicity in minutes of arc, or qani
+    with q_hh ... q_kl) is applied to the integrated intensity of each
+    polarization of the beam, calc_extinction_of_powder. X-ray structure
+    factors (electrons) are taken in 10^-12 cm by the radius of the
+    electron.
+
+    Parameters
+    ----------
+    dict_exp : dict
+        Dictionary of the experiment (pd, pd2d, tof).
+    dict_crystal : dict
+        Dictionary of the crystal of the phase (its symmetry for qani).
+    iint_plus, iint_minus : numpy.ndarray
+        Squared structure factors of the reflections for the beam up and
+        down, 10^-12 cm units squared, shape (..., n_hkl).
+    index_hkl : numpy.ndarray
+        Reflections, shape (3, n_hkl).
+    unit_cell_parameters : numpy.ndarray
+        a, b, c (Å), alpha, beta, gamma (radians).
+    cos_2theta : numpy.ndarray
+        cos(2θ) of the reflections.
+    wavelength : float or numpy.ndarray
+        Wavelength, Å (of every reflection for time-of-flight).
+    flag_xrays : bool
+        The structure factors are the ones of X-rays (electrons).
+
+    Returns
+    -------
+    tuple
+        (y_plus, y_minus), or (None, None) without extinction.
+    """
+    model = str(dict_exp.get("extinction_model", "")).strip().lower()
+    if model not in ("gauss", "lorentz", "qani"):
+        return None, None
+    volume_unit_cell = calc_volume_uc_by_unit_cell_parameters(unit_cell_parameters)[0]
+    scale = R_ELECTRON**2 if flag_xrays else 1.
+    d_argument = {"radius": float(numpy.atleast_1d(dict_exp.get("extinction_radius", 0.))[0]),
+                  "mosaicity": float(numpy.atleast_1d(dict_exp.get("extinction_mosaicity", 0.))[0])}
+    if model == "qani":
+        d_argument["q_ij"] = tuple(float(numpy.atleast_1d(dict_exp.get(f"extinction_{name}", 0.))[0])
+                                   for name in Q_IJ_NAMES)
+        d_argument["index_hkl_equivalent"] = calc_equivalent_reflections(
+            index_hkl, dict_crystal["reduced_symm_elems"], bool(dict_crystal.get("centrosymmetry", False)))
+    y_plus, y_minus = (calc_extinction_of_powder(model, scale * numpy.asarray(iint, dtype=float), cos_2theta,
+                                                 wavelength, volume_unit_cell, **d_argument)
+                       for iint in (iint_plus, iint_minus))
+    return y_plus, y_minus
 
 
 def take_texture_of_phase(dict_exp: dict, phase_name: str):

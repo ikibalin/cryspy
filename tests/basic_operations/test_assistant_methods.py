@@ -119,7 +119,8 @@ For: powder, polarized
     assert "is correct: 2 steps (define_background_points, scale)" in result
     result = recipes.check_recipe_text(text.replace(
         'call_method {"method": "define_background_points", "step_ttheta": 2}', "define_background_points"))
-    assert "it is a method of Pd: write call_method" in result
+    # the method of every powder experiment (pd, pd2d, tof)
+    assert "it is a method of Pd, Pd2d, TOF: write call_method" in result
     result = recipes.check_recipe_text(text.replace("define_background_points\", ", "no_such_method\", "))
     assert "no CrysPy class has the method 'no_such_method'" in result
 

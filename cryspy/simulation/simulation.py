@@ -394,15 +394,10 @@ def form_pd2d_meas(np_gamma, np_nu, np_plus, np_minus, flag_polarized: bool = Tr
         pd2d_meas.gn_intensity_plus_sigma = np_sigma
         pd2d_meas.gn_intensity_minus = numpy.round(np_minus, 5)
         pd2d_meas.gn_intensity_minus_sigma = np_sigma
-        pd2d_meas.form_gamma_nu_intensity_plus()
-        pd2d_meas.form_gamma_nu_intensity_plus_sigma()
-        pd2d_meas.form_gamma_nu_intensity_minus()
-        pd2d_meas.form_gamma_nu_intensity_minus_sigma()
     else:
         pd2d_meas.gn_intensity = numpy.round(np_plus + np_minus, 5)
         pd2d_meas.gn_intensity_sigma = np_sigma
-        pd2d_meas.form_gamma_nu_intensity()
-        pd2d_meas.form_gamma_nu_intensity_sigma()
+    pd2d_meas.form_grid_texts()
     return pd2d_meas
 
 
