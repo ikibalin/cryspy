@@ -63,3 +63,18 @@ def test_inversed_hessian_from_correlation_and_sigmas():
     item_2 = InversedHessian(with_labels=item.with_labels)
     item_2.form_object()
     assert item_2.sigma == pytest.approx(sigma, rel=1e-9)
+
+
+def test_parameter_without_effect_gets_zero_row():
+    """A third parameter chi^2 does not depend on (a background point out of
+    the measured range) made the Hessian singular: numpy.linalg.inv refused
+    it or, with another BLAS, gave sigmas of 1e19 and 0 to such parameters. It
+    gets a zero row and column, and the line keeps its covariance."""
+    param_0 = numpy.linalg.lstsq(MATRIX_A / SIGMA_Y[:, numpy.newaxis], Y / SIGMA_Y, rcond=None)[0]
+    hessian_inv = estimate_inversed_hessian_matrix(lambda param: calc_chi_sq(param[:2]),
+                                                   numpy.append(param_0, 5.))[0]
+    assert hessian_inv is not None
+    assert numpy.all(hessian_inv[2, :] == 0.) and numpy.all(hessian_inv[:, 2] == 0.)
+    sigma = calc_sigma_by_inversed_hessian(hessian_inv)
+    assert sigma[:2] == pytest.approx(numpy.sqrt(numpy.diag(calc_covariance())), rel=1e-6)
+    assert sigma[2] == 0.

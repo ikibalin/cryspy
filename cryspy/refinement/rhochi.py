@@ -563,6 +563,10 @@ def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dicti
 
     # the order of the log of the refinement ('Optimal parameters')
     l_label = form_hessian_labels(parameter_names, d_path)
+    l_undetermined = [label for label, sigma in zip(l_label, sigmas) if sigma == 0.]
+    if l_undetermined:
+        logger.warning("chi_sq does not depend on %s: the sigma is 0, fix it or change the range.",
+                       ", ".join(l_undetermined))
     l_path = list(d_path.values())
     l_order = sorted(range(len(l_label)), key=lambda ind: (
         l_path.index(l_label[ind]) if l_label[ind] in l_path else len(l_path), ind))

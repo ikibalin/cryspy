@@ -19,6 +19,12 @@ def estimate_inversed_hessian_matrix(func, param_0):
     parameter (at least 1e-5). func is called once more with param_0 at the end,
     so that an object it changes keeps the values of param_0.
 
+    A parameter the function does not depend on (a second derivative of
+    exactly zero: a background point outside the measured range) gets a zero
+    row and column, and the others are inverted without it. Left in, it made
+    the Hessian singular, and whether numpy.linalg.inv refused it or gave
+    values of 1e19 depended on the BLAS library.
+
     Parameters
     ----------
     func : callable
@@ -30,8 +36,9 @@ def estimate_inversed_hessian_matrix(func, param_0):
     Returns
     -------
     hessian_inv : numpy.ndarray or None
-        Inverse of the Hessian matrix, shape (n_parameter, n_parameter); None
-        when the Hessian is singular.
+        Inverse of the Hessian matrix, shape (n_parameter, n_parameter),
+        zero in the rows and columns of the parameters the function does not
+        depend on; None when the Hessian of the other parameters is singular.
     first_der : numpy.ndarray
         Zeros of shape (n_parameter,): the first derivatives are not
         calculated.
@@ -85,8 +92,11 @@ def estimate_inversed_hessian_matrix(func, param_0):
             param_mp[i_p_2] -= delta_p_2
             param_mm[i_p_2] += delta_p_2
 
+    flag_dependent = numpy.diagonal(np_hessian) != 0.
+    np_hessian_inv = numpy.zeros_like(np_hessian)
     try:
-        np_hessian_inv = numpy.linalg.inv(np_hessian)
+        np_hessian_inv[numpy.ix_(flag_dependent, flag_dependent)] = numpy.linalg.inv(
+            np_hessian[numpy.ix_(flag_dependent, flag_dependent)])
     except LinAlgError:
         np_hessian_inv = None
     func(param_0)
