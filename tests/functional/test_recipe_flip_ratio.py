@@ -101,8 +101,12 @@ def test_isotropic_susceptibility_of_an_anisotropic_site_is_named():
     """Ho on the site -3m of F d -3 m (local <111> axis, an Ising ion): Ciso
     gives chi_sq/n near 800, which kappa or the Lande factor cannot cure.
     The check and the diagnosis name Cani with its free components; Cani
-    refined from the Ciso values gives the model of main.rcif (chi_11 =
-    3.329, chi_12 = 3.254, chi_sq/n near 12) and the hint goes away."""
+    refined from the Ciso values gives chi_11 and chi_12 of main.rcif
+    (3.329, 3.254) within 0.1 and the hint goes away. The extinction
+    refined with them has two minima: that of main.rcif (radius 79,
+    mosaicity 2909, chi_sq/n 12.1, reached by BFGS) and the limit of a large
+    radius and a small mosaicity (chi_sq/n 16.9, reached by the least
+    squares from the same start)."""
     obj = load_without_magnetic_atoms()
     call = cryspy.call_assistant_tool
     text = call(obj, "check_flip_ratio_model", {"magnetic_atoms": ["Ho1"]})["text"]

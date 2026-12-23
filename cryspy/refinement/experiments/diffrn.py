@@ -46,7 +46,7 @@ from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     warn_not_satellites,
 )
 from cryspy.refinement.results import ChiSqResult
-from cryspy.refinement.stages.chi_sq import collect_parameter_derivatives
+from cryspy.refinement.stages.chi_sq import collect_parameter_derivatives, form_residual
 
 na = numpy.newaxis
 
@@ -803,9 +803,10 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         exp_value = flip_ratio_es
 
     index_true = numpy.logical_not(flip_ratio_excluded)
+    l_residual: list = []
     chi_sq, dder_chi_sq_model = calc_chi_sq_by_signal(
         exp_value[0], exp_value[1], model_exp, included_points=index_true,
-        flag_signal_model=True)
+        flag_signal_model=True, l_residual=l_residual)
     der_model_int_plus = dder_model_exp["iint_plus"]
     der_model_int_minus = dder_model_exp["iint_minus"]
     if flag_absorption:
@@ -817,6 +818,7 @@ def calc_chi_sq_for_diffrn_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     if flag_dict:
         dict_in_out["chi_sq"] = chi_sq
         dict_in_out["n_hkl"] = n_hkl
+        dict_in_out["residual"] = form_residual(l_residual)
 
     der_chi_sq_model = dder_chi_sq_model["signal_model"][index_true]
     dder_chi_sq_model_model = dder_chi_sq_model["signal_model_signal_model"][index_true]

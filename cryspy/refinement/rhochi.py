@@ -7,6 +7,7 @@ from cryspy.cif.base.globaln import GlobalN
 from cryspy.cif.base.parameter_paths import (
     is_number,
     take_dict_paths,
+    take_dict_paths_and_bounds,
     take_parameter_records,
 )
 from cryspy.cif.categories.inversed_hessian import (
@@ -258,7 +259,7 @@ def calc_profile_matching(cryspy_object: GlobalN, l_name: list[str] | None = Non
 
 def rhochi_rietveld_refinement_with_parameters(
         cryspy_object: GlobalN,
-        optimization_method: str = "BFGS", *, callback=None) -> dict:
+        optimization_method: str = "least_squares", *, callback=None) -> dict:
     """Run refinement by RhoChi procedure with non-default parameters.
 
     callback (keyword-only, optional): see rhochi_rietveld_refinement.
@@ -268,8 +269,9 @@ def rhochi_rietveld_refinement_with_parameters(
     cryspy_object : GlobalN
         The object with the crystals and the experiments.
     optimization_method : str, optional
-        Minimization method: 'BFGS', 'basinhopping' or other methods of
-        scipy.optimize.minimize
+        Minimization method: 'least_squares' (the default, the least squares
+        of the residuals: a trust region of the Levenberg-Marquardt type),
+        'BFGS', 'basinhopping' or other methods of scipy.optimize.minimize
         (https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize.html).
     """
     return refine_by_rhochi(
@@ -277,7 +279,7 @@ def rhochi_rietveld_refinement_with_parameters(
 
 
 def refine_by_rhochi(
-        cryspy_object: GlobalN, optimization_method: str = "BFGS", *,
+        cryspy_object: GlobalN, optimization_method: str = "least_squares", *,
         callback=None, prepare_dictionary=None) -> dict:
     """Refinement of the marked parameters of the object by RhoChi, common to
     the procedures (rhochi_rietveld_refinement, rhochi_profile_matching).
@@ -300,10 +302,10 @@ def refine_by_rhochi(
 
         DICT_PARAMS["previous_arg"] = ()
         DICT_PARAMS["iteration"] = 0
-        d_path = take_dict_paths(cryspy_object, obj_dict)
+        d_path, d_bound = take_dict_paths_and_bounds(cryspy_object, obj_dict)
         chi_sq, parameter_name, dict_in_out, res = rhochi_rietveld_refinement_by_dictionary(
             obj_dict, method=optimization_method, callback=_f_callback,
-            progress_callback=callback, parameter_paths=d_path)
+            progress_callback=callback, parameter_paths=d_path, parameter_bounds=d_bound)
         flag_stopped = bool(res.get("stopped", False))
         # paths as in the log of the refinement, in the order of parameter_name
         dict_out = {"chi_sq": chi_sq, "parameter_name": parameter_name,
@@ -312,7 +314,10 @@ def refine_by_rhochi(
         if "hess_inv" in res.keys():
             hess_inv = res["hess_inv"]
             sigma_p = numpy.sqrt(numpy.abs(numpy.diag(hess_inv)))
-            correlation_matrix = hess_inv/(sigma_p[:, na]*sigma_p[na, :])
+            # a parameter the residuals do not depend on has sigma 0 (no column of the Jacobian) and no correlation
+            sigma_product = sigma_p[:, na] * sigma_p[na, :]
+            correlation_matrix = numpy.divide(hess_inv, sigma_product, out=numpy.zeros_like(hess_inv),
+                                              where=sigma_product > 0.)
             dict_out["correlation_matrix"] = correlation_matrix
 
             l_label = dict_out["parameter_path"]

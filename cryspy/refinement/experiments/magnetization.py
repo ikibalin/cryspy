@@ -5,7 +5,7 @@ import numpy
 from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal, calc_chi_sq_derivatives_by_model_derivatives
 from cryspy.numerics.magnetism.magnetization import calc_magnetization_by_dictionary, calc_powder_field_directions
 from cryspy.refinement.results import ChiSqResult
-from cryspy.refinement.stages.chi_sq import collect_parameter_derivatives, form_unknown_derivatives
+from cryspy.refinement.stages.chi_sq import collect_parameter_derivatives, form_residual, form_unknown_derivatives
 from cryspy.refinement.stages.phase import take_crystal_of_phase
 
 na = numpy.newaxis
@@ -113,12 +113,14 @@ def calc_chi_sq_for_magnetization_by_dictionary(  # noqa: PLR0913
 
     m_parallel_exp = dict_magnetization["m_parallel_exp"]
     included_points = numpy.logical_not(dict_magnetization["excluded_points"])
+    l_residual: list = []
     chi_sq, dder_chi_sq_model = calc_chi_sq_by_signal(
         m_parallel_exp[0], m_parallel_exp[1], m_parallel, included_points=included_points,
-        flag_signal_model=flag_calc_analytical_derivatives)
+        flag_signal_model=flag_calc_analytical_derivatives, l_residual=l_residual)
     if numpy.isnan(chi_sq):
         chi_sq = 1e30
     dict_in_out["chi_sq"] = chi_sq
+    dict_in_out["residual"] = form_residual(l_residual)
     n_point = int(numpy.sum(included_points))
     if not flag_calc_analytical_derivatives:
         der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(

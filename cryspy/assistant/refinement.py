@@ -46,7 +46,7 @@ CORRELATION_LIMIT = 0.9  # |r| of a new pair of refined parameters that rejects 
 def take_numerical_correlation(cryspy_object, result: dict) -> dict:
     """The result with the correlations of the inversed Hessian estimated by
     numerical derivatives at the minimum (the sigmas of the refined values
-    are from it too); the matrix of BFGS is accumulated along the path of
+    are from it too); the matrix of BFGS (when chosen) is accumulated along the path of
     the minimizer and may show |r| = 1 for independent parameters."""
     if not cryspy_object.is_attribute("inversed_hessian"):
         return result

@@ -14,8 +14,12 @@ of the object at once.
 2. Run `cryspy.rhochi_rietveld_refinement(obj)`; it returns a dictionary with
    `chi_sq`, `parameter_name` and, if available, `correlation_matrix`. The
    object is updated in place, the inverse Hessian is stored in the
-   `inversed_hessian` item. `rhochi_rietveld_refinement_with_parameters` takes
-   another scipy minimizer (`optimization_method="basinhopping"`, ...).
+   `inversed_hessian` item. The default minimizer is the least squares of
+   the residuals (trust-region Levenberg-Marquardt, `least_squares`): it does
+   not depend on the scale of chi-square (sigmas of 0.1 under counts of 100
+   give chi-square of 1e9) nor on the scales of the parameters.
+   `rhochi_rietveld_refinement_with_parameters` takes another scipy minimizer
+   (`optimization_method="BFGS"`, `"basinhopping"`, ...).
 3. `cryspy.rhochi_no_refinement(obj)` only calculates the model and chi-square.
 
 Parameters constrained by symmetry (for example `fract_y = 1/4` on a mirror

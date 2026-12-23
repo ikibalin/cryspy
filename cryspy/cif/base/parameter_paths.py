@@ -28,6 +28,7 @@ from typing import NamedTuple
 
 import numpy
 
+from cryspy.cif.base.cif_attributes import take_class_or_object_dict
 from cryspy.cif.base.datan import DataN
 from cryspy.cif.base.globaln import GlobalN, find_changed_dict_entry
 from cryspy.cif.base.itemn import ItemN
@@ -308,4 +309,60 @@ def take_dict_paths(cryspy_object, dict_global: dict) -> dict:
         Way (block name, key, index) -> path
         ('crystal_fe.atom_site[Fe1].occupancy'), for the refinement log.
     """
-    return {entry.way: path for path, entry in take_parameter_entries(cryspy_object, dict_global).items()}
+    return take_dict_paths_and_bounds(cryspy_object, dict_global)[0]
+
+
+def take_dict_paths_and_bounds(cryspy_object, dict_global: dict) -> tuple[dict, dict]:
+    """Paths and bounds of the refined parameters by their ways in the dictionary.
+
+    The bounds are the limits D_MIN and D_MAX of the items (an extinction
+    radius or a mosaicity is not negative), in the units of the dictionary:
+    ``bound_dict = slope * bound + offset`` (take_parameter_entries). The
+    object clips a value to them when it is written back, so a minimizer
+    that steps beyond them would refine what the object cannot keep.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        Object with the crystals and the experiments.
+    dict_global : dict
+        Its dictionary (``cryspy_object.get_dictionary()``).
+
+    Returns
+    -------
+    tuple of dict
+        Way (block name, key, index) -> path, as take_dict_paths, and
+        way -> (lower, upper) of the parameters with a limit (-inf or inf
+        for the side without one).
+    """
+    d_path, d_bound = {}, {}
+    if not isinstance(cryspy_object, GlobalN):
+        return d_path, d_bound
+    for data in cryspy_object.items:
+        if not isinstance(data, DataN) or data.get_name() not in dict_global:
+            continue
+        for block in data.items:
+            for record in form_block_records(block, data.get_name()):
+                if not record.flag_refinement:
+                    continue
+                entry = find_record_entry(data, dict_global, record)
+                if entry is None:
+                    continue
+                d_path[entry.way] = record.path
+                bounds = take_record_bounds(record, entry)
+                if bounds is not None:
+                    d_bound[entry.way] = bounds
+    return d_path, d_bound
+
+
+def take_record_bounds(record: ParameterRecord, entry: DictEntry) -> tuple | None:
+    """(lower, upper) of a parameter in the units of the dictionary, None
+    without D_MIN and D_MAX for its attribute."""
+    low = take_class_or_object_dict(record.item, "D_MIN").get(record.attribute)
+    high = take_class_or_object_dict(record.item, "D_MAX").get(record.attribute)
+    if (low is None and high is None) or entry.slope == 0.:
+        return None
+    # a negative slope swaps the sides; an infinite side stays infinite
+    l_bound = [entry.slope * (float(value) if value is not None else sign * numpy.inf) + entry.offset
+               for value, sign in ((low, -1.), (high, 1.))]
+    return float(min(l_bound)), float(max(l_bound))

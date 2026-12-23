@@ -12,7 +12,7 @@ def calc_chi_sq_by_signal(
         signal_exp: numpy.ndarray, signal_sigma: numpy.ndarray,
         signal_model: numpy.ndarray, included_points: numpy.ndarray | None = None,
         residual_max: float | None = None, flag_skip_nan: bool = False,
-        flag_signal_model: bool = False):
+        flag_signal_model: bool = False, l_residual: list | None = None):
     """Chi-square of a signal: sum of ((exp - model)/sigma)^2.
 
     Parameters
@@ -32,6 +32,10 @@ def calc_chi_sq_by_signal(
         points of 2d patterns).
     flag_signal_model : bool
         Calculate the derivatives over signal_model.
+    l_residual : list, optional
+        The residuals (exp - model)/sigma of the points taken into
+        account, flattened, are appended to it: chi_sq is the sum of
+        their squares (the vector of the least squares).
 
     Returns
     -------
@@ -59,6 +63,8 @@ def calc_chi_sq_by_signal(
         flag_free = numpy.logical_and(included_points, residual <= residual_max)
         residual = numpy.minimum(residual, residual_max)
     chi_sq = numpy.sum(numpy.square(residual[included_points]))
+    if l_residual is not None:
+        l_residual.append(numpy.ravel(residual[included_points]))
     dder = {}
     if flag_signal_model:
         dder["signal_model"] = numpy.where(flag_free, -2. * residual / signal_sigma, 0.)

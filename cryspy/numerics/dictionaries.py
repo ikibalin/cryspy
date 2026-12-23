@@ -906,6 +906,9 @@ class DictInOutExperiment(TypedDict, total=False):
     """chi_sq of the experiment at the last calculation (its weighting: sum, difference, up, down)."""
     n_point: int
     """Number of the points (or reflections) in chi_sq."""
+    residual: Annotated[FloatArray, Axes("n_residual")]
+    """Residuals (exp - model)/sigma of chi_sq, its sum of squares: the
+    vector of the least squares (form_residual_vector)."""
 
 
 class DictInOutPd(DictInOutExperiment, total=False):

@@ -12,7 +12,7 @@ from collections.abc import Callable
 import numpy
 
 from cryspy.cif.base.globaln import GlobalN
-from cryspy.cif.base.parameter_paths import take_dict_paths, take_parameter_records
+from cryspy.cif.base.parameter_paths import take_dict_paths_and_bounds, take_parameter_records
 from cryspy.exceptions import RefinementError
 from cryspy.numerics.multistart import (
     calc_chi_sq_p_value,
@@ -39,7 +39,8 @@ from cryspy.refinement.rhochi import (
 
 logger = logging.getLogger(__name__)
 
-DEEPER_MINIMUM = 1e-3  # relative decrease of chi_sq that makes a minimum deeper (smaller: the tolerance of BFGS)
+# relative decrease of chi_sq that makes a minimum deeper (smaller: the tolerance of a refinement)
+DEEPER_MINIMUM = 1e-3
 MULTISTART_SEED = 0  # seed of the starts: the same object gives the same starts
 # a start far from the present values may make the calculation fail (a negative cell, a singular matrix)
 # a start whose calculation does not fit in memory is a failed start too
@@ -51,9 +52,11 @@ class _MultistartProblem:
     """chi_sq of the dictionary of an object as a function of its free
     refined parameters, and the local refinement from given values."""
 
-    def __init__(self, obj_dict: dict, parameter_paths: dict, callback: Callable | None):
+    def __init__(self, obj_dict: dict, parameter_paths: dict, callback: Callable | None,
+                 parameter_bounds: dict | None = None):
         self.obj_dict = obj_dict
         self.parameter_paths = parameter_paths
+        self.parameter_bounds = parameter_bounds
         self.callback = callback
         self.dict_in_out: dict = {}
         result = rhochi_calc_chi_sq_by_dictionary(
@@ -90,7 +93,7 @@ class _MultistartProblem:
             return numpy.inf
 
     def refine_locally(self, values: numpy.ndarray) -> tuple[numpy.ndarray, float]:
-        """The usual refinement (BFGS) from the values on a copy of the
+        """The usual refinement (the least squares) from the values on a copy of the
         dictionary; StopIteration when the callback stops it."""
         global_dict = copy.deepcopy(self.obj_dict)
         self.set_values(global_dict, values)
@@ -102,8 +105,8 @@ class _MultistartProblem:
         try:
             with numpy.errstate(all="ignore"):
                 result = rhochi_rietveld_refinement_by_dictionary(
-                    global_dict, method="BFGS", progress_callback=None if self.callback is None else progress,
-                    parameter_paths=self.parameter_paths)
+                    global_dict, progress_callback=None if self.callback is None else progress,
+                    parameter_paths=self.parameter_paths, parameter_bounds=self.parameter_bounds)
         except FAILED_START_ERRORS as error:
             logger.info(f"Local refinement {n_local_done:} failed ({error:}).")
             return numpy.asarray(values, dtype=float), numpy.inf
@@ -185,8 +188,8 @@ def rhochi_multistart(cryspy_object: GlobalN, n_start: int = 64, n_local: int = 
     obj_dict = cryspy_object.get_dictionary()
     if prepare_dictionary is not None:
         prepare_dictionary(obj_dict)
-    d_path = take_dict_paths(cryspy_object, obj_dict)
-    problem = _MultistartProblem(obj_dict, d_path, callback)
+    d_path, d_bound = take_dict_paths_and_bounds(cryspy_object, obj_dict)
+    problem = _MultistartProblem(obj_dict, d_path, callback, d_bound)
     if len(problem.names_free) == 0:
         raise ValueError("Nothing is refined: mark the parameters to refine first.")
     logger.info(f"Multistart: {len(problem.names_free):} free parameters, {n_start:} starts, "
