@@ -14,7 +14,13 @@ import numpy
 from cryspy.cif.base.globaln import GlobalN
 from cryspy.cif.base.parameter_paths import take_dict_paths, take_parameter_records
 from cryspy.exceptions import RefinementError
-from cryspy.numerics.multistart import calc_chi_sq_p_value, minimize_multistart, take_radius, take_scale
+from cryspy.numerics.multistart import (
+    calc_chi_sq_p_value,
+    minimize_multistart,
+    take_radius,
+    take_scale,
+    take_scaled_sigma,
+)
 from cryspy.refinement.by_dictionary import (
     calc_punishment_function,
     rhochi_calc_chi_sq_by_dictionary,
@@ -193,10 +199,11 @@ def rhochi_multistart(cryspy_object: GlobalN, n_start: int = 64, n_local: int = 
         d_search = {"minima": [{"x": values_first, "f": chi_sq_first, "n_found": 1}], "n_local": 1,
                     "n_start": 0, "n_minima_estimate": numpy.inf, "stopped": True}
     else:
-        scale = take_scale(values_first, problem.sigma_first)
+        sigma = take_scaled_sigma(problem.sigma_first, chi_sq_first, problem.n_point)
+        scale = take_scale(values_first, sigma)
         d_search = minimize_multistart(problem.calc_chi_sq, problem.refine_locally, values_first, scale,
                                        n_start=n_start, n_local=n_local,
-                                       radius=take_radius(scale, problem.sigma_first), seed=MULTISTART_SEED,
+                                       radius=take_radius(scale, sigma), seed=MULTISTART_SEED,
                                        f_value=chi_sq_first)
     l_path = form_hessian_labels(problem.names_free, d_path)
     # values in the units of the object (the dictionary keeps some in others), the deepest minimum last

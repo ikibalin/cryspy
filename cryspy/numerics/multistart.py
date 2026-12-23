@@ -4,7 +4,8 @@ Purely numerical, the meaning of the parameters is not used. The starts are
 spread around the minimum found from the present values, on the scale of
 each parameter (its value or its standard deviation, whichever is larger):
 the magnitude from scale / e^radius to scale * e^radius on a logarithmic
-axis (radius at most MAX_SIGMAS standard deviations of the parameter)
+axis (radius at most MAX_SIGMAS standard deviations of the parameter,
+scaled by the goodness of fit: take_scaled_sigma)
 and the opposite sign for a share of the starts, sampled by a
 scrambled Sobol sequence (a quasi-random sequence that fills the space
 evenly). The function is calculated at every start, which is cheap; the
@@ -51,6 +52,37 @@ def take_scale(value: numpy.ndarray, sigma: numpy.ndarray | None = None) -> nump
     if sigma is not None:
         scale = numpy.maximum(scale, numpy.abs(numpy.asarray(sigma, dtype=float)))
     return numpy.where(scale > 0., scale, 1.)
+
+
+def take_scaled_sigma(sigma: numpy.ndarray | None, chi_sq: float, n_point: int) -> numpy.ndarray | None:
+    """Standard deviations of the parameters multiplied by sqrt(chi_sq/n)
+    when it is above 1, as the esds scaled by the goodness of fit.
+
+    A standard deviation is the curvature of chi_sq at the minimum: it
+    shrinks as chi_sq grows (sigmas of the data too small, or a local
+    minimum far from the data), while the distance to another minimum does
+    not. Scaled, it is the uncertainty the misfit allows, independent of
+    the scale of chi_sq.
+
+    Parameters
+    ----------
+    sigma : numpy.ndarray or None
+        Standard deviations, shape (n_param,), units of the parameters.
+    chi_sq : float
+        chi_sq of the minimum.
+    n_point : int
+        Number of points (or reflections) of chi_sq.
+
+    Returns
+    -------
+    numpy.ndarray or None
+        The scaled standard deviations, None without sigma.
+    """
+    if sigma is None:
+        return None
+    chi_sq_per_n = chi_sq / max(n_point, 1)
+    factor = math.sqrt(chi_sq_per_n) if numpy.isfinite(chi_sq_per_n) and chi_sq_per_n > 1. else 1.
+    return factor * numpy.abs(numpy.asarray(sigma, dtype=float))
 
 
 def take_radius(scale: numpy.ndarray, sigma: numpy.ndarray | None = None) -> numpy.ndarray:

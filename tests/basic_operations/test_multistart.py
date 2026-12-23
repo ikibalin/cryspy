@@ -16,6 +16,7 @@ from cryspy.numerics.multistart import (
     select_mlsl_starts,
     take_radius,
     take_scale,
+    take_scaled_sigma,
 )
 
 
@@ -152,3 +153,18 @@ def test_starts_of_a_well_known_parameter_stay_within_its_sigmas():
     assert point[:, 1].max() > 5.  # the parameter of a large sigma is still taken far
     start, unit = form_start_points(value, scale, 16, radius)
     assert numpy.allclose(map_values_to_unit(start, value, scale, radius)[:, :2], unit[:, :2])
+
+
+def test_sigmas_are_scaled_by_the_goodness_of_fit():
+    """A local minimum with chi_sq/n = 1040 and sigma 0.0018 of chi_11 =
+    0.25 (Ho2Ti2O7, the deeper minimum at 3.33 is 1700 sigmas away): the
+    sigma scaled by sqrt(chi_sq/n) gives the starts two orders of
+    magnitude, the sigma itself only a factor 8. A fit within the errors
+    keeps its sigmas."""
+    sigma = numpy.array([0.0018])
+    assert take_scaled_sigma(sigma, 1040. * 94, 94) == pytest.approx(0.0018 * math.sqrt(1040.))
+    assert take_scaled_sigma(sigma, 0.5 * 94, 94) == pytest.approx(0.0018)
+    assert take_scaled_sigma(None, 1., 1) is None
+    scale = take_scale(numpy.array([0.25]), sigma)
+    assert take_radius(scale, sigma)[0] < math.log(10.)
+    assert take_radius(scale, take_scaled_sigma(sigma, 1040. * 94, 94))[0] == pytest.approx(math.log(100.))
