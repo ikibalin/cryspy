@@ -1,11 +1,10 @@
-"""Module realized some mathematical functions.
+"""Inverse Hessian matrix of chi^2 and the standard deviations of the
+parameters from it.
 
 Functions
 ---------
-    - calc_scalar_product_by_vectors
-    - calc_scalar_product_by_complex_vectors
-    - calc_modulus_sq_by_complex_vector
-
+    - estimate_inversed_hessian_matrix
+    - calc_sigma_by_inversed_hessian
 """
 import copy
 
@@ -93,3 +92,30 @@ def estimate_inversed_hessian_matrix(func, param_0):
     func(param_0)
     return np_hessian_inv, np_first_der
 
+
+
+def calc_sigma_by_inversed_hessian(hessian_inv: numpy.ndarray) -> numpy.ndarray:
+    """Standard deviations of the parameters from the inverse Hessian of chi^2.
+
+    chi^2 = sum((y - f(p))/sigma_y)^2 has the Hessian H = 2 J^T J near the
+    minimum (J = d((y - f)/sigma_y)/dp), and the covariance of the
+    parameters is (J^T J)^-1 = 2 H^-1 (Press et al., Numerical Recipes,
+    3rd ed., section 15.5: the curvature matrix is half the Hessian), so
+    sigma = sqrt(2 diag(H^-1)). The absolute value is taken: a negative
+    diagonal element of a numerical estimate gives its magnitude.
+
+    Parameters
+    ----------
+    hessian_inv : numpy.ndarray
+        Inverse of the Hessian matrix of chi^2 (not divided by the number
+        of points), shape (n_parameter, n_parameter); element (i, j) is in
+        the units of parameter i times those of parameter j (chi^2 has
+        no unit).
+
+    Returns
+    -------
+    numpy.ndarray
+        Standard deviations, shape (n_parameter,), in the units of the
+        parameters.
+    """
+    return numpy.sqrt(2. * numpy.abs(numpy.diagonal(hessian_inv)))

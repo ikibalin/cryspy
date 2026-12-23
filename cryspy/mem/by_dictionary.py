@@ -21,6 +21,7 @@ from cryspy.numerics.crystallography.unit_cell import (
 from cryspy.numerics.error_simplex import (
     error_estimation_simplex,
 )
+from cryspy.numerics.inversed_hessian import calc_sigma_by_inversed_hessian
 from cryspy.numerics.matrix_operations import calc_m_v, calc_vv_as_v1_v2_v1
 from cryspy.numerics.mem.mempy import (
     calc_chi_atoms,
@@ -1566,7 +1567,7 @@ def mempy_parameters_refinement(  # noqa: PLR0915
     if "hess_inv" in res.keys():
         hess_inv = res["hess_inv"]
         dict_in_out["hess_inv"] = hess_inv
-        sigma_p = numpy.sqrt(numpy.abs(numpy.diag(hess_inv)))
+        sigma_p = calc_sigma_by_inversed_hessian(hess_inv)
         atom_para_susceptibility_sigma = numpy.zeros_like(
             atom_para_susceptibility
         )

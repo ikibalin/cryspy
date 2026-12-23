@@ -14,6 +14,7 @@ import numpy
 from cryspy.cif.base.globaln import GlobalN
 from cryspy.cif.base.parameter_paths import take_dict_paths_and_bounds, take_parameter_records
 from cryspy.exceptions import RefinementError
+from cryspy.numerics.inversed_hessian import calc_sigma_by_inversed_hessian
 from cryspy.numerics.multistart import (
     calc_chi_sq_p_value,
     minimize_multistart,
@@ -114,7 +115,7 @@ class _MultistartProblem:
             self.flag_stopped = True
             raise StopIteration
         if self.sigma_first is None and "hess_inv" in result.optimize_result:
-            self.sigma_first = numpy.sqrt(numpy.abs(numpy.diag(result.optimize_result["hess_inv"])))
+            self.sigma_first = calc_sigma_by_inversed_hessian(result.optimize_result["hess_inv"])
         values_minimum = self.take_values(global_dict)
         chi_sq = self.calc_chi_sq(values_minimum)
         logger.info(f"Local refinement {n_local_done:}: chi_sq/n = {chi_sq / self.n_point:.4g}.")

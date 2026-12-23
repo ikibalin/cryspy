@@ -21,6 +21,7 @@ from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
 from cryspy.model.tof import TOF
 from cryspy.numerics.inversed_hessian import (
+    calc_sigma_by_inversed_hessian,
     estimate_inversed_hessian_matrix,
 )
 from cryspy.numerics.profiles.background_points import (
@@ -313,10 +314,10 @@ def refine_by_rhochi(
                     "stopped": flag_stopped}
         if "hess_inv" in res.keys():
             hess_inv = res["hess_inv"]
-            sigma_p = numpy.sqrt(numpy.abs(numpy.diag(hess_inv)))
+            sigma_p = calc_sigma_by_inversed_hessian(hess_inv)
             # a parameter the residuals do not depend on has sigma 0 (no column of the Jacobian) and no correlation
             sigma_product = sigma_p[:, na] * sigma_p[na, :]
-            correlation_matrix = numpy.divide(hess_inv, sigma_product, out=numpy.zeros_like(hess_inv),
+            correlation_matrix = numpy.divide(2. * hess_inv, sigma_product, out=numpy.zeros_like(hess_inv),
                                               where=sigma_product > 0.)
             dict_out["correlation_matrix"] = correlation_matrix
 
@@ -333,8 +334,8 @@ def refine_by_rhochi(
     else:
         chi_sq, delta_p, parameter_name, der_chi_sq, dder_chi_sq, dict_in_out = rhochi_lsq_by_dictionary(obj_dict)
         hessian = numpy.linalg.inv(dder_chi_sq)
-        sigma_p = numpy.sqrt(numpy.diag(hessian))
-        correlation_matrix = hessian/(sigma_p[:, na]*sigma_p[na, :])
+        sigma_p = calc_sigma_by_inversed_hessian(hessian)
+        correlation_matrix = 2. * hessian/(sigma_p[:, na]*sigma_p[na, :])
         sigma_p[numpy.isnan(sigma_p)] = 0.
         correlation_matrix[numpy.isnan(correlation_matrix)] = 0.
         dict_out = {"chi_sq": chi_sq, "parameter_name": parameter_name,"der_chi_sq":der_chi_sq,
@@ -488,7 +489,8 @@ def rhochi_inversed_hessian(global_object: GlobalN):
 
     The matrix of the refined parameters is found by numerical
     derivatives of chi_sq and added to the object (inversed_hessian);
-    the sigmas of the parameters are taken from its diagonal.
+    the sigmas of the parameters are the square roots of twice its
+    diagonal (the covariance is twice the inverse Hessian of chi_sq).
 
     Parameters
     ----------

@@ -4,17 +4,19 @@ import html
 import numpy
 
 from cryspy.cif.base.itemn import ItemN
+from cryspy.numerics.inversed_hessian import calc_sigma_by_inversed_hessian
 from cryspy.numerics.markdown import HTML_TABLE_OPEN
 
 
 def inversed_hessian_to_correlation(inv_hessian):
-    """Calculate correlation matrix and sigmas for inversed hessian matrix."""
-    np_sigma_sq = numpy.diagonal(inv_hessian)
-    np_sigma = numpy.sqrt(numpy.abs(np_sigma_sq))
+    """Correlation matrix and sigmas (calc_sigma_by_inversed_hessian) of
+    the parameters from the inverse Hessian matrix of chi^2."""
+    np_sigma = calc_sigma_by_inversed_hessian(inv_hessian)
     np_sigma_sq_matrix = numpy.outer(np_sigma, np_sigma)
     eps = 1e-12
     np_safe_sigma = numpy.where(np_sigma_sq_matrix == 0, eps, np_sigma_sq_matrix)
-    np_correlation_matrix = inv_hessian / np_safe_sigma
+    # the covariance is twice the inverse Hessian of chi^2
+    np_correlation_matrix = 2. * inv_hessian / np_safe_sigma
     return np_correlation_matrix, np_sigma
 
 class InversedHessian(ItemN):
@@ -143,7 +145,8 @@ class InversedHessian(ItemN):
             np_sigma = self.sigma
 
             np_na = numpy.newaxis
-            np_hessian = np_correlation*np_sigma[:, np_na]*np_sigma[np_na, :]
+            # the inverse Hessian of chi^2 is half the covariance
+            np_hessian = 0.5*np_correlation*np_sigma[:, np_na]*np_sigma[np_na, :]
             self.set_inversed_hessian(np_hessian)
             ls_out = [f"{lab:7} "+" ".join([f"{val:.10e}" for val in hess])
                       for lab, hess in zip(self.label, self.matrix)]
