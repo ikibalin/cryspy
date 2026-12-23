@@ -360,6 +360,34 @@ def test_phase_without_a_crystal_is_named_by_the_assistant():
     assert "The phase 'pbso4' names no crystal" in text
 
 
+def test_pattern_without_a_phase_is_a_powder_experiment_to_index():
+    """A powder pattern without its phase loop (no phase known yet) is read
+    as a powder experiment, not as an unknown data block: the summary and
+    the errors of a calculation give the route of the indexing, which adds
+    the phase."""
+    from cryspy.assistant.tools import run_assistant_tool
+    obj = load_pbso4_without_crystal()
+    obj.pd_pd.items[:] = [item for item in obj.pd_pd.items if type(item).__name__ not in (
+        "PhaseL", "PdPeakL", "PdProcL", "ReflnL")]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        obj = cryspy.str_to_globaln(obj.to_cif())
+    experiment = obj.pd_pd
+    assert type(experiment).__name__ == "Pd" and not experiment.is_attribute("phase")
+    text = run_assistant_tool(obj, "summarize_object", {})["text"]
+    assert "NO_PHASE: the powder pattern has no phase" in text and "index_powder_pattern" in text
+    for name in ("calculate", "profile_matching"):
+        text = run_assistant_tool(obj, name, {})["text"]
+        assert "The experiment pd_pd has no phase" in text, text
+        assert "add_indexed_phase" in text and "(at " not in text
+    text = run_assistant_tool(obj, "diagnose_fit", {})["text"]
+    assert "NO_PHASE" in text and "index_powder_pattern" in text
+    experiment.adapt_background_points()
+    cryspy.index_powder_pattern(obj)
+    cryspy.add_indexed_phase(obj, 1)
+    assert [str(phase.label) for phase in experiment.phase.items] == ["phase_1"]
+
+
 def test_crystal_of_a_known_cell_is_added_for_the_profile_matching():
     """The cell of the phase pbso4 given by the person (that of the example):
     add_crystal_by_cell makes the crystal of the phase, and the profile

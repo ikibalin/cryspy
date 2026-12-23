@@ -246,7 +246,14 @@ def test_derivatives_of_absorption_parameters(f_name, flag_mu):
 def test_estimate_and_apply_by_assistant():
     obj = cryspy.load_file(F_TBTE3)
     result = cryspy.call_assistant_tool(obj, "estimate_absorption", {})
-    assert result["missing"][0]["name"] == "crystal_size"
+    d_missing = result["missing"][0]
+    assert d_missing["name"] == "crystal_size" and d_missing["options"] == ["not known"]
+    # a size that is not known is an answer: the transmissions of a few sizes, no question again
+    for text in ("not known", "Not sure.", "не знаю"):
+        assert cryspy.convert_assistant_answer(d_missing, text) == 0.
+    result = cryspy.call_assistant_tool(obj, "estimate_absorption", {"crystal_size": 0.})
+    assert result["missing"] == [] and "The size of the crystal is not known" in result["text"]
+    assert "D = 2 mm" in result["text"]
     result = cryspy.call_assistant_tool(obj, "estimate_absorption", {"crystal_size": 2.})
     assert "NOT needed" in result["text"]
     assert "mu = 0.059" in result["text"]

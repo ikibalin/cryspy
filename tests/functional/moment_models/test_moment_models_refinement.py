@@ -168,5 +168,7 @@ def test_stevens_parameters_from_magnetization():
     item = rcif.crystal_syn.atom_site_crystal_field["Yb1"]
     for name, value_true in (("b_2_0", -0.3), ("b_4_0", 0.002)):
         value, sigma = take_value_sigma(item, name)
-        assert 0. < sigma < 0.2 * abs(value_true)
+        # B_4^0 is known to 20-25 % (0.0005 from the Jacobian of the
+        # residuals); the limit of 20 % held only with sigmas sqrt(2) too small
+        assert 0. < sigma < 0.3 * abs(value_true)
         assert abs(value - value_true) < 3. * sigma

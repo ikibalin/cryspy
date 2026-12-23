@@ -142,8 +142,9 @@ class Pd(DataN):
 
     Attributes
     ----------
-        - setup, pd_instr_resolution, phase, pd_background, pd_meas (mandatory)
-        - diffrn_radiation, chi2, range, extinction, pd_instr_reflex_asymmetry,
+        - setup, pd_instr_resolution, pd_background, pd_meas (mandatory)
+        - phase (none before the cell is found: index_powder_pattern),
+          diffrn_radiation, chi2, range, extinction, pd_instr_reflex_asymmetry,
           pd_instr_axial_divergence,
           texture, texture_sh, texture_sh_coefficient, sample_goniometer,
           magnetic_broadening, stacking_fault, exclude, pd_proc, pd_peak, refine_ls,
@@ -154,11 +155,11 @@ class Pd(DataN):
     CLASSES_MANDATORY = (
         Setup,
         PdInstrResolution,
-        PhaseL,
         PdBackgroundL,
         PdMeasL,
     )
     CLASSES_OPTIONAL = (
+        PhaseL,
         FieldAveraging,
         DiffrnRadiation,
         Chi2,

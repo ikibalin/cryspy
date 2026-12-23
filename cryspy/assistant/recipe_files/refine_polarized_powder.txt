@@ -1,28 +1,30 @@
 # Polarized powder in a field (up and down patterns): the profile from the sum, the
 # susceptibility from the difference. The induced moments add to the sum too, so the
-# susceptibility starts from a non-zero value.
+# susceptibility starts from a non-zero value. Data at one field and temperature: the
+# susceptibility tensor; at several fields or temperatures: then the g-tensor or the crystal field.
 Recipe refine_polarized_powder: Refinement of a polarized powder pattern
-Requests: refine the polarized powder, susceptibility from powder, polarized neutron powder diffraction
+Requests: refine the polarized powder, susceptibility from powder, polarized neutron powder diffraction, field-induced moments, local anisotropy
 For: powder_1d, polarized
 
-1. start: Fix all, give the susceptibility a start value and read the misfit.
-   Actions: fix_parameters; set_parameter {"path": "chi_11", "value": 0.1, "if_zero": true}; calculate; diagnose_fit
+1. start: Fix all, define the background from the measured pattern (the sum of up and down), give the magnetic atoms a susceptibility tensor with the best start value and read the misfit. check_polarized_powder_model proposes the magnetic atoms (the ions of the knowledge base) and asks for a missing field or polarization.
+   Actions: fix_parameters; call_method {"method": "define_background_points"}; check_polarized_powder_model; diagnose_fit
    Success: chi_sq/n is a number.
    Otherwise: Stop and explain the error.
-2. scale: Scale factor alone.
-   Actions: refine_parameters {"pattern": "scale"}; refine
+2. profile: The background, the zero shift, the cell and the peak shape by profile matching (free intensities of the sum), before the scale and the susceptibility.
+   When: diagnose_fit reports SHIFT, WIDTH or BACKGROUND
+   Actions: use_recipe {"name": "profile_matching"}
+3. scale: The Rietveld refinement with the profile fixed: the scale factor alone.
+   Actions: fix_parameters; refine_parameters {"pattern": "scale"}; refine
    Otherwise: Stop: without the scale nothing else can be refined.
-3. background: The background points adapted to the calculated pattern (placed between the peaks, at least 5 degrees apart, intensities fitted, points not needed removed), then refined.
-   Actions: call_method {"method": "adapt_background_points"}; refine_parameters {"pattern": "pd_background"}; refine
-4. zero_cell: Zero shift, then the unit cell.
-   Actions: refine_parameters {"pattern": "offset_ttheta"}; refine; refine_parameters {"pattern": "unit cell"}; refine
-5. width: Peak width W.
-   Actions: refine_parameters {"pattern": "pd_instr_resolution.w"}; refine
-6. chi_iso: Isotropic susceptibility of the magnetic atoms.
+4. chi_iso: Isotropic susceptibility of the magnetic atoms.
    Actions: set_chi_type {"chi_type": "Ciso"}; refine_parameters {"pattern": "chi_11"}; refine
-7. chi_aniso: Anisotropic susceptibility, kept only when chi_sq/n gets clearly better (more than 5 %).
+5. chi_aniso: Anisotropic susceptibility (the components the site symmetry allows), kept only when chi_sq/n gets clearly better (more than 5 %). A local anisotropy gives magnetic intensity at reflections the space group forbids (k = 0, as (200) of a pyrochlore): such a peak calls for it.
    Actions: set_chi_type {"chi_type": "Cani"}; refine_parameters {"pattern": "atom_site_susceptibility"}; refine
+6. background: The background points adapted to the calculated pattern (placed between the peaks, at least 5 degrees apart, intensities fitted, points not needed removed), then refined with the susceptibility.
+   Actions: call_method {"method": "adapt_background_points"}; refine_parameters {"pattern": "pd_background"}; refine
+7. nonlinear: Data at several fields or temperatures (check_polarized_powder_model says so): a moment not linear in the field. Replace the susceptibility rows of the magnetic atoms (remove_item) by the g-tensor of an effective spin 1/2 (add_item atom_site_g_tensor, isotropic Giso, then Gani), refine it and keep it when chi_sq/n gets clearly better; for rare-earth ions the crystal field (atom_site_crystal_field) is the next model, only when the user wants it.
+   When: the polarized data are at several fields or temperatures
 8. check: What is still wrong.
    Actions: use_recipe {"name": "check_result"}
 
-Final answer: chi_sq/n at the start and at the end, the susceptibility tensors with sigmas, the steps done, skipped and undone with the reason.
+Final answer: chi_sq/n at the start and at the end, the model of the induced moments (susceptibility or g-tensor) with sigmas, the steps done, skipped and undone with the reason.

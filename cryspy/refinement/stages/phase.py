@@ -64,13 +64,28 @@ def form_missing_crystal_message(dict_crystals: list, l_label: list, experiment:
             "indexed phase (add_indexed_phase).")
 
 
+# experiments whose model is their phases: without a phase loop nothing describes them
+PREFIXES_OF_PHASES = ("pd_", "pd2d_", "tof_")
+
+
+def form_no_phase_message(experiment: str) -> str:
+    """What to do with a powder experiment without phases."""
+    return (f"The experiment {experiment:} has no phase: no crystal describes its pattern. Add the crystal "
+            "(its cell, space group and atoms) and a phase with its label; when the cell is not known, index "
+            "the powder pattern (index_powder_pattern, after its background is defined: "
+            "adapt_background_points) and add the indexed phase (add_indexed_phase).")
+
+
 def check_phases_of_experiments(global_dict: dict) -> None:
     """Every phase of every experiment names a crystal of global_dict
     (data block crystal_<label>; a phase without a label takes the first
-    crystal); RefinementError names the missing ones."""
+    crystal); RefinementError names the missing ones, and a powder
+    experiment without phases."""
     dict_crystals = [value for key, value in global_dict.items() if key.startswith("crystal_")]
     l_name = [str(dict_crystal["name"]).lower() for dict_crystal in dict_crystals]
     for key, dict_exp in global_dict.items():
+        if key.startswith(PREFIXES_OF_PHASES) and isinstance(dict_exp, dict) and "phase_name" not in dict_exp:
+            raise RefinementError(form_no_phase_message(key))
         if key.startswith("crystal_") or not isinstance(dict_exp, dict) or "phase_name" not in dict_exp:
             continue
         l_missing = [str(label) for label in dict_exp["phase_name"]

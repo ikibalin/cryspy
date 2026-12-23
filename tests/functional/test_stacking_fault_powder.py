@@ -93,6 +93,8 @@ def test_diagnosis_finds_the_rule_and_the_layers():
     s_diagnosis = cryspy.diagnose_peak_widths(rcif)
     assert "SELECTIVE_WIDTH" in s_diagnosis and "k odd" in s_diagnosis
     assert "STACKING_FAULTS" in s_diagnosis and "best layers (" in s_diagnosis
+    # its chi_sq/n are of fits of its own: R&R compared them with a profile matching
+    assert "not with the chi_sq/n of a refinement or a profile matching" in s_diagnosis
     from cryspy.assistant.tools import tool_diagnose_fit
     assert "SELECTIVE_WIDTH" in tool_diagnose_fit(rcif)
 

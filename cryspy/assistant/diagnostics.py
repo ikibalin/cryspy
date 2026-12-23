@@ -6,9 +6,12 @@ calculation: 1D powder (pd_proc), time of flight (tof_proc), single-crystal
 intensities and flip ratios (diffrn_refln).
 """
 
+import re
+
 import numpy
 
 from cryspy.assistant import experiments
+from cryspy.assistant.history import take_history
 from cryspy.numerics.fit_diagnostics import (
     calc_chi_sq_decrease,
     diagnose_flip_ratios,
@@ -70,8 +73,16 @@ def diagnose_profile(block) -> list[tuple]:
         ttheta = columns.get("ttheta_corrected", x)
         sthovl = calc_sthovl_by_ttheta(numpy.radians(ttheta), float(block.setup.wavelength))
         sthovl = sthovl[flag]
-    return diagnose_powder_profile(x[flag], y_obs[flag], sigma[flag], y_calc[flag], net[flag],
-                                   sthovl=sthovl, flag_time=flag_time)
+    l_sign = diagnose_powder_profile(x[flag], y_obs[flag], sigma[flag], y_calc[flag], net[flag],
+                                     sthovl=sthovl, flag_time=flag_time)
+    if "intensity" not in columns:  # polarized: a small model compared it with chi_sq/n of the refinement
+        l_sign = [(key, text.replace("chi_sq/n = ", "chi_sq/n of the sum up + down = ", 1) + SUM_ONLY
+                   if key == "FIT" else text) for key, text in l_sign]
+    return l_sign
+
+
+SUM_ONLY = (" (the calculation and the refinement add the difference up - down to chi_sq, so their chi_sq/n "
+            "differs; compare a diagnosis with a diagnosis)")
 
 
 ASYMMETRY_STEP = 0.01  # step of the asymmetry parameters for their derivatives
@@ -220,6 +231,21 @@ def form_profile_steps(l_key) -> str:
     return "; ".join(ls_step)
 
 
+SUSCEPTIBILITY_FIRST = (
+    " The magnetic atoms {atoms} have no susceptibility yet: give it first (tool check_polarized_powder_model, "
+    "recipe refine_polarized_powder). In a field their induced moments add a magnetic intensity that falls "
+    "with the magnetic form factor: a nuclear model shows it as SCALE and INTENSITY_TREND (I_obs/I_calc "
+    "falls), which displacement parameters must not take up.")
+
+
+def is_susceptibility_missing(cryspy_object, block) -> bool:
+    """A polarized experiment whose crystals have no susceptibility of
+    their atoms (atom_site_susceptibility)."""
+    return ("polarized" in experiments.take_experiment_kinds(cryspy_object, block)
+            and not any(crystal.is_attribute("atom_site_susceptibility")
+                        for crystal in experiments.take_experiment_crystals(cryspy_object, block)))
+
+
 def form_magnetic_note(cryspy_object, block) -> str:
     """Magnetic parameters only for the potentially magnetic atoms; the
     susceptibility first for polarized data."""
@@ -228,6 +254,8 @@ def form_magnetic_note(cryspy_object, block) -> str:
                          for label in guess_magnetic_atoms(crystal)})
     if not l_magnetic:
         return " No atom of the crystal is potentially magnetic: no magnetic parameter is refined."
+    if is_susceptibility_missing(cryspy_object, block):
+        return SUSCEPTIBILITY_FIRST.format(atoms=", ".join(l_magnetic))
     s_polarized = (" For polarized data describe the difference first by the susceptibility of these atoms, "
                    "then think of an ordered magnetic structure."
                    if "polarized" in experiments.take_experiment_kinds(cryspy_object, block) else
@@ -236,30 +264,88 @@ def form_magnetic_note(cryspy_object, block) -> str:
     return f" Magnetic parameters only for the potentially magnetic atoms {', '.join(l_magnetic)}.{s_polarized}"
 
 
+BACKGROUND_PULLED = (
+    "The background points were refined in this fit and are still off between the peaks: the misfit of the "
+    "peaks pulls them (least squares lift the background under badly described peaks), so placing them "
+    "again does not help; it is done after the peak shape is described.")
+
+
+def is_background_refined(block) -> bool:
+    """The intensities of all the background points of a 1D powder pattern
+    are marked for refinement (they were fitted with the last fit)."""
+    if not block.is_attribute("pd_background"):
+        return False
+    l_flag = [bool(getattr(item, "intensity_refinement", False)) for item in block.pd_background.items]
+    return len(l_flag) > 0 and all(l_flag)
+
+
 def advise_powder_step(cryspy_object, block, l_sign: list, flag_matching: bool,
                        flag_no_atoms: bool = False) -> str:
     """NEXT: the next step of the route of a powder refinement (help page
     powder_strategy) by the findings of a 1D powder pattern; flag_no_atoms:
-    its crystals have no atoms yet."""
+    its crystals have no atoms yet. A BACKGROUND of a profile matching
+    whose background points were refined is not advised again
+    (BACKGROUND_PULLED): an assistant placed them again and again."""
     l_key = {key for key, _ in l_sign}
+    s_pulled = ""
+    if flag_matching and "BACKGROUND" in l_key and is_background_refined(block):
+        l_key.discard("BACKGROUND")
+        s_pulled = f"{BACKGROUND_PULLED:} "
+    return f"NEXT: {s_pulled:}{form_powder_step(cryspy_object, block, l_key, flag_matching, flag_no_atoms):}"
+
+
+PROFILE_MATCHED = (
+    "The profile was described by a profile matching: the background and the widths found now "
+    "follow the systematic misfit of the intensities (SCALE, INTENSITY_TREND: least squares lift the "
+    "background under too weak peaks), so the intensities come first. ")
+
+
+def is_profile_matched(cryspy_object) -> bool:
+    """A profile matching was done since the object was opened (pd_peak of
+    a file may be of an old profile: a small model skipped the profile
+    matching of a file with it)."""
+    return take_history(cryspy_object).flag_profile_matched
+
+
+def form_powder_step(cryspy_object, block, l_key: set, flag_matching: bool, flag_no_atoms: bool) -> str:
+    """The next step of advise_powder_step by the keys of the findings. A
+    model whose profile was matched before and whose intensities are off
+    goes on with the intensities (PROFILE_MATCHED), not back to the
+    profile: a small model went back and forth."""
     s_profile = form_profile_steps(l_key)
+    flag_intensity = bool(l_key & set(L_INTENSITY_KEYS))
+    # a systematic error of the intensities (not a scatter of some peaks) lifts the background
+    flag_systematic = bool(l_key & {"SCALE", "INTENSITY_TREND"})
+    if s_profile and not flag_matching and flag_systematic and not flag_no_atoms and is_profile_matched(cryspy_object):
+        s_intensity = form_intensity_step(cryspy_object, block)
+        s_peaks = f" Then {NEXT_PEAKS}" if "UNEXPLAINED_PEAK" in l_key else ""
+        return PROFILE_MATCHED + s_intensity[:1].upper() + s_intensity[1:] + s_peaks
     if s_profile and not flag_matching:
-        return f"NEXT: {NEXT_PROFILE} Here: {s_profile}."
+        return f"{NEXT_PROFILE} Here: {s_profile}."
     if s_profile:
         # the peaks the model does not explain also lift the background around them
         s_peaks = f" Then {NEXT_PEAKS}" if "UNEXPLAINED_PEAK" in l_key else ""
-        return f"NEXT: refine in the profile matching {s_profile}.{s_peaks}"
+        return f"refine in the profile matching {s_profile}.{s_peaks}"
     if "UNEXPLAINED_PEAK" in l_key:
-        return f"NEXT: {NEXT_PEAKS}"
+        return NEXT_PEAKS
     if flag_no_atoms:
-        return f"NEXT: {NEXT_STRUCTURE}"
+        return NEXT_STRUCTURE
     if flag_matching:
-        return f"NEXT: {NEXT_RIETVELD}{form_magnetic_note(cryspy_object, block)}"
-    if l_key & {"SCALE", "INTENSITY_TREND", "INTENSITY_SCATTER"}:
-        return ("NEXT: the parameters of the intensities with the profile fixed (scale, atomic positions, "
-                "B_iso; texture and occupancy only when they really improve the fit)."
-                + form_magnetic_note(cryspy_object, block))
-    return "NEXT: nothing systematic is left; compare chi_sq/n with the quality of the data."
+        return f"{NEXT_RIETVELD}{form_magnetic_note(cryspy_object, block)}"
+    if flag_intensity:
+        return form_intensity_step(cryspy_object, block)
+    return "nothing systematic is left; compare chi_sq/n with the quality of the data."
+
+
+def form_intensity_step(cryspy_object, block) -> str:
+    """The parameters of the intensities; the susceptibility before them
+    for a polarized experiment without it."""
+    s_magnetic = form_magnetic_note(cryspy_object, block)
+    s_intensity = ("the parameters of the intensities with the profile fixed (scale, atomic positions, "
+                   "B_iso; texture and occupancy only when they really improve the fit).")
+    if is_susceptibility_missing(cryspy_object, block) and "susceptibility yet" in s_magnetic:
+        return f"{s_magnetic.strip():} Then {s_intensity:}"
+    return s_intensity + s_magnetic
 
 
 # what a profile matching fits: these findings of its free intensities say nothing
@@ -277,6 +363,15 @@ def take_signatures(cryspy_object, block, n_parameter: int) -> list[tuple] | str
     except (AttributeError, KeyError, TypeError, ValueError) as error:
         return f"no diagnosis ({error:})."
     return "no diagnosis for this kind of experiment."
+
+
+def take_fit_chi_sq_per_n(l_sign: list[tuple]) -> float:
+    """chi_sq/n of the FIT finding (0 without it)."""
+    for key, text in l_sign:
+        match = re.search(r"chi_sq/n = ([0-9]+(?:\.[0-9]+)?(?:e[-+]?[0-9]+)?)", text) if key == "FIT" else None
+        if match:
+            return float(match.group(1))
+    return 0.
 
 
 def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = False,
@@ -317,6 +412,9 @@ def diagnose_object(cryspy_object, experiment: str = "", flag_matching: bool = F
             if flag_pd and calculate is not None:
                 l_sign = diagnose_asymmetry(block, calculate) + l_sign
         ls_out.extend(f"- {key:}: {text:}" for key, text in l_sign)
+        s_anisotropy = experiments.describe_anisotropy_allowed(cryspy_object, block)
+        if s_anisotropy and take_fit_chi_sq_per_n(l_sign) > experiments.ANISOTROPY_MIN_CHI_SQ_PER_N:
+            ls_out.append(f"- ANISOTROPY_ALLOWED: {s_anisotropy:}")
         if block.is_attribute("pd_proc") and flag_pd:
             # SELECTIVE_WIDTH, ALL_BROAD: the widths of the reflections tell the origin of an asymmetry
             l_width = [tuple(line.split(": ", 1)) for line in diagnose_widths_of_reflections(cryspy_object, block)]

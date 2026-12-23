@@ -17,6 +17,8 @@ with 'satellites' measured magnetic satellites H = h ± k: the magnetic
 structure with k is still to be found when its crystal is 'nuclear'.
 """
 
+from typing import Any
+
 import numpy
 
 from cryspy.cif.base.datan import DataN
@@ -32,6 +34,7 @@ from cryspy.model.diffrn import Diffrn
 from cryspy.model.experiment_classes import EXPERIMENT_CLASSES
 from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
+from cryspy.model.tof import TOF
 from cryspy.numerics.crystallography.magnetic_k_symmetry import flag_fractional_indices
 
 KINDS = ("single_crystal", "powder", "powder_1d", "powder_2d", "tof",
@@ -76,6 +79,13 @@ def take_phases_without_crystal(cryspy_object, experiment: DataN) -> list[str]:
             if label.lower() not in l_name and (label != "" or not l_name)]
 
 
+def flag_experiment_without_crystal(cryspy_object, experiment: DataN) -> bool:
+    """Whether no crystal can calculate the experiment: a phase names no
+    crystal, or a powder pattern has no phase at all."""
+    return bool(take_phases_without_crystal(cryspy_object, experiment)) or (
+        isinstance(experiment, Pd) and not experiment.is_attribute("phase"))
+
+
 def flag_scattering_crystal(crystal: Crystal) -> bool:
     """Whether the crystal has an atom of nonzero occupancy: a crystal of a
     known cell only (the placeholder atom X1 of zero occupancy, for the
@@ -84,6 +94,43 @@ def flag_scattering_crystal(crystal: Crystal) -> bool:
         return False
     return any(not atom.is_attribute("occupancy") or float(atom.occupancy) != 0.
                for atom in crystal.atom_site.items)
+
+
+def take_powder_experiments(cryspy_object) -> list[DataN]:
+    """The powder experiments (pd, pd2d, tof): those a profile matching fits."""
+    return [experiment for experiment in take_experiments(cryspy_object)
+            if isinstance(experiment, (Pd, Pd2d, TOF))]
+
+
+def is_background_guess(experiment: DataN) -> bool:
+    """The background of a 1D powder pattern is a guess: no points, one
+    intensity at all points (a constant), or two points at most neither
+    marked for refinement nor refined (sigma 0). Two points placed by
+    adapt_background_points (marked) or refined are a fitted background."""
+    if not experiment.is_attribute("pd_background"):
+        return True
+    l_point = experiment.pd_background.items
+    intensity = numpy.asarray([point.intensity for point in l_point], dtype=float)
+    if intensity.size == 0 or bool(numpy.ptp(intensity) <= 1e-6 * max(float(numpy.abs(intensity).max()), 1.)):
+        return True
+    flag_fitted = any(bool(getattr(point, "intensity_refinement", False))
+                      or float(getattr(point, "intensity_sigma", 0.) or 0.) > 0. for point in l_point)
+    return intensity.size <= 2 and not flag_fitted
+
+
+def define_guessed_backgrounds(cryspy_object) -> list[str]:
+    """Define from the measured pattern (define_background_points) the
+    background of every 1D powder pattern whose background is a guess
+    (is_background_guess); the lines that say what changed. A profile
+    matching cannot make up for a guessed background with free intensities."""
+    ls_out = []
+    for experiment in take_powder_experiments(cryspy_object):
+        if isinstance(experiment, Pd) and experiment.is_attribute("pd_meas") and is_background_guess(experiment):
+            experiment.define_background_points()
+            ls_out.append(f"{experiment.get_name():}: the background was a guess (a constant or two points at "
+                          f"most, never fitted): {len(experiment.pd_background.intensity):} points defined from the "
+                          "measured pattern.")
+    return ls_out
 
 
 def take_experiments_without_peaks(cryspy_object) -> list[str]:
@@ -105,10 +152,18 @@ NO_PEAKS_TEXT = ("its phases have a cell but no atoms yet (only the placeholder 
                  "background is defined (call_method adapt_background_points).")
 
 
+NEXT_INDEX_PHASE = ("define the background from the measured pattern (call_method adapt_background_points), "
+                    "find the cell from the peaks (index_powder_pattern) and add the cell of the best figure of "
+                    "merit (add_indexed_phase), then profile matching.")
+
+
 def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:
     """What the phases without a crystal of the experiment mean and what to
     do; "" when every phase has a crystal."""
     l_label = take_phases_without_crystal(cryspy_object, experiment)
+    if isinstance(experiment, Pd) and not experiment.is_attribute("phase"):
+        return ("NO_PHASE: the powder pattern has no phase, no crystal describes it yet: its model cannot be "
+                f"calculated or refined, by Rietveld or by profile matching.\n- NEXT: {NEXT_INDEX_PHASE:}")
     if not l_label:
         return ""
     s_label = ", ".join(f"'{label:}'" for label in l_label)
@@ -117,9 +172,8 @@ def describe_phases_without_crystal(cryspy_object, experiment: DataN) -> str:
             "the model of this experiment cannot be calculated or refined, by Rietveld or by profile "
             "matching.\n- NEXT: ")
     if isinstance(experiment, Pd):
-        text += ("define the background from the measured pattern (call_method adapt_background_points), find "
-                 "the cell from the peaks (index_powder_pattern) and add the cell of the best figure of merit "
-                 "(add_indexed_phase: it becomes the crystal of this phase), then profile matching.")
+        text += NEXT_INDEX_PHASE.replace("(add_indexed_phase)", "(add_indexed_phase: it becomes the crystal of "
+                                         "this phase)")
     else:
         text += "add the crystal of this phase (its cell, space group and atoms)."
     return text
@@ -246,12 +300,12 @@ def calc_flip_ratio_deviation(experiment: Diffrn) -> float | None:
     return float(numpy.max(l_deviation))
 
 
-def take_field(experiment: Diffrn) -> float:
+def take_field(experiment: DataN) -> float:
     setup = experiment.setup
     return float(setup.field) if setup.is_attribute("field") else 0.
 
 
-def take_polarization(experiment: Diffrn) -> float:
+def take_polarization(experiment: DataN) -> float:
     if not experiment.is_attribute("diffrn_radiation"):
         return 0.
     return float(experiment.diffrn_radiation.polarization)
@@ -283,11 +337,97 @@ def find_flip_ratio_problems(cryspy_object, experiment: Diffrn) -> list[str]:
     return l_problem
 
 
-def set_field(experiment: Diffrn, field: float):
+# categories of the models of the moments induced by a field (one model per atom)
+MOMENT_MODEL_CATEGORIES = ("atom_site_susceptibility", "atom_site_g_tensor", "atom_site_moment_table",
+                           "atom_site_crystal_field")
+POLARIZED_DIFFERENCE_TOLERANCE = 1e-6  # max |I_up - I_down| / max (I_up + I_down) below it: no magnetic scattering
+
+
+def take_induced_moment_atoms(crystal: Crystal) -> list[str]:
+    """Labels of the atoms with a model of the moment induced by the field
+    (susceptibility, g-tensor, table of moments or crystal field) and a
+    magnetic form factor (atom_site_scat)."""
+    if not crystal.is_attribute("atom_site_scat"):
+        return []
+    l_scat = [str(item.label) for item in crystal.atom_site_scat.items]
+    l_label: list[str] = []
+    for name in MOMENT_MODEL_CATEGORIES:
+        if crystal.is_attribute(name):
+            l_label.extend(str(item.label) for item in getattr(crystal, name).items
+                           if str(item.label) in l_scat and str(item.label) not in l_label)
+    return l_label
+
+
+def take_polarized_powder_experiments(cryspy_object, name: str = "") -> list[DataN]:
+    """The 1D and 2D powder experiments with intensities for the two
+    polarizations of the beam (all of them, or the one named)."""
+    l_experiment: list[DataN] = [experiment for experiment in take_experiments(cryspy_object)
+                                 if isinstance(experiment, (Pd, Pd2d)) and
+                                 "polarized" in take_experiment_kinds(cryspy_object, experiment)]
+    if name.strip() != "":
+        l_experiment = [experiment for experiment in l_experiment
+                        if str(experiment.data_name).lower() == name.strip().lower()]
+    return l_experiment
+
+
+def take_temperature(experiment: DataN) -> float | None:
+    setup = experiment.setup
+    return float(setup.temperature) if setup.is_attribute("temperature") else None
+
+
+def take_field_conditions(cryspy_object, crystal: Crystal) -> list[tuple]:
+    """The distinct (field in T, temperature in K or None) of the polarized
+    experiments (flip ratios, polarized powders) of the crystal: several of
+    them call for a model of the moments that is not linear in the field."""
+    l_condition: list[tuple] = []
+    for experiment in take_flip_ratio_experiments(cryspy_object) + take_polarized_powder_experiments(cryspy_object):
+        if crystal not in take_experiment_crystals(cryspy_object, experiment):
+            continue
+        temperature = take_temperature(experiment)
+        condition = (round(take_field(experiment), 4), None if temperature is None else round(temperature, 3))
+        if condition not in l_condition:
+            l_condition.append(condition)
+    return l_condition
+
+
+def calc_polarized_difference(experiment: DataN) -> float | None:
+    """max |I_up - I_down| / max (I_up + I_down) of the calculated net
+    intensities of a 1D powder pattern; None before a calculation or for
+    another experiment."""
+    if not (isinstance(experiment, Pd) and experiment.is_attribute("pd_proc")):
+        return None
+    pd_proc: Any = experiment.pd_proc  # its columns are set by the calculation
+    if not (pd_proc.is_attribute("intensity_plus_net") and pd_proc.is_attribute("intensity_minus_net")):
+        return None
+    intensity_plus = numpy.asarray(pd_proc.intensity_plus_net, dtype=numpy.float64)
+    intensity_minus = numpy.asarray(pd_proc.intensity_minus_net, dtype=numpy.float64)
+    total = float(numpy.max(numpy.abs(intensity_plus + intensity_minus))) if intensity_plus.size else 0.
+    if total == 0.:
+        return 0.
+    return float(numpy.max(numpy.abs(intensity_plus - intensity_minus))) / total
+
+
+def take_lande_of_atom(crystal: Crystal, label: str) -> float:
+    """Lande factor of the ion of the atom from the knowledge base (the ion
+    of its type_symbol, otherwise the guess of the ion of its element); 2
+    (spin only) when it is not known."""
+    from cryspy.cif.functions.magnetic_ions import guess_magnetic_ion
+    from cryspy.numerics.knowledge_tables import take_magnetic_ions
+    from cryspy.numerics.strings import take_element
+    type_symbol = str(crystal.atom_site[label].type_symbol)
+    d_ion = take_magnetic_ions().get(type_symbol)
+    if d_ion is None or d_ion["moment"] == 0.:
+        d_ion = guess_magnetic_ion(crystal, take_element(type_symbol))["ion_data"]
+    if d_ion is None or d_ion["lande"] is None:
+        return 2.
+    return float(d_ion["lande"])
+
+
+def set_field(experiment: DataN, field: float):
     experiment.setup.field = field
 
 
-def set_polarization(experiment: Diffrn, polarization: float):
+def set_polarization(experiment: DataN, polarization: float):
     if experiment.is_attribute("diffrn_radiation"):
         experiment.diffrn_radiation.polarization = polarization
     else:
@@ -337,6 +477,54 @@ def set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> list[str]:
                 l_changed.append(f"{crystal.data_name:}: {item.label:}")
         crystal.apply_constraints()
     return l_changed
+
+
+def take_free_susceptibility_components(crystal: Crystal, label: str) -> list[str]:
+    """Components of the susceptibility tensor of the atom left free by the
+    symmetry of its site in an anisotropic tensor (Cani): 'chi_11' alone
+    when the site allows only an isotropic one."""
+    from cryspy.cif.categories.site_tensor import TENSOR_COMPONENTS, calc_constr_matrix, calc_independent_lines
+    sc_tensor = calc_constr_matrix(crystal.atom_site[label].calc_sc_chi(crystal.space_group, crystal.cell))
+    return [f"chi_{TENSOR_COMPONENTS[index]:}" for index in calc_independent_lines(sc_tensor)]
+
+
+def take_isotropic_anisotropic_sites(crystal: Crystal) -> dict[str, list[str]]:
+    """{label: free components} of the atoms with an isotropic susceptibility
+    (Ciso) whose site allows an anisotropic one (more than one component
+    free in Cani)."""
+    if not crystal.is_attribute("atom_site_susceptibility"):
+        return {}
+    d_out = {}
+    for item in crystal.atom_site_susceptibility.items:
+        if item.is_isotropic():
+            l_component = take_free_susceptibility_components(crystal, str(item.label))
+            if len(l_component) > 1:
+                d_out[str(item.label)] = l_component
+    return d_out
+
+
+ANISOTROPY_TEXT = ("the sites of {atoms} allow an anisotropic susceptibility (Cani, its free components "
+                   "in brackets) but their tensors are isotropic (Ciso): after chi_11 is refined, set_chi_type Cani "
+                   "for {labels}, refine the susceptibility and keep Cani when chi_sq/n gets clearly better "
+                   "(step chi_aniso of the recipe {recipe}). A local anisotropy (an Ising ion) is not "
+                   "described by Ciso, whatever chi_11, kappa or the Lande factor.")
+ANISOTROPY_MIN_CHI_SQ_PER_N = 2.  # a good fit needs no other model
+
+
+def describe_anisotropy_allowed(cryspy_object, experiment: DataN) -> str:
+    """ANISOTROPY_ALLOWED text of the polarized experiment (flip ratios or
+    polarized powder) whose crystals have Ciso atoms on sites that allow
+    Cani; "" otherwise."""
+    l_kind = take_experiment_kinds(cryspy_object, experiment)
+    if "polarized" not in l_kind:
+        return ""
+    d_atom = {label: l_component for crystal in take_experiment_crystals(cryspy_object, experiment)
+              for label, l_component in take_isotropic_anisotropic_sites(crystal).items()}
+    if not d_atom:
+        return ""
+    s_atom = ", ".join(f"{label:} ({', '.join(l_component):})" for label, l_component in d_atom.items())
+    recipe = "refine_flip_ratio_nuclear" if "flip_ratio" in l_kind else "refine_polarized_powder"
+    return ANISOTROPY_TEXT.format(atoms=s_atom, labels=" ".join(d_atom), recipe=recipe)
 
 
 def scan_chi_start(cryspy_object, l_item: list[AtomSiteSusceptibility]) -> float:

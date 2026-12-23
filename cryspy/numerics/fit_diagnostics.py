@@ -370,7 +370,9 @@ def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: 
         span = float(numpy.max(variable) - numpy.min(variable))
         if slope_sigma > 0. and abs(slope) > 3. * slope_sigma and abs(slope * span) > 0.1:
             direction = "falls" if slope < 0 else "grows"
-            hint = ("calculated intensities fall off too slowly: larger displacement parameters"
+            # a magnetic intensity missing from the model falls with the magnetic form factor too
+            hint = ("calculated intensities fall off too slowly: larger displacement parameters, or a "
+                    "magnetic intensity missing from the model (induced or ordered moments)"
                     if slope < 0 else "calculated intensities fall off too fast: smaller "
                     "displacement parameters (or absorption)")
             l_out.append(("INTENSITY_TREND", f"I_obs/I_calc {direction} with {s_variable:} "

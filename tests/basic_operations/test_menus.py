@@ -8,6 +8,7 @@ from cryspy.assistant.menus import (
     group_methods_for_menu,
     group_procedures_for_menu,
     is_hidden_in_menu,
+    split_menu_path,
     take_first_word_menu,
     take_menu,
 )
@@ -133,3 +134,12 @@ def test_list_methods_by_menus(monkeypatch):
     assert "menu Calculate: " in text and "calc_hkl" in text
     assert "estimate_background: " in text  # out of menus: with its summary
     assert "a menu name" in text
+
+
+def test_menu_path_of_file_conversions():
+    """The conversions to other programs go to File > Import / Export."""
+    assert split_menu_path("File > Import > FullProf") == ["File", "Import", "FullProf"]
+    assert split_menu_path("Calculate") == ["Calculate"]
+    d_menu = group_procedures_for_menu()
+    assert [function.__name__ for function in d_menu["File > Import > FullProf"]] == ["add_fullprof_files"]
+    assert [function.__name__ for function in d_menu["File > Export > FullProf"]] == ["save_fullprof_files"]

@@ -176,6 +176,52 @@ def rhochi_one_iteration_by_dictionary(
 
 # methods of scipy.optimize.minimize that use the gradient (jac)
 GRADIENT_METHODS = ("bfgs", "cg", "l-bfgs-b", "tnc", "slsqp", "newton-cg", "trust-constr")
+# the default method: the least squares of the residuals (Levenberg-Marquardt type, trust region)
+LEAST_SQUARES = "least_squares"
+# the least squares stop when chi_sq and the parameters (in their scale) change by less than this share
+LEAST_SQUARES_TOLERANCE = 1e-6
+# residual of a calculation that failed (non-finite or of another length): chi_sq of 1e30 at most
+FAILED_RESIDUAL = 1e15
+
+
+def form_residual_vector(global_dict: dict, dict_in_out: dict) -> numpy.ndarray:
+    """The vector of the least squares at the last calculation
+    (rhochi_calc_chi_sq_by_dictionary with dict_in_out): the residuals
+    (exp - model)/sigma of every experiment (its "residual"), then the
+    square root of the punishment function (restraints, soft
+    constraints). An experiment without residuals, or whose sum of
+    squares is not its chi_sq (1e30 for a NaN), gives the square root of
+    its chi_sq alone. The sum of squares of the vector is the function
+    minimized, chi_sq + punishment (a negative punishment counts as 0).
+
+    Parameters
+    ----------
+    global_dict : dict
+        Dictionary of the global object at the calculated parameters.
+    dict_in_out : dict
+        Output of the calculation: {name of an experiment: {"chi_sq", "residual", ...}}.
+
+    Returns
+    -------
+    numpy.ndarray
+        Residuals, shape (n_residual,).
+    """
+    l_part = []
+    for dict_exp in dict_in_out.values():
+        if not isinstance(dict_exp, dict) or "chi_sq" not in dict_exp:
+            continue
+        chi_sq, residual = float(dict_exp["chi_sq"]), dict_exp.get("residual")
+        if residual is not None and numpy.all(numpy.isfinite(residual)) and \
+                abs(float(residual @ residual) - chi_sq) <= 1e-9 * max(chi_sq, 1.):
+            l_part.append(numpy.asarray(residual, dtype=float))
+        else:
+            l_part.append(numpy.array([numpy.sqrt(max(chi_sq, 0.))]))
+    punishment = calc_punishment_function(global_dict)
+    if has_punishment(global_dict):
+        l_part.append(numpy.array([numpy.sqrt(max(float(punishment), 0.))]))
+    if len(l_part) == 0:
+        return numpy.zeros((0,), dtype=float)
+    return numpy.concatenate(l_part)
 
 
 def take_free_derivatives(der_chi_sq, parameter_names: list, names_free: list, names_dep: list, matrix_m):
@@ -219,8 +265,8 @@ def form_parameter_name(way: tuple, parameter_paths: dict = None) -> str:
 
 
 def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
-        global_dict: dict, method: str = "BFGS", callback: Callable = None,
-        *, progress_callback: Callable = None, parameter_paths: dict = None):
+        global_dict: dict, method: str = LEAST_SQUARES, callback: Callable = None,
+        *, progress_callback: Callable = None, parameter_paths: dict = None, parameter_bounds: dict = None):
     """Refine the parameters of global_dict by minimization of chi_sq.
 
     Parameters
@@ -229,7 +275,15 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         Dictionary of the global object (``GlobalN.get_dictionary()``),
         refined in place.
     method : str
-        Minimization method of ``scipy.optimize.minimize`` or
+        ``"least_squares"`` (the default): the least squares of the
+        residuals of all experiments (form_residual_vector) by
+        ``scipy.optimize.least_squares``, a trust region of the
+        Levenberg-Marquardt type with the Gauss-Newton Hessian J^T J and
+        the parameters scaled by the columns of the Jacobian (forward
+        differences), as FullProf, GSAS and Jana refine; it does not
+        depend on the scale of chi_sq (sigmas of 0.1 under counts of 100)
+        nor on the units of the parameters. Or a minimization method of
+        ``scipy.optimize.minimize`` (BFGS, ...) or
         ``"basinhopping [T=..., niter=...]"``. The gradient methods
         (GRADIENT_METHODS: BFGS, L-BFGS-B, ...) get the analytical
         derivatives of chi_sq where the experiments give them (single
@@ -239,7 +293,7 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         finite differences of scipy.
     callback : callable, optional
         Passed to ``scipy.optimize.minimize`` unchanged, called as
-        ``callback(xk)``.
+        ``callback(xk)``; the least squares call it at every iteration.
     progress_callback : callable, optional
         Called after every iteration of the minimizer as
         ``progress_callback(info)``. ``info`` is a dict with keys
@@ -253,6 +307,10 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     parameter_paths : dict, optional
         Readable names of the parameters in the log: way -> path
         (``cryspy.cif.base.parameter_paths.take_dict_paths``).
+    parameter_bounds : dict, optional
+        Way -> (lower, upper) of the parameters with limits, in the units of
+        the dictionary (``cryspy.cif.base.parameter_paths.take_dict_paths_and_bounds``):
+        the least squares keep the free parameters within them.
 
     Returns
     -------
@@ -260,6 +318,8 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         chi_sq, parameter_names, dict_in_out and optimize_result, the result
         of the minimizer (``scipy.optimize.OptimizeResult``) or an empty
         dict when nothing is refined; a named tuple, unpacked as before.
+        The least squares give "hess_inv", the inverse of the Gauss-Newton
+        Hessian 2 J^T J of chi_sq (the quantity BFGS approximates).
     """
     logger.info("*********************************************")
     logger.info("Rietveld refinement by CrysPy (module RhoChi)")
@@ -389,7 +449,19 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
 
 
     logger.info("\nMinimization procedure of chi_sq is running... ")
-    if method.lower().startswith("basinhopping"):
+    if method.lower() == LEAST_SQUARES:
+        logger.info("Least squares (trust region, Levenberg-Marquardt type) are used for minimization.")
+        try:
+            res = minimize_least_squares(
+                lambda l_param: calc_residual_vector_of(l_param, set_free_parameters, global_dict, dict_in_out,
+                                                        d_recent_chi_sq),
+                numpy.array(param_0, dtype=float), callback_minimizer,
+                bounds=take_free_bounds(parameter_names_free, parameter_bounds))
+            res["stopped"] = False
+        except _RefinementStopped:
+            res = _result_of_stopped_refinement(d_progress)
+        set_free_parameters(res.x)
+    elif method.lower().startswith("basinhopping"):
         logger.info("Basinhopping method is used for minimization.")
         niter=10
         T = 10.
@@ -435,6 +507,137 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     logger.info(f"Optimal chi_sq per n is {chi_sq/n_point:.2f}")
 
     return RefinementResult(chi_sq, parameter_names, dict_in_out, res)
+
+def calc_residual_vector_of(l_param, set_free_parameters: Callable, global_dict: dict, dict_in_out: dict,
+                            d_recent_chi_sq: dict) -> numpy.ndarray:
+    """The vector of the least squares (form_residual_vector) at the free
+    parameters l_param; its sum of squares is kept in d_recent_chi_sq for
+    the progress of the refinement."""
+    set_free_parameters(l_param)
+    rhochi_calc_chi_sq_by_dictionary(global_dict, dict_in_out=dict_in_out, flag_use_precalculated_data=True)
+    vector = form_residual_vector(global_dict, dict_in_out)
+    d_recent_chi_sq[tuple(numpy.asarray(l_param, dtype=float))] = float(vector @ vector)
+    return vector
+
+
+def take_free_bounds(parameter_names_free: list, parameter_bounds: dict = None) -> tuple:
+    """(lower, upper) arrays of the free parameters, -inf and inf for those
+    without limits in parameter_bounds (way -> (lower, upper))."""
+    lower = numpy.full(len(parameter_names_free), -numpy.inf)
+    upper = numpy.full(len(parameter_names_free), numpy.inf)
+    for index, way in enumerate(parameter_names_free):
+        way_sh = (way[0], way[1], tuple(int(hh) for hh in numpy.atleast_1d(way[2])))
+        if parameter_bounds is not None and way_sh in parameter_bounds:
+            lower[index], upper[index] = parameter_bounds[way_sh]
+    return lower, upper
+
+
+def minimize_least_squares(calc_residual_vector: Callable, param_0: numpy.ndarray,
+                           callback_iteration: Callable, bounds: tuple = None) -> scipy.optimize.OptimizeResult:
+    """Least squares of the residual vector by scipy.optimize.least_squares
+    (trust region reflective, the parameters scaled by the columns of the
+    Jacobian), the Jacobian by forward differences
+    (calc_finite_difference_step).
+
+    Parameters
+    ----------
+    calc_residual_vector : callable
+        Residuals (n_residual,) at the parameters (n_param,).
+    param_0 : numpy.ndarray
+        Start parameters (n_param,).
+    callback_iteration : callable
+        Called with the parameters at the start of every iteration but the
+        first (at an accepted point); it may raise to stop.
+    bounds : tuple of numpy.ndarray, optional
+        (lower, upper) of the parameters (-inf, inf without a limit): a
+        step beyond a limit would land where the model is not defined or
+        does not change (no extinction for a negative radius) and stay
+        there. The start is clipped to them, and the forward difference
+        becomes a backward one at an upper limit. A parameter that starts
+        at a limit first gets the Gauss-Newton step of its own
+        (take_start_off_bounds): the first trust region of
+        scipy.optimize.least_squares is proportional to the start values
+        and stays tiny for a mosaicity refined from 0 alone.
+
+    Returns
+    -------
+    scipy.optimize.OptimizeResult
+        x, fun (chi_sq: the sum of squares), nfev (calculations), nit
+        (Jacobians), message, success and hess_inv (pseudo-inverse of
+        2 J^T J at x).
+    """
+    if bounds is None:
+        bounds = (numpy.full(len(param_0), -numpy.inf), numpy.full(len(param_0), numpy.inf))
+    lower, upper = (numpy.asarray(bound, dtype=float) for bound in bounds)
+    param_0 = numpy.clip(numpy.asarray(param_0, dtype=float), lower, upper)
+    vector_0 = calc_residual_vector(param_0)
+    n_residual = vector_0.size
+    d_last = {"x": numpy.array(param_0, dtype=float), "f": vector_0, "n_jac": 0, "nfev": 1}
+
+    def calc_vector(l_param):
+        l_param = numpy.asarray(l_param, dtype=float)
+        if numpy.array_equal(l_param, d_last["x"]):
+            return d_last["f"]
+        vector = calc_residual_vector(l_param)
+        d_last["nfev"] += 1
+        if vector.size != n_residual or not numpy.all(numpy.isfinite(vector)):
+            vector = numpy.full(n_residual, FAILED_RESIDUAL)
+        d_last["x"], d_last["f"] = l_param.copy(), vector
+        return vector
+
+    def calc_jacobian(l_param):
+        l_param = numpy.asarray(l_param, dtype=float)
+        if d_last["n_jac"] > 0:
+            callback_iteration(l_param)
+        d_last["n_jac"] += 1
+        vector = calc_vector(l_param)
+        step = calc_finite_difference_step(l_param)
+        step = numpy.where(l_param + step > upper, -step, step)
+        jacobian = numpy.zeros((n_residual, l_param.size), dtype=float)
+        for index in range(l_param.size):
+            l_param_step = l_param.copy()
+            l_param_step[index] += step[index]
+            jacobian[:, index] = (calc_vector(l_param_step) - vector) / step[index]
+        calc_vector(l_param)  # the dictionary keeps the values of l_param
+        return jacobian
+
+    param_0 = take_start_off_bounds(calc_vector, param_0, lower, upper)
+    result = scipy.optimize.least_squares(
+        calc_vector, param_0, jac=calc_jacobian, bounds=(lower, upper), method="trf", x_scale="jac",
+        ftol=LEAST_SQUARES_TOLERANCE, xtol=LEAST_SQUARES_TOLERANCE)
+    vector = calc_vector(result.x)
+    jacobian = result.jac
+    return scipy.optimize.OptimizeResult(
+        x=result.x, fun=float(vector @ vector), nfev=d_last["nfev"], nit=d_last["n_jac"],
+        message=result.message, success=result.success, status=result.status,
+        hess_inv=numpy.linalg.pinv(2. * jacobian.T @ jacobian))
+
+
+def take_start_off_bounds(calc_vector: Callable, param_0: numpy.ndarray, lower: numpy.ndarray,
+                          upper: numpy.ndarray) -> numpy.ndarray:
+    """Start of the least squares with the parameters at their limits moved
+    inside by the Gauss-Newton step of each one alone, -(J_i . r) / (J_i . J_i)
+    (J_i by a difference towards the inside), clipped to the limits; the
+    parameters whose gradient points outside stay. The new start is kept
+    when its sum of squares is lower."""
+    vector_0 = calc_vector(param_0)
+    step = calc_finite_difference_step(param_0)
+    param_new = param_0.copy()
+    for index in numpy.flatnonzero((param_0 <= lower) | (param_0 >= upper)):
+        direction = 1. if param_0[index] <= lower[index] else -1.
+        param_step = param_0.copy()
+        param_step[index] += direction * step[index]
+        column = (calc_vector(param_step) - vector_0) / (direction * step[index])
+        norm_sq = float(column @ column)
+        if norm_sq > 0.:
+            shift = -float(column @ vector_0) / norm_sq
+            if shift * direction > 0.:
+                param_new[index] = numpy.clip(param_0[index] + shift, lower[index], upper[index])
+    if numpy.array_equal(param_new, param_0):
+        return param_0
+    vector_new = calc_vector(param_new)
+    return param_new if float(vector_new @ vector_new) < float(vector_0 @ vector_0) else param_0
+
 
 def _result_of_stopped_refinement(d_progress: dict):
     return scipy.optimize.OptimizeResult(

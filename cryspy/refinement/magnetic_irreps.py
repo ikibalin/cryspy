@@ -563,7 +563,7 @@ def take_powder_propagation_vectors(rcif_object: GlobalN) -> dict | None:
     if not l_pd:
         return None
     rhochi_no_refinement(rcif_object)
-    d_k, d_unexplained = {}, {}
+    d_k, d_unexplained, d_forbidden = {}, {}, {}
     for experiment in l_pd:
         crystal = take_phase_crystal(rcif_object, experiment)
         l_peak = experiment.take_unexplained_peaks() if experiment.is_attribute("pd_proc") else []
@@ -582,13 +582,18 @@ def take_powder_propagation_vectors(rcif_object: GlobalN) -> dict | None:
         sthovl_max = calc_sthovl_by_ttheta(numpy.radians(ttheta_range[1]), wavelength)
         # reflections of the centred lattice the space group forbids: satellites of k = 0
         index_lattice = calc_lattice_points_of_range(unit_cell_parameters, sthovl_max, centring_shift)
+        # the reflections the nuclear structure allows (the screw axes and glide planes applied)
         index_allowed = calc_index_hkl_multiplicity_for_phase(
-            crystal.get_dictionary(), 0., sthovl_max, unit_cell_parameters)[0]
+            dict(crystal.get_dictionary(), flag_only_nuclear=True), 0., sthovl_max, unit_cell_parameters)[0]
         ttheta_lattice = calc_ttheta_of_index(index_lattice, unit_cell_parameters, wavelength)
         ttheta_allowed = calc_ttheta_of_index(index_allowed, unit_cell_parameters, wavelength)
         forbidden = ttheta_lattice[numpy.min(numpy.abs(
             ttheta_lattice[:, numpy.newaxis] - ttheta_allowed[numpy.newaxis, :]), axis=1) > 1e-4] \
             if ttheta_allowed.size else ttheta_lattice
+        # a single peak is never significant among all candidates, but a strong peak at a
+        # reflection the space group forbids is worth naming (an induced or ordered moment, k = 0)
+        d_forbidden[experiment.data_name] = find_forbidden_reflections_at_peaks(
+            peak_ttheta, tolerance, index_lattice, ttheta_allowed, unit_cell_parameters, wavelength)
         for d_rank in rank_k_candidates(peak_ttheta, tolerance, unit_cell_parameters, wavelength, ttheta_range,
                                         centring_shift=centring_shift, forbidden_ttheta=forbidden):
             key = take_canonical_k(d_rank["k"])
@@ -607,7 +612,40 @@ def take_powder_propagation_vectors(rcif_object: GlobalN) -> dict | None:
                          "point": "" if crystal is None else name_special_k_point(crystal, k_vector)})
     return {"vectors": l_vector, "n_integer": 0, "n_centring_forbidden": 0,
             "experiments": [experiment.data_name for experiment in l_pd], "powder": True,
-            "unexplained": d_unexplained}
+            "unexplained": d_unexplained, "forbidden": d_forbidden}
+
+
+def find_forbidden_reflections_at_peaks(peak_ttheta, tolerance, index_lattice, ttheta_allowed,
+                                        unit_cell_parameters, wavelength: float) -> list[tuple]:
+    """(2theta of the peak, (h, k, l)) of the peaks within tolerance of a
+    reflection of the centred lattice that the space group forbids (and no
+    allowed reflection has the same 2theta).
+
+    peak_ttheta (n_peak,) and tolerance (n_peak,) in degrees; index_lattice
+    (3, n) of the centred lattice; ttheta_allowed: 2theta of the allowed
+    reflections, degrees; unit_cell_parameters: a, b, c (Å), angles
+    (radians); wavelength in Å."""
+    if numpy.size(index_lattice) == 0:
+        return []
+    from cryspy.numerics.crystallography.unit_cell import calc_sthovl_by_unit_cell_parameters
+    index_lattice = numpy.asarray(index_lattice, dtype=float)
+    sthovl = calc_sthovl_by_unit_cell_parameters(index_lattice, unit_cell_parameters)[0]
+    flag = wavelength * sthovl < 1.
+    index_lattice = index_lattice[:, flag]
+    ttheta = numpy.degrees(calc_ttheta_by_sthovl(sthovl[flag], wavelength))
+    if numpy.size(ttheta_allowed) > 0:
+        flag_forbidden = numpy.min(numpy.abs(ttheta[:, numpy.newaxis] - numpy.asarray(ttheta_allowed)[
+            numpy.newaxis, :]), axis=1) > 1e-4
+        index_lattice, ttheta = index_lattice[:, flag_forbidden], ttheta[flag_forbidden]
+    l_out = []
+    for position, width in zip(numpy.atleast_1d(peak_ttheta), numpy.atleast_1d(tolerance)):
+        ind = numpy.flatnonzero(numpy.abs(ttheta - position) <= width)
+        if ind.size == 0:
+            continue
+        # of the equivalent indices the one with the largest components first, as (2, 0, 0)
+        best = ind[numpy.lexsort(-index_lattice[::-1, ind])[0]]
+        l_out.append((float(position), tuple(int(round(value)) for value in index_lattice[:, best])))
+    return l_out
 
 
 def form_powder_propagation_text(rcif_object: GlobalN, d_found: dict) -> str:
@@ -625,12 +663,19 @@ def form_powder_propagation_text(rcif_object: GlobalN, d_found: dict) -> str:
     ls_out += ["Peaks the model does not explain (2theta corrected for the zero shift):"]
     ls_out += [f"- {text}" for text in l_peak_text]
     ls_out.append("")
+    d_forbidden = d_found.get("forbidden", {})
+    ls_out.extend(form_forbidden_peak_lines(rcif_object, d_forbidden))
     if not d_found["vectors"]:
-        ls_out.append("No commensurate propagation vector (components 0, 1/4, 1/3, 1/2) and no reflection the "
-                      "space group forbids explains them better than chance: an impurity phase, peaks not "
-                      "related to this cell, or an incommensurate k. When nothing explains them and no change "
-                      "of the model is proposed, exclude them from chi_sq (method "
-                      "exclude_unexplained_peaks of the experiment).")
+        n_peak = sum(len(l_peak) for l_peak in d_found["unexplained"].values())
+        n_forbidden = sum(len(l_peak) for l_peak in d_forbidden.values())
+        if n_forbidden >= n_peak:
+            return "\n".join(ls_out)
+        s_other = "the other peaks" if n_forbidden > 0 else "them"
+        ls_out.append(f"No commensurate propagation vector (components 0, 1/4, 1/3, 1/2) explains {s_other} "
+                      "better than chance: an impurity phase, peaks not related to this cell, or an "
+                      "incommensurate k. When nothing explains them and no change of the model is proposed, "
+                      "exclude them from chi_sq (method exclude_unexplained_peaks of the experiment)"
+                      + (", but not the peaks at the forbidden reflections." if n_forbidden > 0 else "."))
         return "\n".join(ls_out)
     ls_out += ["| k | Point | Peaks explained | Expected by chance | Experiments (peaks, summed height in sigma) |",
                "|---|---|---|---|---|"]
@@ -653,6 +698,33 @@ def form_powder_propagation_text(rcif_object: GlobalN, d_found: dict) -> str:
         ls_out.append("No atom of the crystal is potentially magnetic: the peaks are not magnetic; a "
                       "commensurate k means a superstructure or a lower symmetry.")
     return "\n".join(ls_out)
+
+
+def form_forbidden_peak_lines(rcif_object: GlobalN, d_forbidden: dict) -> list[str]:
+    """Lines on the unexplained peaks at reflections the space group forbids
+    (take_powder_propagation_vectors, "forbidden"): magnetic intensity with
+    k = 0; in a polarized pattern in a field the moments induced with a
+    local anisotropy."""
+    from cryspy.model.pd import Pd
+    ls_out = []
+    for name, l_peak in d_forbidden.items():
+        if not l_peak:
+            continue
+        s_peak = ", ".join(f"{position:.3f}° ({h:} {k:} {l:})" for position, (h, k, l) in l_peak)
+        l_pd = [item for item in rcif_object.items if isinstance(item, Pd) and item.data_name == name]
+        flag_polarized = bool(l_pd) and l_pd[0].is_attribute("pd_meas") and len(l_pd[0].pd_meas.items) > 0 \
+            and l_pd[0].pd_meas.items[0].is_attribute("intensity_plus")
+        text = (f"{name}: peaks at reflections the space group forbids: {s_peak}. They are not an impurity: "
+                "magnetic intensity with k = 0 (a moment on a site, the reflection is forbidden only for "
+                "the nuclear structure) or a lower symmetry; do not exclude them. ")
+        if flag_polarized:
+            text += ("In a field the induced moments give them when the susceptibility of the magnetic "
+                     "atoms is anisotropic (local anisotropy: set_chi_type Cani, refine "
+                     "atom_site_susceptibility).")
+        else:
+            text += "A magnetic structure with k = (0, 0, 0) (add_propagation_vector) or a lower space group."
+        ls_out += [text, ""]
+    return ls_out
 
 
 def calc_lattice_points_of_range(unit_cell_parameters, sthovl_max: float, centring_shift) -> numpy.ndarray:

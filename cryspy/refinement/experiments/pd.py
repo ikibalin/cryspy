@@ -28,6 +28,7 @@ from cryspy.refinement.stacking_fault import (
 )
 from cryspy.refinement.stages.chi_sq import (
     calc_chi_sq_of_pattern,
+    form_residual,
     form_unknown_derivatives,
     take_measured_signal,
 )
@@ -419,8 +420,11 @@ def calc_chi_sq_for_pd_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         dict_in_out["signal_plus"] = total_signal_plus
         dict_in_out["signal_minus"] = total_signal_minus
 
+    l_residual: list = []
     chi_sq, n_point, _ = calc_chi_sq_of_pattern(
-        measured, total_signal_plus, total_signal_minus, signal_background, excluded_points)
+        measured, total_signal_plus, total_signal_minus, signal_background, excluded_points, l_residual=l_residual)
+    if flag_dict:
+        dict_in_out["residual"] = form_residual(l_residual)
 
     # no analytical derivatives of a powder pattern yet
     der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(

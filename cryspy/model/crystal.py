@@ -2,6 +2,7 @@
 
 __author__ = "ikibalin"
 __version__ = "2020_08_19"
+import copy
 import dataclasses
 import logging
 import warnings
@@ -35,7 +36,7 @@ from cryspy.cif.categories.atom_site_moment_fourier import (
     AtomSiteMomentFourierL,
 )
 from cryspy.cif.categories.atom_site_moment_table import AtomSiteMomentTableL, AtomSiteMomentTableScaleL
-from cryspy.cif.categories.atom_site_scat import AtomSiteScatL
+from cryspy.cif.categories.atom_site_scat import AtomSiteScat, AtomSiteScatL
 from cryspy.cif.categories.atom_site_susceptibility import (
     AtomSiteSusceptibilityL,
 )
@@ -126,6 +127,7 @@ from cryspy.cif.functions.view_structure import (
     ATOM_DISPLAY_ADP,
     ATOM_DISPLAY_SUSCEPTIBILITY,
     StructureViewSettings,
+    calc_view_cells,
     ipywidgets,
     make_settings_widgets,
     make_structure_view,
@@ -180,6 +182,20 @@ na = numpy.newaxis
 ZERO_MOMENTS = ("zero: the satellites of this k have no intensity and a refinement cannot move zero "
                 "components (no gradient); give moment (μB) or a start value (set_parameter) before "
                 "refining")
+
+
+def add_moments_xyz(moment_uniform, moment_waves):
+    """Sum of the uniform moments (atom_site_moment) and of the waves of the
+    atoms (3, n): NaN only where both are NaN (non-magnetic atoms); either
+    may be None."""
+    if moment_uniform is None:
+        return moment_waves
+    if moment_waves is None:
+        return moment_uniform
+    flag_nan = numpy.isnan(moment_uniform) & numpy.isnan(moment_waves)
+    total = numpy.nan_to_num(moment_uniform) + numpy.nan_to_num(moment_waves)
+    total[flag_nan] = numpy.nan
+    return total
 
 
 class Crystal(DataN):
@@ -767,9 +783,13 @@ class Crystal(DataN):
     def get_structure_scene(self, settings=None):
         """Atoms, magnetic moments and cell edges for a 3D view.
 
-        Symmetry comes from the magnetic space group (mcif operations and
-        centrings, with time reversal) or from the space group; moments
-        from ``atom_site_moment`` (μB along a/|a|, b/|b|, c/|c|).
+        Symmetry comes from the magnetic superspace group, the magnetic
+        space group (mcif operations and centrings, with time reversal) or
+        the space group. The moment of an atom is the sum of its uniform
+        part, ``atom_site_moment`` (μB along a/|a|, b/|b|, c/|c|), and of
+        the waves of all propagation vectors, ``atom_site_moment_fourier``
+        (different from cell to cell); with ``show_magnetic_cell`` the
+        view has one magnetic period at least (calc_view_cells).
 
         Parameters
         ----------
@@ -781,10 +801,16 @@ class Crystal(DataN):
         scene : dict
             See ``structure_scene.calc_structure_scene``; also
             ``atom_element`` and ``atom_label`` of the shown atoms of the
-            asymmetric unit (``atom_index`` refers to them).
+            asymmetric unit (``atom_index`` refers to them) and ``n_cells``.
         """
         if settings is None:
             settings = StructureViewSettings()
+        flag_waves = (self.is_attribute("atom_site_moment_fourier")
+                      and self.is_attribute("cell_wave_vector"))
+        n_cells = settings.n_cells
+        if flag_waves and settings.show_magnetic_cell:
+            from cryspy.cif.functions.magnetic_k import take_wave_vectors
+            n_cells = calc_view_cells(n_cells, take_wave_vectors(self))
         atom_site = self.atom_site
         unit_cell_parameters = self.cell.get_unit_cell_parameters()
         full_symm_elems = self.get_full_symm_elems()
@@ -820,11 +846,13 @@ class Crystal(DataN):
                 None if atom_moment is None else atom_moment[:, flags]),
             atom_tensor_xyz=(
                 None if atom_tensor is None else atom_tensor[:, :, flags]),
-            n_cells=settings.n_cells,
+            n_cells=n_cells,
             flag_boundary=settings.show_boundary_atoms,
             flag_inner_edges=settings.show_inner_cells)
-        if atom_moment is None and self.is_attribute("atom_site_moment_fourier"):
-            scene["moment_xyz"] = self.take_scene_moments_xyz(scene["atom_fract_xyz"])
+        if flag_waves:
+            scene["moment_xyz"] = add_moments_xyz(
+                scene["moment_xyz"], self.take_scene_moments_xyz(scene["atom_fract_xyz"]))
+        scene["n_cells"] = tuple(n_cells)
         # "X" for a symbol without an element: the colours and the XYZ lines need one
         scene["atom_element"] = [take_element(symbol) or "X" for symbol in symbols[flags]]
         scene["atom_label"] = list(atom_label[flags])
@@ -838,7 +866,17 @@ class Crystal(DataN):
             calc_moment_modulation_by_dictionary,
             calc_moments_at_positions,
         )
-        dict_crystal = self.get_dictionary()
+        crystal = self
+        if not self.is_attribute("atom_site_scat"):
+            # the moments need no form factor: an ion of the element for the dictionary
+            crystal = copy.deepcopy(self)
+            labels = sorted({item.atom_site_label for item in self.atom_site_moment_fourier.items})
+            d_type = {item.label: str(item.type_symbol) for item in self.atom_site.items}
+            loop_scat = AtomSiteScatL()
+            loop_scat.items = [AtomSiteScat(label=label, type_symbol=d_type.get(label, "Fe"), lande=2.)
+                               for label in labels]
+            crystal.add_items([loop_scat])
+        dict_crystal = crystal.get_dictionary()
         modulation = calc_moment_modulation_by_dictionary(dict_crystal)
         moment = calc_moments_at_positions(
             fract_xyz, modulation["fract_xyz"], modulation["amplitude"],

@@ -6,8 +6,8 @@ Recipe profile_matching: Profile matching (Le Bail fit) of a powder pattern with
 Requests: profile matching, Le Bail fit, Pawley fit, matching mode, fit the intensities of the reflections, refine the cell without a structure, integrated intensities of the powder peaks, extract intensities from the powder pattern, describe the profile, background and peak shape first
 For: any
 
-1. start: Fix all and fit only the intensities at the present cell and peak shape; the atoms and the scale factor are not used.
-   Actions: fix_parameters; profile_matching
+1. start: Fix all, define the background from the measured pattern, then fit only the intensities at the present cell and peak shape; the atoms and the scale factor are not used. The background is always defined here, also when the file has points: start points are often a guess (two points, a constant) far from the pattern, and the free intensities cannot make up for them. define_background_points cuts off the peaks of the measured pattern alone (a calculation done before, with another background, is not used); adapt_background_points places the points again after the profile is described (step background).
+   Actions: fix_parameters; call_method {"method": "define_background_points"}; profile_matching
    Success: chi_sq/n is a number.
    Otherwise: Stop and explain the error.
 2. zero: Zero shift alone (never with offset_sycos or offset_sysin).
@@ -16,7 +16,7 @@ For: any
 3. cell: Unit cell parameters with the zero shift.
    Actions: refine_parameters {"pattern": "unit cell"}; profile_matching
    Otherwise: undo_refinement
-4. width: Peak width. Ask the user (ask_user) whether the resolution of the instrument is known from a standard (a sample with narrow peaks on the same instrument); when nobody knows, it is not known. Not known: W, then U and V. Known: keep U, V, W and refine instead only the broadening of the phase (phase.igsize, then phase.x and phase.y).
+4. width: Peak width. Ask the user (ask_user, options ["known from a standard", "not known", "not sure"]) whether the resolution of the instrument is known from a standard (a sample with narrow peaks on the same instrument); "not sure" and no answer count as not known: the step goes on and is never cancelled for it. Not known: W, then U and V. Known: keep U, V, W and refine instead only the broadening of the phase (phase.igsize, then phase.x and phase.y).
    Actions: refine_parameters {"pattern": "pd_instr_resolution.w"}; profile_matching; refine_parameters {"pattern": "pd_instr_resolution.u, pd_instr_resolution.v"}; profile_matching
    Otherwise: undo_refinement (U, V, W correlate strongly) and keep W only.
 5. background: The background points adapted to the calculated profile, then their intensities refined (broad free peaks and the background correlate: refine it last). adapt_background_points places the points between the peaks (the measured pattern minus the calculated peaks), at least 5 degrees apart, fits their intensities and removes the points not needed; points that describe the pattern are kept.

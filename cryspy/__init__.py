@@ -97,6 +97,7 @@ from cryspy.assistant.knowledge import search_knowledge
 from cryspy.assistant.menus import (
     group_methods_for_menu,
     group_procedures_for_menu,
+    split_menu_path,
 )
 from cryspy.assistant.procedures import (
     describe_procedure,
@@ -163,6 +164,12 @@ from cryspy.io.fullprof import (
     add_fullprof_files,
     load_fullprof,
     save_fullprof_files,
+)
+from cryspy.io.mag2pol import (
+    Mag2PolFormatError,
+    add_mag2pol_files,
+    load_mag2pol,
+    save_mag2pol_files,
 )
 from cryspy.io.powder_experiments import (
     report_powder_experiments,
@@ -291,6 +298,7 @@ from cryspy.refinement.magnetic_irreps import (
     rhochi_keep_ranked_magnetic_model,
     rhochi_rank_magnetic_representations,
 )
+from cryspy.refinement.multistart import rhochi_multistart
 from cryspy.refinement.powder_indexing import (
     add_crystal_by_cell,
     add_indexed_phase,
@@ -347,6 +355,7 @@ __all__ = [
     "L_ITEM_CLASS",
     "L_LOOP_CLASS",
     "LoopN",
+    "Mag2PolFormatError",
     "PROGRESS",
     "RcifFileNotFoundError",
     "RcifFormatError",
@@ -356,6 +365,7 @@ __all__ = [
     "add_crystal_by_cell",
     "add_crystal_from_cod",
     "add_fullprof_files",
+    "add_mag2pol_files",
     "add_indexed_phase",
     "add_magnetic_broadening",
     "add_package",
@@ -438,6 +448,7 @@ __all__ = [
     "load_cif_from_cod",
     "load_file",
     "load_fullprof",
+    "load_mag2pol",
     "load_packages",
     "magnetization_ellipsoid_by_u_ij",
     "md_to_html",
@@ -466,6 +477,7 @@ __all__ = [
     "repr_function",
     "rhochi_inversed_hessian",
     "rhochi_keep_ranked_magnetic_model",
+    "rhochi_multistart",
     "rhochi_no_refinement",
     "rhochi_profile_matching",
     "rhochi_rank_magnetic_representations",
@@ -473,6 +485,7 @@ __all__ = [
     "rhochi_rietveld_refinement_with_parameters",
     "run_recipe",
     "save_fullprof_files",
+    "save_mag2pol_files",
     "save_to_den_file",
     "scalar_product",
     "search_documents",
@@ -481,6 +494,7 @@ __all__ = [
     "set_document_folder",
     "set_parameter_marks",
     "set_user_recipe_folder",
+    "split_menu_path",
     "find_example_file",
     "simulation_current_experiments",
     "simulation_fliping_ratio",
@@ -654,6 +668,8 @@ L_FUNCTION = [
     report_powder_experiments,
     add_fullprof_files,
     save_fullprof_files,
+    add_mag2pol_files,
+    save_mag2pol_files,
     estimate_absorption_correction,
     apply_absorption_correction,
     calc_absorption_coefficient,
@@ -674,6 +690,7 @@ L_FUNCTION = [
     rhochi_rietveld_refinement,
     rhochi_rietveld_refinement_with_parameters,
     rhochi_profile_matching,
+    rhochi_multistart,
     rhochi_no_refinement,
     rhochi_inversed_hessian,
     mempy_nuclear_density_reconstruction,

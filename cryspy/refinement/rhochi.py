@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 
 import numpy
 
@@ -6,6 +7,7 @@ from cryspy.cif.base.globaln import GlobalN
 from cryspy.cif.base.parameter_paths import (
     is_number,
     take_dict_paths,
+    take_dict_paths_and_bounds,
     take_parameter_records,
 )
 from cryspy.cif.categories.inversed_hessian import (
@@ -19,7 +21,13 @@ from cryspy.model.pd import Pd
 from cryspy.model.pd2d import Pd2d
 from cryspy.model.tof import TOF
 from cryspy.numerics.inversed_hessian import (
+    calc_sigma_by_inversed_hessian,
     estimate_inversed_hessian_matrix,
+)
+from cryspy.numerics.profiles.background_points import (
+    MAX_BACKGROUND_INFLATION,
+    calc_background_basis,
+    calc_background_inflation,
 )
 from cryspy.numerics.progress import PROGRESS
 from cryspy.refinement.by_dictionary import (
@@ -31,7 +39,8 @@ from cryspy.refinement.by_dictionary import (
     set_restraints_scale,
     split_parameters_by_constraints,
 )
-from cryspy.refinement.stages.phase import form_missing_crystal_message
+from cryspy.refinement.stages.chi_sq import take_measured_signal
+from cryspy.refinement.stages.phase import form_missing_crystal_message, form_no_phase_message
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +75,10 @@ def rhochi_check_items(cryspy_object: GlobalN):
                    for phase in getattr(item.phase, "items", [item.phase]) if phase.is_attribute("label")]
         if l_label:
             raise RefinementError(form_missing_crystal_message([], l_label))
+        l_no_phase = [item.get_name() for item in cryspy_object.items
+                      if isinstance(item, Pd) and not item.is_attribute("phase")]
+        if l_no_phase:
+            raise RefinementError(form_no_phase_message(", ".join(l_no_phase)))
         raise RefinementError("Crystal is not defined")
 
     if not(f_experiment):
@@ -120,7 +133,12 @@ def rhochi_profile_matching(
     parameters marked for refinement (cell, zero shift, peak width and
     asymmetry, background), and written to the loop pd_peak, tof_peak or
     pd2d_peak of every phase; with nothing marked only the intensities are
-    fitted. In a 2D pattern the intensity of a reflection is the same at
+    fitted. The background points of a 1D pattern that the free
+    intensities make up (a sum of the peaks gives their background:
+    variance inflation above MAX_BACKGROUND_INFLATION, where the peaks
+    overlap into a continuum) are kept at their values in this fit, the
+    others are refined; their marks stay for the next refinement. In a 2D
+    pattern the intensity of a reflection is the same at
     all the azimuths. With fixed
     intensities those of pd_peak are kept and the marked parameters of the
     peak positions and shapes are refined. The atoms and the scale factors
@@ -140,9 +158,75 @@ def rhochi_profile_matching(
     dict
         "chi_sq", "n_point" or the results of the refinement (as
         rhochi_rietveld_refinement); "parameter_name" is empty when nothing
-        was marked.
+        was marked; "background_not_refined": {data name of the
+        experiment: 2theta (degrees) of the marked background points kept}.
     """
     rhochi_check_items(cryspy_object)
+    prepare_dictionary = form_matching_preparation(cryspy_object, fixed_intensities)
+    d_kept = {} if fixed_intensities else take_background_points_not_determined(cryspy_object, prepare_dictionary)
+    l_item = [item for experiment in cryspy_object.items
+              if isinstance(experiment, Pd) and experiment.data_name in d_kept
+              for item in experiment.pd_background.items
+              if numpy.any(numpy.isclose(item.ttheta, d_kept[experiment.data_name]))]
+    for item in l_item:
+        item.intensity_refinement = False
+    try:
+        if len(cryspy_object.get_variable_names()) == 0:  # only the intensities are fitted
+            result = dict(calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary),
+                          parameter_name=[])
+        else:
+            result = refine_by_rhochi(
+                cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
+    finally:
+        for item in l_item:
+            item.intensity_refinement = True
+    result["background_not_refined"] = d_kept
+    return result
+
+
+def take_background_points_not_determined(cryspy_object: GlobalN, prepare_dictionary: Callable) -> dict:
+    """{data name of a 1D powder experiment (Pd): 2theta (degrees) of its
+    marked background points not determined by a profile matching with
+    free intensities}: their variance inflation by the peaks
+    (calc_background_inflation) is above MAX_BACKGROUND_INFLATION at the
+    present parameters."""
+    l_pd = [item for item in cryspy_object.items if isinstance(item, Pd) and item.is_attribute("pd_background")
+            and any(bool(point.intensity_refinement) for point in item.pd_background.items)]
+    if len(l_pd) == 0:
+        return {}
+    obj_dict = cryspy_object.get_dictionary()
+    prepare_dictionary(obj_dict)
+    dict_in_out: dict = {}
+    rhochi_calc_chi_sq_by_dictionary(obj_dict, dict_in_out=dict_in_out)
+    d_kept = {}
+    for experiment in l_pd:
+        dict_pd, dict_in_out_pd = obj_dict[experiment.get_name()], dict_in_out[experiment.get_name()]
+        l_profile = [dict_phase["profile_pv"] for dict_phase in dict_in_out_pd.get("phases", {}).values()
+                     if "profile_pv" in dict_phase]
+        if len(l_profile) == 0:
+            continue
+        sigma = take_measured_signal(dict_pd)["signal_sigma"]
+        rows = numpy.logical_not(dict_pd["excluded_points"]) & (sigma > 0.)
+        column = dict_in_out_pd["lorentz_factor"][:, na] * numpy.concatenate(l_profile, axis=1)
+        background_ttheta = dict_pd["background_ttheta"]
+        order = numpy.argsort(background_ttheta)  # the points of the loop may be in any order
+        basis = numpy.empty((int(numpy.count_nonzero(rows)), background_ttheta.size))
+        basis[:, order] = calc_background_basis(dict_pd["ttheta"][rows], background_ttheta[order])
+        inflation = calc_background_inflation(basis, column[rows], sigma[rows])
+        flag = dict_pd["flags_background_intensity"] & (inflation > MAX_BACKGROUND_INFLATION)
+        if numpy.any(flag):
+            d_kept[experiment.data_name] = numpy.degrees(dict_pd["background_ttheta"][flag])
+            logger.info("%s: background points at %s degrees kept in the profile matching (variance "
+                        "inflation by the peaks above %g)", experiment.data_name,
+                        ", ".join(f"{value:.2f}" for value in d_kept[experiment.data_name]),
+                        MAX_BACKGROUND_INFLATION)
+    return d_kept
+
+
+def form_matching_preparation(cryspy_object: GlobalN, fixed_intensities: bool = False) -> Callable:
+    """prepare_dictionary (see refine_by_rhochi) of the profile matching of
+    all the powder patterns (pd, tof, pd2d): free intensities, or the fixed
+    ones of their loops of peaks."""
     matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
     l_pd = [item for item in cryspy_object.items if isinstance(item, (Pd, TOF, Pd2d))]
     if len(l_pd) == 0:
@@ -154,12 +238,7 @@ def rhochi_profile_matching(
             dict_pd["matching_mode"] = matching_mode
             if fixed_intensities:
                 dict_pd["matching_peaks"] = experiment.get_matching_peaks()
-
-    if len(cryspy_object.get_variable_names()) == 0:  # only the intensities are fitted
-        return dict(calculate_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary),
-                    parameter_name=[])
-    return refine_by_rhochi(
-        cryspy_object, callback=callback, prepare_dictionary=prepare_dictionary)
+    return prepare_dictionary
 
 
 def calc_profile_matching(cryspy_object: GlobalN, l_name: list[str] | None = None) -> dict:
@@ -181,7 +260,7 @@ def calc_profile_matching(cryspy_object: GlobalN, l_name: list[str] | None = Non
 
 def rhochi_rietveld_refinement_with_parameters(
         cryspy_object: GlobalN,
-        optimization_method: str = "BFGS", *, callback=None) -> dict:
+        optimization_method: str = "least_squares", *, callback=None) -> dict:
     """Run refinement by RhoChi procedure with non-default parameters.
 
     callback (keyword-only, optional): see rhochi_rietveld_refinement.
@@ -191,8 +270,9 @@ def rhochi_rietveld_refinement_with_parameters(
     cryspy_object : GlobalN
         The object with the crystals and the experiments.
     optimization_method : str, optional
-        Minimization method: 'BFGS', 'basinhopping' or other methods of
-        scipy.optimize.minimize
+        Minimization method: 'least_squares' (the default, the least squares
+        of the residuals: a trust region of the Levenberg-Marquardt type),
+        'BFGS', 'basinhopping' or other methods of scipy.optimize.minimize
         (https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize.html).
     """
     return refine_by_rhochi(
@@ -200,7 +280,7 @@ def rhochi_rietveld_refinement_with_parameters(
 
 
 def refine_by_rhochi(
-        cryspy_object: GlobalN, optimization_method: str = "BFGS", *,
+        cryspy_object: GlobalN, optimization_method: str = "least_squares", *,
         callback=None, prepare_dictionary=None) -> dict:
     """Refinement of the marked parameters of the object by RhoChi, common to
     the procedures (rhochi_rietveld_refinement, rhochi_profile_matching).
@@ -223,10 +303,10 @@ def refine_by_rhochi(
 
         DICT_PARAMS["previous_arg"] = ()
         DICT_PARAMS["iteration"] = 0
-        d_path = take_dict_paths(cryspy_object, obj_dict)
+        d_path, d_bound = take_dict_paths_and_bounds(cryspy_object, obj_dict)
         chi_sq, parameter_name, dict_in_out, res = rhochi_rietveld_refinement_by_dictionary(
             obj_dict, method=optimization_method, callback=_f_callback,
-            progress_callback=callback, parameter_paths=d_path)
+            progress_callback=callback, parameter_paths=d_path, parameter_bounds=d_bound)
         flag_stopped = bool(res.get("stopped", False))
         # paths as in the log of the refinement, in the order of parameter_name
         dict_out = {"chi_sq": chi_sq, "parameter_name": parameter_name,
@@ -234,8 +314,11 @@ def refine_by_rhochi(
                     "stopped": flag_stopped}
         if "hess_inv" in res.keys():
             hess_inv = res["hess_inv"]
-            sigma_p = numpy.sqrt(numpy.abs(numpy.diag(hess_inv)))
-            correlation_matrix = hess_inv/(sigma_p[:, na]*sigma_p[na, :])
+            sigma_p = calc_sigma_by_inversed_hessian(hess_inv)
+            # a parameter the residuals do not depend on has sigma 0 (no column of the Jacobian) and no correlation
+            sigma_product = sigma_p[:, na] * sigma_p[na, :]
+            correlation_matrix = numpy.divide(2. * hess_inv, sigma_product, out=numpy.zeros_like(hess_inv),
+                                              where=sigma_product > 0.)
             dict_out["correlation_matrix"] = correlation_matrix
 
             l_label = dict_out["parameter_path"]
@@ -251,8 +334,8 @@ def refine_by_rhochi(
     else:
         chi_sq, delta_p, parameter_name, der_chi_sq, dder_chi_sq, dict_in_out = rhochi_lsq_by_dictionary(obj_dict)
         hessian = numpy.linalg.inv(dder_chi_sq)
-        sigma_p = numpy.sqrt(numpy.diag(hessian))
-        correlation_matrix = hessian/(sigma_p[:, na]*sigma_p[na, :])
+        sigma_p = calc_sigma_by_inversed_hessian(hessian)
+        correlation_matrix = 2. * hessian/(sigma_p[:, na]*sigma_p[na, :])
         sigma_p[numpy.isnan(sigma_p)] = 0.
         correlation_matrix[numpy.isnan(correlation_matrix)] = 0.
         dict_out = {"chi_sq": chi_sq, "parameter_name": parameter_name,"der_chi_sq":der_chi_sq,
@@ -406,7 +489,8 @@ def rhochi_inversed_hessian(global_object: GlobalN):
 
     The matrix of the refined parameters is found by numerical
     derivatives of chi_sq and added to the object (inversed_hessian);
-    the sigmas of the parameters are taken from its diagonal.
+    the sigmas of the parameters are the square roots of twice its
+    diagonal (the covariance is twice the inverse Hessian of chi_sq).
 
     Parameters
     ----------
@@ -479,6 +563,10 @@ def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dicti
 
     # the order of the log of the refinement ('Optimal parameters')
     l_label = form_hessian_labels(parameter_names, d_path)
+    l_undetermined = [label for label, sigma in zip(l_label, sigmas) if sigma == 0.]
+    if l_undetermined:
+        logger.warning("chi_sq does not depend on %s: the sigma is 0, fix it or change the range.",
+                       ", ".join(l_undetermined))
     l_path = list(d_path.values())
     l_order = sorted(range(len(l_label)), key=lambda ind: (
         l_path.index(l_label[ind]) if l_label[ind] in l_path else len(l_path), ind))

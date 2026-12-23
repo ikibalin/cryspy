@@ -76,7 +76,7 @@ class Cell(ItemN):
         super().__init__()
 
         # defined for any integer and float parameters
-        D_MIN = {'legnth_a': 0, 'legnth_b': 0, 'legnth_c': 0,
+        D_MIN = {'length_a': 0., 'length_b': 0., 'length_c': 0.,
                  'angle_alpha': 0., 'angle_beta': 0., 'angle_gamma': 0.}
 
         # defined for ani integer and float parameters

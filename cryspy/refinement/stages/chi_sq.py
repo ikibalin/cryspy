@@ -52,7 +52,7 @@ def take_parameter_names(obj_dict: dict) -> list:
 
 
 def calc_chi_sq_of_difference(signal_exp_plus, signal_exp_minus, signal_plus, signal_minus,
-                              flag_skip_nan: bool = False) -> tuple:
+                              flag_skip_nan: bool = False, l_residual: list | None = None) -> tuple:
     """chi_sq and the number of points of the difference of the signals of
     the two polarizations (up - down).
 
@@ -65,6 +65,8 @@ def calc_chi_sq_of_difference(signal_exp_plus, signal_exp_minus, signal_plus, si
     flag_skip_nan : bool
         Leave out the points where the measured difference is not a number
         (the points of a 2D pattern without data).
+    l_residual : list, optional
+        The residuals are appended to it (calc_chi_sq_by_signal).
 
     Returns
     -------
@@ -76,10 +78,11 @@ def calc_chi_sq_of_difference(signal_exp_plus, signal_exp_minus, signal_plus, si
     signal_sigma_diff = numpy.sqrt(numpy.square(signal_exp_plus[1]) + numpy.square(signal_exp_minus[1]))
     signal_diff = signal_plus - signal_minus
     if not flag_skip_nan:
-        chi_sq = calc_chi_sq_by_signal(signal_exp_diff, signal_sigma_diff, signal_diff)[0]
+        chi_sq = calc_chi_sq_by_signal(signal_exp_diff, signal_sigma_diff, signal_diff, l_residual=l_residual)[0]
         return chi_sq, signal_exp_diff.shape[0]
     in_points = numpy.logical_not(numpy.isnan(signal_exp_diff))
-    chi_sq = calc_chi_sq_by_signal(signal_exp_diff, signal_sigma_diff, signal_diff, included_points=in_points)[0]
+    chi_sq = calc_chi_sq_by_signal(signal_exp_diff, signal_sigma_diff, signal_diff, included_points=in_points,
+                                   l_residual=l_residual)[0]
     return chi_sq, numpy.sum(in_points)
 
 
@@ -125,7 +128,8 @@ def take_measured_signal(dict_exp: dict, dict_in_out: dict = None) -> dict:
 
 
 def calc_chi_sq_of_pattern(measured: dict, signal_plus, signal_minus, signal_background, excluded_points,
-                           flag_skip_nan: bool = False, flag_signal_model: bool = False) -> tuple:
+                           flag_skip_nan: bool = False, flag_signal_model: bool = False,
+                           l_residual: list | None = None) -> tuple:
     """chi_sq of a powder pattern (pd, pd2d, tof): of the sum of the two
     polarizations (or of the unpolarized signal) without the excluded
     points, and of their difference (all points).
@@ -143,6 +147,9 @@ def calc_chi_sq_of_pattern(measured: dict, signal_plus, signal_minus, signal_bac
         Leave out the points without data (NaN; 2D patterns).
     flag_signal_model : bool
         Give the derivatives of chi_sq of the sum over its model.
+    l_residual : list, optional
+        The residuals of the sum and of the difference are appended to it
+        (calc_chi_sq_by_signal).
 
     Returns
     -------
@@ -157,13 +164,13 @@ def calc_chi_sq_of_pattern(measured: dict, signal_plus, signal_minus, signal_bac
             in_points = numpy.logical_and(in_points, numpy.logical_not(numpy.isnan(measured["signal_exp"])))
         chi_sq_sum, dder_sum = calc_chi_sq_by_signal(
             measured["signal_exp"], measured["signal_sigma"], signal_plus + signal_minus + signal_background,
-            included_points=in_points, flag_signal_model=flag_signal_model)
+            included_points=in_points, flag_signal_model=flag_signal_model, l_residual=l_residual)
         chi_sq += chi_sq_sum
         n_point += numpy.sum(in_points)
     if measured["flag_chi_sq_difference"]:
         chi_sq_diff, n_point_diff = calc_chi_sq_of_difference(
             measured["signal_exp_plus"], measured["signal_exp_minus"], signal_plus, signal_minus,
-            flag_skip_nan=flag_skip_nan)
+            flag_skip_nan=flag_skip_nan, l_residual=l_residual)
         chi_sq += chi_sq_diff
         n_point += n_point_diff
     if numpy.isnan(chi_sq):
@@ -234,3 +241,11 @@ def form_unknown_derivatives(l_obj_dict: list, flag_calc_analytical_derivatives:
     n_parameter = len(l_parameter_name)
     return (numpy.full((n_parameter, ), fill, dtype=float),
             numpy.full((n_parameter, n_parameter), fill, dtype=float), l_parameter_name)
+
+
+def form_residual(l_residual: list) -> numpy.ndarray:
+    """The residuals of an experiment collected by calc_chi_sq_by_signal
+    (l_residual), one flat array (n_residual,)."""
+    if len(l_residual) == 0:
+        return numpy.zeros((0,), dtype=float)
+    return numpy.concatenate(l_residual)

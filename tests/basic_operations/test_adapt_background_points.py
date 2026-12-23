@@ -201,3 +201,26 @@ def test_a_background_under_the_floors_of_the_pattern_is_found():
     y_tails = y_obs + 0.4 * background
     assert calc_share_of_stretches_below(ttheta, y_tails, numpy.sqrt(y_tails), background) == 0.
     assert calc_share_of_stretches_below(ttheta[:10], y_obs[:10], sigma[:10], background[:10]) == 0.
+
+
+def test_background_points_under_a_continuum_of_peaks_have_a_high_inflation():
+    """Peaks 3 apart below 40 and 0.5 apart above 45 (the continuum of the
+    overlapping reflections at high angles): a sum of them (>= 0) gives
+    the hat functions of the points at 70, 85 and 100 almost exactly, so a
+    profile matching with free intensities cannot tell their background
+    from the peaks; a point whose hat reaches the separate peaks or the
+    gap between them is determined."""
+    from cryspy.numerics.profiles.background_points import (
+        MAX_BACKGROUND_INFLATION,
+        calc_background_basis,
+        calc_background_inflation,
+    )
+    x = numpy.linspace(0., 100., 1001)
+    position = numpy.concatenate([numpy.arange(5., 40., 3.), numpy.arange(45., 106., 0.5)])
+    column = numpy.exp(-0.5 * numpy.square((x[:, numpy.newaxis] - position[numpy.newaxis, :]) / 0.6))
+    x_point = numpy.array([10., 30., 50., 70., 85., 100.])
+    basis = calc_background_basis(x, x_point)
+    assert numpy.allclose(basis.sum(axis=1), 1.)  # a constant background is the sum of the hats
+    inflation = calc_background_inflation(basis, column, numpy.ones(x.size))
+    assert numpy.all(inflation[:3] < 10.) and numpy.all(inflation[3:] > MAX_BACKGROUND_INFLATION)
+    assert numpy.all(calc_background_inflation(basis, column[:, :0], numpy.ones(x.size)) == 1.)

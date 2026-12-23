@@ -22,20 +22,30 @@ def test_suggest_recipes_for_flip_ratios():
 
 
 def test_check_asks_for_field_and_magnetic_atoms():
+    """The magnetic atoms are proposed from the knowledge base as for a
+    polarized powder (Ho3+, Ti in doubt by the charge balance), and each
+    one gets the Lande factor of its ion; no question of a Lande factor."""
     obj = load_without_magnetic_atoms()
     obj.diffrn_expho2ti2o7.setup.field = 0.
     result = cryspy.call_assistant_tool(obj, "check_flip_ratio_model")
-    assert [d_missing["name"] for d_missing in result["missing"]] == ["field", "magnetic_atoms", "lande"]
+    assert [d_missing["name"] for d_missing in result["missing"]] == ["field", "magnetic_atoms"]
     assert "magnetic field of expHo2Ti2O7 (setup.field) is zero" in result["text"]
     d_atoms = result["missing"][1]
+    assert d_atoms["question"].startswith("the list of the magnetic atoms of Ho2Ti2O7")
+    assert d_atoms["proposal"] == ["Ho1", "Ti1"] and "charge balance gives Ti" in d_atoms["s_proposal"]
     assert cryspy.convert_assistant_answer(d_atoms, "Ho1") == ["Ho1"]
+    assert cryspy.convert_assistant_answer(d_atoms, "Ho1 and Ti1") == ["Ho1", "Ti1"]
+    result = cryspy.call_assistant_tool(obj, "check_flip_ratio_model", {"field": 1., "magnetic_atoms": ["Ho1"]})
+    assert obj.crystal_ho2ti2o7.atom_site_scat.items[0].lande == 1.25
+    obj = load_without_magnetic_atoms()
+    obj.diffrn_expho2ti2o7.setup.field = 0.
     result = cryspy.call_assistant_tool(
-        obj, "check_flip_ratio_model", {"field": 1., "magnetic_atoms": ["Ho1"], "lande": 1.25})
+        obj, "check_flip_ratio_model", {"field": 1., "magnetic_atoms": ["Ho1"], "lande": 1.3})
     assert not result["flag_error"], result["text"]
     assert result["missing"] == []
     assert "the model gives magnetic scattering" in result["text"]
     assert obj.diffrn_expho2ti2o7.setup.field == 1.
-    assert obj.crystal_ho2ti2o7.atom_site_scat.items[0].lande == 1.25
+    assert obj.crystal_ho2ti2o7.atom_site_scat.items[0].lande == 1.3  # given: not that of the ion
 
 
 def test_recipe_refines_susceptibility_from_scratch():
@@ -85,3 +95,29 @@ def test_set_chi_type_is_not_a_worse_refinement():
     cryspy.call_assistant_tool(obj, "refine_parameters", {"pattern": "chi_11"})
     result = cryspy.call_assistant_tool(obj, "refine")
     assert result["metrics"]["chi_sq_per_n_change"] < 0., result["text"]
+
+
+def test_isotropic_susceptibility_of_an_anisotropic_site_is_named():
+    """Ho on the site -3m of F d -3 m (local <111> axis, an Ising ion): Ciso
+    gives chi_sq/n near 800, which kappa or the Lande factor cannot cure.
+    The check and the diagnosis name Cani with its free components; Cani
+    refined from the Ciso values gives chi_11 and chi_12 of main.rcif
+    (3.329, 3.254) within 0.1 and the hint goes away. The extinction
+    refined with them has two minima: that of main.rcif (radius 79,
+    mosaicity 2909, chi_sq/n 12.1, reached by BFGS) and the limit of a large
+    radius and a small mosaicity (chi_sq/n 16.9, reached by the least
+    squares from the same start)."""
+    obj = load_without_magnetic_atoms()
+    call = cryspy.call_assistant_tool
+    text = call(obj, "check_flip_ratio_model", {"magnetic_atoms": ["Ho1"]})["text"]
+    assert "ANISOTROPY_ALLOWED: the sites of Ho1 (chi_11, chi_12) allow" in text
+    call(obj, "refine_parameters", {"pattern": "chi_11"})
+    call(obj, "refine", {})
+    text = call(obj, "diagnose_fit", {})["text"]
+    assert "- ANISOTROPY_ALLOWED:" in text and "set_chi_type Cani for Ho1" in text
+    call(obj, "set_chi_type", {"chi_type": "Cani", "atoms": "Ho1"})
+    call(obj, "refine_parameters", {"pattern": "atom_site_susceptibility"})
+    result = call(obj, "refine", {})
+    item = obj.crystal_ho2ti2o7.atom_site_susceptibility["Ho1"]
+    assert abs(item.chi_11 - 3.329) < 0.1 and abs(item.chi_12 - 3.254) < 0.1, result["text"]
+    assert "ANISOTROPY_ALLOWED" not in call(obj, "diagnose_fit", {})["text"]

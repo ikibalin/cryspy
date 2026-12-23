@@ -123,6 +123,7 @@ def propose_magnetic_atoms(crystal, d_missing: dict) -> dict:
     from cryspy.cif.functions.magnetic_ions import (
         guess_magnetic_atoms,
         guess_magnetic_ion,
+        is_nonmagnetic_by_balance,
     )
     from cryspy.numerics.strings import take_element
     l_label = guess_magnetic_atoms(crystal)
@@ -134,9 +135,15 @@ def propose_magnetic_atoms(crystal, d_missing: dict) -> dict:
             l_element.append(take_element(item.type_symbol))
     l_ion = [guess_magnetic_ion(crystal, element)["ion"] or element for element in l_element]
     proposal = ", ".join(l_label)
-    return dict(d_missing, proposal=proposal,
-                s_proposal=f"{proposal} ({', '.join(l_ion)}: the magnetic element"
-                + ("s" if len(l_ion) > 1 else "") + " of the crystal)")
+    s_proposal = (f"{proposal} ({', '.join(l_ion)}: the magnetic element" + ("s" if len(l_ion) > 1 else "")
+                  + " of the crystal)")
+    # a hint, not a decision: the models with and without these atoms are compared
+    l_doubt = [element for element in l_element if is_nonmagnetic_by_balance(crystal, element)]
+    if l_doubt:
+        s_doubt = ", ".join(l_doubt)
+        s_proposal += (f"; the charge balance gives {s_doubt:} an ion without a moment: compare the model "
+                       f"with a model without the susceptibility or the moments of {s_doubt:}")
+    return dict(d_missing, proposal=proposal, s_proposal=s_proposal)
 
 
 def take_atoms_without_ion(crystal, magnetic_atoms: str) -> list:

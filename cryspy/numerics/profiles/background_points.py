@@ -37,6 +37,8 @@ background: points taken from another pattern are refitted like any other.
 """
 import numpy
 import scipy.linalg
+import scipy.optimize
+import scipy.signal
 
 from cryspy.numerics.agreement_factors import calc_chi_sq_by_signal
 
@@ -55,6 +57,10 @@ MIN_FREE_SHARE = 0.1  # least share of a stretch of the least distance taken as 
 MAX_FLOOR_EXCESS = 0.5  # a background fitted to the pattern leaves at most this share of its floor above it
 N_FLAG_CYCLES = 20  # iterations of the peaks and of the background fitted without them
 N_OUTER = 3  # iterations of the peaks and of the positions of the points
+# variance inflation above which a background point is not determined by a profile matching with free
+# intensities: a sum of peaks (>= 0) gives its background to 1 % (R^2 = 0.99), the usual limit of
+# a severe collinearity (Belsley, Kuh & Welsch, Regression Diagnostics, 1980)
+MAX_BACKGROUND_INFLATION = 100.
 MAX_ITERATIONS = 200  # removals of points in one adaptation
 
 
@@ -68,6 +74,64 @@ def calc_background_by_points(x, x_point, y_point) -> numpy.ndarray:
     index = numpy.clip(numpy.searchsorted(x_point, x, side="right") - 1, 0, x_point.size - 2)
     fraction = (x - x_point[index]) / (x_point[index + 1] - x_point[index])
     return (1. - fraction) * y_point[index] + fraction * y_point[index + 1]
+
+
+def calc_background_basis(x, x_point) -> numpy.ndarray:
+    """Derivatives (n, n_point) of the background at x (n,) by the
+    intensities of the points (calc_background_by_points is linear in
+    them): the hat functions of the points, extended linearly beyond the
+    end points."""
+    x_point = numpy.asarray(x_point, dtype=float)
+    return numpy.stack([calc_background_by_points(x, x_point, unit) for unit in numpy.eye(x_point.size)],
+                       axis=1)
+
+
+def calc_background_inflation(basis, column, sigma) -> numpy.ndarray:
+    """Variance inflation of the intensities of the background points in a
+    profile matching with free intensities of the reflections (>= 0).
+
+    The profile matching fits the integrated intensities of the
+    reflections at every step. Where the peaks overlap into a continuum (at
+    high angles), a lower background is made up by higher intensities and
+    the fit drifts along this direction (a background of -20000 under
+    measured counts of 600). For a point j the share of its hat function
+    b_j a sum of peaks c >= 0 does not give, |b_j - P c|^2 / |b_j|^2 (non-
+    negative least squares in the weights of the points), is 1 - R^2 of
+    the variance inflation factor VIF = 1 / (1 - R^2): a point with a high
+    one is not determined by the profile matching.
+
+    Parameters
+    ----------
+    basis : numpy.ndarray
+        Hat functions of the points at the measured points, shape
+        (n, n_point) (calc_background_basis).
+    column : numpy.ndarray
+        Peaks of the reflections at the measured points, shape (n, n_hkl),
+        in any scale.
+    sigma : numpy.ndarray
+        Sigma of the measured points, shape (n,), > 0.
+
+    Returns
+    -------
+    numpy.ndarray
+        VIF of every point (n_point,), >= 1; inf for a point the peaks
+        give exactly.
+    """
+    weight = 1. / numpy.asarray(sigma, dtype=float)
+    peaks = numpy.asarray(column, dtype=float) * weight[:, na]
+    norm = numpy.sqrt(numpy.square(peaks).sum(axis=0))
+    peaks = peaks[:, norm > 1e-12 * max(float(norm.max(initial=0.)), 1e-300)]
+    peaks = peaks / numpy.sqrt(numpy.square(peaks).sum(axis=0))[na, :]
+    inflation = numpy.ones(basis.shape[1])
+    for i_point in range(basis.shape[1]):
+        hat = basis[:, i_point] * weight
+        norm_hat = float(hat @ hat)
+        if peaks.shape[1] == 0 or norm_hat == 0.:
+            continue
+        residual = scipy.optimize.nnls(peaks, hat, maxiter=50 * peaks.shape[1])[1]
+        unexplained = residual ** 2 / norm_hat
+        inflation[i_point] = 1. / unexplained if unexplained > 0. else numpy.inf
+    return inflation
 
 
 def fit_background_points(x, target, weight, x_point) -> tuple:
@@ -426,22 +490,17 @@ def calc_background_by_smoothing(y_exp, step_n: int = 10) -> numpy.ndarray:
         for i_point in range(n_total):
             ind_left = i_point - n_points
             ind_right = i_point + n_points
-
-            flag_left = ind_left < 0
-            if numpy.any(flag_left):
-                ind_left[flag_left] = 0
-                ind_right[flag_left] = 0
-
-            flag_right = ind_right >= n_total
-            if numpy.any(flag_right):
-                ind_right[flag_right] = n_total-1
-                ind_left[flag_right] = n_total-1
-
-            y_left = y_bkg_es[ind_left]
-            y_right = y_bkg_es[ind_right]
-
-            y_bkg_new[i_point] = (y_left+y_right).sum()/(2*step_n)
-
+            # near the ends only the pairs inside the pattern; at an end
+            # point (no pair) its neighbours inside, so that a peak at an
+            # end is cut off as well
+            flag_pair = (ind_left >= 0) & (ind_right < n_total)
+            if numpy.any(flag_pair):
+                y_bkg_new[i_point] = 0.5 * (y_bkg_es[ind_left[flag_pair]] +
+                                            y_bkg_es[ind_right[flag_pair]]).mean()
+            else:
+                ind_side = ind_right if i_point == 0 else ind_left
+                ind_side = ind_side[(ind_side >= 0) & (ind_side < n_total)]
+                y_bkg_new[i_point] = y_bkg_es[ind_side].mean() if ind_side.size > 0 else y_bkg_es[i_point]
 
         if iii != 99:
             flag = y_bkg_new > y_bkg_es
@@ -449,6 +508,49 @@ def calc_background_by_smoothing(y_exp, step_n: int = 10) -> numpy.ndarray:
         y_bkg_es = y_bkg_new
     y_bkg = y_bkg_es
     return y_bkg
+
+
+def calc_width_of_strongest_peak(x, y_exp) -> float:
+    """Full width at half maximum of the strongest peak of a pattern.
+
+    The strongest peak is the local maximum of the largest prominence
+    (scipy.signal.find_peaks), so that a rise of the intensity at an end of
+    the pattern (small-angle scattering at low angles) is not taken for a
+    peak; its width is taken at half its prominence. Without a local
+    maximum the half maximum is taken between the top of the strongest
+    point and the lowest intensity, between the first points below it on
+    both sides (0 when there are fewer than three points).
+
+    Parameters
+    ----------
+    x : numpy.ndarray
+        Positions of the points in increasing order, shape (n,).
+    y_exp : numpy.ndarray
+        Measured intensity, shape (n,).
+
+    Returns
+    -------
+    float
+        Width in the units of x.
+    """
+    x = numpy.asarray(x, dtype=float)
+    y_exp = numpy.asarray(y_exp, dtype=float)
+    if x.size < 3:
+        return 0.
+    y_exp = numpy.where(numpy.isfinite(y_exp), y_exp, numpy.nanmin(y_exp))
+    index_peak, d_property = scipy.signal.find_peaks(y_exp, prominence=0.)
+    if index_peak.size > 0:
+        i_top = int(index_peak[numpy.argmax(d_property["prominences"])])
+        _, _, left, right = scipy.signal.peak_widths(y_exp, [i_top], rel_height=0.5)
+        index = numpy.arange(x.size, dtype=float)
+        return float(numpy.interp(right[0], index, x) - numpy.interp(left[0], index, x))
+    i_top = int(numpy.argmax(y_exp))
+    half = 0.5 * (y_exp[i_top] + numpy.min(y_exp))
+    l_below = numpy.flatnonzero(y_exp[:i_top] < half)
+    r_below = numpy.flatnonzero(y_exp[i_top:] < half)
+    x_left = x[l_below[-1]] if l_below.size > 0 else x[0]
+    x_right = x[i_top + r_below[0]] if r_below.size > 0 else x[-1]
+    return float(x_right - x_left)
 
 
 def calc_chi_sq_of_shifted_background(y_bkg, y_exp, sy_exp, delta) -> float:

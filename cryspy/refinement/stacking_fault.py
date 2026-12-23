@@ -1348,13 +1348,16 @@ def form_diagnosis_lines(result: dict, phase_label: str, flag_table: bool = True
     elif result["all_broad"] is not None and result["all_broad"] > 0.5:
         ls_out.append(f"ALL_BROAD ({phase_label:}): all reflections are broader than the "
                       f"instrument (mean broad part {result['all_broad']:.2f}): size or strain "
-                      "broadening of the phase (resolution parameters of the phase, IG, Y).")
+                      "broadening of the phase (phase igsize: size; phase x, y: strain; absent ones get a "
+                      "start value by set_attribute first).")
     else:
         ls_out.append(f"WIDTHS ({phase_label:}): no group of reflections is clearly broader "
                       "than the others.")
     chi = result["chi_sq_n"]
+    # a fit of its own (free intensities and widths of the reflections): R&R compared it with a refinement
     ls_out.append("CHI_SQ_N (" + phase_label + ", free intensities): " + "; ".join(
-        f"{key:} {value:.4g}" for key, value in chi.items()) + ".")
+        f"{key:} {value:.4g}" for key, value in chi.items()) + " (fits of this check: compare them with each "
+        "other, not with the chi_sq/n of a refinement or a profile matching).")
     faults = result["faults"]
     if faults is not None:
         s_n = " ".join(str(int(v)) for v in faults["normal"])

@@ -123,6 +123,23 @@ def test_rounded_satellite_index_warns():
     assert numpy.abs(f_m_perp[:, 1]).max() == 0.
 
 
+def test_satellite_of_another_arm_in_a_domain_does_not_warn():
+    """k = (1/2, 0, 0) and the magnetic domain -y, x, z (arm (0, 1/2, 0)):
+    (0, 1/2, 1) is a satellite in that domain, (0, 1/3, 1) in none."""
+    k_vectors = numpy.array([[0.5], [0.], [0.]])
+    matrix_domain = numpy.array([[0., 1., 0.], [-1., 0., 0.], [0., 0., 1.]])  # T on hkl
+    index_hkl = numpy.array([[0.5, 0.], [0., 0.5], [1., 1.]])
+    index_domain = matrix_domain @ index_hkl
+    with pytest.warns(UserWarning, match="not h ± k"):
+        warn_not_satellites(index_hkl, k_vectors)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        warn_not_satellites(index_hkl, k_vectors, index_hkl_domains=[index_domain])
+    index_hkl = numpy.array([[0.5, 0.], [0., 1. / 3.], [1., 1.]])
+    with pytest.warns(UserWarning, match="1 reflections"):
+        warn_not_satellites(index_hkl, k_vectors, index_hkl_domains=[matrix_domain @ index_hkl])
+
+
 def test_fraction_of_k_and_superposition():
     """'1/3' as k by the assistant, 0.3333 snapped to 1/3, Γ1⊕Γ2 keeps the
     operations with equal characters (half of the group of k of Pnma)."""
@@ -247,3 +264,29 @@ def test_moments_are_compared_with_the_free_ion():
     crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
     crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
     assert "free ion 9 μB: physical" in crystal.report_magnetic_moments()
+
+
+def test_view_of_magndata_waves_without_form_factors():
+    """MAGNDATA 1.1.1 has a zero atom_site_moment and the wave of Cu1, and no
+    atom_site_scat: the view adds the wave (msCIF rule Mcos cos 2 pi k.r +
+    Msin sin 2 pi k.r at the atom of the file) to the uniform moment."""
+    from cryspy.cif.functions.view_structure import StructureViewSettings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        crystal = cryspy.load_file(os.path.join(DIR, "magndata_1.1.1.mcif")).items[0]
+        scene = crystal.get_structure_scene(StructureViewSettings())
+    k_vector = numpy.array([[item.x, item.y, item.z] for item in crystal.cell_wave_vector.items][0])
+    atom = [item for item in crystal.atom_site.items if item.label == "Cu1"][0]
+    d_wave = {(item.axis, part): getattr(item, part) for item in crystal.atom_site_moment_fourier.items
+              for part in ("cos", "sin")}
+    m_m_norm = numpy.array(crystal.cell.m_m_norm, dtype=float)
+    for lattice in ((0, 0, 0), (0, 1, 0), (0, 2, 0)):
+        position = numpy.array([atom.fract_x, atom.fract_y, atom.fract_z]) + numpy.array(lattice)
+        phase = 2. * numpy.pi * (k_vector @ position)
+        moment = numpy.array([d_wave[(axis, "cos")] * numpy.cos(phase) + d_wave[(axis, "sin")] * numpy.sin(phase)
+                              for axis in "xyz"])
+        distance = numpy.abs(scene["atom_fract_xyz"] - position[:, None]).max(axis=0)
+        i_atom = int(numpy.argmin(distance))
+        assert distance[i_atom] < 1e-6
+        numpy.testing.assert_allclose(scene["moment_xyz"][:, i_atom], m_m_norm @ moment, atol=1e-6)
+    assert numpy.abs(moment).max() > 0.1

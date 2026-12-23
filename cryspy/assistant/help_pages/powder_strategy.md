@@ -40,7 +40,9 @@ a resolution of 0.5 degrees to refine later, no background points).
    monoclinic with their lattice centrings (P, I, F, C, R), ranked by the
    figure of merit M20 of de Wolff: the highest symmetry that indexes all
    lines with M20 above 10 first (usually right; a cell with the same
-   lines and a much larger volume is a super-cell). The space group comes
+   lines and a much larger volume is a super-cell), then the others by
+   M20 per degree of freedom (a lower symmetry fits the errors of the
+   lines by its parameters alone). The space group comes
    later. When the best M20 is below 10 no cell is reliable: ask the
    person for the cell or the compound (`add_crystal_by_cell`) instead of
    adding a row of the table.
@@ -72,8 +74,10 @@ are free (≥ 0), so only the profile is refined. `diagnose_fit` with
   removes the points that are not needed; then their intensities are
   refined with the profile. Do it again when the profile has changed much.
   Points that describe the pattern are kept. `define_background_points`
-  (many points from the pattern alone, for a first look) is not for the
-  refinement.
+  (from the measured pattern alone, its peaks cut off) gives the start of a
+  profile matching: the points of a file are often a guess (two points, a
+  constant) far from the pattern, and the free intensities cannot make up
+  for them (recipe `profile_matching`, step `start`).
 - Peak width: the resolution of the instrument (`U, V, W` of
   `pd_instr_resolution`, Gauss; `X, Y`, Lorentz) is often not known. Ask
   the person whether it is known from a standard (a measurement of a

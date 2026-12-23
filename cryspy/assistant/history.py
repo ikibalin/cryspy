@@ -35,10 +35,28 @@ class History:
     """Metrics of the last calculation, the refinement flags at that
     moment (checkpoint) and the snapshots before the refinements."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.d_metrics: dict | None = None
         self.l_flag_checkpoint: list | None = None
+        # the parameters at the last calculation and whether the calculated
+        # data (pd_proc, ...) are still of the present object: a tool that
+        # changes the object without calculating it makes them stale
+        self.l_value_checkpoint: list | None = None
+        self.flag_data_current: bool = False
+        self.n_checkpoint: int = 0
         self.l_snapshot: list[dict] = []
+        # mode of the last refinement: "" (Rietveld), "refine_intensities" or
+        # "fixed_intensities" (profile matching); refine_one_by_one follows it
+        self.matching_mode: str = ""
+        # a profile matching was done since the object was opened: the
+        # profile is described (pd_peak of a file may be of an old one)
+        self.flag_profile_matched: bool = False
+        # the parameters after the last multistart (refine_multistart): at
+        # these values the search for a deeper minimum is done
+        self.l_value_multistart: list | None = None
+        # the parameters at the end of the last refinement: a local minimum
+        # is possible only at the values a refinement stopped at
+        self.l_value_refined: list | None = None
 
 
 def take_history(cryspy_object) -> History:
@@ -52,11 +70,42 @@ def take_flags(cryspy_object) -> list:
             for record in take_parameter_records(cryspy_object)]
 
 
+def take_values(cryspy_object) -> list:
+    return [(record.path, record.value) for record in take_parameter_records(cryspy_object)]
+
+
 def keep_checkpoint(cryspy_object, d_metrics: dict):
-    """Remember the metrics and the refinement flags after a calculation."""
+    """Remember the metrics, the refinement flags and the values of the
+    parameters after a calculation: its calculated data are current."""
     history = take_history(cryspy_object)
     history.d_metrics = d_metrics
     history.l_flag_checkpoint = take_flags(cryspy_object)
+    history.l_value_checkpoint = take_values(cryspy_object)
+    history.flag_data_current = True
+    history.n_checkpoint += 1
+
+
+def mark_data_stale(cryspy_object):
+    """The object was changed after its last calculation (a tool that does
+    not calculate it): its calculated data are not of the present object."""
+    take_history(cryspy_object).flag_data_current = False
+
+
+def take_last_fit(cryspy_object) -> str | None:
+    """The kind of fit (FIT_MODEL, FIT_PROFILE_MATCHING) of the last
+    calculation in this session, None without one."""
+    d_metrics = take_history(cryspy_object).d_metrics
+    return None if d_metrics is None else d_metrics.get("fit", FIT_MODEL)
+
+
+def is_data_current(cryspy_object) -> bool:
+    """The calculated data of the object are of its last calculation in this
+    session and nothing was changed since: no tool changed the object
+    without calculating it, and the parameters have the values of the
+    calculation (an exact comparison: the same values are stored back, any
+    change by hand or by the editor shows)."""
+    history = take_history(cryspy_object)
+    return history.flag_data_current and history.l_value_checkpoint == take_values(cryspy_object)
 
 
 def keep_snapshot(cryspy_object):
@@ -142,17 +191,56 @@ def calc_change(value: float, previous: float) -> float | None:
     return None
 
 
+FIT_MODEL = "model"
+FIT_PROFILE_MATCHING = "profile matching"
+PREVIOUS_CALCULATION = "the previous calculation"
+START_OF_REFINEMENT = "the start of this refinement"
+
+
+def is_same_fit(d_previous: dict | None, fit: str) -> bool:
+    """Whether the previous metrics are of the same kind of fit: the
+    chi_sq/n of a profile matching (free intensities of the peaks) is far
+    below the one of a model at the same parameters, the two are not
+    compared (metrics without "fit" are of a model)."""
+    return (d_previous or {}).get("fit", FIT_MODEL) == fit
+
+
+def add_other_fit(d_metrics: dict, d_other: dict | None):
+    """Name in d_metrics the chi_sq/n of the calculation before, of
+    another fit (see is_same_fit), as not comparable (format_metrics)."""
+    d_other = d_other or {}
+    if "chi_sq_per_n" in d_other and not is_same_fit(d_other, d_metrics.get("fit", FIT_MODEL)):
+        d_metrics["chi_sq_per_n_other_fit"] = d_other["chi_sq_per_n"]
+        d_metrics["other_fit"] = d_other.get("fit", FIT_MODEL)
+
+
+def take_comparable_previous(d_metrics: dict, d_previous: dict | None) -> dict:
+    """The metrics of d_previous compared with d_metrics (of the fit
+    d_metrics["fit"]): of another fit only the number of points, its
+    chi_sq/n is named as not comparable (add_other_fit)."""
+    d_previous = d_previous or {}
+    if not is_same_fit(d_previous, d_metrics["fit"]):
+        add_other_fit(d_metrics, d_previous)
+        return {key: value for key, value in d_previous.items() if key == "n_point"}
+    if "label" in d_previous:
+        d_metrics["previous_label"] = d_previous["label"]
+    return d_previous
+
+
 def form_metrics(result: dict, cryspy_object, n_point: int | None = None,
                  d_previous: dict | None = None, flag_model_change: bool = False,
-                 d_value_before: dict | None = None) -> dict:
+                 d_value_before: dict | None = None, fit: str = FIT_MODEL) -> dict:
     """Numbers of a calculation or refinement for the assistant and for
     the checks of a recipe; d_previous: the metrics of the previous
-    calculation, compared by chi_sq/n and R_F2. flag_model_change: the
-    model was changed on purpose (e.g. the type of a tensor), so a worse
-    chi_sq/n is not a warning. d_value_before: {path: value} of the
-    refined parameters before a refinement (see find_warnings)."""
-    d_metrics: dict = {}
-    d_previous = d_previous or {}
+    calculation, compared by chi_sq/n and R_F2 when they are of the same
+    fit (FIT_MODEL or FIT_PROFILE_MATCHING, see is_same_fit); its "label"
+    names it in the text (PREVIOUS_CALCULATION by default).
+    flag_model_change: the model was changed on purpose (e.g. the type of
+    a tensor), so a worse chi_sq/n is not a warning. d_value_before:
+    {path: value} of the refined parameters before a refinement (see
+    find_warnings)."""
+    d_metrics: dict = {"fit": fit}
+    d_previous = take_comparable_previous(d_metrics, d_previous)
     chi_sq = float(result["chi_sq"]) if "chi_sq" in result else None
     if chi_sq is not None:
         d_metrics["chi_sq"] = chi_sq
@@ -224,13 +312,14 @@ def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
     chi_sq = d_metrics.get("chi_sq", None)
     if chi_sq is not None and not math.isfinite(chi_sq):
         l_warning.append("chi_sq is not a finite number: the refinement diverged.")
+    s_previous = d_metrics.get("previous_label", PREVIOUS_CALCULATION)
     change = d_metrics.get("chi_sq_per_n_change", None) if flag_compare else None
     if change is not None and change > CHI_SQ_TOLERANCE:
-        l_warning.append(f"chi_sq/n got worse by {100 * change:.2g} % since the previous calculation.")
+        l_warning.append(f"chi_sq/n got worse by {100 * change:.2g} % since {s_previous:}.")
     for name, previous in (d_metrics.get("r_f2_previous", {}) if flag_compare else {}).items():
         change = calc_change(d_metrics["r_f2"][name], previous)
         if change is not None and change > CHI_SQ_TOLERANCE:
-            l_warning.append(f"R_F2 of {name:} got worse by {100 * change:.2g} % since the previous calculation.")
+            l_warning.append(f"R_F2 of {name:} got worse by {100 * change:.2g} % since {s_previous:}.")
     l_satellite = find_scales_of_satellites_only(cryspy_object)
     if l_satellite:
         l_warning.append(SATELLITE_SCALE.format(names=", ".join(l_satellite)))
@@ -248,7 +337,11 @@ def find_warnings(d_metrics: dict, cryspy_object, flag_compare: bool = True,
          lambda value: not KAPPA_RANGE[0] <= value <= KAPPA_RANGE[1]),
         ("Polarization or flipper efficiency outside [-1, 1]",
          [record for record in l_refined if record.attribute in ("polarization", "efficiency")],
-         lambda value: abs(value) > 1.)]
+         lambda value: abs(value) > 1.),
+        # the diagonal of a susceptibility tensor of a paramagnet is positive in every basis
+        ("Negative susceptibility (unphysical for a paramagnet)",
+         [record for record in l_refined if record.attribute in ("chi_11", "chi_22", "chi_33")],
+         lambda value: value < 0.)]
     for title, l_record, is_unphysical in l_check:
         warning = form_value_warning(title, l_record, is_unphysical, d_value_before)
         if warning is not None:
@@ -287,6 +380,11 @@ def format_change(change: float | None) -> str:
 
 # what an unphysical value may say: it is judged by the user or the assistant, not undone by itself
 D_UNPHYSICAL_HINT = {
+    "Negative susceptibility (unphysical for a paramagnet)":
+        "The atom may carry no moment (an ion without a moment by the charge balance, as Ti4+): compare "
+        "with a model without its susceptibility (save_model, remove_item of its row of "
+        "atom_site_susceptibility, refine, compare chi_sq/n); keep the simpler model when it is not "
+        "significantly worse.",
     "Negative isotropic thermal parameters (unphysical)":
         "With a good fit they may point to an absorption or an extinction not corrected (or to sigmas "
         "of the data): judge them before undoing.",
@@ -300,8 +398,13 @@ def format_metrics(d_metrics: dict, flag_undo_hint: bool = True) -> str:
     """Comparison with the previous calculation (chi_sq/n, R_F2 of single
     crystals) and the warnings as text."""
     ls_out = []
+    if "chi_sq_per_n_other_fit" in d_metrics and "chi_sq_per_n" in d_metrics:
+        ls_out.append(
+            f"chi_sq/n = {d_metrics['chi_sq_per_n']:.5g} ({d_metrics['fit']:}); the previous calculation "
+            f"was a {d_metrics['other_fit']:} (chi_sq/n = {d_metrics['chi_sq_per_n_other_fit']:.5g}): the two "
+            "are not comparable, the next steps are compared with this one.")
     if "chi_sq_per_n_previous" in d_metrics:
-        ls_out.append(f"chi_sq/n since the previous calculation: "
+        ls_out.append(f"chi_sq/n since {d_metrics.get('previous_label', PREVIOUS_CALCULATION):}: "
                       f"{d_metrics['chi_sq_per_n_previous']:.5g} -> {d_metrics['chi_sq_per_n']:.5g}"
                       + format_change(d_metrics.get("chi_sq_per_n_change", None)))
     d_r_f2_previous = d_metrics.get("r_f2_previous", {})

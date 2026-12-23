@@ -1,12 +1,20 @@
 ---
 title: 3D view of the crystal structure
-keywords: 3d, view, isosurface, isosurfaces, density, den file, mem density, spin density, magnetization density, deformation density, difference density, ellipsoid, ellipsoids, adp, negative biso, negative uiso, negative adp, non-positive definite, npd, cubes, thermal ellipsoids, displacement, susceptibility ellipsoid, magnetization ellipsoid, p1, unit cell atoms, dummy, visualization, visualisation, structure, picture, draw, show, py3dmol, 3dmol, moments, arrows, unit cells, bonds, jupyter
-categories: atom_site, atom_site_aniso, atom_site_moment, atom_site_susceptibility, cell, space_group
+keywords: 3d, view, isosurface, isosurfaces, density, den file, mem density, spin density, magnetization density, deformation density, difference density, ellipsoid, ellipsoids, adp, negative biso, negative uiso, negative adp, non-positive definite, npd, cubes, thermal ellipsoids, displacement, susceptibility ellipsoid, magnetization ellipsoid, p1, unit cell atoms, dummy, visualization, visualisation, structure, picture, draw, show, py3dmol, 3dmol, moments, arrows, unit cells, bonds, jupyter, propagation vector, multi-k, modulated, magnetic supercell
+categories: atom_site, atom_site_aniso, atom_site_moment, atom_site_moment_fourier, cell_wave_vector, atom_site_susceptibility, cell, space_group
 ---
 A crystal data block can be shown as an interactive 3D picture: atoms of the
 chosen number of unit cells (generated from the asymmetric unit with the space
 group or the magnetic space group of mcif), bonds, the cell edges, the a, b, c
-axes and the magnetic moments of `atom_site_moment` as arrows.
+axes and the magnetic moments as arrows.
+
+The moment of an atom is its uniform part (`atom_site_moment`) plus the waves
+of all propagation vectors (`atom_site_moment_fourier` with `cell_wave_vector`,
+one or several k, superspace group of msCIF): it differs from cell to cell.
+With `show_magnetic_cell` (on by default) the view has one magnetic period at
+least: the magnetic supercell for commensurate k (3 x 4 x 1 cells for
+k1 = (1/3, 0, 0) and k2 = (0, 1/4, 0), up to 6 cells along an axis), 4 cells
+along an axis with an incommensurate component.
 
 The view needs the optional extra (py3Dmol and ipywidgets):
 

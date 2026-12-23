@@ -113,7 +113,9 @@ def test_generating_representation_is_best(measured):
     obj = form_object(*measured)
     report = cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0)
     table = take_table(report)
-    assert [name for name, _ in table][0] == "Γ2"
+    # the sums with Γ2 fit as well as Γ2 (chi_sq zero within the tolerance
+    # of the refinement): their order among themselves is not sure
+    assert "Γ2" in table[0][0]
     assert sorted(name for name, _ in table if "⊕" not in name) == ["Γ1", "Γ2", "Γ3", "Γ4"]
     # the sums of two one-dimensional representations are tried as well
     assert len([name for name, _ in table if "⊕" in name]) == 6
@@ -140,10 +142,11 @@ def test_unknown_magnetic_atoms_are_named(measured):
         cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "no; Mn2", 1.0)
 
 
-def test_keep_rank_1_keeps_the_best(measured):
+def test_keep_rank_of_the_best(measured):
     obj = form_object(*measured)
-    cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0)
-    assert "with Γ2 (rank 1), refined" in cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)
+    table = take_table(cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0))
+    rank = [name for name, _ in table].index("Γ2") + 1
+    assert f"with Γ2 (rank {rank}), refined" in cryspy.rhochi_keep_ranked_magnetic_model(obj, rank)
     crystal = obj.crystal_phase
     assert crystal.is_attribute("atom_site_moment_fourier")
     assert cryspy.rhochi_no_refinement(obj)["chi_sq"] / TTHETA.size < 1e-2

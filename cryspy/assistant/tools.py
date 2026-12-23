@@ -34,6 +34,7 @@ that is not given; a chat model gets an error instead and corrects its call.
 import inspect
 import json
 import logging
+import math
 import os
 import re
 import traceback
@@ -58,13 +59,23 @@ from cryspy.assistant.constraints import (
 )
 from cryspy.assistant.help import get_help
 from cryspy.assistant.history import (
+    FIT_MODEL,
+    FIT_PROFILE_MATCHING,
+    START_OF_REFINEMENT,
+    add_other_fit,
+    calc_change,
     find_stuck_at_zero,
     form_metrics,
     format_metrics,
+    is_data_current,
+    is_same_fit,
     keep_checkpoint,
     keep_snapshot,
+    mark_data_stale,
     restore_snapshot,
     take_history,
+    take_last_fit,
+    take_values,
 )
 from cryspy.assistant.menus import group_methods_for_menu
 from cryspy.assistant.methods import (
@@ -84,6 +95,7 @@ from cryspy.assistant.methods import (
 from cryspy.assistant.parameters import (
     explain_value_words,
     find_parameter_records,
+    find_unset_parameter_paths,
     is_all_pattern,
     suggest_parameter_names,
     take_parameter_record,
@@ -107,6 +119,7 @@ from cryspy.assistant.refinement import (
 )
 from cryspy.assistant.refinement import (
     SIGNIFICANCE,
+    is_profile_parameter,
     refine_one_by_one,
     take_numerical_correlation,
 )
@@ -161,8 +174,12 @@ logger = logging.getLogger(__name__)
 
 CORRELATION_LIMIT = 0.7
 MISSING_KEYS = ("type", "items", "minItems", "maxItems", "enum", "aliases",
-                "minimum", "maximum", "hint", "proposal", "s_proposal")
+                "minimum", "maximum", "hint", "proposal", "s_proposal", "options", "not_known")
 NULL_WORDS = ("none", "null", "identity", "-")
+# an answer that the value is not known: the value "not_known" of the question, when it has one
+RE_NOT_KNOWN = re.compile(r"^\W*(not known|unknown|not sure|i am not sure|i'm not sure|(i )?(do not|don't) know|"
+                          r"no idea|n/a|неизвестно|не известно|не знаю|не уверен|inconnu|je ne sais pas|"
+                          r"unbekannt|weiß nicht)\W*$", re.IGNORECASE)
 RE_FRACTION = re.compile(r"^\s*[-+]?\d+\s*/\s*\d+\s*$")
 RE_NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
@@ -441,6 +458,11 @@ def tool_summarize_object(cryspy_object) -> str:
 
 def form_no_match_error(cryspy_object, pattern: str) -> str:
     """Error text with the names the model can use in the next call."""
+    l_unset = find_unset_parameter_paths(cryspy_object, pattern) if pattern.strip() else []
+    if l_unset:
+        return (f"Error: no parameters match '{pattern:}': {form_path_list(l_unset):} "
+                f"{'is' if len(l_unset) == 1 else 'are'} not set yet (optional, absent from the file). Give a "
+                f"start value first (set_attribute {l_unset[0]:} 0, or a better one), then refine_parameters.")
     l_name = suggest_parameter_names(cryspy_object, pattern)
     s_name = ", ".join(l_name) if len(l_name) > 0 else "none"
     s_explanation = explain_value_words(pattern)
@@ -642,8 +664,10 @@ def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
     refinement is compared with this calculation."""
     history = take_history(cryspy_object)
     result = calculate_object(cryspy_object)
+    # experiments without atoms are matched: their chi_sq is of a profile matching
+    fit = FIT_PROFILE_MATCHING if experiments.take_experiments_without_peaks(cryspy_object) else FIT_MODEL
     d_metrics = form_metrics(result, cryspy_object, d_previous=history.d_metrics,
-                             flag_model_change=flag_model_change)
+                             flag_model_change=flag_model_change, fit=fit)
     keep_checkpoint(cryspy_object, d_metrics)
     text = form_calculation_text("Calculation finished.", result, cryspy_object, d_metrics)
     for name in experiments.take_experiments_without_peaks(cryspy_object):
@@ -668,6 +692,32 @@ def take_refine_proposals(cryspy_object) -> list[str]:
     """Patterns of L_REFINE_PROPOSALS that match parameters of the object."""
     return [pattern for pattern in L_REFINE_PROPOSALS
             if len(find_parameter_records(cryspy_object, pattern)) > 0]
+
+
+# tools that fit the pattern: a guessed background is defined from the measured pattern first
+BACKGROUND_FIRST_TOOLS = ("refine", "profile_matching", "refine_one_by_one")
+KEEP_BACKGROUND_PARAMETER = {
+    "type": "boolean", "description": (
+        "Keep a background of a constant or two points at most as it is (false by default: it is "
+        "first defined from the measured pattern, a step that does not depend on the model).")}
+
+
+def define_background_first(cryspy_object, name: str, kwargs: dict) -> str:
+    """The background of the 1D powder patterns is defined from the
+    measured pattern (define_guessed_backgrounds) before a tool of
+    BACKGROUND_FIRST_TOOLS when it is a guess and the argument
+    keep_background (taken out of kwargs) is not true: the background does
+    not depend on the model, a Rietveld refinement and a profile matching
+    need it alike. The text of the step, or ''. Before the snapshot:
+    undo_refinement keeps the points (the snapshot holds values, not the
+    points of a loop)."""
+    if name not in BACKGROUND_FIRST_TOOLS or kwargs.pop("keep_background", False):
+        return ""
+    ls_background = experiments.define_guessed_backgrounds(cryspy_object)
+    if not ls_background:
+        return ""
+    return ("Background defined before the fit (it does not depend on the model; undo_refinement keeps it, "
+            "keep_background true skips this step):\n" + "\n".join(ls_background))
 
 
 def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | None = None) -> dict:
@@ -695,17 +745,69 @@ def tool_refine(cryspy_object, parameters: str = "", *, progress: Callable | Non
         s_marked = tool_refine_parameters(cryspy_object, parameters)
         if s_marked.startswith("Error"):
             return {"text": s_marked}
-    return run_refinement_with_history(
+    result = run_refinement_with_history(
         cryspy_object, lambda callback: rhochi_rietveld_refinement(cryspy_object, callback=callback),
         progress=progress, s_marked=s_marked)
+    take_history(cryspy_object).matching_mode = ""
+    return result
+
+
+MODEL_CHANGE_TOLERANCE = 1e-6  # relative change of chi_sq/n taken as the same model
+
+
+def take_start_metrics(d_start: dict, d_previous: dict | None, fit: str = FIT_MODEL) -> tuple[dict, str]:
+    """(the metrics a refinement of the model is compared with, a note or
+    ''): the previous calculation when the model at the start of the
+    refinement gives its chi_sq/n, otherwise the start (labeled
+    START_OF_REFINEMENT). A small model set three parameters back by hand
+    after a refinement; the next refinement improved the fit but was
+    compared with the refinement before and undone as "worse"."""
+    d_start = dict(d_start, label=START_OF_REFINEMENT)
+    if d_previous is None or not is_same_fit(d_previous, fit) or "chi_sq_per_n" not in d_previous:
+        return d_start, ""
+    change = calc_change(d_start.get("chi_sq_per_n", math.nan), d_previous["chi_sq_per_n"])
+    if change is not None and abs(change) <= MODEL_CHANGE_TOLERANCE:
+        return d_previous, ""
+    return d_start, (f"The model was changed after the previous calculation (set_parameter, ...): chi_sq/n "
+                     f"{d_previous['chi_sq_per_n']:.5g} then, {d_start.get('chi_sq_per_n', math.nan):.5g} at the "
+                     "start of this refinement, which this refinement is compared with.")
+
+
+def form_profile_after_matching_note(l_path: list[str]) -> list[str]:
+    """A note when the first refinement of the model after a profile
+    matching refines the parameters of the profile still marked by it
+    together with those of the intensities: the intensities of the model
+    are not right yet and pull the profile (a small model got negative U, V
+    and background so)."""
+    l_profile = [path for path in l_path if is_profile_parameter(path)]
+    if not l_profile or len(l_profile) == len(l_path):
+        return []
+    return [f"The parameters of the profile marked by the profile matching were refined with those of the "
+            f"intensities ({len(l_profile):}: {form_path_list(l_profile):}): the intensities of the model "
+            "are not right yet and can pull the peak width and the background. Refine the intensities with "
+            "the profile fixed (fix_parameters, then refine_parameters of the scale, ...) when this step "
+            "gives unphysical values."]
 
 
 def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
                                 progress: Callable | None = None, s_marked: str = "",
-                                s_title: str = "Refinement finished.") -> dict:
+                                s_title: str = "Refinement finished.", fit: str = FIT_MODEL) -> dict:
     """Refinement run_refinement(callback) of the object with a snapshot for
-    undo_refinement and the metrics compared with the previous calculation."""
+    undo_refinement and the metrics compared with the previous calculation;
+    fit: FIT_MODEL or FIT_PROFILE_MATCHING. A refinement of the model is
+    compared with the model at its start values when the previous
+    calculation is of a profile matching (not comparable) or of another
+    model (changed since by set_parameter, ...; see take_start_metrics)."""
+    from cryspy.refinement.rhochi import rhochi_no_refinement
     history = take_history(cryspy_object)
+    d_previous = history.d_metrics
+    flag_start = fit == FIT_MODEL and not is_same_fit(d_previous, fit)
+    l_note = []
+    if fit == FIT_MODEL:
+        d_start = form_metrics(rhochi_no_refinement(cryspy_object), cryspy_object)
+        d_previous, s_changed = take_start_metrics(d_start, history.d_metrics)
+        if s_changed:
+            l_note.append(s_changed)
     d_last = {}  # the last iteration of the minimizer: chi_sq and the number of points
     l_value_before = [(record.path, record.value) for record in take_parameter_records(cryspy_object)
                       if record.flag_refinement]
@@ -723,17 +825,24 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
         history.l_snapshot.pop()  # nothing is changed: nothing to undo
         raise
     result = take_numerical_correlation(cryspy_object, result)
+    history.l_value_refined = take_values(cryspy_object)
     d_metrics = form_metrics(result, cryspy_object, n_point=d_last.get("n_point"),
-                             d_previous=history.d_metrics, d_value_before=dict(l_value_before))
+                             d_previous=d_previous, d_value_before=dict(l_value_before), fit=fit)
+    if flag_start:
+        add_other_fit(d_metrics, history.d_metrics)
     if "n_point" in d_metrics:
         result = dict(result, n_point=d_metrics["n_point"])
     l_stuck = find_stuck_at_zero(l_value_before, cryspy_object)
     if l_stuck:
-        d_metrics["notes"] = [
+        l_note.append(
             "These parameters stayed exactly 0: at 0 their effect and its gradient vanish "
             "(extinction radius and mosaicity, magnetic moments), so the refinement cannot move "
             "them; set a start value first (set_parameter, e.g. radius 30, mosaicity 60, "
-            "moment 1): " + ", ".join(l_stuck[:10]) + "."]
+            "moment 1): " + ", ".join(l_stuck[:10]) + ".")
+    if flag_start and not is_same_fit(history.d_metrics, FIT_MODEL):
+        l_note.extend(form_profile_after_matching_note([path for path, _ in l_value_before]))
+    if l_note:
+        d_metrics["notes"] = l_note
     keep_checkpoint(cryspy_object, d_metrics)
     if result.get("stopped", False):
         s_title = "Refinement stopped by the user."
@@ -741,6 +850,29 @@ def run_refinement_with_history(cryspy_object, run_refinement: Callable, *,
     if s_marked != "":
         text = f"{s_marked:}\n{text:}"
     return {"text": text, "metrics": d_metrics}
+
+
+# the zero shift of the angle (pd, pd2d) and of the time of flight
+ZERO_SHIFT_SUFFIXES = (".setup.offset_ttheta", ".tof_parameters.zero")
+
+
+def form_positions_not_refined_note(cryspy_object) -> str:
+    """A note on the parameters of the peak positions of the powder
+    patterns never refined (not marked, sigma 0): the cell lengths of their
+    crystals and the zero shift, or ''. A cell from the indexing has
+    sigma 0; a small model ran the profile matching with the background
+    alone and kept the cell of the indexing to the end."""
+    s_crystal = {crystal.get_name() for block in experiments.take_powder_experiments(cryspy_object)
+                 for crystal in experiments.take_experiment_crystals(cryspy_object, block)}
+    l_path = [record.path for record in take_parameter_records(cryspy_object)
+              if not record.flag_refinement and not record.flag_constraint and not record.sigma
+              and ((record.path.split(".")[0] in s_crystal and ".cell.length_" in record.path)
+                   or record.path.endswith(ZERO_SHIFT_SUFFIXES))]
+    if not l_path:
+        return ""
+    return (f"Not refined yet (sigma 0, not marked): {form_path_list(l_path):}. They place the peaks: refine them "
+            "in the profile matching (refine_parameters, e.g. 'cell.length' and 'offset_ttheta') before the "
+            "peak shape.")
 
 
 def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
@@ -753,18 +885,131 @@ def tool_profile_matching(cryspy_object, fixed_intensities: bool = False, *,
         s_title = "Profile matching with the fixed intensities of pd_peak finished."
     else:
         s_title = "Profile matching finished: the intensities (>= 0) are written to pd_peak."
+    d_procedure: dict = {}
     try:
         result = run_refinement_with_history(
             cryspy_object,
-            lambda callback: rhochi_profile_matching(
-                cryspy_object, fixed_intensities=fixed_intensities, callback=callback),
-            progress=progress, s_title=s_title)
+            lambda callback: d_procedure.setdefault("result", rhochi_profile_matching(
+                cryspy_object, fixed_intensities=fixed_intensities, callback=callback)),
+            progress=progress, s_title=s_title, fit=FIT_PROFILE_MATCHING)
     except ValueError as error:
         return {"text": f"Error: {error:}"}
+    take_history(cryspy_object).matching_mode = "fixed_intensities" if fixed_intensities else "refine_intensities"
+    take_history(cryspy_object).flag_profile_matched = True
+    for s_note in (form_background_kept_note(d_procedure.get("result", {})),
+                   form_positions_not_refined_note(cryspy_object)):
+        if s_note:
+            result["text"] += f"\n{s_note:}"
     result["text"] += (
         "\nThe intensities are not calculated from the structure: the misfit tells about the peak positions, "
         "widths, asymmetry and the background only (diagnose_fit with profile_matching true). The tools "
         "'refine' and 'calculate' return to the Rietveld model when the crystals have atoms.")
+    return result
+
+
+def form_background_kept_note(result: dict) -> str:
+    """The marked background points the profile matching kept
+    (rhochi_profile_matching, "background_not_refined"), or ''."""
+    d_kept = result.get("background_not_refined") or {}
+    if len(d_kept) == 0:
+        return ""
+    s_points = "; ".join(f"{name:} at {', '.join(f'{value:.2f}' for value in values)}°"
+                         for name, values in d_kept.items())
+    return (f"Background points kept, not refined: {s_points:}. The free intensities of the overlapping "
+            "peaks make up their background (a lower background, higher intensities), so the profile "
+            "matching does not determine them; they keep their values (from the measured pattern: "
+            "adapt_background_points) and stay marked for the Rietveld refinement.")
+
+
+MULTISTART_MAX_PARAMETER_LINES = 15
+
+
+def form_multistart_lines(d_multistart: dict, l_value_before: list) -> list[str]:
+    """Lines of refine_multistart: the minima, the parameters changed by
+    the deeper minimum, the estimate of the number of minima, the verdict."""
+    l_minimum = d_multistart["minima"]
+    chi_sq_first = d_multistart["chi_sq_first"] / d_multistart["n_point"]
+    ls_out = [f"Multistart: chi_sq at {d_multistart['n_start']:} quasi-random start values, "
+              f"{d_multistart['n_local']:} refinements (the first from the present values), "
+              f"{len(l_minimum):} distinct minima (chi_sq/n, times found):"]
+    for i_minimum, d_minimum in enumerate(l_minimum[:MAX_STEP_LINES]):
+        s_first = " (the usual refinement)" if abs(d_minimum["chi_sq_per_n"] - chi_sq_first) <= \
+            1e-9 * max(chi_sq_first, 1.) else ""
+        s_kept = " <- kept" if i_minimum == 0 else ""
+        ls_out.append(f"{i_minimum + 1:}. {d_minimum['chi_sq_per_n']:.5g}, found {d_minimum['n_found']:}"
+                      f"{s_first:}{s_kept:}")
+    d_before = dict(l_value_before)
+    if d_multistart["deeper"]:
+        ls_change = []
+        for path, value in zip(d_multistart["parameter_path"], l_minimum[0]["parameter_values"]):
+            value_before = d_before.get(path)
+            if value_before is not None and not math.isclose(float(value_before), value, rel_tol=1e-3,
+                                                             abs_tol=1e-6):
+                ls_change.append(f"{path:}: {format_value(float(value_before)):} -> {format_value(value):}")
+        ls_out.append(f"A deeper minimum is found and kept (chi_sq/n {chi_sq_first:.5g} -> "
+                      f"{l_minimum[0]['chi_sq_per_n']:.5g}): the usual refinement stopped in a local minimum. "
+                      "Changed parameters:")
+        ls_out.extend(ls_change[:MULTISTART_MAX_PARAMETER_LINES])
+        if len(ls_change) > MULTISTART_MAX_PARAMETER_LINES:
+            ls_out.append(f"... {len(ls_change) - MULTISTART_MAX_PARAMETER_LINES:} more.")
+    else:
+        ls_out.append("No deeper minimum: the usual refinement is at the deepest minimum found. A large chi_sq/n "
+                      "then comes from the model (a missing parameter or category, a wrong model) or from the "
+                      "errors of the data, not from the start values.")
+    n_estimate = d_multistart["n_minima_estimate"]
+    if math.isfinite(n_estimate):
+        ls_out.append(f"Estimated number of minima in the searched range: {n_estimate:.3g} "
+                      "(Boender, Rinnooy Kan); more than found means that more starts may find others.")
+    else:
+        ls_out.append("Too few refinements to estimate the number of minima (n_local larger gives more).")
+    return ls_out
+
+
+def tool_refine_multistart(cryspy_object, n_start: int = 64, n_local: int = 4,
+                           profile_matching: bool | None = None, *,
+                           progress: Callable | None = None) -> dict:
+    """rhochi_multistart of the marked parameters with a report; by
+    default the fit of the last refinement (a profile matching or the
+    Rietveld refinement), as refine_one_by_one."""
+    from cryspy.refinement.multistart import rhochi_multistart
+    if len(cryspy_object.get_variable_names()) == 0:
+        return {"text": "Error: no parameters are marked for refinement: mark those to search over first "
+                        "(refine_parameters)."}
+    last_mode = take_last_matching_mode(cryspy_object)
+    if profile_matching is None:
+        matching_mode = last_mode
+    else:
+        matching_mode = (last_mode or "refine_intensities") if profile_matching else ""
+    if matching_mode and not experiments.take_powder_experiments(cryspy_object):
+        matching_mode = ""
+    if not matching_mode:
+        l_without_peaks = experiments.take_experiments_without_peaks(cryspy_object)
+        if l_without_peaks:
+            return {"text": f"Error: no Rietveld refinement: {', '.join(l_without_peaks)}: "
+                            f"{experiments.NO_PEAKS_TEXT} (profile_matching true searches by profile matching)"}
+    n_start = int(min(max(int(n_start), 8), 1024))
+    n_local = int(min(max(int(n_local), 1), 50))
+    l_value_before = [(record.path, record.value) for record in take_parameter_records(cryspy_object)
+                      if record.flag_refinement]
+    d_out = {}
+
+    def run(callback):
+        result = rhochi_multistart(cryspy_object, n_start, n_local, profile_matching=bool(matching_mode),
+                                   fixed_intensities=matching_mode == "fixed_intensities", callback=callback)
+        d_out.update(result["multistart"])
+        return result
+    fit = FIT_PROFILE_MATCHING if matching_mode else FIT_MODEL
+    try:
+        result = run_refinement_with_history(cryspy_object, run, progress=progress,
+                                             s_title="Multistart finished.", fit=fit)
+    except ValueError as error:
+        return {"text": f"Error: {error:}"}
+    history = take_history(cryspy_object)
+    history.matching_mode = matching_mode
+    history.l_value_multistart = take_values(cryspy_object)
+    result["text"] += "\n" + "\n".join(form_multistart_lines(d_out, l_value_before))
+    result["metrics"]["multistart"] = {key: d_out[key] for key in ("deeper", "n_local", "n_start",
+                                                                   "n_minima_estimate")}
     return result
 
 
@@ -802,13 +1047,66 @@ def form_step_lines(l_step: list[dict]) -> list[str]:
     return ls_out
 
 
-def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFICANCE,
+def take_last_matching_mode(cryspy_object) -> str:
+    """The matching mode of the last calculation of the session: "" when it
+    was of the model or there was none (Rietveld refinement), otherwise the
+    intensities of the last profile matching ("refine_intensities" or
+    "fixed_intensities"). The kind of fit of the calculation decides, not
+    the last tool: calculate, diagnose_fit and undo_refinement calculate too."""
+    if take_last_fit(cryspy_object) != FIT_PROFILE_MATCHING:
+        return ""
+    return take_history(cryspy_object).matching_mode or "refine_intensities"
+
+
+def choose_one_by_one_mode(cryspy_object, l_free: list, profile_matching: bool | None,
+                           last_mode: str) -> tuple[str, list[str], bool]:
+    """(matching_mode of refine_one_by_one, the paths of the candidates that
+    change only the intensities, True when these candidates turn the mode
+    of the last refinement, a profile matching, into Rietveld). A profile
+    matching does not see the intensities, so the parameters of the
+    structure are judged by the Rietveld refinement unless profile_matching
+    asks for it explicitly."""
+    if profile_matching is None:
+        matching_mode = last_mode
+    elif profile_matching:
+        matching_mode = last_mode or "refine_intensities"
+    else:
+        matching_mode = ""
+    if matching_mode and not experiments.take_powder_experiments(cryspy_object):
+        matching_mode = ""
+    l_intensity = [record.path for record in l_free if not is_profile_parameter(record.path)]
+    flag_rietveld = bool(matching_mode) and profile_matching is None and bool(l_intensity)
+    return ("" if flag_rietveld else matching_mode), l_intensity, flag_rietveld
+
+
+def form_one_by_one_mode_lines(matching_mode: str, l_intensity: list[str], flag_rietveld: bool) -> list[str]:
+    """Lines of refine_one_by_one on how its steps were refined."""
+    if flag_rietveld:
+        return ["Every step is a Rietveld refinement although the last refinement was a profile matching: "
+                "the candidates change the intensities, which a profile matching does not see "
+                f"({form_path_list(l_intensity):})."]
+    if not matching_mode:
+        return []
+    ls_out = ["Every step is a profile matching of the powder patterns ("
+              + ("fixed intensities" if matching_mode == "fixed_intensities" else "free intensities")
+              + "), as the last refinement; profile_matching false refines by the Rietveld method."]
+    if l_intensity:
+        ls_out.append("Warning: a profile matching does not depend on the intensities, so these candidates "
+                      f"cannot change chi_sq/n: {form_path_list(l_intensity):}.")
+    return ls_out
+
+
+def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SIGNIFICANCE,  # noqa: PLR0913
                            correlation_limit: float = ONE_BY_ONE_CORRELATION_LIMIT,
                            start_value: float | None = None,
-                           rejected_value: float | None = None, *,
+                           rejected_value: float | None = None,
+                           profile_matching: bool | None = None, *,
                            progress: Callable | None = None) -> dict:
     """refine_one_by_one with a report; undo_refinement returns the state
-    before the whole selection."""
+    before the whole selection. profile_matching: every step by a profile
+    matching of the powder patterns (True) or by the Rietveld refinement
+    (False); by default as the last refinement (tool profile_matching or
+    refine)."""
     l_free = [record for record in find_parameter_records(cryspy_object, pattern)
               if not record.flag_constraint]
     if len(l_free) == 0:
@@ -820,19 +1118,33 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
                         "the parameters for which this value means 'absent' (e.g. "
                         "'atom_site_moment' with 0), or call without rejected_value."}
     history = take_history(cryspy_object)
+    matching_mode, l_intensity, flag_rietveld_by_candidates = choose_one_by_one_mode(
+        cryspy_object, l_free, profile_matching, take_last_matching_mode(cryspy_object))
     l_value_before = [(record.path, record.value) for record in l_free]
     keep_snapshot(cryspy_object)
     try:
         d_out = refine_one_by_one(
             cryspy_object, pattern, significance=significance,
             correlation_limit=correlation_limit, start_value=start_value,
-            rejected_value=rejected_value, progress=progress)
+            rejected_value=rejected_value, progress=progress, matching_mode=matching_mode)
     except Exception:
         restore_snapshot(cryspy_object)
         raise
     result = d_out["result"]
+    history.l_value_refined = take_values(cryspy_object)
+    fit = FIT_PROFILE_MATCHING if matching_mode else FIT_MODEL
+    d_previous = history.d_metrics
+    flag_start = not is_same_fit(d_previous, fit)
+    # the start of the steps is of the same fit and of the present model
+    d_previous, s_changed = take_start_metrics(
+        {"chi_sq_per_n": d_out["chi_sq_per_n_start"], "n_point": d_out["n_point"], "fit": fit},
+        d_previous, fit)
     d_metrics = form_metrics(result, cryspy_object, n_point=d_out["n_point"],
-                             d_previous=history.d_metrics, d_value_before=dict(l_value_before))
+                             d_previous=d_previous, d_value_before=dict(l_value_before), fit=fit)
+    if flag_start:
+        add_other_fit(d_metrics, history.d_metrics)
+    if s_changed:
+        d_metrics["notes"] = [*d_metrics.get("notes", []), s_changed]
     keep_checkpoint(cryspy_object, d_metrics)
     l_kept = [d_step for d_step in d_out["steps"] if d_step["decision"] == "kept"]
     n_nonzero = sum(1 for _, value in l_value_before if value != 0.)
@@ -840,6 +1152,10 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
     ls_out = [f"Refined one by one {len(d_out['steps']):} of {len(l_free):} {s_pattern:}: "
               f"{len(l_kept):} kept refined, {len(d_out['steps']) - len(l_kept):} fixed; "
               f"chi_sq/n {d_out['chi_sq_per_n_start']:.5g} -> {d_out['chi_sq_per_n']:.5g}."]
+    if matching_mode or flag_rietveld_by_candidates:
+        history.matching_mode = matching_mode
+        history.flag_profile_matched = history.flag_profile_matched or bool(matching_mode)
+    ls_out.extend(form_one_by_one_mode_lines(matching_mode, l_intensity, flag_rietveld_by_candidates))
     if d_out["stopped"]:
         ls_out.append("Stopped by the user: the parameters after the last step are not tried.")
     if len(d_out["unused"]) > 0:
@@ -855,16 +1171,82 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
     return {"text": "\n".join(ls_out), "metrics": d_metrics, "steps": d_out["steps"]}
 
 
-def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: bool = False) -> str:
+def tool_diagnose_fit(cryspy_object, experiment: str = "", profile_matching: bool | None = None) -> str:
+    """The residuals of the calculated data of the last step, however they
+    were calculated (a Rietveld refinement, a profile matching, a procedure
+    of the user that writes pd_proc, ...): the data are calculated again
+    only when there are none of this session, the object was changed since,
+    or profile_matching asks for another kind of fit than the last one."""
     from cryspy.assistant.diagnostics import diagnose_object
     from cryspy.assistant.experiments import take_crystals
-    flag_missing = any(experiments.take_phases_without_crystal(cryspy_object, block)
+    fit_last = take_last_fit(cryspy_object)
+    if profile_matching is None:
+        fit = fit_last or FIT_MODEL
+    else:
+        fit = FIT_PROFILE_MATCHING if profile_matching else FIT_MODEL
+    flag_matching = fit == FIT_PROFILE_MATCHING
+    flag_missing = any(experiments.flag_experiment_without_crystal(cryspy_object, block)
                        for block in experiments.take_experiments(cryspy_object))
-    # the calculated data of the present parameters (none while a phase has no crystal)
+    s_data = ""
+    # nothing is calculated while a phase has no crystal
     if take_crystals(cryspy_object) and not flag_missing:
-        calculate_object(cryspy_object, profile_matching)
-    return diagnose_object(cryspy_object, experiment, flag_matching=profile_matching,
-                           calculate=lambda: calculate_object(cryspy_object, profile_matching))
+        if fit == fit_last and is_data_current(cryspy_object):
+            s_data = f"Diagnosed: the calculated data of the last step ({fit:}), not calculated again."
+        else:
+            s_reason = ("no calculation in this session" if fit_last is None else
+                        f"a {fit:} is asked, the last step was a {fit_last:}" if fit != fit_last else
+                        "the object was changed after the last calculation")
+            s_data = calculate_for_diagnosis(cryspy_object, flag_matching, s_reason)
+    text = diagnose_object(cryspy_object, experiment, flag_matching=flag_matching,
+                           calculate=lambda: calculate_object(cryspy_object, flag_matching))
+    s_local = describe_local_minimum_possible(cryspy_object)
+    if s_local and not text.startswith("Error"):
+        text += f"\n- LOCAL_MINIMUM_POSSIBLE: {s_local:}"
+    return f"{s_data:}\n{text:}" if s_data else text
+
+
+LOCAL_MINIMUM_MIN_CHI_SQ_PER_N = 2.  # below it the fit is good enough to leave the start values alone
+LOCAL_MINIMUM_P_VALUE = 1e-3  # chi-squared test: a smaller p-value is not by chance
+
+
+def describe_local_minimum_possible(cryspy_object) -> str:
+    """A hint to refine_multistart when the last calculation fits worse than
+    the errors allow (chi_sq/n > LOCAL_MINIMUM_MIN_CHI_SQ_PER_N and the
+    chi-squared test of the marked parameters rejects the fit) at the
+    values where a refinement of this session stopped, and no multistart
+    was done at them; '' otherwise. The test
+    alone cannot tell a local minimum from an incomplete model: the
+    multistart does (no deeper minimum: the model)."""
+    from cryspy.numerics.multistart import calc_chi_sq_p_value
+    history = take_history(cryspy_object)
+    d_metrics = history.d_metrics or {}
+    n_parameter = len(cryspy_object.get_variable_names())
+    chi_sq_per_n, n_point = d_metrics.get("chi_sq_per_n"), d_metrics.get("n_point")
+    if n_parameter == 0 or chi_sq_per_n is None or not n_point or chi_sq_per_n <= LOCAL_MINIMUM_MIN_CHI_SQ_PER_N:
+        return ""
+    l_value = take_values(cryspy_object)
+    # a local minimum is of a refinement: at its values and before a multistart there
+    if history.l_value_refined != l_value or history.l_value_multistart == l_value:
+        return ""
+    p_value = calc_chi_sq_p_value(chi_sq_per_n * n_point, n_point, n_parameter)
+    if p_value >= LOCAL_MINIMUM_P_VALUE:
+        return ""
+    return (f"chi_sq/n = {chi_sq_per_n:.4g} is not explained by the errors (chi-squared test, p = {p_value:.2g}): "
+            f"the refinement of the {n_parameter:} marked parameters may have stopped in a local minimum, or the "
+            "model misses something. refine_multistart searches for a deeper minimum from many start values "
+            "(no deeper minimum: the model).")
+
+
+def calculate_for_diagnosis(cryspy_object, flag_matching: bool, s_reason: str) -> str:
+    """Calculate the object for diagnose_fit (a profile matching when
+    flag_matching) and keep it as the last calculation; the line that says
+    so."""
+    history = take_history(cryspy_object)
+    result = calculate_object(cryspy_object, flag_matching)
+    flag_fitted = flag_matching or bool(experiments.take_experiments_without_peaks(cryspy_object))
+    fit = FIT_PROFILE_MATCHING if flag_fitted else FIT_MODEL
+    keep_checkpoint(cryspy_object, form_metrics(result, cryspy_object, d_previous=history.d_metrics, fit=fit))
+    return f"Diagnosed: a {fit:} calculated at the present parameters ({s_reason:})."
 
 
 MAX_SCAN_POINTS = 41
@@ -916,13 +1298,13 @@ def tool_scan_parameter(cryspy_object, path: str, start: float, stop: float,
 
 
 def tool_undo_refinement(cryspy_object) -> dict:
-    from cryspy.refinement.rhochi import rhochi_no_refinement
     snapshot = restore_snapshot(cryspy_object)
     if snapshot is None:
         return {"text": "Error: there is no refinement to undo."}
-    # the calculated data of the object are those of the undone refinement
-    result = rhochi_no_refinement(cryspy_object)
-    d_metrics = form_metrics(result, cryspy_object)
+    # calculated again as the restored state was calculated (a profile matching or the model)
+    fit = take_last_fit(cryspy_object) or FIT_MODEL
+    result = calculate_object(cryspy_object, fit == FIT_PROFILE_MATCHING)
+    d_metrics = form_metrics(result, cryspy_object, fit=fit)
     keep_checkpoint(cryspy_object, d_metrics)
     n_refined = sum(1 for _, flag in snapshot["flags"] if flag)
     text = (f"The parameters and their refinement flags are returned to the state before the "
@@ -1109,6 +1491,177 @@ def tool_ask_user(cryspy_object, question: str = "", questions: list[str] | None
     return "\n".join(ls_out)
 
 
+S_NONLINEAR_MODEL = (
+    "{crystal}: the polarized data are at {n} fields and temperatures ({conditions}): the susceptibility "
+    "(linear in the field) is the first step; then try the g-tensor of an effective spin 1/2 "
+    "(atom_site_g_tensor: the moment saturates in a strong field and follows the Curie law; remove_item "
+    "of the susceptibility rows and add_item of atom_site_g_tensor for the same atoms) and, for rare "
+    "earths, the crystal field (atom_site_crystal_field); keep the model with the clearly better chi_sq/n.")
+
+
+def tool_check_polarized_powder_model(cryspy_object, experiment: str = "",  # noqa: C901, PLR0912
+                                      field: float | None = None,
+                                      polarization: float | None = None,
+                                      magnetic_atoms: list[str] | None = None,
+                                      lande: float | None = None) -> dict:
+    l_experiment = experiments.take_polarized_powder_experiments(cryspy_object, experiment)
+    if len(l_experiment) == 0:
+        return {"text": "Error: no polarized powder experiment (intensities up and down)"
+                        + (f" named '{experiment:}'." if experiment.strip() else ".")}
+    ls_change: list[str] = []
+    l_missing: list[dict] = []
+    l_crystal: list[Crystal] = []
+    for pd in l_experiment:
+        if field is not None and experiments.take_field(pd) == 0.:
+            experiments.set_field(pd, field)
+            ls_change.append(f"{pd.data_name:}: magnetic field = {field:} T")
+        if polarization is not None and experiments.take_polarization(pd) == 0.:
+            experiments.set_polarization(pd, polarization)
+            ls_change.append(f"{pd.data_name:}: polarization = {polarization:}")
+        if experiments.take_field(pd) == 0.:
+            l_missing.append({
+                "name": "field", "question": f"the magnetic field of {pd.data_name:} in tesla",
+                "type": "number", "hint": "a number in T, e.g. 1.0"})
+        if experiments.take_polarization(pd) == 0.:
+            l_missing.append({
+                "name": "polarization", "question": f"the polarization of the beam of {pd.data_name:}",
+                "type": "number", "minimum": -1., "maximum": 1., "hint": "a number from -1 to 1, e.g. 0.9"})
+        l_crystal.extend(crystal for crystal in experiments.take_experiment_crystals(cryspy_object, pd)
+                         if crystal not in l_crystal)
+    l_new: list = []
+    l_crystal_ask = []  # crystals without a model of the moments, their atoms not given
+    for crystal in l_crystal:
+        if len(experiments.take_induced_moment_atoms(crystal)) > 0:
+            continue
+        l_label = [str(item.label) for item in crystal.atom_site.items]
+        l_given = [label for label in (magnetic_atoms or []) if label in l_label]
+        if not l_given:
+            l_crystal_ask.append(crystal)
+            continue
+        for label in l_given:
+            lande_atom = experiments.take_lande_of_atom(crystal, label) if lande is None else lande
+            ls_change.append(experiments.add_susceptibility(crystal, label, lande_atom))
+            l_new.append(crystal.atom_site_susceptibility[label])
+    d_question = form_magnetic_atoms_question(l_crystal_ask, flag_answered=bool(l_new))
+    if d_question is not None:
+        l_missing.append(d_question)
+    l_missing = list({d_missing["name"]: d_missing for d_missing in l_missing}.values())
+    if len(l_missing) > 0:
+        raise ArgumentsNeeded(l_missing, "The model gives no magnetic scattering in the polarized powder "
+                                         "patterns: " + ", ".join(d["question"] for d in l_missing) + ".")
+    # new tensors and zero ones (up = down, no derivative step) get the best start value
+    for crystal in l_crystal:
+        if crystal.is_attribute("atom_site_susceptibility"):
+            l_new.extend(item for item in crystal.atom_site_susceptibility.items if item not in l_new and all(
+                float(getattr(item, f"chi_{ij:}", 0.)) == 0. for ij in ("11", "22", "33")))
+    if len(l_new) > 0:
+        for item in l_new:
+            item.chi_type = "Ciso"
+        chi_start = experiments.scan_chi_start(cryspy_object, l_new)
+        ls_change.append(f"start value chi_11 = {chi_start:g} mu_B/T (Ciso), the best of "
+                         f"{', '.join(f'{chi:g}' for chi in experiments.L_CHI_START):} for "
+                         + ", ".join(str(item.label) for item in l_new))
+    result = tool_calculate(cryspy_object)
+    ls_out = ["Changed:\n" + "\n".join(ls_change)] if ls_change else []
+    ls_check, flag_magnetic = form_polarized_powder_checks(cryspy_object, l_experiment, l_crystal)
+    ls_out.extend(ls_check)
+    ls_out.extend(f"ANISOTROPY_ALLOWED: {s_anisotropy:}" for s_anisotropy in dict.fromkeys(
+        experiments.describe_anisotropy_allowed(cryspy_object, pd) for pd in l_experiment) if s_anisotropy)
+    if not flag_magnetic:
+        ls_out.insert(0, "Error: the model gives no magnetic scattering.")
+    ls_out.append(result["text"])
+    return {"text": "\n".join(ls_out), "metrics": result["metrics"]}
+
+
+def form_polarized_powder_checks(cryspy_object, l_experiment: list, l_crystal: list) -> tuple[list[str], bool]:
+    """Lines of check_polarized_powder_model after the calculation (does the
+    model give magnetic scattering, do the data call for a nonlinear model)
+    and False when a pattern has no magnetic scattering."""
+    ls_out, flag_magnetic = [], True
+    for pd in l_experiment:
+        difference = experiments.calc_polarized_difference(pd)
+        if difference is None:
+            continue
+        if difference < experiments.POLARIZED_DIFFERENCE_TOLERANCE:
+            flag_magnetic = False
+            ls_out.append(f"{pd.data_name:}: the calculated patterns up and down are equal although the "
+                          "field, the polarization and the magnetic atoms are given: check the magnetic atoms.")
+        else:
+            ls_out.append(f"{pd.data_name:}: the calculated patterns up and down differ "
+                          f"(max |up - down| / max (up + down) = {difference:.3g}): the model gives "
+                          "magnetic scattering.")
+    for crystal in l_crystal:
+        l_condition = experiments.take_field_conditions(cryspy_object, crystal)
+        if len(l_condition) > 1:
+            s_condition = "; ".join(f"{field_c:g} T" + ("" if temperature is None else f", {temperature:g} K")
+                                    for field_c, temperature in l_condition)
+            ls_out.append(S_NONLINEAR_MODEL.format(crystal=crystal.data_name, n=len(l_condition),
+                                                   conditions=s_condition))
+    return ls_out, flag_magnetic
+
+
+def form_magnetic_atoms_question(l_crystal: list, flag_answered: bool) -> dict | None:
+    """One question of the magnetic atoms of the crystals that have no model
+    of the moments yet, or None when none is asked.
+
+    Only the crystals with ions of magnetic elements (the knowledge base)
+    are asked, so that a nonmagnetic phase (a can of Al, an impurity) needs
+    no answer; when no crystal has them, all are asked. Once the magnetic
+    atoms are given (flag_answered), the crystals they do not name are
+    nonmagnetic. The proposal joins the proposals of the crystals."""
+    if flag_answered or not l_crystal:
+        return None
+    l_with_ions = [crystal for crystal in l_crystal if propose_magnetic_atoms_question(crystal, {}).get("proposal")]
+    l_ask = l_with_ions or l_crystal
+    l_label = [str(item.label) for crystal in l_ask for item in crystal.atom_site.items]
+    s_crystal = ", ".join(crystal.data_name for crystal in l_ask)
+    d_missing = {"name": "magnetic_atoms",
+                 "question": f"the list of the magnetic atoms of {s_crystal:} (they get a susceptibility tensor)",
+                 "type": "array", "items": {"type": "string", "enum": l_label}, "minItems": 1,
+                 "hint": "labels of atoms: " + ", ".join(l_label)}
+    l_proposal, l_s_proposal = [], []
+    for crystal in l_with_ions:
+        d_crystal = propose_magnetic_atoms_question(crystal, {})
+        l_proposal.extend(d_crystal["proposal"])
+        l_s_proposal.append(str(d_crystal.get("s_proposal", "")))
+    if l_proposal:
+        d_missing.update(proposal=l_proposal, s_proposal="; ".join(l_s_proposal))
+    return d_missing
+
+
+def propose_magnetic_atoms_question(crystal: Crystal, d_missing: dict) -> dict:
+    """The question of the magnetic atoms with the atoms of the magnetic
+    ions of the knowledge base as the proposal (proposals.py)."""
+    from cryspy.assistant.proposals import propose_magnetic_atoms
+    d_out = propose_magnetic_atoms(crystal, d_missing)
+    if isinstance(d_out.get("proposal"), str):
+        d_out["proposal"] = [label.strip() for label in d_out["proposal"].split(",") if label.strip()]
+    return d_out
+
+
+def add_flip_ratio_magnetic_atoms(cryspy_object, l_experiment: list, magnetic_atoms: list[str] | None,
+                                  lande: float | None, ls_change: list[str]) -> dict | None:
+    """The given magnetic atoms of the crystals of the flip ratio experiments
+    without a susceptibility get one, as for a polarized powder: the Lande
+    factor of the ion of each atom (2, spin only, when not known) unless
+    lande is given; the question of the magnetic atoms (the ions of the
+    knowledge base proposed) for the crystals without them, or None."""
+    l_crystal_ask, flag_answered = [], False
+    for diffrn in l_experiment:
+        for crystal in experiments.take_experiment_crystals(cryspy_object, diffrn):
+            if len(experiments.take_susceptible_atoms(crystal)) > 0 or crystal in l_crystal_ask:
+                continue
+            l_label = [str(item.label) for item in crystal.atom_site.items]
+            l_given = [label for label in (magnetic_atoms or []) if label in l_label]
+            for label in l_given:
+                lande_atom = experiments.take_lande_of_atom(crystal, label) if lande is None else lande
+                ls_change.append(experiments.add_susceptibility(crystal, label, lande_atom))
+            flag_answered = flag_answered or bool(l_given)
+            if not l_given:
+                l_crystal_ask.append(crystal)
+    return form_magnetic_atoms_question(l_crystal_ask, flag_answered=flag_answered)
+
+
 def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C901, PLR0912
                                 field: float | None = None,
                                 polarization: float | None = None,
@@ -1126,13 +1679,6 @@ def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C9
         if polarization is not None and experiments.take_polarization(diffrn) == 0.:
             experiments.set_polarization(diffrn, polarization)
             ls_change.append(f"{diffrn.data_name:}: polarization = {polarization:}")
-        for crystal in experiments.take_experiment_crystals(cryspy_object, diffrn):
-            if magnetic_atoms and len(experiments.take_susceptible_atoms(crystal)) == 0:
-                l_label = [str(item.label) for item in crystal.atom_site.items]
-                for label in magnetic_atoms:
-                    if label in l_label:
-                        ls_change.append(experiments.add_susceptibility(
-                            crystal, label, 2. if lande is None else lande))
     l_missing: list[dict[str, Any]] = []
     for diffrn in l_experiment:
         if experiments.take_field(diffrn) == 0.:
@@ -1143,18 +1689,9 @@ def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C9
             l_missing.append({
                 "name": "polarization", "question": f"the polarization of the beam of {diffrn.data_name:}",
                 "type": "number", "minimum": -1., "maximum": 1., "hint": "a number from -1 to 1, e.g. 0.9"})
-        for crystal in experiments.take_experiment_crystals(cryspy_object, diffrn):
-            if len(experiments.take_susceptible_atoms(crystal)) == 0:
-                l_label = [str(item.label) for item in crystal.atom_site.items]
-                l_missing.append({
-                    "name": "magnetic_atoms",
-                    "question": f"which atoms of {crystal.data_name:} are magnetic",
-                    "type": "array", "items": {"type": "string", "enum": l_label}, "minItems": 1,
-                    "hint": "labels of atoms: " + ", ".join(l_label)})
-                l_missing.append({
-                    "name": "lande", "question": "the Lande factor of the magnetic atoms",
-                    "type": "number", "proposal": 2., "s_proposal": "2.0 (spin only)",
-                    "hint": "a number, e.g. 2.0 for spin only"})
+    d_question = add_flip_ratio_magnetic_atoms(cryspy_object, l_experiment, magnetic_atoms, lande, ls_change)
+    if d_question is not None:
+        l_missing.append(d_question)
     l_missing = list({d_missing["name"]: d_missing for d_missing in l_missing}.values())
     if len(l_missing) > 0:
         l_problem = []
@@ -1192,6 +1729,9 @@ def tool_check_flip_ratio_model(cryspy_object, experiment: str = "",  # noqa: C9
         else:
             ls_out.append(f"{diffrn.data_name:}: the calculated flip ratios differ from 1 "
                           f"(max |FR_calc - 1| = {deviation:.3g}): the model gives magnetic scattering.")
+        s_anisotropy = experiments.describe_anisotropy_allowed(cryspy_object, diffrn)
+        if s_anisotropy:
+            ls_out.append(f"ANISOTROPY_ALLOWED: {s_anisotropy:}")
     if not flag_magnetic:
         ls_out.insert(0, "Error: the model gives no magnetic scattering.")
     ls_out.append(result["text"])
@@ -1255,12 +1795,18 @@ def tool_estimate_absorption(cryspy_object, experiment: str = "",
                 for diffrn in l_diffrn]
     l_unknown = [d_res for d_res in l_result
                  if d_res["verdict"] == "unknown" and "radius" not in d_res and d_res.get("mu") is not None]
-    if len(l_unknown) > 0 and not crystal_size:
+    if len(l_unknown) > 0 and crystal_size is None:
+        # 'not known' is an answer (0): the transmissions of a few sizes are given instead
         raise ArgumentsNeeded([{
             "name": "crystal_size", "question": "the mean size of the crystal in mm",
-            "type": "number", "minimum": 0., "hint": "a number in mm, e.g. 2"}],
+            "type": "number", "minimum": 0., "hint": "a number in mm, e.g. 2, or not known",
+            "options": ["not known"], "not_known": 0.}],
             "The size of the crystal is needed to estimate the absorption.")
     ls_out = []
+    if len(l_unknown) > 0:
+        ls_out.append("The size of the crystal is not known: the absorption is not judged and not corrected; "
+                      "the transmissions below for a few sizes show when it matters (give exptl_crystal "
+                      "size_rad or its sizes when they are known).")
     for d_res in l_result:
         ls_out.append(f"{d_res['name']:}: {D_VERDICT[d_res['verdict']]:}.")
         ls_out.extend(f"  {line:}" for line in d_res["lines"])
@@ -1823,8 +2369,10 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         tool_diagnose_fit,
         {"experiment": {"type": "string", "description": "Name of one experiment; all if empty."},
          "profile_matching": {"type": "boolean", "description": (
-             "Diagnose the profile matching (free integrated intensities: the background, the zero "
-             "shift, the cell and the peak shape alone) instead of the structure model.")}}),
+             "By default the calculated data of the last step are diagnosed, however they were "
+             "calculated; true: a profile matching (free integrated intensities: the background, the "
+             "zero shift, the cell and the peak shape alone), false: the structure model, calculated "
+             "again when the last step was the other one.")}}),
     AssistantTool(
         "scan_parameter",
         "Calculate chi_sq/n for n_point values of one parameter from start to stop "
@@ -1908,7 +2456,8 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         tool_refine,
         {"parameters": {"type": "string",
                         "description": "Pattern of the parameters to mark first when none "
-                                       "is marked (optional)."}},
+                                       "is marked (optional)."},
+         "keep_background": KEEP_BACKGROUND_PARAMETER},
         flag_object_changed=True),
     AssistantTool(
         "profile_matching",
@@ -1919,7 +2468,8 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
         "the peak positions and shapes are refined.",
         tool_profile_matching,
         {"fixed_intensities": {"type": "boolean", "description":
-                               "Keep the intensities of pd_peak fixed (false by default)."}},
+                               "Keep the intensities of pd_peak fixed (false by default)."},
+         "keep_background": KEEP_BACKGROUND_PARAMETER},
         flag_object_changed=True),
     AssistantTool(
         "refine_one_by_one",
@@ -1939,8 +2489,29 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
          "rejected_value": {"type": "number", "description":
                             "Value of a parameter that is not refined, e.g. 0 for moments: all "
                             "candidates get it first and the rejected ones keep it; by default "
-                            "they keep their values."}},
+                            "they keep their values."},
+         "profile_matching": {"type": "boolean", "description": (
+             "Each step by a profile matching of the powder patterns (free intensities: the peak "
+             "width, the background, the cell before the structure); false: by the Rietveld "
+             "refinement. By default as the last refinement (profile_matching or refine).")},
+         "keep_background": KEEP_BACKGROUND_PARAMETER},
         required=("pattern", ), flag_object_changed=True),
+    AssistantTool(
+        "refine_multistart",
+        "Search for a deeper (global) minimum of chi-square when a refinement may be stuck in a local "
+        "minimum: the marked parameters are refined, chi-square is calculated at many quasi-random "
+        "start values around them and the refinement is repeated from the most promising ones "
+        "(multistart, MLSL); the deepest minimum is kept. Returns the minima found and whether a "
+        "deeper one exists: none means that a large chi_sq/n comes from the model, not from the "
+        "start values.",
+        tool_refine_multistart,
+        {"n_start": {"type": "integer", "description": "Number of start values (64 by default)."},
+         "n_local": {"type": "integer", "description":
+                     "Largest number of refinements from the start values (4 by default)."},
+         "profile_matching": {"type": "boolean", "description": (
+             "Search by a profile matching of the powder patterns (true) or by the Rietveld "
+             "refinement (false); by default as the last refinement.")}},
+        flag_object_changed=True),
     AssistantTool(
         "undo_refinement",
         "Return the parameters and their refinement flags to the state "
@@ -2010,9 +2581,10 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
     AssistantTool(
         "check_flip_ratio_model",
         "Calculate the model of the flip ratio experiments and check that it gives "
-        "magnetic scattering (not all calculated flip ratios equal to 1); asks the user for "
-        "a zero magnetic field or polarization and for the magnetic atoms when no atom has a "
-        "susceptibility tensor.",
+        "magnetic scattering (not all calculated flip ratios equal to 1); when no atom has a "
+        "susceptibility tensor, give the magnetic atoms an isotropic one (Lande factor of the ion "
+        "from the knowledge base) with the best start value; asks the user for a zero magnetic "
+        "field or polarization and proposes the magnetic atoms.",
         tool_check_flip_ratio_model,
         {"experiment": {"type": "string",
                         "description": "Name of the experiment; empty for all with flip ratios."},
@@ -2020,7 +2592,28 @@ L_ASSISTANT_TOOLS: list[AssistantTool] = [
          "polarization": {"type": "number", "description": "Polarization of the beam."},
          "magnetic_atoms": {"type": "array", "items": {"type": "string"},
                             "description": "Labels of the magnetic atoms."},
-         "lande": {"type": "number", "description": "Lande factor of the magnetic atoms."}},
+         "lande": {"type": "number", "description": (
+             "Lande factor of all the magnetic atoms; by default that of the ion of each atom "
+             "in the knowledge base (2 when not known).")}},
+        flag_object_changed=True),
+    AssistantTool(
+        "check_polarized_powder_model",
+        "Polarized powder in a magnetic field (patterns up and down): check that the model gives "
+        "magnetic scattering; when no atom has a model of the induced moments, give the magnetic "
+        "atoms an isotropic susceptibility tensor (Lande factor of the ion from the knowledge base) "
+        "with the best start value; asks the user for a zero field or polarization and proposes "
+        "the magnetic atoms. Says when data at several fields and temperatures call for the "
+        "g-tensor or the crystal field.",
+        tool_check_polarized_powder_model,
+        {"experiment": {"type": "string",
+                        "description": "Name of the experiment; empty for all polarized powders."},
+         "field": {"type": "number", "description": "Magnetic field, T."},
+         "polarization": {"type": "number", "description": "Polarization of the beam."},
+         "magnetic_atoms": {"type": "array", "items": {"type": "string"},
+                            "description": "Labels of the magnetic atoms."},
+         "lande": {"type": "number", "description": (
+             "Lande factor of all the magnetic atoms; by default that of the ion of each atom "
+             "in the knowledge base (2 when not known).")}},
         flag_object_changed=True),
     AssistantTool(
         "check_twin_time_reversal",
@@ -2412,6 +3005,17 @@ def take_text(value) -> str:
     return str(value)
 
 
+CONJUNCTIONS = frozenset(("and", "&", "и", "et", "und"))
+
+
+def take_array_words(text: str, d_param: dict) -> list[str]:
+    """The values of an array written as text: 'Ho1, Ti1', '[Ho1 Ti1]' or
+    'Ho1 and Ti1' (a conjunction is no value unless it is a possible one)."""
+    l_word = [word for word in re.split(r"[\s,;]+", text.strip(" []()")) if word != ""]
+    l_enum = [str(item).lower() for item in d_param.get("items", {}).get("enum", [])]
+    return [word for word in l_word if word.lower() not in CONJUNCTIONS or word.lower() in l_enum]
+
+
 def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
     """Value of the argument of the type given by its JSON schema; raises
     ValueError or TypeError when it does not fit.
@@ -2430,8 +3034,7 @@ def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
         return convert_argument(value, d_param)
     if s_type == "array":
         if isinstance(value, str):
-            value = [word for word in re.split(r"[\s,;]+", value.strip(" []()"))
-                     if word != ""]
+            value = take_array_words(value, d_param)
         l_value = [convert_argument(item, d_param.get("items", {}))
                    for item in value]
         n_min = d_param.get("minItems", 0)
@@ -2497,10 +3100,13 @@ def convert_assistant_answer(d_missing: dict, text: str):
     Parameters
     ----------
     d_missing : dict
-        The question, an item of 'missing' of call_assistant_tool.
+        The question, an item of 'missing' of call_assistant_tool; its
+        key "not_known" is the value of an answer 'not known', 'not sure'.
     text : str
         The answer of the user.
     """
+    if "not_known" in d_missing and RE_NOT_KNOWN.match(text):
+        return d_missing["not_known"]  # 'not known', 'not sure': the value the question gives for it
     try:
         return convert_argument(text.strip(), d_missing)
     except (TypeError, ValueError) as error:
@@ -2565,7 +3171,8 @@ def call_assistant_tool(cryspy_object, name: str,
         "chi_sq", "n_point", "chi_sq_per_n", "chi_sq_per_n_previous",
         "chi_sq_per_n_change", "r_f2" and "r_f2_previous" ({data block:
         R_F2} of single crystals), "n_refined", "max_correlation",
-        "warnings"; see history.form_metrics; empty for tools without
+        "warnings", "fit" ("model" or "profile matching": chi_sq/n of
+        different fits are not compared); see history.form_metrics; empty for tools without
         numbers) and, when the tool raised an exception, 'error_type' (its
         class name). Other keys of a tool's result are passed on as they
         are; the text always says everything the model needs.
@@ -2648,6 +3255,24 @@ def run_assistant_tool(cryspy_object, name: str, arguments: dict | None = None, 
                 "flag_object_changed": False, "missing": l_missing}
     if progress is not None and "progress" in inspect.signature(tool.function).parameters:
         kwargs["progress"] = progress
+    s_background = define_background_first(cryspy_object, name, kwargs)
+    n_checkpoint = take_history(cryspy_object).n_checkpoint if cryspy_object is not None else 0
+    d_out = call_tool_function(tool, cryspy_object, kwargs)
+    if cryspy_object is not None and (d_out["flag_object_changed"] or s_background) \
+            and take_history(cryspy_object).n_checkpoint == n_checkpoint:
+        mark_data_stale(cryspy_object)  # changed without a calculation: diagnose_fit calculates again
+    if s_background:  # an error stays first: a text starting with "Error" is a failed call
+        flag_error = str(d_out["text"]).startswith("Error")
+        d_out["text"] = (f"{d_out['text']:}\n{s_background:}" if flag_error
+                         else f"{s_background:}\n{d_out['text']:}")
+        d_out["flag_object_changed"] = True
+    return d_out
+
+
+def call_tool_function(tool: AssistantTool, cryspy_object, kwargs: dict) -> dict:
+    """The answer of the tool to the arguments kwargs: a dict with 'text'
+    and 'flag_object_changed' (see run_assistant_tool)."""
+    name = tool.name
     try:
         text = tool.function(cryspy_object, **kwargs)
     except ArgumentsNeeded as error:

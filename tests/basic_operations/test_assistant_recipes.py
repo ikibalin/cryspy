@@ -2,7 +2,7 @@
 import cryspy
 from cryspy.assistant import history
 from cryspy.assistant.parameters import take_parameter_record
-from cryspy.assistant.recipes import check_recipe, take_recipe, take_recipes
+from cryspy.assistant.recipes import check_recipe, take_recipe, take_recipes, take_step_warnings
 from cryspy.assistant.tools import take_assistant_tool
 
 RCIF = """global_
@@ -249,3 +249,25 @@ def test_better_fit_with_warnings_points_to_one_by_one():
     assert "undo_refinement returns" in text and history.ONE_BY_ONE_HINT in text
     assert history.ONE_BY_ONE_HINT not in history.format_metrics(dict(d_metrics, n_refined=1))
     assert history.ONE_BY_ONE_HINT not in history.format_metrics(dict(d_metrics, chi_sq_per_n_change=0.05))
+
+
+def test_profile_matching_defines_the_background_before_the_first_fit():
+    """The start points of a file are often a guess far from the pattern:
+    the recipe finds the background from the measured pattern first."""
+    step = take_recipe("profile_matching").steps[0]
+    l_action = [action for action, _ in step.actions]
+    assert ("call_method", {"method": "define_background_points"}) in step.actions
+    assert l_action.index("call_method") < l_action.index("profile_matching")
+
+
+def test_profile_matching_accepts_not_sure_about_the_resolution():
+    step = [step for step in take_recipe("profile_matching").steps if step.name == "width"][0]
+    assert "not sure" in step.goal and "never cancelled" in step.goal
+
+
+def test_start_step_is_not_failed_by_a_worse_chi_sq():
+    l_warning = ["chi_sq/n got worse by 7.4 % since the previous calculation.", "Negative B_iso of Fe."]
+    step_start = take_recipe("profile_matching").steps[0]
+    assert take_step_warnings(step_start, l_warning) == ["Negative B_iso of Fe."]
+    step_zero = [step for step in take_recipe("profile_matching").steps if step.name == "zero"][0]
+    assert take_step_warnings(step_zero, l_warning) == l_warning

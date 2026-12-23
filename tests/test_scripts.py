@@ -33,7 +33,9 @@ L_RIETVELD_REFINEMENT_CHI_SQ = [
     6493.18,
     10716.91,
     104444.83,
-     721829,
+    # the minimum is 721828.999 (BFGS and the least squares with ftol 1e-8); the least squares stop at
+    # 721829.07 (ftol 1e-6): a difference of chi_sq far below 1, of no statistical meaning
+    721829.5,
      101.68,
      571.93,
      410.51,

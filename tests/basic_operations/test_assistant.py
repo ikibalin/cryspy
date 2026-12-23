@@ -187,6 +187,25 @@ def test_patterns_of_requests(pattern, n_record):
     assert len(find_parameter_records(take_object(), pattern)) == n_record
 
 
+def test_unset_optional_parameter_is_named():
+    """The strain Y of a phase absent from the file is not a parameter
+    yet: the error names its path and says how to give it a value (it read
+    as the value 'y' of local axes before), then it can be refined."""
+    dir_cryspy = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    obj = cryspy.load_file(os.path.join(
+        dir_cryspy, "examples", "rhochi_unpolarized_powder_1d_PbSO4", "rhochi_unpolarized_powder_1d_PbSO4.rcif"))
+    phase = obj.pd_pd.phase.items[0]
+    assert not phase.is_attribute("y")
+    call = cryspy.call_assistant_tool
+    result = call(obj, "refine_parameters", {"pattern": "phase.y"})
+    assert result["flag_error"]
+    assert f"pd_pd.phase[{phase.label}].y is not set yet" in result["text"]
+    assert "set_attribute" in result["text"] and "atom_local_axes" not in result["text"]
+    call(obj, "set_attribute", {"path": f"pd_pd.phase[{phase.label}].y", "value": 0.})
+    result = call(obj, "refine_parameters", {"pattern": "phase.y"})
+    assert not result["flag_error"] and phase.y_refinement
+
+
 def test_no_match_is_error_with_names():
     obj = take_object()
     result = cryspy.call_assistant_tool(

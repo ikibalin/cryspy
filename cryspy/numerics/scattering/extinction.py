@@ -96,7 +96,9 @@ def calc_extinction_sphere_secondary_gauss(  # noqa: PLR0913
     """
     f_sq, cos_2theta = numpy.atleast_1d(f_sq), numpy.atleast_1d(cos_2theta)
     mosaicity_rad = mosaicity*numpy.pi/(180*60) #transfer minutes to radians
-    if not(radius*mosaicity_rad>0):
+    # no secondary extinction unless both are positive (as for the derivatives): a negative
+    # radius and a negative mosaicity would give x < 0 and the square root of a negative number
+    if not (numpy.all(radius > 0.) and numpy.all(mosaicity_rad > 0.)):
         term_1 = numpy.zeros_like(cos_2theta)
         x = numpy.zeros_like(term_1)
     else:
@@ -122,12 +124,12 @@ def calc_extinction_sphere_secondary_gauss(  # noqa: PLR0913
     if flag_radius:
         der_x_radius = coeff * (2. * radius * term_1 - numpy.square(radius) * mosaicity_rad
                                 * 9./8. * radius * sin_sq / numpy.power(safe_d, 3))
-        dder["radius"] = numpy.where(flag_d & (mosaicity_rad > 0.), der_ys_x * der_x_radius, 0.)
+        dder["radius"] = numpy.where(flag_d & (mosaicity_rad > 0.) & (radius > 0.), der_ys_x * der_x_radius, 0.)
     if flag_mosaicity:
         # the derivative from the right at m = 0: x grows linearly with m
         der_term_m = 1. / safe_d - numpy.square(mosaicity_rad * wavelength) / numpy.power(safe_d, 3)
         der_x_m = coeff * numpy.square(radius) * der_term_m * numpy.pi/(180*60)
-        dder["mosaicity"] = numpy.where(flag_d & (radius > 0.), der_ys_x * der_x_m, 0.)
+        dder["mosaicity"] = numpy.where(flag_d & (radius > 0.) & (mosaicity_rad >= 0.), der_ys_x * der_x_m, 0.)
     if flag_volume_unit_cell:
         ones_volume_unit_cell = numpy.ones_like(volume_unit_cell)
         dder["volume_unit_cell"] = 0*ones_volume_unit_cell
@@ -150,7 +152,9 @@ def calc_extinction_sphere_secondary_lorentz(  # noqa: PLR0913
     mosaicity are given in minutes
     """
     mosaicity_rad = mosaicity*numpy.pi/(180*60) #transfer minutes to radians
-    if not(radius*mosaicity_rad>0):
+    # no secondary extinction unless both are positive (as for the derivatives): a negative
+    # radius and a negative mosaicity would give x < 0 and the square root of a negative number
+    if not (numpy.all(radius > 0.) and numpy.all(mosaicity_rad > 0.)):
         term_1 = numpy.zeros_like(cos_2theta)
         x = numpy.zeros_like(term_1)
     else:
@@ -177,11 +181,11 @@ def calc_extinction_sphere_secondary_lorentz(  # noqa: PLR0913
     if flag_radius:
         der_x_radius = coeff * (2. * radius * term_1 - numpy.square(radius) * mosaicity_rad * sin_abs
                                 / numpy.square(safe_d))
-        dder["radius"] = numpy.where(flag_d & (mosaicity_rad > 0.), der_ys_x * der_x_radius, 0.)
+        dder["radius"] = numpy.where(flag_d & (mosaicity_rad > 0.) & (radius > 0.), der_ys_x * der_x_radius, 0.)
     if flag_mosaicity:
         # the derivative from the right at m = 0: x grows linearly with m
         der_x_m = coeff * numpy.square(radius) * radius * sin_abs / numpy.square(safe_d) * numpy.pi/(180*60)
-        dder["mosaicity"] = numpy.where(flag_d & (radius > 0.), der_ys_x * der_x_m, 0.)
+        dder["mosaicity"] = numpy.where(flag_d & (radius > 0.) & (mosaicity_rad >= 0.), der_ys_x * der_x_m, 0.)
     if flag_volume_unit_cell:
         ones_volume_unit_cell = numpy.ones_like(volume_unit_cell)
         dder["volume_unit_cell"] = 0*ones_volume_unit_cell

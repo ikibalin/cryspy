@@ -165,18 +165,28 @@ def find_parameter_records(
     'atomic positions' or 'scale factor' are understood (D_PATTERN_ALIASES).
     """
     l_regex = [form_path_regex(part) for part in split_pattern(pattern)]
-    l_record = []
-    for record in take_parameter_records(cryspy_object):
-        if flag_refined_only and not record.flag_refinement:
-            continue
-        path = record.path.lower()
-        path_no_label = remove_labels(path)
-        # 'cell.length_*' is written without the data block too
-        l_path = [path, path_no_label] + [
-            text.split(".", 1)[1] for text in (path, path_no_label) if "." in text]
-        if any(regex.search(text) is not None for regex in l_regex for text in l_path):
-            l_record.append(record)
-    return l_record
+    return [record for record in take_parameter_records(cryspy_object)
+            if not (flag_refined_only and not record.flag_refinement) and is_path_matching(record.path, l_regex)]
+
+
+def is_path_matching(path: str, l_regex: list) -> bool:
+    """The path matches one of the regular expressions of the patterns
+    (form_path_regex), also without the labels and the data block."""
+    path = path.lower()
+    path_no_label = remove_labels(path)
+    # 'cell.length_*' is written without the data block too
+    l_path = [path, path_no_label] + [
+        text.split(".", 1)[1] for text in (path, path_no_label) if "." in text]
+    return any(regex.search(text) is not None for regex in l_regex for text in l_path)
+
+
+def find_unset_parameter_paths(cryspy_object, pattern: str) -> list[str]:
+    """Paths of the refinable attributes without a value (optional ones
+    absent from the file) that match the pattern: they get a value
+    (set_attribute) before they can be refined."""
+    l_regex = [form_path_regex(part) for part in split_pattern(pattern)]
+    return [record.path for record in take_parameter_records(cryspy_object, flag_unset=True)
+            if is_path_matching(record.path, l_regex)]
 
 
 def take_parameter_names(cryspy_object) -> list[str]:

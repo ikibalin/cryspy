@@ -42,7 +42,7 @@ def test_measured_pattern_alone_lacks_the_categories_of_pd():
     data = cryspy.str_to_globaln(MEASURED_ALONE).items[0]
     assert type(data).__name__ == "DataN"
     assert explain_unknown_data_block(data, cryspy.L_DATA_CLASS) == \
-        "as Pd it lacks setup, pd_instr_resolution, phase, pd_background"
+        "as Pd it lacks setup, pd_instr_resolution, pd_background"
 
 
 def test_categories_of_two_classes():

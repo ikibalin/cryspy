@@ -50,3 +50,15 @@ def test_state_of_a_cell_without_atoms_and_of_a_phase_without_crystal():
         text = assistant.form_model_state(obj)
     assert "| pd_pd | profile matching (no atoms yet) |" in text
     assert "| crystal_pbso4 | P n m a | 8.4779(12), 5.39682, 6.9581 | 90, 90, 90 | none yet (cell only) |" in text
+
+
+def test_fit_summary_of_a_model():
+    """One line with chi_sq/n of every experiment, of the same calculation
+    as form_model_state, to compare saved models."""
+    obj = load_pbso4()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        result = rhochi_no_refinement(obj)
+        summary = assistant.form_fit_summary(obj)
+    assert summary == f"pd_pd {result['chi_sq'] / result['n_point']:.4g} (model)"
+    assert assistant.form_fit_summary(cryspy.GlobalN.make_container((), (), "global_")) == ""

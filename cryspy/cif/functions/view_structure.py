@@ -86,6 +86,50 @@ def _setting(default, description: str, **limits):
         default=default, metadata=dict(description=description, **limits))
 
 
+K_FRACTION_TOLERANCE = 1e-4  # a component of k closer to a fraction is that fraction (as for satellites)
+MAX_VIEW_CELLS = 6  # the largest number of cells along an axis of the view
+INCOMMENSURATE_VIEW_CELLS = 4  # cells along an axis with an incommensurate component of k
+
+
+def calc_view_cells(n_cells, k_vectors, max_cells: int = MAX_VIEW_CELLS) -> tuple[int, int, int]:
+    """Numbers of cells along a, b, c that show one magnetic period at least.
+
+    Along an axis the period of commensurate propagation vectors is the
+    least common multiple of the denominators of their components (the
+    diagonal magnetic supercell); an incommensurate component asks for
+    INCOMMENSURATE_VIEW_CELLS cells. The numbers asked by the user are kept
+    when they are larger; none exceeds max_cells.
+
+    Parameters
+    ----------
+    n_cells : tuple of int
+        Numbers of cells along a, b, c asked by the user.
+    k_vectors : numpy.ndarray
+        (3, n_k) propagation vectors (reciprocal lattice units).
+    max_cells : int
+        Largest number of cells along an axis.
+
+    Returns
+    -------
+    tuple of int
+        Numbers of cells along a, b, c.
+    """
+    from fractions import Fraction
+    from math import gcd
+    k_vectors = numpy.asarray(k_vectors, dtype=float).reshape(3, -1)
+    l_out = []
+    for i_axis in range(3):
+        period = 1
+        for value in k_vectors[i_axis]:
+            fraction = Fraction(float(value)).limit_denominator(2 * max_cells)
+            if abs(float(fraction) - value) > K_FRACTION_TOLERANCE:  # 0.3333 typed for 1/3 is 1/3
+                period = max(period, INCOMMENSURATE_VIEW_CELLS)
+                continue
+            period = period * fraction.denominator // gcd(period, fraction.denominator)
+        l_out.append(int(min(max(int(n_cells[i_axis]), period), max_cells)))
+    return l_out[0], l_out[1], l_out[2]
+
+
 @dataclasses.dataclass
 class StructureViewSettings:
     """Settings of the 3D view of a crystal structure.
@@ -99,6 +143,11 @@ class StructureViewSettings:
     n_cells_a: int = _setting(1, "Number of unit cells along a.", min=1, max=6, step=1)
     n_cells_b: int = _setting(1, "Number of unit cells along b.", min=1, max=6, step=1)
     n_cells_c: int = _setting(1, "Number of unit cells along c.", min=1, max=6, step=1)
+    show_magnetic_cell: bool = _setting(
+        True, "With propagation vectors, show at least one magnetic period: the "
+        "cells of the magnetic supercell along a, b, c (commensurate k, up to "
+        f"{MAX_VIEW_CELLS} cells), {INCOMMENSURATE_VIEW_CELLS} cells along an axis "
+        "with an incommensurate component.")
     atom_display: str = _setting(
         ATOM_DISPLAY_SPHERES,
         "How atoms are drawn: spheres; ellipsoids of the atomic displacement "
@@ -298,7 +347,7 @@ def _add_density(view, scene: dict, settings: StructureViewSettings):
     if not density_max > 0.:
         return
     level = settings.density_level * density_max
-    cube = form_cube_text(scene["axes_xyz"], grid, settings.n_cells)
+    cube = form_cube_text(scene["axes_xyz"], grid, scene.get("n_cells", settings.n_cells))
     for sign, color in ((1., settings.density_color_positive),
                         (-1., settings.density_color_negative)):
         if numpy.nanmax(sign * grid) >= level:

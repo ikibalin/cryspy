@@ -29,6 +29,7 @@ from cryspy.refinement.results import ChiSqResult
 from cryspy.refinement.stages.chi_sq import (
     calc_chi_sq_of_pattern,
     collect_parameter_derivatives,
+    form_residual,
     form_unknown_derivatives,
     take_measured_signal,
 )
@@ -483,9 +484,11 @@ def calc_chi_sq_for_pd2d_by_dictionary(  # noqa: C901, PLR0912, PLR0915
     dict_in_out["signal_minus"] = total_signal_minus
 
     flag_chi_sq_sum = measured["flag_chi_sq_sum"]
+    l_residual: list = []
     chi_sq, n_point, dder_chi_sq_sum = calc_chi_sq_of_pattern(
         measured, total_signal_plus, total_signal_minus, signal_background, excluded_points,
-        flag_skip_nan=True, flag_signal_model=flag_calc_analytical_derivatives)
+        flag_skip_nan=True, flag_signal_model=flag_calc_analytical_derivatives, l_residual=l_residual)
+    dict_in_out["residual"] = form_residual(l_residual)
 
     # only the background has analytical derivatives: the others are unknown (NaN)
     der_chi_sq, dder_chi_sq, l_parameter_name = form_unknown_derivatives(
