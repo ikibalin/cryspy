@@ -318,7 +318,8 @@ def refine_by_rhochi(
         # paths as in the log of the refinement, in the order of parameter_name
         dict_out = {"chi_sq": chi_sq, "parameter_name": parameter_name,
                     "parameter_path": form_hessian_labels(parameter_name, d_path),
-                    "stopped": flag_stopped}
+                    "stopped": flag_stopped,
+                    "n_point": sum(n_point for _, n_point in take_experiment_results(dict_in_out).values())}
         covariance_ls = None
         if "hess_inv" in res.keys():
             hess_inv = take_inversed_hessian_matrix(res["hess_inv"])
@@ -444,10 +445,16 @@ def calculate_by_rhochi(cryspy_object: GlobalN, *, prepare_dictionary=None) -> d
     cryspy_object.take_parameters_from_dictionary(obj_dict, l_parameter_name = None, l_sigma=None)
     cryspy_object.take_parameters_from_dictionary(dict_in_out, l_parameter_name = None, l_sigma=None)
 
-    dict_out = {"chi_sq": chi_sq, "n_point": n_point,
-                "experiments": {name: (value["chi_sq"], value["n_point"]) for name, value in dict_in_out.items()
-                                if isinstance(value, dict) and "chi_sq" in value}}
+    dict_out = {"chi_sq": chi_sq, "n_point": n_point, "experiments": take_experiment_results(dict_in_out)}
     return dict_out
+
+
+def take_experiment_results(dict_in_out: dict) -> dict:
+    """{name of the dictionary of an experiment (pd_pnpd): (chi_sq, n_point)}
+    of the cache of a calculation or a refinement."""
+    return {name: (value["chi_sq"], value["n_point"]) for name, value in dict_in_out.items()
+            if isinstance(value, dict) and "chi_sq" in value}
+
 
 DICT_PARAMS = {"previous_arg": (), "iteration": 0}
 
