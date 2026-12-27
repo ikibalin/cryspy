@@ -14,6 +14,7 @@ from cryspy.assistant.attributes import (
     explain_allowed_value,
     find_attribute_records,
     find_item_classes,
+    iterate_blocks,
     take_attribute_record,
     take_block,
     take_object_item_classes,
@@ -170,7 +171,12 @@ def tool_show_item(cryspy_object, path: str, max_length: int = 8000) -> str:
                 return hidden
             l_name = [str(data.get_name()) for data in
                       getattr(take_visible_view(cryspy_object), "items", [])]
-            return (f"Error: '{path:}' is not found. Give the path of a data block, a category, "
+            # loops of a phase are named after it: 'pd_unpd.pd_peak_nacl', not 'pd_unpd.pd_peak'
+            name_block = path.strip().lower().split(".", 1)[0]
+            l_category = [block_path for block_path, _ in iterate_blocks(cryspy_object)
+                          if block_path.lower().startswith(f"{name_block:}.") and "[" not in block_path]
+            s_category = f" The categories of {name_block:}: {', '.join(l_category):}." if l_category else ""
+            return (f"Error: '{path:}' is not found.{s_category:} Give the path of a data block, a category, "
                     "an item of a loop or an attribute: 'crystal_fe', 'crystal_fe.cell', "
                     "'crystal_fe.atom_site[Fe]', 'diffrn_exp1.setup.field'. The paths of the data "
                     f"blocks of the object: {', '.join(l_name):}. list_attributes finds the paths "

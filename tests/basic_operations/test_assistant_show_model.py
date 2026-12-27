@@ -66,3 +66,13 @@ def test_show_item_of_a_long_loop_shows_its_rows():
     text = call_assistant_tool(obj, "show_item", {"path": "pd_unpd.pd_meas"})["text"]
     assert count_rows(text, "_pd_meas_intensity_sigma") > 100
     assert "first" not in text.split("\n")[0]
+
+
+def test_a_wrong_path_of_a_category_gets_the_categories_of_the_block():
+    """The loop of the reflections is named after the phase (pd_peak_nacl):
+    the error for 'pd_unpd.pd_peak' names the categories of pd_unpd."""
+    obj = form_powder()
+    text = call_assistant_tool(obj, "show_item", {"path": "pd_unpd.pd_peak"})["text"]
+    assert text.startswith("Error: 'pd_unpd.pd_peak' is not found.")
+    assert "pd_unpd.pd_peak_nacl" in text and "pd_unpd.refln_nacl" in text
+    assert "pd_unpd.pd_peak_nacl[" not in text  # categories, not their rows
