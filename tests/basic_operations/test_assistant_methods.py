@@ -296,6 +296,22 @@ def test_report_for_a_question_operation_for_an_order():
     assert names[0] == "add_magnetic_broadening"
 
 
+def test_simulation_of_a_powder_pattern_is_found_by_the_words_of_a_user():
+    """The words of the request (experiment, wavelength, 2theta, pattern)
+    are in the description of the simulation at a constant wavelength, not
+    only in its Parameters (not searched); without the word polarized the
+    unpolarized one comes first."""
+    from cryspy.assistant.methods import find_matching_procedures
+    request = ("Add a neutron powder experiment for this crystal: wavelength 2.4 A, 2theta from 10 to "
+               "120 degrees. Then calculate the pattern.")
+    names = [item["name"] for item in find_matching_procedures(request)]
+    # among the first ones (other descriptions change the weights of the words), before the polarized one
+    unpolarized, polarized = ("simulation_unpolarized_neutron_powder_diffraction",
+                              "simulation_polarized_neutron_powder_diffraction")
+    assert unpolarized in names[:3]
+    assert polarized not in names or names.index(unpolarized) < names.index(polarized)
+
+
 def test_annotation_types_of_both_union_notations():
     """Optional[float] and float | None, List[str] and list[str] give the
     same classes: the procedures may use the notation of Python 3.10."""
