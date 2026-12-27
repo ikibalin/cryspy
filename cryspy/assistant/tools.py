@@ -1778,11 +1778,12 @@ def tool_set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> dict:
                    for crystal in experiments.take_crystals(cryspy_object)):
             return {"text": "Error: no atom has a susceptibility tensor (atom_site_susceptibility)."}
         return {"text": f"The susceptibility tensors are {chi_type:} already."}
+    text = f"Susceptibility type {chi_type:} is set for:\n" + "\n".join(l_changed)
+    if not experiments.take_experiments(cryspy_object):  # a crystal alone: nothing to calculate
+        return {"text": text}
     # the model is changed: the next refinement is compared with this calculation
     result = tool_calculate(cryspy_object, flag_model_change=True)
-    return {"text": f"Susceptibility type {chi_type:} is set for:\n" + "\n".join(l_changed)
-                    + "\n" + result["text"],
-            "metrics": result["metrics"]}
+    return {"text": text + "\n" + result["text"], "metrics": result["metrics"]}
 
 
 def tool_estimate_absorption(cryspy_object, experiment: str = "",

@@ -46,30 +46,29 @@ logger = logging.getLogger(__name__)
 
 na = numpy.newaxis
 
+NO_EXPERIMENT_MESSAGE = (
+    "The object has no experiment (a data block with measured data), so the model has nothing to "
+    "be compared with. Read the measured data, or simulate them from the crystals: "
+    "simulation_unpolarized_neutron_powder_diffraction (a powder pattern at a constant wavelength), "
+    "simulation_unpolarized_tof_powder_diffraction (time of flight), simulation_single_crystal.")
+
+
+def check_experiments(cryspy_object: GlobalN) -> None:
+    """Raise RefinementError when the object has no experiment to compare the model with."""
+    if not any(isinstance(item, EXPERIMENT_CLASSES) for item in cryspy_object.items):
+        raise RefinementError(NO_EXPERIMENT_MESSAGE)
+
+
 def rhochi_check_items(cryspy_object: GlobalN):
     """Check items for RhoChi refinement procedure.
 
     Output is list of experiments and list of crystals taken from cryspy_object
     """
-    f_crystal, f_experiment = False, False
-
     if not(isinstance(cryspy_object, GlobalN)):
         raise RefinementError("Incorrect type of object: GlobalN is expected")
 
-    cl_crysts = (Crystal, ) #cryspy.MagCrystal
     cl_exps = EXPERIMENT_CLASSES
-    for item in cryspy_object.items:
-
-        if isinstance(item, cl_crysts):
-            f_crystal = True
-
-        if isinstance(item, cl_exps):
-            f_experiment = True
-
-        if f_crystal & f_experiment:
-            break
-
-    if not(f_crystal):
+    if not any(isinstance(item, Crystal) for item in cryspy_object.items):
         l_label = [str(phase.label) for item in cryspy_object.items
                    if isinstance(item, cl_exps) and item.is_attribute("phase")
                    for phase in getattr(item.phase, "items", [item.phase]) if phase.is_attribute("label")]
@@ -80,9 +79,7 @@ def rhochi_check_items(cryspy_object: GlobalN):
         if l_no_phase:
             raise RefinementError(form_no_phase_message(", ".join(l_no_phase)))
         raise RefinementError("Crystal is not defined")
-
-    if not(f_experiment):
-        raise RefinementError("Experiment is not defined")
+    check_experiments(cryspy_object)
 
 
 
@@ -414,6 +411,7 @@ def rhochi_no_refinement(cryspy_object: GlobalN) -> dict:
     dict
         "chi_sq" and "n_point" of all experiments.
     """
+    check_experiments(cryspy_object)
     return calculate_by_rhochi(cryspy_object)
 
 

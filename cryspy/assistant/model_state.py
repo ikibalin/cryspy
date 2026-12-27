@@ -37,9 +37,10 @@ def take_item(block, name: str):
 def take_calculation(cryspy_object) -> tuple[dict, str]:
     """The calculation of the object at its present parameters, as the
     tool calculate does, and the error that stopped it ('' without one).
-    An object with a phase that names no crystal is not calculated."""
+    An object without experiments or crystals, or with a phase that names
+    no crystal, is not calculated."""
     from cryspy.assistant.tools import calculate_object
-    if not experiments.take_crystals(cryspy_object) or any(
+    if not experiments.take_crystals(cryspy_object) or not experiments.take_experiments(cryspy_object) or any(
             experiments.flag_experiment_without_crystal(cryspy_object, block)
             for block in experiments.take_experiments(cryspy_object)):
         return {}, ""
