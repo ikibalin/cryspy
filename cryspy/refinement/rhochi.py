@@ -89,17 +89,17 @@ def rhochi_check_items(cryspy_object: GlobalN):
 def rhochi_rietveld_refinement(cryspy_object: GlobalN, *, callback=None) -> dict:
     """Run refinement by RhoChi procedure.
 
-    Parameters
-    ----------
-    cryspy_object : GlobalN
-        The object with the crystals, the experiments and the parameters
-        marked to refine; it gets the refined values.
-
     callback (keyword-only, optional) is called after every iteration of the
     minimizer as callback(info); info is a dict with "iteration", "chi_sq",
     "n_point", "chi_sq_per_n", "parameter_names" and "parameter_values".
     Returning False stops the refinement: the object keeps the parameters
     of the last completed iteration and the output dict has "stopped": True.
+
+    Parameters
+    ----------
+    cryspy_object : GlobalN
+        The object with the crystals, the experiments and the parameters
+        marked to refine; it gets the refined values.
     """
     # check object
     rhochi_check_items(cryspy_object)

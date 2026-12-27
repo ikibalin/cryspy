@@ -78,7 +78,7 @@ def recal_int_to_tthphi_grid(l_gamma_grid, l_nu_grid, ll_int_grid,
     l_nu_grid : list of float
         Equidistant nu values of the input grid, in radians, increasing.
     ll_int_grid : list of list
-        Intensity ll_int_grid[i_nu][i_gamma] at (l_gamma_grid[i_gamma],
+        Intensity ``ll_int_grid[i_nu][i_gamma]`` at (l_gamma_grid[i_gamma],
         l_nu_grid[i_nu]); None for a node without a value.
     l_ttheta_grid : list of float
         2theta values of the output grid, in radians.
@@ -88,7 +88,7 @@ def recal_int_to_tthphi_grid(l_gamma_grid, l_nu_grid, ll_int_grid,
     Returns
     -------
     list of list
-        Intensity [i_phi][i_tth] on the output grid; None outside the input
+        Intensity ``[i_phi][i_tth]`` on the output grid; None outside the input
         grid or next to a node without a value.
     """
     l_point = []
@@ -121,7 +121,7 @@ def recal_int_to_gammanu_grid(ltth_grid, l_phi_grid, ll_int_grid,
     l_phi_grid : list of float
         Equidistant phi values of the input grid, in radians, increasing.
     ll_int_grid : list of list
-        Intensity ll_int_grid[i_phi][i_tth] at (ltth_grid[i_tth],
+        Intensity ``ll_int_grid[i_phi][i_tth]`` at (ltth_grid[i_tth],
         l_phi_grid[i_phi]); None for a node without a value.
     l_gamma_grid : list of float
         gamma values of the output grid, in radians.
@@ -131,7 +131,7 @@ def recal_int_to_gammanu_grid(ltth_grid, l_phi_grid, ll_int_grid,
     Returns
     -------
     list of list
-        Intensity [i_nu][i_gamma] on the output grid; None outside the input
+        Intensity ``[i_nu][i_gamma]`` on the output grid; None outside the input
         grid or next to a node without a value.
     """
     l_point = []

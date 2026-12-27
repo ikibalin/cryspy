@@ -254,18 +254,17 @@ class Cell(ItemN):
 
         Parameters
         ----------
-        h : int
+        index_h : int or numpy.ndarray
             Miller index h.
-        k : int
+        index_k : int or numpy.ndarray
             Miller index k.
-        l : int
+        index_l : int or numpy.ndarray
             Miller index l.
 
         Returns
         -------
-        TYPE
-            DESCRIPTION.
-
+        numpy.ndarray
+            sin(theta)/lambda of the reflections, 1/Å.
         """
         return calc_sthovl_by_unit_cell_parameters(
             (index_h, index_k, index_l), self.get_unit_cell_parameters())[0]
