@@ -65,6 +65,24 @@ def test_scale_and_background():
     assert "too low" in d_sign["BACKGROUND"]
 
 
+
+def test_intensities_are_not_judged_from_peaks_much_wider_than_observed():
+    """Calculated peaks twice as wide as the observed ones, of the same
+    areas: the intensity ratio of the linear expansion of the residual is
+    biased (0.74), and SCALE was reported after the scale had been refined
+    (a session of R&R). The intensities are judged after the width."""
+    _, y_obs = pattern(width=0.075)
+    d_sign = diagnose(y_obs)
+    assert "narrower" in d_sign["WIDTH"] and "judged after the width is fitted" in d_sign["WIDTH"]
+    assert not {"SCALE", "INTENSITY_TREND", "INTENSITY_SCATTER"} & set(d_sign)
+
+
+def test_scale_is_found_with_a_small_misfit_of_the_width():
+    _, y_obs = pattern(width=0.14, scale=1.3)
+    d_sign = diagnose(y_obs)
+    assert "1.3 times" in d_sign["SCALE"]
+    assert "judged after" not in d_sign.get("WIDTH", "")
+
 def test_missing_peak():
     _, y_obs = pattern(extra=62.3)
     assert "62.3" in diagnose(y_obs)["UNEXPLAINED_PEAK"]

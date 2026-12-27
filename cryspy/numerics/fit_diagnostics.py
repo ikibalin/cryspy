@@ -47,6 +47,9 @@ N_LEVEL_CYCLES = 20  # iterations of the line of the residual without the points
 R_F2_GOOD = 0.1
 CHI_SQ_PER_N_SIGMA = 10.
 SCATTER_LIMIT = 0.15  # weighted rms of log(I_obs/I_calc) of the peak groups
+# |relative width change| of a peak group above which its intensity ratio (a linear
+# expansion of the residual) is biased by more than 5 %: such groups do not judge the intensities
+MAX_WIDTH_CHANGE = 0.3
 BACKGROUND_SIGMA = 2.  # mean residual (in sigma) of a background region
 MIN_SHIFT = 0.05  # smaller shifts (in peak widths) are not reported
 
@@ -328,6 +331,65 @@ def calc_width_ratios(x, y_obs, y_calc, positions, position_window, width_window
     return numpy.array(l_ratio)
 
 
+def diagnose_intensity_ratios(position, ratio, weight, x, sthovl, flag_time: bool) -> list:
+    """SCALE, INTENSITY_TREND and INTENSITY_SCATTER of a powder pattern from
+    the intensity ratios I_obs/I_calc of its peak groups (diagnose_powder_profile).
+
+    Parameters
+    ----------
+    position : numpy.ndarray
+        (m,) centres of the peak groups (units of x).
+    ratio : numpy.ndarray
+        (m,) I_obs/I_calc of the peak groups.
+    weight : numpy.ndarray
+        (m,) weights of the peak groups.
+    x : numpy.ndarray
+        (n,) 2theta in degrees, or time of flight in μs when ``flag_time``.
+    sthovl : numpy.ndarray or None
+        (n,) sin(theta)/lambda in Å⁻¹ of the points (2theta or 1/time is
+        used when None).
+    flag_time : bool
+        x is the time of flight.
+
+    Returns
+    -------
+    list of (str, str)
+        (keyword, text) of the signatures found.
+    """
+    unit = "μs" if flag_time else "°"
+    l_out = []
+    log_ratio = numpy.log(ratio)
+    mean_log = float(numpy.average(log_ratio, weights=weight))
+    if abs(mean_log) > 0.05:
+        l_out.append(("SCALE", f"observed peaks are {numpy.exp(mean_log):.3g} times the "
+                      "calculated ones on average: scale factor."))
+    if sthovl is not None:
+        variable = numpy.interp(position, x, sthovl)
+        s_variable = "sin(theta)/lambda"
+    else:
+        variable = 1. / position if flag_time else position
+        s_variable = "1/time" if flag_time else "2theta"
+    slope, _, slope_sigma = _weighted_line(variable, log_ratio, weight)
+    span = float(numpy.max(variable) - numpy.min(variable))
+    if slope_sigma > 0. and abs(slope) > 3. * slope_sigma and abs(slope * span) > 0.1:
+        direction = "falls" if slope < 0 else "grows"
+        # a magnetic intensity missing from the model falls with the magnetic form factor too
+        hint = ("calculated intensities fall off too slowly: larger displacement parameters, or a "
+                "magnetic intensity missing from the model (induced or ordered moments)"
+                if slope < 0 else "calculated intensities fall off too fast: smaller "
+                "displacement parameters (or absorption)")
+        l_out.append(("INTENSITY_TREND", f"I_obs/I_calc {direction} with {s_variable:} "
+                      f"(by a factor {numpy.exp(abs(slope) * span):.2g} over the range): {hint:}."))
+    scatter = float(numpy.sqrt(numpy.average(numpy.square(log_ratio - mean_log), weights=weight)))
+    if scatter > SCATTER_LIMIT:
+        l_worst = numpy.argsort(-numpy.abs(log_ratio - mean_log))[:3]
+        s_worst = ", ".join(f"{position[i]:.4g}{unit:} ({ratio[i]:.2g})" for i in l_worst)
+        l_out.append(("INTENSITY_SCATTER", f"peak groups misfit one by one (rms of "
+                      f"log(I_obs/I_calc) = {scatter:.2f}; worst: {s_worst:}): atomic "
+                      "positions, occupancies, missing atoms, texture or a wrong magnetic model."))
+    return l_out
+
+
 def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: C901, PLR0912, PLR0915
                             flag_time: bool = False):
     """Signatures of the misfit of a powder profile.
@@ -405,37 +467,15 @@ def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: 
             l_out.append(("WIDTH", f"observed peaks are {'broader' if mean_width > 0 else 'narrower'} "
                           f"than calculated by about {100 * abs(mean_width):.0f} %{s_where:}: "
                           "profile parameters."))
-        ratio = numpy.array([sign["ratio"] for sign in l_sign])
-        log_ratio = numpy.log(ratio)
-        mean_log = float(numpy.average(log_ratio, weights=weight))
-        if abs(mean_log) > 0.05:
-            l_out.append(("SCALE", f"observed peaks are {numpy.exp(mean_log):.3g} times the "
-                          "calculated ones on average: scale factor."))
-        if sthovl is not None:
-            variable = numpy.interp(position, x, sthovl)
-            s_variable = "sin(theta)/lambda"
-        else:
-            variable = 1. / position if flag_time else position
-            s_variable = "1/time" if flag_time else "2theta"
-        slope, _, slope_sigma = _weighted_line(variable, log_ratio, weight)
-        span = float(numpy.max(variable) - numpy.min(variable))
-        if slope_sigma > 0. and abs(slope) > 3. * slope_sigma and abs(slope * span) > 0.1:
-            direction = "falls" if slope < 0 else "grows"
-            # a magnetic intensity missing from the model falls with the magnetic form factor too
-            hint = ("calculated intensities fall off too slowly: larger displacement parameters, or a "
-                    "magnetic intensity missing from the model (induced or ordered moments)"
-                    if slope < 0 else "calculated intensities fall off too fast: smaller "
-                    "displacement parameters (or absorption)")
-            l_out.append(("INTENSITY_TREND", f"I_obs/I_calc {direction} with {s_variable:} "
-                          f"(by a factor {numpy.exp(abs(slope) * span):.2g} over the range): {hint:}."))
-        scatter = float(numpy.sqrt(numpy.average(
-            numpy.square(log_ratio - mean_log), weights=weight)))
-        if scatter > SCATTER_LIMIT:
-            l_worst = numpy.argsort(-numpy.abs(log_ratio - mean_log))[:3]
-            s_worst = ", ".join(f"{position[i]:.4g}{unit:} ({ratio[i]:.2g})" for i in l_worst)
-            l_out.append(("INTENSITY_SCATTER", f"peak groups misfit one by one (rms of "
-                          f"log(I_obs/I_calc) = {scatter:.2f}; worst: {s_worst:}): atomic "
-                          "positions, occupancies, missing atoms, texture or a wrong magnetic model."))
+        flag_ratio = numpy.abs(width) <= MAX_WIDTH_CHANGE
+        if numpy.count_nonzero(flag_ratio) >= 2:
+            l_out.extend(diagnose_intensity_ratios(
+                position[flag_ratio], numpy.array([sign["ratio"] for sign in l_sign])[flag_ratio],
+                weight[flag_ratio], x, sthovl, flag_time))
+        elif len(l_out) > 0 and l_out[-1][0] == "WIDTH":
+            l_out[-1] = ("WIDTH", l_out[-1][1] + (
+                f" The intensities are compared when the widths agree within {100 * MAX_WIDTH_CHANGE:.0f} %: "
+                "the scale and the structure are judged after the width is fitted."))
     flag_bkg = ~flag_window & numpy.isfinite(sigma)
     if numpy.count_nonzero(flag_bkg) >= 10:
         index = numpy.flatnonzero(flag_bkg)
