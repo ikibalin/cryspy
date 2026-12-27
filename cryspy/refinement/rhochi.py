@@ -23,6 +23,7 @@ from cryspy.model.tof import TOF
 from cryspy.numerics.inversed_hessian import (
     calc_sigma_by_inversed_hessian,
     estimate_inversed_hessian_matrix,
+    is_positive_definite,
 )
 from cryspy.numerics.profiles.background_points import (
     MAX_BACKGROUND_INFLATION,
@@ -31,6 +32,7 @@ from cryspy.numerics.profiles.background_points import (
 )
 from cryspy.numerics.progress import PROGRESS
 from cryspy.refinement.by_dictionary import (
+    LEAST_SQUARES,
     calc_punishment_function,
     rhochi_calc_chi_sq_by_dictionary,
     rhochi_lsq_by_dictionary,
@@ -317,25 +319,20 @@ def refine_by_rhochi(
         dict_out = {"chi_sq": chi_sq, "parameter_name": parameter_name,
                     "parameter_path": form_hessian_labels(parameter_name, d_path),
                     "stopped": flag_stopped}
+        covariance_ls = None
         if "hess_inv" in res.keys():
             hess_inv = take_inversed_hessian_matrix(res["hess_inv"])
-            sigma_p = calc_sigma_by_inversed_hessian(hess_inv)
+            sigma_free = calc_sigma_by_inversed_hessian(hess_inv)
             # a parameter the residuals do not depend on has sigma 0 (no column of the Jacobian) and no correlation
-            sigma_product = sigma_p[:, na] * sigma_p[na, :]
+            sigma_product = sigma_free[:, na] * sigma_free[na, :]
             correlation_matrix = numpy.divide(2. * hess_inv, sigma_product, out=numpy.zeros_like(hess_inv),
                                               where=sigma_product > 0.)
             dict_out["correlation_matrix"] = correlation_matrix
-
-            l_label = dict_out["parameter_path"]
-            if len(l_label) == hess_inv.shape[0]:
-                inv_hessian = InversedHessian()
-                inv_hessian.set_labels(l_label)
-                inv_hessian.set_inversed_hessian(hess_inv)
-                inv_hessian.form_inversed_hessian()
-                inv_hessian.form_object()
-                cryspy_object.add_items([inv_hessian, ])
-        else:
-            sigma_p = numpy.zeros((len(parameter_name),), dtype=float)
+            if optimization_method.lower() == LEAST_SQUARES:
+                # the Gauss-Newton covariance at the minimum (BFGS accumulates its matrix along its path)
+                covariance_ls = (res["parameter_names_free"], hess_inv)
+        # the sigmas come with the inverse Hessian (estimate_inversed_hessian_by_rhochi below)
+        sigma_p = numpy.zeros((len(parameter_name),), dtype=float)
     else:
         chi_sq, delta_p, parameter_name, der_chi_sq, dder_chi_sq, dict_in_out = rhochi_lsq_by_dictionary(obj_dict)
         hessian = numpy.linalg.inv(dder_chi_sq)
@@ -356,8 +353,9 @@ def refine_by_rhochi(
     if flag_stopped:
         log_refined_parameters(cryspy_object)
         return dict_out
-    logger.info("Errors are estimating by numerical derivatives.")
-    estimate_inversed_hessian_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary)
+    logger.info("The sigmas are estimated by numerical second derivatives of chi_sq.")
+    estimate_inversed_hessian_by_rhochi(cryspy_object, prepare_dictionary=prepare_dictionary,
+                                        covariance_ls=covariance_ls)
     log_refined_parameters(cryspy_object)
     return dict_out
 
@@ -494,7 +492,8 @@ def rhochi_inversed_hessian(global_object: GlobalN):
     """Estimate inversed Hessian matrix.
 
     The matrix of the refined parameters is found by numerical
-    derivatives of chi_sq and added to the object (inversed_hessian);
+    derivatives of chi_sq (with steps of 1 % of the values first, then with
+    the sigmas they give) and added to the object (inversed_hessian);
     the sigmas of the parameters are the square roots of twice its
     diagonal (the covariance is twice the inverse Hessian of chi_sq).
 
@@ -506,9 +505,53 @@ def rhochi_inversed_hessian(global_object: GlobalN):
     return estimate_inversed_hessian_by_rhochi(global_object)
 
 
-def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dictionary=None):
+def take_way_key(way) -> tuple:
+    """(block name, key, index as a tuple of int) of a parameter of the dictionaries."""
+    return (way[0], way[1], tuple(int(hh) for hh in numpy.atleast_1d(way[2])))
+
+
+def take_covariance_in_order(covariance: tuple, names_free: list) -> numpy.ndarray | None:
+    """The matrix of covariance = (names, inverse Hessian of chi_sq) with the
+    rows and columns in the order of names_free; None when they name other
+    parameters."""
+    l_key = [take_way_key(way) for way in covariance[0]]
+    l_key_free = [take_way_key(way) for way in names_free]
+    if sorted(l_key) != sorted(l_key_free):
+        return None
+    l_index = [l_key.index(key) for key in l_key_free]
+    return numpy.asarray(covariance[1], dtype=float)[numpy.ix_(l_index, l_index)]
+
+
+def estimate_free_inversed_hessian(tempfunc, param_0: list, hess_inv_ls: numpy.ndarray | None = None):
+    """Inverse Hessian of chi_sq (tempfunc) at the free parameters param_0
+    by finite differences whose steps are the sigmas: of the least squares
+    (hess_inv_ls, their inverse Hessian pinv(2 J^T J), taken when the
+    estimate is not positive definite), otherwise of a first estimate with
+    steps of 1 %. None when the Hessian is singular."""
+    if hess_inv_ls is not None:
+        hess_inv = estimate_inversed_hessian_matrix(
+            tempfunc, param_0, steps=calc_sigma_by_inversed_hessian(hess_inv_ls))[0]
+        if hess_inv is None or not is_positive_definite(hess_inv):
+            logger.info("The numerical inverse Hessian is not positive definite: the sigmas and the correlations "
+                        "are those of the least squares.")
+            return hess_inv_ls
+        return hess_inv
+    hess_inv = estimate_inversed_hessian_matrix(tempfunc, param_0)[0]
+    if hess_inv is None or not is_positive_definite(hess_inv):
+        return hess_inv
+    # steps of 1 % are too large for a cell length: again with the sigmas found
+    hess_inv_2 = estimate_inversed_hessian_matrix(
+        tempfunc, param_0, steps=calc_sigma_by_inversed_hessian(hess_inv))[0]
+    return hess_inv_2 if hess_inv_2 is not None and is_positive_definite(hess_inv_2) else hess_inv
+
+
+def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dictionary=None,
+                                        covariance_ls: tuple | None = None):
     """Inversed Hessian matrix by numerical derivatives, common to the
-    procedures; prepare_dictionary: see refine_by_rhochi."""
+    procedures; prepare_dictionary: see refine_by_rhochi. covariance_ls:
+    (names of the free parameters, inverse Hessian of chi_sq) of a
+    least-squares refinement: its sigmas are the steps of the derivatives
+    (estimate_free_inversed_hessian)."""
     if global_object.is_attribute("inversed_hessian"):
         global_object.items.remove(global_object.inversed_hessian)
 
@@ -551,7 +594,8 @@ def estimate_inversed_hessian_by_rhochi(global_object: GlobalN, *, prepare_dicti
         # restraints narrow the errors as they narrow the minimum
         return chi_sq + calc_punishment_function(global_dict)
 
-    hess_inv, np_first_der = estimate_inversed_hessian_matrix(tempfunc, param_0)
+    hess_inv_ls = None if covariance_ls is None else take_covariance_in_order(covariance_ls, names_free)
+    hess_inv = estimate_free_inversed_hessian(tempfunc, param_0, hess_inv_ls)
     if (hess_inv is None) or numpy.all(hess_inv == numpy.zeros_like(hess_inv)):
         return
     if len(names_dep) > 0:

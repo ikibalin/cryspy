@@ -319,7 +319,9 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         of the minimizer (``scipy.optimize.OptimizeResult``) or an empty
         dict when nothing is refined; a named tuple, unpacked as before.
         The least squares give "hess_inv", the inverse of the Gauss-Newton
-        Hessian 2 J^T J of chi_sq (the quantity BFGS approximates).
+        Hessian 2 J^T J of chi_sq (the quantity BFGS approximates), of the
+        free parameters "parameter_names_free" (those that the constraints
+        do not set).
     """
     logger.info("*********************************************")
     logger.info("Rietveld refinement by CrysPy (module RhoChi)")
@@ -490,6 +492,7 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             res = _result_of_stopped_refinement(d_progress)
             # the last evaluation may be a finite-difference step
             tempfunc(res.x)
+    res["parameter_names_free"] = parameter_names_free  # the order of x and hess_inv
     if res["stopped"]:
         logger.info(f"Refinement is stopped by the callback after {d_progress['iteration']:} iterations.")
     else:
