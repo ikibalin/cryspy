@@ -216,7 +216,7 @@ def calc_h_pv(h_g, h_l, flag_h_g: bool = False, flag_h_l: bool = False):
 
     dder = {}
     if flag_h_g or flag_h_l:
-        c_help = -0.2*numpy.power(hh, -0.8)
+        c_help = 0.2*numpy.power(hh, -0.8)  # d(hh^0.2) = 0.2 hh^-0.8 d(hh)
     if flag_h_g:
         dder["h_g"] = c_help * (5*h_g_4 + 4*c_2*h_g_3*h_l + 3*c_3*h_g_2*h_l_2 + 2*c_4*h_g*h_l_3 + c_5*h_l_4)
     if flag_h_l:
