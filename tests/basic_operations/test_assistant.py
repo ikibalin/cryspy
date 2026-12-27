@@ -332,6 +332,35 @@ def test_wrong_answer_is_explained(plan_tool, text, message):
         cryspy.convert_assistant_answer(d_cell, text)
 
 
+D_K = {"name": "k", "question": "the propagation vector k (reciprocal lattice units)",
+       "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3,
+       "hint": "three numbers or fractions, as 0 0 1/2"}
+
+
+@pytest.mark.parametrize("text, vector", [
+    # answers as R&R of a small model gave them: refused and asked again before
+    ("k = (0, 0, 0) in reciprocal lattice units (the Gamma point), on the Mn2+ sites of "
+     "crystal_mnf2, with a start moment of 5 μB.", [0., 0., 0.]),
+    ("0 0 0 (k in reciprocal lattice units, the Gamma point). Mn2+ sites, start moment 5 μB.",
+     [0., 0., 0.]),
+    ("0 0 1/2. It is the vector of the satellites.", [0., 0., 0.5]),
+    ("[0.5, 0, 0.5] from the indexing", [0.5, 0., 0.5]),
+])
+def test_vector_answer_followed_by_a_comment_is_read(text, vector):
+    assert cryspy.convert_assistant_answer(D_K, text) == pytest.approx(vector)
+
+
+@pytest.mark.parametrize("text, message", [
+    ("0 0 1/2 or 1/2 0 0", "'or' is not a number."),  # two vectors: not clear which
+    ("0 0 0 1 (a moment of 1)", "'(a' is not a number."),  # four numbers
+    ("0 0 (the Gamma point)", "'(the' is not a number."),
+    ("Use k = 0 0 0", "'Use' is not a number."),
+])
+def test_vector_answer_that_is_not_clear_is_refused(text, message):
+    with pytest.raises(ValueError, match=re.escape(message)):
+        cryspy.convert_assistant_answer(D_K, text)
+
+
 def test_answer_types():
     convert = cryspy.convert_assistant_answer
     assert convert({"type": "integer"}, " 63 ") == 63

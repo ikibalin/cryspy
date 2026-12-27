@@ -3105,11 +3105,37 @@ def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
     return out
 
 
+def take_leading_vector(text: str, d_missing: dict) -> str | None:
+    """The numbers of the vector an answer starts with when a comment
+    follows: '0 0 1/2' of 'k = (0, 0, 1/2), the vector of the satellites'.
+    None when the question is not of a fixed number of numbers, the answer
+    does not start with them or its comment gives another vector."""
+    s_type = d_missing.get("type")
+    if isinstance(s_type, list):  # ["array", "null"]
+        s_type = next((item for item in s_type if item != "null"), None)
+    n_number = d_missing.get("minItems")
+    if s_type != "array" or d_missing.get("items", {}).get("type") != "number" or \
+            not n_number or d_missing.get("maxItems") != n_number:
+        return None
+    s_number = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:/\d+)?"
+    # n numbers in a row, not the digits of a word (Ho3+, ho2ti2o7)
+    s_vector = rf"(?<![\w./]){s_number:}(?:[\s,;]+{s_number:}){{{n_number - 1:}}}(?![\w/])"
+    s_name = re.escape(str(d_missing.get("name", "")))
+    s_prefix = rf"(?:{s_name:}\s*(?:=|:|is)\s*)?" if s_name else ""
+    match = re.match(rf"\s*{s_prefix:}[\[(]?\s*({s_vector:})\s*[\])]?(?![\s,;]*{s_number:})",
+                     text, flags=re.IGNORECASE)
+    if match is None or re.search(s_vector, text[match.end():]):
+        return None
+    return match.group(1)
+
+
 def convert_assistant_answer(d_missing: dict, text: str):
     """Value of the answer of the user to a question of 'missing'.
 
     Raises ValueError with a message for the user when the answer does not
-    fit.
+    fit. An answer to a question of a vector of numbers may go on with a
+    comment ('0 0 0 (the Gamma point)', 'k = (0, 0, 1/2) from the
+    satellites'): the vector it starts with is taken.
 
     Parameters
     ----------
@@ -3124,10 +3150,17 @@ def convert_assistant_answer(d_missing: dict, text: str):
     try:
         return convert_argument(text.strip(), d_missing)
     except (TypeError, ValueError) as error:
-        message = str(error)
+        error_answer: Exception = error
+        s_vector = take_leading_vector(text, d_missing)
+        if s_vector is not None:
+            try:
+                return convert_argument(s_vector, d_missing)
+            except (TypeError, ValueError) as error_vector:
+                error_answer = error_vector
+        message = str(error_answer)
         if d_missing.get("hint"):
             message = f"{message:} Expected: {d_missing['hint']:}."
-        raise ValueError(message) from error
+        raise ValueError(message) from error_answer
 
 
 def form_missing(name: str, d_param: dict) -> dict:
