@@ -27,6 +27,8 @@ from cryspy.assistant.tool_base import (
 )
 from cryspy.cif.base.attributes import is_hidden_from_assistant, take_allowed_values
 from cryspy.cif.base.datan import DataN
+from cryspy.cif.base.globaln import GlobalN
+from cryspy.cif.base.loopn import LoopN
 from cryspy.cif.categories.atom_site import AtomSite
 from cryspy.model.crystal import Crystal
 
@@ -40,18 +42,58 @@ def take_data_block(cryspy_object, name: str):
     return None
 
 
-def tool_show_model(cryspy_object, block: str = "",
-                    max_length: int = 8000) -> str:
-    if block.strip() == "":
-        text = take_visible_view(cryspy_object).to_cif()
-    else:
-        data = take_data_block(cryspy_object, block)
-        if data is None:
-            return f"Error: data block '{block:}' is not found."
-        text = take_visible_view(data).to_cif()
+# rows shown of a loop of a data block whose text is too long (show_model, show_item)
+N_ROWS_OF_LONG_LOOP = 10
+
+
+def form_view_text(cryspy_object, max_length: int) -> str:
+    """rcif text of the object, a data block or a category as AI assistants
+    see it (take_visible_view), at most max_length characters. When it is
+    longer, the loops of the data blocks longer than N_ROWS_OF_LONG_LOOP
+    rows (measured points, calculated profile) show their first rows and
+    are named first, so that the categories after them (calculated
+    reflections) are seen; then the text is cut."""
+    view = take_visible_view(cryspy_object)
+    text = view.to_cif()
+    if len(text) <= max_length:
+        return text
+    l_path: list = []
+    if isinstance(view, (GlobalN, DataN)):
+        shorten_long_loops(view, l_path, "" if isinstance(view, GlobalN) else view.get_name())
+        text = view.to_cif()
+    if l_path:
+        text = (f"[loops shown by their first {N_ROWS_OF_LONG_LOOP:} rows: {', '.join(l_path):}; "
+                "show_item with the path of a loop shows its rows]\n" + text)
     if len(text) > max_length:
         text = text[:max_length] + "\n[... the rest is cut ...]"
     return text
+
+
+def shorten_long_loops(view, l_path: list, path: str) -> None:
+    """Put in a view of the object or of a data block (take_visible_view:
+    its lists of items are copies) views of the first rows of the loops
+    longer than N_ROWS_OF_LONG_LOOP rows; 'path (n rows)' of each goes to
+    l_path."""
+    for index, item in enumerate(view.items):
+        path_item = item.get_name() if path == "" else f"{path:}.{item.get_name():}"
+        if isinstance(item, (GlobalN, DataN)):
+            shorten_long_loops(item, l_path, path_item)
+        elif isinstance(item, LoopN) and len(item.items) > N_ROWS_OF_LONG_LOOP:
+            loop = object.__new__(type(item))
+            loop.__dict__.update(item.__dict__)
+            loop.__dict__["items"] = item.items[:N_ROWS_OF_LONG_LOOP]
+            view.items[index] = loop
+            l_path.append(f"{path_item:} ({len(item.items):} rows)")
+
+
+def tool_show_model(cryspy_object, block: str = "",
+                    max_length: int = 8000) -> str:
+    if block.strip() == "":
+        return form_view_text(cryspy_object, max_length)
+    data = take_data_block(cryspy_object, block)
+    if data is None:
+        return f"Error: data block '{block:}' is not found."
+    return form_view_text(data, max_length)
 
 
 def tool_list_attributes(cryspy_object, pattern: str = "") -> str:
@@ -135,10 +177,7 @@ def tool_show_item(cryspy_object, path: str, max_length: int = 8000) -> str:
                     f"of attributes. {PATH_RULE:}")
         block = record.item
         s_value = f"{record.path:} = {format_value(record.value):}\n\n"
-    text = s_value + block.to_cif()
-    if len(text) > max_length:
-        text = text[:max_length] + "\n[... the rest is cut ...]"
-    return text
+    return s_value + form_view_text(block, max_length)
 
 
 def tool_describe_category(cryspy_object, name: str = "") -> str:
