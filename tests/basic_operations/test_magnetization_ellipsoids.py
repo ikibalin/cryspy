@@ -71,3 +71,12 @@ def test_main_axes_without_a_susceptibility_are_empty():
     text = CRYSTAL.split("loop_\n_atom_site_susceptibility_label")[0]
     crystal = cryspy.str_to_globaln(text).crystal_ho2ti2o7
     assert crystal.calc_main_axes_of_magnetization_ellipsoids() == ([], [], [], [])
+
+
+def test_assistant_shows_the_ellipsoids_given_as_arrays():
+    """calc_magnetization_ellipsoid gives the U_ij of the ellipsoid of every
+    atom as arrays; call_method took every list for CIF items and failed
+    (AttributeError: 'numpy.ndarray' object has no attribute 'to_cif')."""
+    from cryspy.assistant.tools import tool_call_method
+    text = tool_call_method(cryspy.str_to_globaln(CRYSTAL), "calc_magnetization_ellipsoid")
+    assert text.startswith("crystal_ho2ti2o7.calc_magnetization_ellipsoid finished.\n[array([")

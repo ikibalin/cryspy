@@ -1917,9 +1917,9 @@ def form_procedure_result(name: str, result, cryspy_object) -> str:
         return f"{name:} finished."
     if isinstance(result, (ItemN, LoopN, DataN, GlobalN)):
         text = take_visible_view(result).to_cif()
-    elif isinstance(result, list):
+    elif isinstance(result, list) and all(isinstance(item, (ItemN, LoopN, DataN, GlobalN)) for item in result):
         text = "\n\n".join(take_visible_view(item).to_cif() for item in result)
-    else:
+    else:  # numbers, arrays (a list of the U_ij of the magnetization ellipsoids), text
         text = str(result)
     if len(text) > 4000:
         text = text[:4000] + "\n[... the rest is cut ...]"
