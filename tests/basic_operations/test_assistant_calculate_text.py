@@ -36,7 +36,8 @@ _atom_site_B_iso_or_equiv
 def test_calculation_with_a_warning_offers_no_undo():
     """A calculation is no refinement: its warnings (here an occupancy
     above 1 marked for refinement) come without 'undo_refinement returns ...' and
-    without the hint of refine_one_by_one."""
+    without the hint of refine_one_by_one, and its table of the marked
+    parameters is not titled 'Refined parameters'."""
     obj = cryspy.load_file(F_PBSO4)
     path = "crystal_pbso4.atom_site[Pb].occupancy"
     assert not cryspy.call_assistant_tool(obj, "set_parameter", {"path": path, "value": 1.5})["flag_error"]
@@ -45,6 +46,10 @@ def test_calculation_with_a_warning_offers_no_undo():
     assert "Occupancies outside" in text
     assert "undo_refinement" not in text
     assert "refine_one_by_one" not in text
+    # the marked occupancy is listed, but not as refined
+    assert "Refined parameters" not in text
+    s_table = text.split("Marked for refinement, not refined by this step:\n")[1]
+    assert f"{path:} = 1.5" in s_table.splitlines()
 
 
 def test_calculation_without_experiments_says_so():

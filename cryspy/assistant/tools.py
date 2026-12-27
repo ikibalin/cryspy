@@ -287,8 +287,12 @@ NOTHING_MARKED_TEXT = (
     "shift, then the peak width, as in the recipe profile_matching) and run it again.")
 
 
-def format_rhochi_result(result: dict, cryspy_object) -> str:
-    """Chi-square, refined parameters and strong correlations as text."""
+def format_rhochi_result(result: dict, cryspy_object, flag_refined: bool = True) -> str:
+    """Chi-square, refined parameters and strong correlations as text.
+
+    flag_refined: the parameters marked for refinement were refined; after
+    a calculation their table is not titled 'Refined parameters' (the
+    title a reader takes as the proof of a refinement)."""
     ls_out = []
     if "chi_sq" in result:
         s_chi = f"chi_sq = {float(result['chi_sq']):.5g}"
@@ -298,7 +302,8 @@ def format_rhochi_result(result: dict, cryspy_object) -> str:
         ls_out.append(s_chi)
     table = form_refined_parameter_table(cryspy_object)
     if table != "":
-        ls_out.append("Refined parameters:\n" + table)
+        s_title = "Refined parameters:" if flag_refined else "Marked for refinement, not refined by this step:"
+        ls_out.append(f"{s_title:}\n{table:}")
     names = result.get("parameter_path", result.get("parameter_name", []))
     if "parameter_name" in result and len(result["parameter_name"]) == 0:  # a refinement of nothing
         ls_out.append(NOTHING_MARKED_TEXT)
@@ -670,7 +675,7 @@ def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
                              flag_model_change=flag_model_change, fit=fit)
     keep_checkpoint(cryspy_object, d_metrics)
     text = form_calculation_text("Calculation finished.", result, cryspy_object, d_metrics,
-                                 flag_undo_hint=False)
+                                 flag_undo_hint=False, flag_refined=False)
     for name in experiments.take_experiments_without_peaks(cryspy_object):
         text += f"\nNote: {name}: {experiments.NO_PEAKS_TEXT}"
     if flag_model_change:
@@ -680,12 +685,13 @@ def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
 
 
 def form_calculation_text(title: str, result: dict, cryspy_object, d_metrics: dict,
-                          flag_undo_hint: bool = True) -> str:
+                          flag_undo_hint: bool = True, flag_refined: bool = True) -> str:
     """flag_undo_hint: the warnings of a refinement say that undo_refinement
-    returns the parameters before it; a calculation has none to return."""
+    returns the parameters before it; a calculation has none to return.
+    flag_refined: see format_rhochi_result."""
     # the change of chi_sq/n, R_F2 and the warnings first: a long table of parameters may be cut
     ls_out = [title, format_metrics(d_metrics, flag_undo_hint=flag_undo_hint),
-              format_rhochi_result(result, cryspy_object)]
+              format_rhochi_result(result, cryspy_object, flag_refined=flag_refined)]
     return "\n".join(line for line in ls_out if line != "")
 
 
@@ -1315,7 +1321,7 @@ def tool_undo_refinement(cryspy_object) -> dict:
     n_refined = sum(1 for _, flag in snapshot["flags"] if flag)
     text = (f"The parameters and their refinement flags are returned to the state before the "
             f"last refinement ({n_refined:} marked for refinement).\n"
-            + format_rhochi_result(result, cryspy_object))
+            + format_rhochi_result(result, cryspy_object, flag_refined=False))
     s_metrics = format_metrics(d_metrics, flag_undo_hint=False)
     if s_metrics != "":
         text = f"{text:}\n{s_metrics:}"
@@ -1901,8 +1907,9 @@ def form_procedure_result(name: str, result, cryspy_object) -> str:
     from cryspy.cif.base.itemn import ItemN
     from cryspy.cif.base.loopn import LoopN
     if isinstance(result, dict) and "chi_sq" in result:
+        # a refinement names its parameters, a calculation (rhochi_no_refinement) does not
         return f"{name:} finished.\n" + format_rhochi_result(
-            result, cryspy_object)
+            result, cryspy_object, flag_refined="parameter_name" in result)
     if isinstance(result, (list, tuple)) and len(result) > 0 and all(
             isinstance(item, (ItemN, LoopN, DataN)) for item in result):
         result = [item for item in result if not is_hidden_from_assistant(item)] or None
