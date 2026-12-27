@@ -49,7 +49,6 @@ def test_check_asks_for_field_and_magnetic_atoms():
     assert obj.crystal_ho2ti2o7.atom_site_scat.items[0].lande == 1.3  # given: not that of the ion
 
 
-
 def test_check_names_the_start_value_of_chi_it_sets():
     """A new susceptibility gets the best start value of a scan: the text
     names that value only (it gave 0.1, the value before the scan, and
@@ -58,6 +57,7 @@ def test_check_names_the_start_value_of_chi_it_sets():
     result = cryspy.call_assistant_tool(obj, "check_flip_ratio_model", {"magnetic_atoms": ["Ho1"], "lande": 1.25})
     chi_11 = obj.crystal_ho2ti2o7.atom_site_susceptibility["Ho1"].chi_11
     assert re.findall(r"chi_11 = ([^ ]+) mu_B/T", result["text"]) == [f"{chi_11:g}"]
+
 
 def test_recipe_refines_susceptibility_from_scratch():
     """A new magnetic atom: the start value of chi is scanned, then Ciso,

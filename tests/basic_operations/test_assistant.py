@@ -106,7 +106,6 @@ def test_get_help_by_name_and_unknown():
     assert "Nothing is found" in cryspy.get_help("And what else do you know?")
 
 
-
 def test_formula_of_the_peak_widths_is_in_the_help_and_the_category():
     """R&R asked for the formula of the widths of the powder peaks and its
     units: the help and describe_category give it (one line, no indents)."""
@@ -116,6 +115,7 @@ def test_formula_of_the_peak_widths_is_in_the_help_and_the_category():
     text = cryspy.call_assistant_tool(None, "describe_category", {"name": "pd_instr_resolution"})["text"]
     line = text.split("\n")[0]
     assert "H_L = X tanθ + Y/cosθ (X Y in degrees)" in line and "  " not in line
+
 
 def test_category_pages_for_all_classes():
     l_name = [page.name for page in cryspy_help.load_category_pages()]
