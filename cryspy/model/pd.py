@@ -640,7 +640,9 @@ class Pd(DataN):
         """Peaks of the measured pattern the calculated one (pd_proc of the
         last calculation) does not explain: above the calculated pattern by
         more than 5 sigma where the model has no peak (its net intensity
-        below 3 sigma), excluded regions left out.
+        below 3 sigma), excluded regions left out. A misfit of the
+        calculated background (a constant, a slope) gives no peaks
+        (fit_diagnostics.find_unexplained_peaks).
 
         Returns
         -------

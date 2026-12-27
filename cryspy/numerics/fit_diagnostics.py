@@ -32,7 +32,7 @@ import numpy
 from cryspy.numerics.agreement_factors import calc_agreement_factors
 from cryspy.numerics.crystallography.magnetic_k_symmetry import flag_centring_forbidden, flag_fractional_indices
 from cryspy.numerics.plot_peak_labels import form_fractional_hkl_labels
-from cryspy.numerics.profiles.powder_peaks import calc_peak_widths, find_pattern_peaks
+from cryspy.numerics.profiles.powder_peaks import calc_peak_significance, calc_peak_widths, find_pattern_peaks
 
 na = numpy.newaxis
 
@@ -40,6 +40,7 @@ MIN_WINDOW_POINTS = 5
 PEAK_LEVEL = 0.1  # a window is where the net intensity exceeds this part of its peak
 MIN_PEAK_SIGMA = 3.  # weaker calculated peaks (in sigma of the data) are not analysed
 UNEXPLAINED_SIGMA = 5.  # a residual peak above this (in sigma) is reported
+N_LEVEL_CYCLES = 20  # iterations of the line of the residual without the points of peaks above it
 # single crystals: R_F2 = sum|I_obs - I_calc|/sum I_obs up to 10 % is a good fit of the
 # intensities; with it a chi_sq/n of 10 or more (errors 3 times the sigmas) comes from
 # sigmas that are too small (counting statistics only, data reduction), not from the model
@@ -212,13 +213,57 @@ def calc_chi_sq_decrease(residual, sigma, derivatives) -> tuple:
     return max(float(gradient @ step), 0.), step
 
 
+def calc_residual_level(x, y_obs, sigma, y_calc, net) -> numpy.ndarray:
+    """Level of the residual y_obs - y_calc that a misfit of the calculated
+    background gives (a constant, a slope): the straight line fitted to the
+    residual where the model has no peak (net intensity below 3 sigma), the
+    points above the line by more than 3 sigma left out by iteration. The
+    peaks the model does not explain stand above the line, also where they
+    overlap so densely that no point between them is background (a local
+    median there would be the peaks).
+
+    Parameters
+    ----------
+    x, y_obs, sigma, y_calc, net : numpy.ndarray
+        (n,) position, measured intensity, its sigma, calculated intensity
+        with the background, calculated net intensity.
+
+    Returns
+    -------
+    numpy.ndarray
+        (n,) level, in the units of the intensities; zero when fewer than
+        3 points have no calculated peak.
+    """
+    x, y_obs, sigma, y_calc, net = (numpy.asarray(value, dtype=float) for value in (x, y_obs, sigma, y_calc, net))
+    residual = y_obs - y_calc
+    flag_free = (sigma > 0.) & numpy.isfinite(sigma) & numpy.isfinite(residual) & (net < 3. * sigma)
+    level = numpy.zeros(x.size)
+    if numpy.count_nonzero(flag_free) < 3:
+        return level
+    x_centred = x - float(numpy.mean(x[flag_free]))
+    weight = numpy.where(flag_free, 1. / numpy.square(numpy.where(flag_free, sigma, 1.)), 0.)
+    flag = flag_free
+    for _ in range(N_LEVEL_CYCLES):
+        slope, intercept, _ = _weighted_line(x_centred[flag], residual[flag], weight[flag])
+        level = intercept + slope * x_centred
+        flag_next = flag_free & (residual <= level + 3. * sigma)
+        if numpy.count_nonzero(flag_next) < 3 or numpy.array_equal(flag_next, flag):
+            break
+        flag = flag_next
+    return level
+
+
 def find_unexplained_peaks(x, y_obs, sigma, y_calc, net, max_peaks: int = 3,
                            limit: float = UNEXPLAINED_SIGMA):
     """Peaks of the measured pattern that the model does not explain.
 
-    The peaks above the calculated pattern by more than ``limit`` sigma
-    (powder_peaks.find_pattern_peaks) where the calculated net intensity
-    is below 3 sigma.
+    The peaks above the calculated pattern and the level of the residual
+    (calc_residual_level: a misfit of the background is no peak) by more
+    than ``limit`` sigma (powder_peaks.find_pattern_peaks) where the
+    calculated net intensity is below 3 sigma. A weaker maximum that
+    does not rise by ``limit`` sigma above the lowest point between it and
+    a stronger unexplained peak is a part of that peak (the noise on the
+    top of a diffuse peak), not one more.
 
     Parameters
     ----------
@@ -237,12 +282,18 @@ def find_unexplained_peaks(x, y_obs, sigma, y_calc, net, max_peaks: int = 3,
         (position, height in sigma), the strongest first.
     """
     x, sigma, net = (numpy.asarray(value, dtype=float) for value in (x, sigma, net))
-    l_peak = []
-    for position, height in find_pattern_peaks(x, y_obs, sigma, y_calc, min_sigma=limit, max_peaks=x.size):
+    y_level = numpy.asarray(y_calc, dtype=float) + calc_residual_level(x, y_obs, sigma, y_calc, net)
+    significance = calc_peak_significance(y_obs, sigma, y_level)
+    l_peak: list = []
+    l_index: list = []
+    l_found = find_pattern_peaks(x, y_obs, sigma, y_level, min_sigma=limit, max_peaks=x.size)
+    for position, height in sorted(l_found, key=lambda peak: -peak[1]):
         index = int(numpy.argmin(numpy.abs(x - position)))
-        if net[index] < 3. * sigma[index]:
-            l_peak.append((position, height))
-    l_peak.sort(key=lambda peak: -peak[1])
+        if net[index] >= 3. * sigma[index] or any(
+                height - significance[min(index, other):max(index, other) + 1].min() < limit for other in l_index):
+            continue
+        l_peak.append((position, height))
+        l_index.append(index)
     return l_peak if max_peaks is None else l_peak[:max_peaks]
 
 
