@@ -276,6 +276,14 @@ def rhochi_rietveld_refinement_with_parameters(
         cryspy_object, optimization_method=optimization_method, callback=callback)
 
 
+def take_inversed_hessian_matrix(hess_inv) -> numpy.ndarray:
+    """The inverse Hessian a minimizer gives, as a matrix: L-BFGS-B gives
+    a linear operator (LbfgsInvHessProduct)."""
+    if hasattr(hess_inv, "todense"):
+        hess_inv = hess_inv.todense()
+    return numpy.asarray(hess_inv, dtype=float)
+
+
 def refine_by_rhochi(
         cryspy_object: GlobalN, optimization_method: str = "least_squares", *,
         callback=None, prepare_dictionary=None) -> dict:
@@ -310,7 +318,7 @@ def refine_by_rhochi(
                     "parameter_path": form_hessian_labels(parameter_name, d_path),
                     "stopped": flag_stopped}
         if "hess_inv" in res.keys():
-            hess_inv = res["hess_inv"]
+            hess_inv = take_inversed_hessian_matrix(res["hess_inv"])
             sigma_p = calc_sigma_by_inversed_hessian(hess_inv)
             # a parameter the residuals do not depend on has sigma 0 (no column of the Jacobian) and no correlation
             sigma_product = sigma_p[:, na] * sigma_p[na, :]
