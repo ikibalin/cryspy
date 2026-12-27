@@ -542,6 +542,13 @@ def minimize_least_squares(calc_residual_vector: Callable, param_0: numpy.ndarra
     Jacobian), the Jacobian by forward differences
     (calc_finite_difference_step).
 
+    A parameter the residuals do not depend on at the start (a column of
+    zeros of the Jacobian: the scale of a phase in a profile matching, a
+    background point beyond the measured range) is kept at its value: the
+    singular value of its column is a rounding error (1e-19) instead of
+    zero, and scipy.optimize.least_squares gave it steps of hundreds. When
+    it matters at the end, the minimization goes on with it.
+
     Parameters
     ----------
     calc_residual_vector : callable
@@ -561,13 +568,6 @@ def minimize_least_squares(calc_residual_vector: Callable, param_0: numpy.ndarra
         (take_start_off_bounds): the first trust region of
         scipy.optimize.least_squares is proportional to the start values
         and stays tiny for a mosaicity refined from 0 alone.
-
-    A parameter the residuals do not depend on at the start (a column of
-    zeros of the Jacobian: the scale of a phase in a profile matching, a
-    background point beyond the measured range) is kept at its value: the
-    singular value of its column is a rounding error (1e-19) instead of
-    zero, and scipy.optimize.least_squares gave it steps of hundreds. When
-    it matters at the end, the minimization goes on with it.
 
     Returns
     -------
