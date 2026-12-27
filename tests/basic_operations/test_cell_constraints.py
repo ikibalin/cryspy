@@ -1,6 +1,6 @@
 """cryspy.apply_constraint_on_cell_by_type_cell (on a Cell) follows the
 rules of the class Cell (the same function on tuples), hexagonal cells
-included."""
+included; the functions of cryspy are listed once."""
 import pytest
 
 import cryspy
@@ -40,3 +40,8 @@ def test_undefined_lengths_and_angles_get_1_angstrom_and_90_degrees():
     cryspy.apply_constraint_on_cell_by_type_cell(cell, "aP", "abc")
     assert take_cell_parameters(cell) == pytest.approx((1., 1., 1., 90., 90., 90.))
 
+
+def test_functions_are_listed_once():
+    """L_FUNCTION listed seven functions twice: the menus and the
+    descriptions of the functions showed them twice."""
+    assert len(cryspy.L_FUNCTION) == len({id(function) for function in cryspy.L_FUNCTION})
