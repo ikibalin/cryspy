@@ -300,7 +300,7 @@ def index_powder_pattern(rcif_object: GlobalN) -> str:
     return "\n".join(ls_out)
 
 
-def define_powder_experiment(rcif_object: GlobalN, wavelength: float, radiation: str = "") -> str:
+def define_powder_experiment(rcif_object: GlobalN, wavelength: float = 0., radiation: str = "") -> str:
     """Make a measured powder pattern alone a powder experiment.
 
     The first data block with a measured 1D powder pattern only (pd_meas,
@@ -320,7 +320,8 @@ def define_powder_experiment(rcif_object: GlobalN, wavelength: float, radiation:
     rcif_object : GlobalN
         The object with the measured pattern.
     wavelength : float
-        Wavelength of the measured pattern, Å.
+        Wavelength of the measured pattern, Å. Asked when not given (0),
+        after the object is found to have a measured pattern.
     radiation : str
         Radiation: neutrons or X-rays (polarized data: neutrons).
 
@@ -329,10 +330,16 @@ def define_powder_experiment(rcif_object: GlobalN, wavelength: float, radiation:
     str
         The powder experiment made.
     """
-    l_data = [item for item in take_powder_patterns(rcif_object) if not isinstance(item, Pd)]
+    l_pattern = take_powder_patterns(rcif_object)
+    l_data = [item for item in l_pattern if not isinstance(item, Pd)]
+    if not l_pattern:
+        raise CrysPyError("The object has no measured powder pattern (a data block with pd_meas): read the "
+                          "measured data first; a pattern of the crystals without data is made by "
+                          "simulation_unpolarized_neutron_powder_diffraction.")
     if not l_data:
         raise CrysPyError("The object has no measured powder pattern without setup (a data block with pd_meas "
-                          "only): its powder experiments are defined already.")
+                          "only): its powder experiments are defined already: "
+                          + ", ".join(item.get_name() for item in l_pattern) + ".")
     data = l_data[0]
     if not float(wavelength) > 0.:
         raise ArgumentsNeeded(
