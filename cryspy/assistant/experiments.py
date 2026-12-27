@@ -436,7 +436,9 @@ def set_polarization(experiment: DataN, polarization: float):
 
 def add_susceptibility(crystal: Crystal, label: str, lande: float) -> str:
     """Make the atom paramagnetic: isotropic susceptibility (Ciso) and the
-    magnetic form factor of its type with the Lande factor."""
+    magnetic form factor of its type with the Lande factor. chi_11 is
+    CHI_START until the caller sets the start value (scan_chi_start) and
+    names it: the text gives no value."""
     if label not in [str(item.label) for item in crystal.atom_site.items]:
         raise ValueError(f"atom '{label:}' is not in the crystal {crystal.data_name:}.")
     ls_out: list = []
@@ -447,7 +449,7 @@ def add_susceptibility(crystal: Crystal, label: str, lande: float) -> str:
         l_chi.append(AtomSiteSusceptibility(
             label=label, chi_type="Ciso", chi_11=CHI_START, chi_22=CHI_START, chi_33=CHI_START,
             chi_12=0., chi_13=0., chi_23=0.))
-        ls_out.append(f"susceptibility Ciso chi_11 = {CHI_START:} mu_B/T")
+        ls_out.append("susceptibility Ciso")
     if not crystal.is_attribute("atom_site_scat"):
         crystal.add_items([AtomSiteScatL()])
     l_scat = crystal.atom_site_scat.items
