@@ -11,7 +11,13 @@ plt = optional_module("matplotlib.pyplot")
 
 
 class PdInstrResolution(ItemN):
-    """Resolution of Bragg reflections for 1d powder diffractometer.
+    """Resolution of a 1d powder diffractometer: the widths of the peaks
+    (FWHM, degrees of 2θ), Gaussian H_G² = U tan²θ + V tanθ + W + I_G/cos²θ
+    (Caglioti, U V W in deg², I_G is igsize of the phase) and Lorentzian
+    H_L = X tanθ + Y/cosθ (X Y in degrees).
+
+    The pseudo-Voigt width and mixing are those of Thompson, Cox and
+    Hastings, J. Appl. Cryst. 20, 79 (1987) (calc_resolution_by_ttheta).
 
     Attributes
     ----------

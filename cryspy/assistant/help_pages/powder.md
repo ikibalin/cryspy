@@ -1,6 +1,6 @@
 ---
 title: Powder experiment (pd, pd2d, tof)
-keywords: powder, pd, rietveld, profile, background, resolution, u v w, asymmetry, axial divergence, finger cox jephcoat, fcj, s_l, d_l, texture, 2theta, offset, phase scale, pd2d, tof, time of flight, ikeda carpenter, moderator, peak shape
+keywords: powder, pd, rietveld, profile, background, resolution, u v w, caglioti, fwhm, peak width, asymmetry, axial divergence, finger cox jephcoat, fcj, s_l, d_l, texture, 2theta, offset, phase scale, pd2d, tof, time of flight, ikeda carpenter, moderator, peak shape
 categories: pd_meas, pd_background, pd_instr_resolution, pd_instr_reflex_asymmetry, pd_instr_axial_divergence, phase, texture, range, exclude, setup, tof_parameters, tof_profile, tof_background, pd2d_meas
 ---
 A constant wavelength 1d powder experiment is a `pd` data block:
@@ -8,7 +8,14 @@ A constant wavelength 1d powder experiment is a `pd` data block:
 - `setup`: `wavelength` (Å), `offset_2theta` (degrees, refinable), `field` (T),
   `radiation`, `K` (0 for neutrons, 0.5 for characteristic X-rays) and
   `cthm` (cos² 2θ of the monochromator) for the Lorentz-polarization factor;
-- `pd_instr_resolution`: Caglioti `U`, `V`, `W` and Lorentz `X`, `Y`;
+- `pd_instr_resolution`: the widths of the peaks (FWHM, degrees of 2θ),
+  Gaussian H_G² = U tan²θ + V tanθ + W + I_G / cos²θ (Caglioti: `U`, `V`,
+  `W` in deg², `I_G` is `igsize` of the phase) and Lorentzian
+  H_L = X tanθ + Y / cosθ (`X`, `Y` in degrees), joined into the
+  pseudo-Voigt of Thompson, Cox and Hastings (1987). One of `U`, `V`, `W`
+  may be negative (`V` usually is) while H_G² stays positive over the
+  pattern; a negative H_G² is taken as zero. H_L is not clipped: a negative
+  H_L gives peaks with negative tails;
 - `pd_instr_reflex_asymmetry`: `p1 ... p4`;
 - `pd_instr_axial_divergence`: `s_l`, `d_l` (refinable) and `ttheta_max`
   (degrees, optional): the physical asymmetry of Finger, Cox and Jephcoat
