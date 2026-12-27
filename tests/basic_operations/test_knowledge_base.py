@@ -131,6 +131,18 @@ def test_guess_magnetic_atoms():
     assert guess_magnetic_atoms(crystal) == ["Tb1"]
 
 
+@pytest.mark.parametrize("atoms, l_label", [
+    # Ti4+ (3d0) given in the file, as in the examples of Ho2Ti2O7: Ti was proposed as magnetic
+    ("Ho1 Ho3+ 0 0 0 1\nTi1 Ti4+ 0.5 0 0 1\nO1 O2- 0 0.5 0 1", ["Ho1"]),
+    ("Cu1 Cu1+ 0 0 0 1\nCr1 Cr3+ 0.5 0 0 1\nO1 O2- 0 0.5 0 1", ["Cr1"]),  # Cu1+: 3d10
+    # Co3+ has no moment in the table (low spin), but a high spin in some compounds
+    ("La1 La3+ 0 0 0 1\nCo1 Co3+ 0.5 0.5 0.5 1\nO1 O2- 0.5 0.5 0 1", ["Co1"]),
+    ("Eu1 Eu3+ 0 0 0 1\nO1 O2- 0.5 0.5 0 1", ["Eu1"]),  # J = 0: a Van Vleck paramagnet
+])
+def test_atoms_of_closed_shell_ions_are_not_guessed_magnetic(atoms, l_label):
+    assert guess_magnetic_atoms(form_p1_crystal(atoms)) == l_label
+
+
 def test_atoms_without_moment_by_the_charge_balance_are_doubted():
     """Ti of Ho2Ti2O7 got a negative susceptibility in a run of R&R: with
     Ho3+ the charge balance gives Ti4+ (3d0). Ti is still proposed (the
