@@ -8,19 +8,24 @@
 
 """
 
+from cryspy.numerics.crystallography.atomic_vibrations import (
+    apply_constraint_on_cell_by_type_cell as apply_constraint_on_cell_parameters_by_type_cell,
+)
 from cryspy.numerics.scattering.charge_form_factor import (
     get_atomic_symbol_ion_charge_isotope_number_by_ion_symbol,
 )
 from cryspy.numerics.scattering.database import DATABASE
 
+CELL_ATTRIBUTES = ("length_a", "length_b", "length_c", "angle_alpha", "angle_beta", "angle_gamma")
 
-def apply_constraint_on_cell_by_type_cell(cell, type_cell:str,  # noqa: PLR0912, PLR0915
-                                          it_coordinate_system_code:str):
+
+def apply_constraint_on_cell_by_type_cell(cell, type_cell: str, it_coordinate_system_code: str):
     """Constrain the lengths and angles of a cell by its Bravais lattice.
 
     Undefined lengths become 1 Å and undefined angles 90 degrees; the
     lengths and angles fixed by the lattice are set, marked as
-    constrained and not refined.
+    constrained and not refined (the rules of the class Cell, which uses
+    the same function on tuples).
 
     Parameters
     ----------
@@ -32,61 +37,21 @@ def apply_constraint_on_cell_by_type_cell(cell, type_cell:str,  # noqa: PLR0912,
     it_coordinate_system_code : str
         For "hR": "h" for hexagonal axes, otherwise rhombohedral axes.
     """
-    length_a, length_b, length_c = cell.length_a, cell.length_b, cell.length_c
-    angle_alpha, angle_beta = cell.angle_alpha, cell.angle_beta
-    angle_gamma = cell.angle_gamma
-    if length_a is None:
-        cell.length_a = 1.
-    if length_b is None:
-        cell.length_b = 1.
-    if length_c is None:
-        cell.length_c = 1.
-    if angle_alpha is None:
-        cell.angle_alpha = 90.
-    if angle_beta is None:
-        cell.angle_beta = 90.
-    if angle_gamma is None:
-        cell.angle_gamma = 90.
-
-    if type_cell == "aP":
-        pass
-    elif type_cell.startswith("m"):
-        cell.angle_alpha, cell.angle_alpha_refinement, cell.angle_alpha_constraint = 90., False, True
-        cell.angle_gamma, cell.angle_gamma_refinement, cell.angle_gamma_constraint = 90., False, True
-    elif type_cell.startswith("o"):
-        cell.angle_alpha, cell.angle_alpha_refinement, cell.angle_alpha_constraint = 90., False, True
-        cell.angle_beta, cell.angle_beta_refinement, cell.angle_beta_constraint = 90., False, True
-        cell.angle_gamma, cell.angle_gamma_refinement, cell.angle_gamma_constraint = 90., False, True
-    elif ((type_cell.startswith("t")) | (type_cell == "hP")):
-        cell.length_b, cell.length_b_sigma = cell.length_a, cell.length_a_sigma
-        cell.length_b_refinement, cell.length_b_constraint = False, True
-        cell.angle_alpha, cell.angle_alpha_refinement, cell.angle_alpha_constraint = 90., False, True
-        cell.angle_beta, cell.angle_beta_refinement, cell.angle_beta_constraint = 90., False, True
-        cell.angle_gamma, cell.angle_gamma_refinement, cell.angle_gamma_constraint = 90., False, True
-    elif (type_cell == "hR"):
-        if it_coordinate_system_code.lower() == "h":
-            cell.length_b, cell.length_b_sigma = cell.length_a, cell.length_a_sigma
-            cell.length_b_refinement, cell.length_b_constraint = False, True
-            cell.angle_alpha, cell.angle_alpha_refinement, cell.angle_alpha_constraint = 90., False, True
-            cell.angle_beta, cell.angle_beta_refinement, cell.angle_beta_constraint = 90., False, True
-            cell.angle_gamma, cell.angle_gamma_refinement, cell.angle_gamma_constraint = 120., False, True
-        else:
-            cell.length_b, cell.length_b_sigma = cell.length_a, cell.length_a_sigma
-            cell.length_b_refinement, cell.length_b_constraint = False, True
-            cell.length_c, cell.length_c_sigma = cell.length_a, cell.length_a_sigma
-            cell.length_c_refinement, cell.length_c_constraint = False, True
-            cell.angle_beta, cell.angle_beta_sigma = cell.angle_alpha, cell.angle_alpha_sigma
-            cell.angle_beta_refinement, cell.angle_beta_constraint = False, True
-            cell.angle_gamma, cell.angle_gamma_sigma = cell.angle_alpha, cell.angle_alpha_sigma
-            cell.angle_gamma_refinement, cell.angle_gamma_constraint = False, True
-    elif type_cell.startswith("c"):
-        cell.length_b, cell.length_b_sigma = cell.length_a, cell.length_a_sigma
-        cell.length_b_refinement, cell.length_b_constraint = False, True
-        cell.length_c, cell.length_c_sigma = cell.length_a, cell.length_a_sigma
-        cell.length_c_refinement, cell.length_c_constraint = False, True
-        cell.angle_alpha, cell.angle_alpha_refinement, cell.angle_alpha_constraint = 90., False, True
-        cell.angle_beta, cell.angle_beta_refinement, cell.angle_beta_constraint = 90., False, True
-        cell.angle_gamma, cell.angle_gamma_refinement, cell.angle_gamma_constraint = 90., False, True
+    for name in CELL_ATTRIBUTES:
+        if getattr(cell, name) is None:
+            setattr(cell, name, 1. if name.startswith("length") else 90.)
+    cell_param, cell_sigma, cell_ref, cell_constr = apply_constraint_on_cell_parameters_by_type_cell(
+        tuple(getattr(cell, name) for name in CELL_ATTRIBUTES),
+        tuple(getattr(cell, f"{name:}_sigma") for name in CELL_ATTRIBUTES),
+        tuple(getattr(cell, f"{name:}_refinement") for name in CELL_ATTRIBUTES),
+        type_cell, it_coordinate_system_code)
+    for name, value, sigma, flag_refinement, flag_constraint in zip(
+            CELL_ATTRIBUTES, cell_param, cell_sigma, cell_ref, cell_constr):
+        if flag_constraint:
+            setattr(cell, name, value)
+            setattr(cell, f"{name:}_sigma", sigma)
+            setattr(cell, f"{name:}_refinement", flag_refinement)
+            setattr(cell, f"{name:}_constraint", True)
 
 
 def get_scat_length_neutron(type_n: str):
