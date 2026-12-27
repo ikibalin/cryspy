@@ -669,7 +669,8 @@ def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
     d_metrics = form_metrics(result, cryspy_object, d_previous=history.d_metrics,
                              flag_model_change=flag_model_change, fit=fit)
     keep_checkpoint(cryspy_object, d_metrics)
-    text = form_calculation_text("Calculation finished.", result, cryspy_object, d_metrics)
+    text = form_calculation_text("Calculation finished.", result, cryspy_object, d_metrics,
+                                 flag_undo_hint=False)
     for name in experiments.take_experiments_without_peaks(cryspy_object):
         text += f"\nNote: {name}: {experiments.NO_PEAKS_TEXT}"
     if flag_model_change:
@@ -678,9 +679,13 @@ def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
     return {"text": text, "metrics": d_metrics}
 
 
-def form_calculation_text(title: str, result: dict, cryspy_object, d_metrics: dict) -> str:
+def form_calculation_text(title: str, result: dict, cryspy_object, d_metrics: dict,
+                          flag_undo_hint: bool = True) -> str:
+    """flag_undo_hint: the warnings of a refinement say that undo_refinement
+    returns the parameters before it; a calculation has none to return."""
     # the change of chi_sq/n, R_F2 and the warnings first: a long table of parameters may be cut
-    ls_out = [title, format_metrics(d_metrics), format_rhochi_result(result, cryspy_object)]
+    ls_out = [title, format_metrics(d_metrics, flag_undo_hint=flag_undo_hint),
+              format_rhochi_result(result, cryspy_object)]
     return "\n".join(line for line in ls_out if line != "")
 
 
@@ -1166,7 +1171,8 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
                       "to compare every candidate with the model without it give rejected_value "
                       "(e.g. 0 for magnetic moments).")
     ls_out.extend(form_step_lines(d_out["steps"]))
-    ls_out.append(form_calculation_text("Final model:", result, cryspy_object, d_metrics))
+    # its own line says what undo_refinement returns
+    ls_out.append(form_calculation_text("Final model:", result, cryspy_object, d_metrics, flag_undo_hint=False))
     ls_out.append("undo_refinement returns all parameters to the state before this action.")
     return {"text": "\n".join(ls_out), "metrics": d_metrics, "steps": d_out["steps"]}
 
