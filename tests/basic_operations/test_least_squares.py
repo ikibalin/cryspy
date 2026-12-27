@@ -85,3 +85,39 @@ def test_start_beyond_a_bound_is_clipped():
     result = minimize_least_squares(lambda p: numpy.array([p[0] - 3.]), numpy.array([-5.]), lambda _: None,
                                     bounds=(numpy.array([0.]), numpy.array([10.])))
     assert result.x == pytest.approx([3.], abs=1e-6)
+
+
+def test_a_parameter_without_effect_keeps_its_value():
+    """The residuals do not depend on p[2] (the scale of a phase in a
+    profile matching): it stays at its start value with sigma 0, and the
+    others reach the minimum. scipy.optimize.least_squares alone moved it
+    by about a hundred (the singular value of its column of zeros is a
+    rounding error, not zero)."""
+    x = numpy.linspace(0., 1., 30)
+    y_exp = 2. + 3. * x + 0.5 * numpy.sin(7. * x)
+
+    def calc_residual(p):
+        return (y_exp - p[0] - p[1] * x - p[3] * numpy.sin(7. * x)) / 0.1
+
+    for start in ([1., 1., 1., 0.], [10., -4., 1., 2.], [0.5, 0.5, 5., 0.1]):
+        result = minimize_least_squares(calc_residual, numpy.array(start), lambda _: None)
+        assert result.x == pytest.approx([2., 3., start[2], 0.5], abs=1e-6)
+        assert numpy.all(result.hess_inv[2] == 0.) and numpy.all(result.hess_inv[:, 2] == 0.)
+        assert result.hess_inv[0, 0] > 0.
+
+
+def test_a_parameter_that_matters_later_is_minimized():
+    """p[1] does not change the residuals while p[0] = 0 (a direction of a
+    moment of zero size): the least squares go on with it once p[0] has
+    moved, and every iteration but the first calls the callback."""
+    x = numpy.linspace(0., 1., 30)
+    y_exp = 2. * x + 1. * numpy.square(x)
+
+    def calc_residual(p):
+        return (y_exp - p[0] * x - p[0] * p[1] * numpy.square(x)) / 0.1
+
+    l_iteration = []
+    result = minimize_least_squares(calc_residual, numpy.array([0., 0.1]), l_iteration.append)
+    assert result.x == pytest.approx([2., 0.5], abs=1e-6)
+    assert numpy.all(numpy.diag(result.hess_inv) > 0.)
+    assert len(l_iteration) == result.nit - 1
