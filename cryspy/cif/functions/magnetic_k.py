@@ -45,6 +45,17 @@ from cryspy.numerics.scattering.structure_factor_magnetic_k import (
 
 na = numpy.newaxis
 
+# groups of k by their operations and k (take_k_group_by_operations): the
+# models of a propagation vector share one, with its isotropy subgroups and
+# superspace groups, instead of forming them again for every model
+D_K_GROUP: dict = {}
+N_K_GROUP = 8
+
+
+def take_k_key(k_vector) -> tuple:
+    """k as a key of the caches: rounded, without -0."""
+    return tuple(numpy.round(numpy.asarray(k_vector, dtype=float), 10) + 0.)
+
 
 def take_space_group_operations(space_group):
     """Rotations (9, n), translations (3, n) without the centring and the
@@ -73,7 +84,10 @@ def take_k_group(space_group, k_vector):
         ``parent_rotation``, ``parent_translation`` (all operations),
         ``rotation``, ``translation`` (group of k), ``centring``,
         ``irreps`` (list of complex characters), ``moment`` (9, n_s) axial
-        matrices.
+        matrices; ``isotropy`` and ``superspace`` are filled when asked
+        (take_isotropy_subgroups, form_superspace_by_irrep). The dict is
+        shared by the calls with the same operations and k: read it, do not
+        change it.
     """
     parent_rotation, parent_translation, centring = take_space_group_operations(
         space_group)
@@ -83,18 +97,33 @@ def take_k_group(space_group, k_vector):
 def take_k_group_by_operations(parent_rotation, parent_translation, centring, k_vector):
     """Operations of the group of k of a space group given by its
     operations (9, n), (3, n) and centring translations (3, n_c); the same
-    dict as :func:`take_k_group`."""
+    dict as :func:`take_k_group`.
+
+    The group is formed once for the operations and k and then shared
+    (D_K_GROUP): its isotropy subgroups and superspace groups are formed
+    once for all the models of k. Read it, do not change it."""
+    parent_rotation = numpy.asarray(parent_rotation, dtype=float)
+    parent_translation = numpy.asarray(parent_translation, dtype=float)
+    centring = numpy.asarray(centring, dtype=float)
     k_vector = numpy.asarray(k_vector, dtype=float)
+    key = tuple((array.shape, array.tobytes())
+                for array in (parent_rotation, parent_translation, centring)) + take_k_key(k_vector)
+    if key in D_K_GROUP:
+        return D_K_GROUP[key]
     flags = calc_k_group_flags(parent_rotation, k_vector, centring_translations=centring)
     rotation, translation = parent_rotation[:, flags], parent_translation[:, flags]
     irreps = calc_one_dimensional_irreps(rotation, translation, centring, k_vector)
     irreps_nd = [matrices for matrices in calc_small_irreps(
         rotation, translation, centring, k_vector) if matrices.shape[1] > 1]
-    return {
+    k_group = {
         "parent_rotation": parent_rotation, "parent_translation": parent_translation,
         "rotation": rotation, "translation": translation, "centring": centring,
-        "irreps": irreps, "irreps_nd": irreps_nd, "isotropy": {},
+        "irreps": irreps, "irreps_nd": irreps_nd, "isotropy": {}, "superspace": {},
         "moment": calc_axial_moment_matrix(rotation)}
+    if len(D_K_GROUP) >= N_K_GROUP:
+        del D_K_GROUP[next(iter(D_K_GROUP))]  # the oldest one
+    D_K_GROUP[key] = k_group
+    return k_group
 
 
 def take_number_of_irreps(k_group: dict) -> int:
@@ -349,9 +378,15 @@ def form_superspace_by_irrep(k_group: dict, k_vector, irrep,
     dict
         ``operations``, ``centrings`` (algebraic strings), ``arrays`` (see
         ``calc_superspace_operation_arrays``) and ``minus_k`` (True when the
-        operations mapping k to -k are in the group).
+        operations mapping k to -k are in the group). It is formed once
+        for k_group (its key ``superspace``) and shared: read it, do not
+        change it.
     """
     k_vector = numpy.asarray(k_vector, dtype=float)
+    key = (str(irrep), bool(use_minus_k_operations), int(mode)) + take_k_key(k_vector)
+    d_superspace = k_group.setdefault("superspace", {})  # formed once for every model of k
+    if key in d_superspace:
+        return d_superspace[key]
     flags, phase = take_irrep_phases(k_group, k_vector, irrep, mode)
     arguments = (k_group["rotation"][:, flags], k_group["translation"][:, flags],
                  phase, k_group["centring"], k_vector)
@@ -371,6 +406,7 @@ def form_superspace_by_irrep(k_group: dict, k_vector, irrep,
     ssg["arrays"] = calc_superspace_operation_arrays(
         ssg["operations"], ssg["centrings"], k_vector)
     ssg["minus_k"] = minus_k
+    d_superspace[key] = ssg
     return ssg
 
 

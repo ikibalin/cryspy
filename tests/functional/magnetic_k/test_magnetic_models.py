@@ -1,9 +1,11 @@
 """Magnetic models of a propagation vector without data
 (Crystal.report_magnetic_models)."""
 import pytest
+from test_magnetic_k_crystal_tools import form_crystal
 from test_rank_magnetic_representations import CRYSTAL, K_VECTOR, TBTE3, take_rows
 
 import cryspy
+from cryspy.cif.functions import magnetic_k
 from cryspy.exceptions import CrysPyError
 
 
@@ -63,3 +65,31 @@ def test_models_without_magnetic_atoms():
     crystal = cryspy.str_to_globaln(text).crystal_phase
     with pytest.raises(CrysPyError, match="Give magnetic_atoms"):
         crystal.report_magnetic_models(*K_VECTOR)
+
+
+def test_models_share_the_group_of_k(monkeypatch):
+    """Every model is built by add_propagation_vector, whose report has the
+    isotropy subgroups and the superspace groups of all the representations:
+    they are formed once for the group of k, not again for every model (the
+    models of Ho2Ti2O7 at k = 0 took many minutes)."""
+    l_call = []
+
+    def count(function):
+        def counted(*arguments, **keywords):
+            l_call.append(function.__name__)
+            return function(*arguments, **keywords)
+        return counted
+
+    monkeypatch.setattr(magnetic_k, "D_K_GROUP", {}, raising=False)  # formed in this test
+    for name in ("calc_isotropy_subgroups", "form_superspace_group"):
+        monkeypatch.setattr(magnetic_k, name, count(getattr(magnetic_k, name)))
+    crystal = form_crystal("P n m a", (5., 6., 7., 90, 90, 90), [("Mn1", "Mn", 0.1, 0.25, 0.3)],
+                           magnetic="Mn1")
+    report = crystal.report_magnetic_models(0.5, 0., 0., "Mn1")
+    d_model = take_models(report)
+    assert len(d_model) >= 4 and all("mode" in name for name in d_model)
+    # one call per two-dimensional representation (X1, X2) and per model
+    assert l_call.count("calc_isotropy_subgroups") == 2
+    assert l_call.count("form_superspace_group") == len(d_model)
+    assert crystal.report_magnetic_models(0.5, 0., 0., "Mn1") == report
+    assert len(l_call) == 2 + len(d_model)
