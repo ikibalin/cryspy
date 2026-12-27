@@ -178,7 +178,7 @@ def test_procedures_matching_a_request_are_found(powder):
         powder, "Add spherical texture description into powder experiment")
     assert text.startswith("Procedures that may do this (action run_procedure):")
     assert "- add_texture_spherical_harmonics:" in text
-    assert '[run_procedure {"name": "add_texture_spherical_harmonics"}]' in text
+    assert '[run_procedure {"name": "add_texture_spherical_harmonics"' in text
     assert "add_propagation_vector" not in text
     # the method stays first when its name fits better
     text = form_matching_methods_text(powder, "Add the propagation vector")
@@ -193,8 +193,26 @@ def test_defaults_of_a_method_are_given_with_it(powder):
     from cryspy.assistant.methods import form_matching_methods_text
     text = form_matching_methods_text(powder, "Define the background using adapt_background_points.")
     line = next(line for line in text.split("\n") if line.startswith("- adapt_background_points of "))
-    assert line.endswith('[call_method {"method": "adapt_background_points"}] (least_distance=5.0 by default)')
+    assert line.endswith('[call_method {"method": "adapt_background_points", "least_distance": 5.0}] '
+                         '(values by default: give those of the request)')
     assert "have no default" in text and "(calling it again writes it anew)" in text
+
+
+def test_values_by_default_are_the_arguments_of_the_call(powder):
+    """Asked for a powder pattern at 2.4 A from 10 to 120 degrees, a small
+    model read "(wavelength=1.56, ttheta_min=2.0, ... by default)" after
+    the call of simulation_unpolarized_neutron_powder_diffraction as fixed
+    values: it simulated at 1.56 A and changed the wavelength of the
+    simulated pattern afterwards. The values by default are written as the
+    arguments of the call, in their places."""
+    from cryspy.assistant.methods import form_matching_methods_text
+    text = form_matching_methods_text(
+        powder, "Add a neutron powder experiment for this crystal: wavelength 2.4 A, 2theta from 10 to 120 degrees.")
+    line = next(line for line in text.split("\n")
+                if line.startswith("- simulation_unpolarized_neutron_powder_diffraction:"))
+    assert line.endswith(
+        '[run_procedure {"name": "simulation_unpolarized_neutron_powder_diffraction", "wavelength": 1.56, '
+        '"ttheta_min": 2.0, "ttheta_max": 100.0, "ttheta_step": 0.05}] (values by default: give those of the request)')
 
 
 LA2CUO4 = """global_
