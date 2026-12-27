@@ -40,10 +40,10 @@ of the site).
         ------
             - moments is main axes of ellipsoid in mu_B/T
             - moments_sigma is sigmas for main axes of ellipsoid
-            - rot_matrix is directions for moments
-                for moments[0] direction is rot_matrix[:, 0]
-                for moments[1] direction is rot_matrix[:, 1]
-                for moments[2] direction is rot_matrix[:, 2]
+            - eig_fields is directions of the field along the main axes:
+                for moments[0] direction is eig_fields[:, 0], ...
+            - eig_moments is the moments induced by a field of 1 T along
+              them (columns), in mu_B
 
         The main axes are given in Cartezian coordinate system (x||a*, z||c).
         """
@@ -90,10 +90,10 @@ of the site).
             - l_moments is main axes of ellipsoid in mu_B/T for each atom
             - l_moments_sigma is sigmas for main axes of ellipsoid for each
               atom
-            - l_rot_matrix is directions for moments
-                for moments[0] direction is rot_matrix[:, 0]
-                for moments[1] direction is rot_matrix[:, 1]
-                for moments[2] direction is rot_matrix[:, 2]
+            - l_eig_fields is directions of the field along the main axes
+              for each atom: for moments[0] direction is eig_fields[:, 0], ...
+            - l_eig_moments is the moments induced by a field of 1 T along
+              them (columns) for each atom, in mu_B
 
         The main axes are given in Cartezian coordinate system (x||a*, z||c).
         """

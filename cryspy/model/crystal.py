@@ -628,33 +628,26 @@ class Crystal(DataN):
             l_res.append(chi_as_u_loc)
         return l_res
 
-    def calc_main_axes_of_magnetization_ellipsoids(self):
-        """Susceptibility along the main axes of magnetization ellipsoid.
+    def calc_main_axes_of_magnetization_ellipsoids(self) -> tuple:
+        """Susceptibility of the atoms along the main axes of their
+        magnetization ellipsoids (atom_site_susceptibility): the induced
+        moment per tesla for the field along each main axis.
 
-        Output
-        ------
-            - l_moments is main axes of ellipsoid in mu_B/T for each atom
-            - l_moments_sigma is sigmas for main axes of ellipsoid for each
-              atom
-            - l_rot_matrix is directions for moments
-                for moments[0] direction is rot_matrix[:, 0]
-                for moments[1] direction is rot_matrix[:, 1]
-                for moments[2] direction is rot_matrix[:, 2]
+        The vectors are given in the Cartesian coordinate system
+        (x || a*, z || c).
 
-        The main axes are given in Cartezian coordinate system (x||a*, z||c).
+        Returns
+        -------
+        tuple of four lists
+            For every atom of atom_site_susceptibility: the moments along
+            the three main axes in μB/T, (3,), and their sigmas, (3,); the
+            directions of the field along the main axes, (3, 3), the axis
+            i in the column i; the moments induced by a field of 1 T along
+            them in μB, (3, 3). Four empty lists without a susceptibility.
         """
-        ll_moments = []
-        ll_directions = []
-        try:
-            cell = self.cell
-            a_s_s = self.atom_site_susceptibility
-        except AttributeError:
-            return ll_moments, ll_directions
-
-        l_moments, l_moments_sigma, l_rot_matrix = (
-            a_s_s.calc_main_axes_of_magnetization_ellipsoid(cell)
-        )
-        return l_moments, l_moments_sigma, l_rot_matrix
+        if not (self.is_attribute("cell") and self.is_attribute("atom_site_susceptibility")):
+            return [], [], [], []
+        return self.atom_site_susceptibility.calc_main_axes_of_magnetization_ellipsoid(self.cell)
 
     def report_main_axes_of_magnetization_ellipsoids(self):
         """
