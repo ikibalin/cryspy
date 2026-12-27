@@ -235,25 +235,24 @@ def calc_multiplication_table(op_rotation, op_translation, centring_translations
     rotation = numpy.asarray(op_rotation, dtype=float).reshape(3, 3, -1)
     translation = numpy.asarray(op_translation, dtype=float)
     centring = numpy.asarray(centring_translations, dtype=float)
-    n_s = rotation.shape[2]
-    index = numpy.zeros((n_s, n_s), dtype=int)
-    lattice = numpy.zeros((3, n_s, n_s), dtype=float)
-    for i in range(n_s):
-        for j in range(n_s):
-            r_ij = rotation[:, :, i] @ rotation[:, :, j]
-            t_ij = rotation[:, :, i] @ translation[:, j] + translation[:, i]
-            for m in range(n_s):
-                if not numpy.allclose(r_ij, rotation[:, :, m]):
-                    continue
-                shift = t_ij - translation[:, m]
-                if any(_is_integer(shift - centring[:, c])
-                       for c in range(centring.shape[1])):
-                    index[i, j], lattice[:, i, j] = m, shift
-                    break
-            else:
-                raise ValueError(
-                    "The operations do not form a group: the product of "
-                    f"operations {i + 1} and {j + 1} is not among them.")
+    # the products g_i g_j = {R_i R_j | R_i t_j + t_i}, axes (i, j)
+    r_ij = numpy.einsum("abi,bcj->acij", rotation, rotation)
+    t_ij = numpy.einsum("abi,bj->aij", rotation, translation) + translation[:, :, na]
+    # flag[i, j, m]: g_i g_j = g_m up to an integer plus centring translation
+    flag_rotation = numpy.all(numpy.isclose(r_ij[:, :, :, :, na], rotation[:, :, na, na, :]), axis=(0, 1))
+    shift = t_ij[:, :, :, na] - translation[:, na, na, :]
+    shift_centring = shift[:, :, :, :, na] - centring[:, na, na, na, :]
+    flag_lattice = numpy.any(numpy.all(
+        numpy.abs(shift_centring - numpy.round(shift_centring)) < TOLERANCE, axis=0), axis=3)
+    flag = flag_rotation & flag_lattice
+    flag_found = numpy.any(flag, axis=2)
+    if not numpy.all(flag_found):
+        i, j = numpy.argwhere(numpy.logical_not(flag_found))[0]
+        raise ValueError(
+            "The operations do not form a group: the product of "
+            f"operations {i + 1} and {j + 1} is not among them.")
+    index = numpy.argmax(flag, axis=2)  # the first operation that fits, as the loop over m did
+    lattice = numpy.take_along_axis(shift, index[na, :, :, na], axis=3)[:, :, :, 0]
     return index, lattice
 
 
@@ -777,7 +776,9 @@ def form_superspace_group(
         key = _key_superspace_element(matrix, translation)
         if key in group:
             other_matrix, other_translation, other_theta = group[key]
-            if (not numpy.allclose(other_matrix, matrix, atol=1e-6)
+            # integer elements: a difference is enough (allclose is slow, and this is done for
+            # every product found again)
+            if (numpy.abs(other_matrix - matrix).max() > 1e-6
                     or abs(other_translation[3] - translation[3]) > 1e-4
                     or other_theta != theta):
                 return None
