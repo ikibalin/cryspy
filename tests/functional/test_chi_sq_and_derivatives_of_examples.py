@@ -38,7 +38,7 @@ L_EXAMPLE = [
     ("rhochi_unpolarized_tof_powder_CeCuAl/rhochi_unpolarized_tof_powder_CeCuAl.rcif", 10711.721264458864, 3692),
     ("only_for_test/CuDSON.rcif", 104444.83339194974, 2113),
     ("only_for_test/emso.rcif", 858018.8198684104, 55848),
-    ("only_for_test/Mg2Sb3Yb3O14.rcif", 101.66484104964229, 128),
+    ("only_for_test/Mg2Sb3Yb3O14.rcif", 111.59014189847927, 128),
     ("only_for_test/Mg2Sb3Ho3O14.rcif", 573.3120532779399, 535),
     ("only_for_test/mnbi4te7_single_lambdaover2.rcif", 438.6224394920049, 142),
 ]

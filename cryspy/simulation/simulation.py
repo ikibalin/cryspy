@@ -259,9 +259,12 @@ def simulation_polarized_neutron_powder_diffraction(
         ttheta_max: float = 80., ttheta_step: float = 0.2):
     """Simulate a polarized neutron powder diffraction experiment.
 
-    A data block ``pd_pnpd`` with all crystals of the object as phases is
-    added; its measured profiles (up and down polarization) are the
-    calculated ones on a flat background. Magnetic satellites of crystals
+    A polarized powder experiment ``pd_pnpd`` (a data block) with all
+    crystals of the object as phases is added: the patterns of up and
+    down polarization at a constant wavelength in a 2theta range,
+    calculated from the crystals and taken as measured, on a flat
+    background, in a magnetic field of 1 T with the polarization 0.9 and
+    the flipping efficiency 1 of the beam. Magnetic satellites of crystals
     with a propagation vector are included.
 
     Parameters
@@ -286,10 +289,11 @@ def simulation_unpolarized_neutron_powder_diffraction(
         ttheta_max: float = 100., ttheta_step: float = 0.05):
     """Simulate an unpolarized neutron powder diffraction experiment.
 
-    A data block ``pd_unpd`` with all crystals of the object as phases is
-    added; its measured profile is the calculated one on a flat
-    background. Magnetic satellites of crystals with a propagation vector
-    are included.
+    A powder experiment ``pd_unpd`` (a data block) with all crystals of
+    the object as phases is added: the pattern at a constant wavelength
+    from ttheta_min to ttheta_max in 2theta, calculated from the crystals
+    and taken as measured, on a flat background. Magnetic satellites of
+    crystals with a propagation vector are included.
 
     Parameters
     ----------

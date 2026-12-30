@@ -78,6 +78,29 @@ def test_free_intensities_and_zero_shift():
     assert result["chi_sq"] < 0.3 * chi_sq_start
 
 
+def test_scale_marked_in_a_profile_matching_keeps_its_value():
+    """The profile matching does not use the scale of the phase. Marked
+    with the profile parameters (as R&R did), it is not changed at all,
+    and the Rietveld calculation after it is as good as before. The least
+    squares moved it (by 3e6 over the whole range of this pattern; chi_sq/n
+    of 4e14 after it in a session of R&R)."""
+    rcif, experiment, crystal = load_pbso4(ttheta_max=60.)
+    chi_sq_rietveld = cryspy.rhochi_no_refinement(rcif)["chi_sq"]
+    for name in ("length_a", "length_b", "length_c"):
+        setattr(crystal.cell, f"{name:}_refinement", True)
+    experiment.setup.offset_ttheta_refinement = True
+    for name in ("u", "v", "w"):
+        setattr(experiment.pd_instr_resolution, f"{name:}_refinement", True)
+    for point in experiment.pd_background.items:
+        point.intensity_refinement = True
+    phase = experiment.phase.items[0]
+    scale = phase.scale
+    phase.scale_refinement = True
+    cryspy.rhochi_profile_matching(rcif)
+    assert phase.scale == pytest.approx(scale, rel=1e-12)  # kept out of the minimization: not even rounded
+    assert cryspy.rhochi_no_refinement(rcif)["chi_sq"] < 2. * chi_sq_rietveld
+
+
 def refine_length_a(fixed_intensities):
     """Cell length a refined from a shifted value by the Rietveld refinement
     (None) or the profile matching with the intensities of the Rietveld
@@ -197,6 +220,24 @@ def test_refine_one_by_one_of_the_structure_after_a_profile_matching():
     result = cryspy.call_assistant_tool(
         rcif, "refine_one_by_one", {"pattern": "phase.scale", "profile_matching": True})
     assert "cannot change chi_sq/n" in result["text"]
+
+
+def test_refine_one_by_one_in_a_profile_matching_with_the_background_marked():
+    """The marked background stays refined in every step of the profile
+    matching: the number of points comes with the refinement, as with a
+    calculation. It was 0, so chi_sq/n was inf and every candidate was
+    fixed as diverged (a session of R&R)."""
+    rcif, experiment, _ = load_pbso4(ttheta_max=60.)
+    offset_true = experiment.setup.offset_ttheta
+    experiment.setup.offset_ttheta = offset_true + 0.05
+    for point in experiment.pd_background.items:
+        point.intensity_refinement = True
+    cryspy.call_assistant_tool(rcif, "profile_matching")
+    result = cryspy.call_assistant_tool(
+        rcif, "refine_one_by_one", {"pattern": "offset_ttheta", "profile_matching": True})
+    assert not result["flag_error"], result["text"]
+    assert "1 kept refined" in result["text"], result["text"]
+    assert experiment.setup.offset_ttheta == pytest.approx(offset_true, abs=0.02)
 
 
 def test_parameters_of_the_profile():

@@ -234,6 +234,8 @@ def fit_matching_intensities(
         sigma_diff: numpy.ndarray = None):
     """Integrated intensities >= 0 of the reflections of all phases.
 
+    Sets iint_plus, iint_minus (n_hkl,) of every phase of l_phase.
+
     Parameters
     ----------
     l_phase : list of MatchingPhase
@@ -247,8 +249,6 @@ def fit_matching_intensities(
     signal_diff, sigma_diff : numpy.ndarray, optional
         Measured up - down intensity and its sigma for polarized data
         (chi2 diff True); then I+ and I- are fitted separately.
-
-    Sets iint_plus, iint_minus (n_hkl,) of every phase of l_phase.
     """
     column, index_group, share = group_equal_positions(l_phase)
     l_a, l_b = [], []

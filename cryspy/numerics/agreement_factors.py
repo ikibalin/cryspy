@@ -162,6 +162,10 @@ def report_powder_agreement(
         dict_signal: dict, flag_sum: bool = True, flag_diff: bool | None = None) -> str:
     """Report (markdown) on agreement of powder profiles with the model.
 
+    The sum signal is compared to plus_net + minus_net + bkg_calc without
+    the excluded points; the difference to plus_net - minus_net at all
+    points, as chi_sq is calculated in the refinement.
+
     Parameters
     ----------
     dict_signal : dict
@@ -176,10 +180,6 @@ def report_powder_agreement(
     flag_diff : bool
         Difference of up and down signals is fitted (polarized experiment);
         None means "if the experiment is polarized".
-
-    The sum signal is compared to plus_net + minus_net + bkg_calc without
-    the excluded points; the difference to plus_net - minus_net at all
-    points, as chi_sq is calculated in the refinement.
     """
     keys = dict_signal.keys()
     if not (("intensity_plus_net" in keys) and ("intensity_minus_net" in keys)

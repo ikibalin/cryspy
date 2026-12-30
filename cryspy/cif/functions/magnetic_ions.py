@@ -5,9 +5,12 @@ Used to propose values that the user confirms: an AI assistant asks "Am I
 right that the magnetic ion is Tb3+?" instead of an open question.
 """
 
+import re
+
 import numpy
 
 from cryspy.numerics.knowledge_tables import (
+    split_ion,
     take_ion_charges,
     take_ions_of_element,
     take_magnetic_elements,
@@ -22,6 +25,10 @@ from cryspy.numerics.strings import take_element
 BALANCE_ANIONS = ("O", "F", "Cl", "Br", "I", "S", "Se")
 # a valence closer than this to an integer is taken as that integer
 VALENCE_TOLERANCE = 0.05
+# electron configuration of the open shell of a magnetic ion (3d5, 4f14) and
+# the number of electrons of the full shell
+RE_CONFIGURATION = re.compile(r"^\d([df])(\d+)$")
+N_FULL_SHELL = {"d": 10, "f": 14}
 
 
 def has_form_factor(ion: str) -> bool:
@@ -42,10 +49,24 @@ def take_unit_cell_composition(crystal) -> dict[str, float]:
     return d_count
 
 
+def is_closed_shell_ion(type_symbol: str) -> bool:
+    """The type symbol names an ion of the knowledge base whose d or f
+    shell is empty or full (Ti4+ 3d0, Cu1+ 3d10, Yb2+ 4f14): it has no
+    moment in any compound. Not the ions without a moment of their own in
+    some compounds only (Co3+ of low spin, Eu3+ with J = 0)."""
+    element, charge = split_ion(type_symbol)
+    for d_ion in take_ions_of_element(element):
+        if charge is not None and d_ion["charge"] == charge:
+            match = RE_CONFIGURATION.match(d_ion["configuration"])
+            return match is not None and int(match.group(2)) in (0, N_FULL_SHELL[match.group(1)])
+    return False
+
+
 def guess_magnetic_atoms(crystal) -> list[str]:
     """Labels of the atoms of atom_site that are magnetic: those of
     atom_site_scat when the crystal has it, otherwise the atoms of the
-    elements with magnetic ions in the knowledge base (Tb, Tb_2 of TbTe3)."""
+    elements with magnetic ions in the knowledge base (Tb, Tb_2 of TbTe3)
+    but not those given as an ion with a closed shell (Ti4+ of Ho2Ti2O7)."""
     l_label = [str(item.label) for item in crystal.atom_site.items]
     if crystal.is_attribute("atom_site_scat"):
         l_scat = [label for label in crystal.atom_site_scat.label if label in l_label]
@@ -53,7 +74,7 @@ def guess_magnetic_atoms(crystal) -> list[str]:
             return l_scat
     l_magnetic = take_magnetic_elements()
     return [str(item.label) for item in crystal.atom_site.items
-            if take_element(item.type_symbol) in l_magnetic]
+            if take_element(item.type_symbol) in l_magnetic and not is_closed_shell_ion(item.type_symbol)]
 
 
 def is_nonmagnetic_by_balance(crystal, element: str) -> bool:

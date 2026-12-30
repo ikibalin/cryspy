@@ -187,17 +187,39 @@ def calc_h_g(u, v, w, i_g, ttheta,
 
 
 def calc_h_l(x, y, ttheta, flag_x: bool = False, flag_y: bool = False):
-    """Calculate H_L.
-    For more documentation see documentation module "Powder diffraction at constant wavelenght".
+    """Lorentzian FWHM of the powder peaks, H_L = X tan(theta) + Y / cos(theta).
+
+    A negative H_L (a negative Y) is taken as zero, as calc_h_g takes a
+    negative H_G^2: the pseudo-Voigt of Thompson, Cox and Hastings would
+    take a fifth root of a negative sum (NaN) or get a negative mixing
+    (peaks with negative tails). Where it is clipped, H_L does not depend
+    on X and Y.
+
+    Parameters
+    ----------
+    x, y : float
+        Lorentzian parameters, degrees.
+    ttheta : float or numpy.ndarray
+        Scattering angle 2theta, radians.
+    flag_x, flag_y : bool
+        Give the derivatives over x and y.
+
+    Returns
+    -------
+    h_l : float or numpy.ndarray
+        Lorentzian FWHM, degrees of 2theta, of the shape of ttheta.
+    dder : dict
+        Derivatives "x" and "y" of h_l, of the shape of ttheta.
     """
     tan_th  = numpy.tan(0.5*ttheta)
     inv_c_th = 1./numpy.cos(0.5*ttheta)
-    res = x * tan_th + y*inv_c_th
+    h_l_formula = x * tan_th + y*inv_c_th
+    res = numpy.maximum(h_l_formula, 0.)
     dder = {}
     if flag_x:
-        dder["x"] = tan_th
+        dder["x"] = numpy.where(h_l_formula > 0., tan_th, 0.)
     if flag_y:
-        dder["y"] = inv_c_th
+        dder["y"] = numpy.where(h_l_formula > 0., inv_c_th, 0.)
     return res, dder
 
 
@@ -216,7 +238,7 @@ def calc_h_pv(h_g, h_l, flag_h_g: bool = False, flag_h_l: bool = False):
 
     dder = {}
     if flag_h_g or flag_h_l:
-        c_help = -0.2*numpy.power(hh, -0.8)
+        c_help = 0.2*numpy.power(hh, -0.8)  # d(hh^0.2) = 0.2 hh^-0.8 d(hh)
     if flag_h_g:
         dder["h_g"] = c_help * (5*h_g_4 + 4*c_2*h_g_3*h_l + 3*c_3*h_g_2*h_l_2 + 2*c_4*h_g*h_l_3 + c_5*h_l_4)
     if flag_h_l:

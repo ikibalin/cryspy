@@ -24,6 +24,7 @@ so are methods without a docstring (the docstring is their description)
 and methods with parameters that cannot be given (arrays).
 """
 import inspect
+import json
 import math
 import re
 from collections.abc import Callable, Iterator
@@ -662,21 +663,24 @@ def form_generic_route_text(d_check: dict) -> str:
     return ""
 
 
-def form_defaults_text(function: Callable | None) -> str:
-    """' (least_distance=5.0 by default)': the plain values a procedure or
-    a method takes when the call does not give them, so that a model calls
-    it at once rather than asks the user for them ('' without such
-    values; the first parameter, the object or self, is left out)."""
-    if function is None:
-        return ""
-    try:
-        l_param = list(inspect.signature(function).parameters.values())[1:]
-    except (TypeError, ValueError):
-        return ""
-    ls_default = [f"{param.name}={param.default!r}" for param in l_param
-                  if param.kind is param.POSITIONAL_OR_KEYWORD
-                  and isinstance(param.default, (bool, int, float, str))]
-    return f" ({', '.join(ls_default)} by default)" if ls_default else ""
+def form_call_text(action: str, d_call: dict, function: Callable | None) -> str:
+    """'[call_method {"method": "adapt_background_points", "least_distance":
+    5.0}] (values by default: give those of the request)': the call with
+    the plain values (bool, int, float, str) a procedure or a method takes
+    when the call does not give them, so that a model calls it at once
+    rather than asks the user for them, and puts the values of the request
+    in their places (given apart, they were taken for fixed ones). The
+    first parameter, the object or self, is left out."""
+    d_default = {}
+    if function is not None:
+        try:
+            l_param = list(inspect.signature(function).parameters.values())[1:]
+        except (TypeError, ValueError):
+            l_param = []
+        d_default = {param.name: param.default for param in l_param if param.kind is param.POSITIONAL_OR_KEYWORD
+                     and isinstance(param.default, (bool, int, float, str))}
+    s_call = f"[{action} {json.dumps(dict(d_call, **d_default))}]"
+    return s_call + (" (values by default: give those of the request)" if d_default else "")
 
 
 def form_candidates_text(kind: str, l_item: list[dict]) -> str:
@@ -685,8 +689,7 @@ def form_candidates_text(kind: str, l_item: list[dict]) -> str:
         ls_out = ["Procedures that may do this (action run_procedure):"]
         for d_item in l_item:
             ls_out.append(f"- {d_item['name']}: {d_item['summary']} "
-                          f"[run_procedure {{\"name\": \"{d_item['name']}\"}}]"
-                          f"{form_defaults_text(d_item.get('function'))}")
+                          + form_call_text("run_procedure", {"name": d_item["name"]}, d_item.get("function")))
         return "\n".join(ls_out)
     if kind == "method":
         ls_out = ["Methods of the opened file that may do this (action call_method):"]
@@ -697,8 +700,7 @@ def form_candidates_text(kind: str, l_item: list[dict]) -> str:
         s_path = ", ".join(l_path[:3]) + (", ..." if len(l_path) > 3 else "")
         if kind == "method":
             ls_out.append(f"- {d_item['name']} of {s_path}: {d_item['summary']} "
-                          f"[call_method {{\"method\": \"{d_item['name']}\"}}]"
-                          f"{form_defaults_text(d_item.get('function'))}")
+                          + form_call_text("call_method", {"method": d_item["name"]}, d_item.get("function")))
         else:
             ls_out.append(f"- {d_item['name']} in {s_path}: {d_item['summary']} "
                           f"[add_item {{\"category\": \"{d_item['name']}\"}}]")

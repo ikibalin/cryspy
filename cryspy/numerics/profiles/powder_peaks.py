@@ -7,7 +7,8 @@
   peaks).
 - ``find_pattern_peaks``: the peaks of the pattern above the background
   (position by a parabola through the three highest points, height in
-  sigma), for the indexing and for the peaks the model does not explain.
+  sigma, ``calc_peak_significance``), for the indexing and for the peaks
+  the model does not explain.
 - ``calc_peak_widths`` and ``flag_single_peaks``: the full width at half
   maximum of the peaks found and whether a peak is one reflection, not a
   blend of several (much wider than a single peak at its position): the
@@ -59,6 +60,27 @@ def calc_background_point_indices(x, y_bkg, tolerance: float, min_distance: floa
     return numpy.array(sorted(l_index))
 
 
+def calc_peak_significance(y, sigma, y_bkg) -> numpy.ndarray:
+    """Height of a pattern above its background in sigma, smoothed: the
+    running mean of (y - y_bkg)/sigma over N_SMOOTH points in sigma of
+    the mean (the noise of a pattern on its background has the sigma 1).
+
+    Parameters
+    ----------
+    y, sigma, y_bkg : numpy.ndarray
+        (n,) intensity, its sigma (a point with sigma 0 counts as 0) and
+        the background.
+
+    Returns
+    -------
+    numpy.ndarray
+        (n,) significance, dimensionless.
+    """
+    sigma = numpy.where(numpy.asarray(sigma, dtype=float) > 0., sigma, numpy.inf)
+    z_value = (numpy.asarray(y, dtype=float) - numpy.asarray(y_bkg, dtype=float)) / sigma
+    return numpy.convolve(z_value, numpy.ones(N_SMOOTH) / N_SMOOTH, mode="same") * numpy.sqrt(N_SMOOTH)
+
+
 def find_pattern_peaks(x, y, sigma, y_bkg, min_sigma: float = PEAK_SIGMA, max_peaks: int = 60) -> list:
     """Peaks of a measured pattern above its background.
 
@@ -67,8 +89,8 @@ def find_pattern_peaks(x, y, sigma, y_bkg, min_sigma: float = PEAK_SIGMA, max_pe
     x, y, sigma, y_bkg : numpy.ndarray
         (n,) position (sorted), intensity, its sigma, background.
     min_sigma : float
-        Least height of a peak above the background in sigma (of the
-        residual smoothed over N_SMOOTH points).
+        Least height of a peak above the background in sigma
+        (calc_peak_significance).
     max_peaks : int
         The strongest peaks kept.
 
@@ -79,9 +101,7 @@ def find_pattern_peaks(x, y, sigma, y_bkg, min_sigma: float = PEAK_SIGMA, max_pe
         the top of a parabola through the three highest points.
     """
     x, y = numpy.asarray(x, dtype=float), numpy.asarray(y, dtype=float)
-    sigma = numpy.where(numpy.asarray(sigma, dtype=float) > 0., sigma, numpy.inf)
-    z_value = (y - numpy.asarray(y_bkg, dtype=float)) / sigma
-    smooth = numpy.convolve(z_value, numpy.ones(N_SMOOTH) / N_SMOOTH, mode="same") * numpy.sqrt(N_SMOOTH)
+    smooth = calc_peak_significance(y, sigma, y_bkg)
     l_peak = []
     for index in numpy.flatnonzero(smooth > min_sigma):
         if index == 0 or index == x.size - 1:

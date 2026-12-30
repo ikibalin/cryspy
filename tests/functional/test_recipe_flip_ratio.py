@@ -1,5 +1,6 @@
 """Recipes for flip ratios of a paramagnetic crystal with a nuclear space group (Ho2Ti2O7)."""
 import os
+import re
 
 import cryspy
 
@@ -46,6 +47,16 @@ def test_check_asks_for_field_and_magnetic_atoms():
     assert "the model gives magnetic scattering" in result["text"]
     assert obj.diffrn_expho2ti2o7.setup.field == 1.
     assert obj.crystal_ho2ti2o7.atom_site_scat.items[0].lande == 1.3  # given: not that of the ion
+
+
+def test_check_names_the_start_value_of_chi_it_sets():
+    """A new susceptibility gets the best start value of a scan: the text
+    names that value only (it gave 0.1, the value before the scan, and
+    then the value of the scan, and R&R asked which one is stored)."""
+    obj = load_without_magnetic_atoms()
+    result = cryspy.call_assistant_tool(obj, "check_flip_ratio_model", {"magnetic_atoms": ["Ho1"], "lande": 1.25})
+    chi_11 = obj.crystal_ho2ti2o7.atom_site_susceptibility["Ho1"].chi_11
+    assert re.findall(r"chi_11 = ([^ ]+) mu_B/T", result["text"]) == [f"{chi_11:g}"]
 
 
 def test_recipe_refines_susceptibility_from_scratch():

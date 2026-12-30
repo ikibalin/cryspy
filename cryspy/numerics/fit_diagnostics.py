@@ -32,7 +32,7 @@ import numpy
 from cryspy.numerics.agreement_factors import calc_agreement_factors
 from cryspy.numerics.crystallography.magnetic_k_symmetry import flag_centring_forbidden, flag_fractional_indices
 from cryspy.numerics.plot_peak_labels import form_fractional_hkl_labels
-from cryspy.numerics.profiles.powder_peaks import calc_peak_widths, find_pattern_peaks
+from cryspy.numerics.profiles.powder_peaks import calc_peak_significance, calc_peak_widths, find_pattern_peaks
 
 na = numpy.newaxis
 
@@ -40,12 +40,16 @@ MIN_WINDOW_POINTS = 5
 PEAK_LEVEL = 0.1  # a window is where the net intensity exceeds this part of its peak
 MIN_PEAK_SIGMA = 3.  # weaker calculated peaks (in sigma of the data) are not analysed
 UNEXPLAINED_SIGMA = 5.  # a residual peak above this (in sigma) is reported
+N_LEVEL_CYCLES = 20  # iterations of the line of the residual without the points of peaks above it
 # single crystals: R_F2 = sum|I_obs - I_calc|/sum I_obs up to 10 % is a good fit of the
 # intensities; with it a chi_sq/n of 10 or more (errors 3 times the sigmas) comes from
 # sigmas that are too small (counting statistics only, data reduction), not from the model
 R_F2_GOOD = 0.1
 CHI_SQ_PER_N_SIGMA = 10.
 SCATTER_LIMIT = 0.15  # weighted rms of log(I_obs/I_calc) of the peak groups
+# |relative width change| of a peak group above which its intensity ratio (a linear
+# expansion of the residual) is biased by more than 5 %: such groups do not judge the intensities
+MAX_WIDTH_CHANGE = 0.3
 BACKGROUND_SIGMA = 2.  # mean residual (in sigma) of a background region
 MIN_SHIFT = 0.05  # smaller shifts (in peak widths) are not reported
 
@@ -212,13 +216,57 @@ def calc_chi_sq_decrease(residual, sigma, derivatives) -> tuple:
     return max(float(gradient @ step), 0.), step
 
 
+def calc_residual_level(x, y_obs, sigma, y_calc, net) -> numpy.ndarray:
+    """Level of the residual y_obs - y_calc that a misfit of the calculated
+    background gives (a constant, a slope): the straight line fitted to the
+    residual where the model has no peak (net intensity below 3 sigma), the
+    points above the line by more than 3 sigma left out by iteration. The
+    peaks the model does not explain stand above the line, also where they
+    overlap so densely that no point between them is background (a local
+    median there would be the peaks).
+
+    Parameters
+    ----------
+    x, y_obs, sigma, y_calc, net : numpy.ndarray
+        (n,) position, measured intensity, its sigma, calculated intensity
+        with the background, calculated net intensity.
+
+    Returns
+    -------
+    numpy.ndarray
+        (n,) level, in the units of the intensities; zero when fewer than
+        3 points have no calculated peak.
+    """
+    x, y_obs, sigma, y_calc, net = (numpy.asarray(value, dtype=float) for value in (x, y_obs, sigma, y_calc, net))
+    residual = y_obs - y_calc
+    flag_free = (sigma > 0.) & numpy.isfinite(sigma) & numpy.isfinite(residual) & (net < 3. * sigma)
+    level = numpy.zeros(x.size)
+    if numpy.count_nonzero(flag_free) < 3:
+        return level
+    x_centred = x - float(numpy.mean(x[flag_free]))
+    weight = numpy.where(flag_free, 1. / numpy.square(numpy.where(flag_free, sigma, 1.)), 0.)
+    flag = flag_free
+    for _ in range(N_LEVEL_CYCLES):
+        slope, intercept, _ = _weighted_line(x_centred[flag], residual[flag], weight[flag])
+        level = intercept + slope * x_centred
+        flag_next = flag_free & (residual <= level + 3. * sigma)
+        if numpy.count_nonzero(flag_next) < 3 or numpy.array_equal(flag_next, flag):
+            break
+        flag = flag_next
+    return level
+
+
 def find_unexplained_peaks(x, y_obs, sigma, y_calc, net, max_peaks: int = 3,
                            limit: float = UNEXPLAINED_SIGMA):
     """Peaks of the measured pattern that the model does not explain.
 
-    The peaks above the calculated pattern by more than ``limit`` sigma
-    (powder_peaks.find_pattern_peaks) where the calculated net intensity
-    is below 3 sigma.
+    The peaks above the calculated pattern and the level of the residual
+    (calc_residual_level: a misfit of the background is no peak) by more
+    than ``limit`` sigma (powder_peaks.find_pattern_peaks) where the
+    calculated net intensity is below 3 sigma. A weaker maximum that
+    does not rise by ``limit`` sigma above the lowest point between it and
+    a stronger unexplained peak is a part of that peak (the noise on the
+    top of a diffuse peak), not one more.
 
     Parameters
     ----------
@@ -237,12 +285,18 @@ def find_unexplained_peaks(x, y_obs, sigma, y_calc, net, max_peaks: int = 3,
         (position, height in sigma), the strongest first.
     """
     x, sigma, net = (numpy.asarray(value, dtype=float) for value in (x, sigma, net))
-    l_peak = []
-    for position, height in find_pattern_peaks(x, y_obs, sigma, y_calc, min_sigma=limit, max_peaks=x.size):
+    y_level = numpy.asarray(y_calc, dtype=float) + calc_residual_level(x, y_obs, sigma, y_calc, net)
+    significance = calc_peak_significance(y_obs, sigma, y_level)
+    l_peak: list = []
+    l_index: list = []
+    l_found = find_pattern_peaks(x, y_obs, sigma, y_level, min_sigma=limit, max_peaks=x.size)
+    for position, height in sorted(l_found, key=lambda peak: -peak[1]):
         index = int(numpy.argmin(numpy.abs(x - position)))
-        if net[index] < 3. * sigma[index]:
-            l_peak.append((position, height))
-    l_peak.sort(key=lambda peak: -peak[1])
+        if net[index] >= 3. * sigma[index] or any(
+                height - significance[min(index, other):max(index, other) + 1].min() < limit for other in l_index):
+            continue
+        l_peak.append((position, height))
+        l_index.append(index)
     return l_peak if max_peaks is None else l_peak[:max_peaks]
 
 
@@ -275,6 +329,65 @@ def calc_width_ratios(x, y_obs, y_calc, positions, position_window, width_window
         width_calc = 2.3548 * float(numpy.median(width_window[flag] if flag.any() else width_window))
         l_ratio.append(width / width_calc if width_calc > 0. and numpy.isfinite(width) else 0.)
     return numpy.array(l_ratio)
+
+
+def diagnose_intensity_ratios(position, ratio, weight, x, sthovl, flag_time: bool) -> list:
+    """SCALE, INTENSITY_TREND and INTENSITY_SCATTER of a powder pattern from
+    the intensity ratios I_obs/I_calc of its peak groups (diagnose_powder_profile).
+
+    Parameters
+    ----------
+    position : numpy.ndarray
+        (m,) centres of the peak groups (units of x).
+    ratio : numpy.ndarray
+        (m,) I_obs/I_calc of the peak groups.
+    weight : numpy.ndarray
+        (m,) weights of the peak groups.
+    x : numpy.ndarray
+        (n,) 2theta in degrees, or time of flight in μs when ``flag_time``.
+    sthovl : numpy.ndarray or None
+        (n,) sin(theta)/lambda in Å⁻¹ of the points (2theta or 1/time is
+        used when None).
+    flag_time : bool
+        x is the time of flight.
+
+    Returns
+    -------
+    list of (str, str)
+        (keyword, text) of the signatures found.
+    """
+    unit = "μs" if flag_time else "°"
+    l_out = []
+    log_ratio = numpy.log(ratio)
+    mean_log = float(numpy.average(log_ratio, weights=weight))
+    if abs(mean_log) > 0.05:
+        l_out.append(("SCALE", f"observed peaks are {numpy.exp(mean_log):.3g} times the "
+                      "calculated ones on average: scale factor."))
+    if sthovl is not None:
+        variable = numpy.interp(position, x, sthovl)
+        s_variable = "sin(theta)/lambda"
+    else:
+        variable = 1. / position if flag_time else position
+        s_variable = "1/time" if flag_time else "2theta"
+    slope, _, slope_sigma = _weighted_line(variable, log_ratio, weight)
+    span = float(numpy.max(variable) - numpy.min(variable))
+    if slope_sigma > 0. and abs(slope) > 3. * slope_sigma and abs(slope * span) > 0.1:
+        direction = "falls" if slope < 0 else "grows"
+        # a magnetic intensity missing from the model falls with the magnetic form factor too
+        hint = ("calculated intensities fall off too slowly: larger displacement parameters, or a "
+                "magnetic intensity missing from the model (induced or ordered moments)"
+                if slope < 0 else "calculated intensities fall off too fast: smaller "
+                "displacement parameters (or absorption)")
+        l_out.append(("INTENSITY_TREND", f"I_obs/I_calc {direction} with {s_variable:} "
+                      f"(by a factor {numpy.exp(abs(slope) * span):.2g} over the range): {hint:}."))
+    scatter = float(numpy.sqrt(numpy.average(numpy.square(log_ratio - mean_log), weights=weight)))
+    if scatter > SCATTER_LIMIT:
+        l_worst = numpy.argsort(-numpy.abs(log_ratio - mean_log))[:3]
+        s_worst = ", ".join(f"{position[i]:.4g}{unit:} ({ratio[i]:.2g})" for i in l_worst)
+        l_out.append(("INTENSITY_SCATTER", f"peak groups misfit one by one (rms of "
+                      f"log(I_obs/I_calc) = {scatter:.2f}; worst: {s_worst:}): atomic "
+                      "positions, occupancies, missing atoms, texture or a wrong magnetic model."))
+    return l_out
 
 
 def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: C901, PLR0912, PLR0915
@@ -354,37 +467,15 @@ def diagnose_powder_profile(x, y_obs, sigma, y_calc, net, sthovl=None,  # noqa: 
             l_out.append(("WIDTH", f"observed peaks are {'broader' if mean_width > 0 else 'narrower'} "
                           f"than calculated by about {100 * abs(mean_width):.0f} %{s_where:}: "
                           "profile parameters."))
-        ratio = numpy.array([sign["ratio"] for sign in l_sign])
-        log_ratio = numpy.log(ratio)
-        mean_log = float(numpy.average(log_ratio, weights=weight))
-        if abs(mean_log) > 0.05:
-            l_out.append(("SCALE", f"observed peaks are {numpy.exp(mean_log):.3g} times the "
-                          "calculated ones on average: scale factor."))
-        if sthovl is not None:
-            variable = numpy.interp(position, x, sthovl)
-            s_variable = "sin(theta)/lambda"
-        else:
-            variable = 1. / position if flag_time else position
-            s_variable = "1/time" if flag_time else "2theta"
-        slope, _, slope_sigma = _weighted_line(variable, log_ratio, weight)
-        span = float(numpy.max(variable) - numpy.min(variable))
-        if slope_sigma > 0. and abs(slope) > 3. * slope_sigma and abs(slope * span) > 0.1:
-            direction = "falls" if slope < 0 else "grows"
-            # a magnetic intensity missing from the model falls with the magnetic form factor too
-            hint = ("calculated intensities fall off too slowly: larger displacement parameters, or a "
-                    "magnetic intensity missing from the model (induced or ordered moments)"
-                    if slope < 0 else "calculated intensities fall off too fast: smaller "
-                    "displacement parameters (or absorption)")
-            l_out.append(("INTENSITY_TREND", f"I_obs/I_calc {direction} with {s_variable:} "
-                          f"(by a factor {numpy.exp(abs(slope) * span):.2g} over the range): {hint:}."))
-        scatter = float(numpy.sqrt(numpy.average(
-            numpy.square(log_ratio - mean_log), weights=weight)))
-        if scatter > SCATTER_LIMIT:
-            l_worst = numpy.argsort(-numpy.abs(log_ratio - mean_log))[:3]
-            s_worst = ", ".join(f"{position[i]:.4g}{unit:} ({ratio[i]:.2g})" for i in l_worst)
-            l_out.append(("INTENSITY_SCATTER", f"peak groups misfit one by one (rms of "
-                          f"log(I_obs/I_calc) = {scatter:.2f}; worst: {s_worst:}): atomic "
-                          "positions, occupancies, missing atoms, texture or a wrong magnetic model."))
+        flag_ratio = numpy.abs(width) <= MAX_WIDTH_CHANGE
+        if numpy.count_nonzero(flag_ratio) >= 2:
+            l_out.extend(diagnose_intensity_ratios(
+                position[flag_ratio], numpy.array([sign["ratio"] for sign in l_sign])[flag_ratio],
+                weight[flag_ratio], x, sthovl, flag_time))
+        elif len(l_out) > 0 and l_out[-1][0] == "WIDTH":
+            l_out[-1] = ("WIDTH", l_out[-1][1] + (
+                f" The intensities are compared when the widths agree within {100 * MAX_WIDTH_CHANGE:.0f} %: "
+                "the scale and the structure are judged after the width is fitted."))
     flag_bkg = ~flag_window & numpy.isfinite(sigma)
     if numpy.count_nonzero(flag_bkg) >= 10:
         index = numpy.flatnonzero(flag_bkg)

@@ -6,6 +6,7 @@ import pytest
 
 from cryspy.numerics.fit_diagnostics import (
     calc_chi_sq_decrease,
+    calc_residual_level,
     diagnose_flip_ratios,
     diagnose_powder_profile,
     diagnose_single_crystal,
@@ -64,6 +65,24 @@ def test_scale_and_background():
     assert "too low" in d_sign["BACKGROUND"]
 
 
+
+def test_intensities_are_not_judged_from_peaks_much_wider_than_observed():
+    """Calculated peaks twice as wide as the observed ones, of the same
+    areas: the intensity ratio of the linear expansion of the residual is
+    biased (0.74), and SCALE was reported after the scale had been refined
+    (a session of R&R). The intensities are judged after the width."""
+    _, y_obs = pattern(width=0.075)
+    d_sign = diagnose(y_obs)
+    assert "narrower" in d_sign["WIDTH"] and "judged after the width is fitted" in d_sign["WIDTH"]
+    assert not {"SCALE", "INTENSITY_TREND", "INTENSITY_SCATTER"} & set(d_sign)
+
+
+def test_scale_is_found_with_a_small_misfit_of_the_width():
+    _, y_obs = pattern(width=0.14, scale=1.3)
+    d_sign = diagnose(y_obs)
+    assert "1.3 times" in d_sign["SCALE"]
+    assert "judged after" not in d_sign.get("WIDTH", "")
+
 def test_missing_peak():
     _, y_obs = pattern(extra=62.3)
     assert "62.3" in diagnose(y_obs)["UNEXPLAINED_PEAK"]
@@ -79,11 +98,48 @@ def test_unexplained_peaks_are_the_peaks_of_the_shared_finder():
                               + numpy.exp(-0.5 * ((TTHETA - PEAKS[5] - 0.1) / 0.15) ** 2))
     sigma = numpy.sqrt(numpy.maximum(y_obs, 1.))
     l_peak = find_unexplained_peaks(TTHETA, y_obs, sigma, y_calc, net, max_peaks=None)
-    l_shared = find_pattern_peaks(TTHETA, y_obs, sigma, y_calc, min_sigma=5.)
+    y_level = y_calc + calc_residual_level(TTHETA, y_obs, sigma, y_calc, net)
+    l_shared = find_pattern_peaks(TTHETA, y_obs, sigma, y_level, min_sigma=5.)
     assert len(l_peak) == 1
     assert l_peak[0] in l_shared
     assert abs(l_peak[0][0] - 62.3) < 0.005
     assert find_unexplained_peaks(TTHETA, y_calc, sigma, y_calc, net) == []
+
+
+def test_misfit_of_the_background_alone_gives_no_unexplained_peaks():
+    """A calculated background 60 counts too low (R&R started a NaCl pattern
+    with the background 0): the maxima of the noise between the peaks rose
+    above the calculated pattern, and the diagnosis reported unexplained
+    peaks there. The peaks are measured from the level of the residual (a
+    line under the peaks); a narrow and a broad peak on the same misfit are
+    found, the broad one once (not every maximum of the noise on its top)."""
+    net, y_calc = pattern()
+    y_true = y_calc + 60.
+    y_obs = y_true + numpy.random.default_rng(7).normal(size=TTHETA.size) * numpy.sqrt(y_true)
+    sigma = numpy.sqrt(y_true)
+    assert find_unexplained_peaks(TTHETA, y_obs, sigma, y_calc, net, max_peaks=None) == []
+    y_extra = 3000. * numpy.exp(-0.5 * ((TTHETA - 62.3) / 0.15) ** 2)
+    # diffuse: about 7 times wider than the calculated peaks, between those at 90 and 95 degrees
+    y_broad = 300. * numpy.exp(-0.5 * ((TTHETA - 92.5) / 1.) ** 2)
+    l_peak = find_unexplained_peaks(TTHETA, y_obs + y_extra + y_broad, sigma, y_calc, net, max_peaks=None)
+    assert len(l_peak) == 2
+    (narrow, _), (broad, _) = l_peak  # the strongest first
+    assert abs(narrow - 62.3) < 0.02  # a step of the pattern
+    assert abs(broad - 92.5) < 0.5
+
+
+def test_level_of_the_residual_stays_under_dense_unexplained_peaks():
+    """Magnetic satellites the model leaves out overlap at large angles so
+    densely that no point between them is background (a running median of
+    the residual rose there to the satellites): the level of the residual,
+    the misfit of the background (60 counts and a slope), stays under them."""
+    net, y_calc = pattern()
+    y_misfit = 60. + 0.5 * (TTHETA - 10.)
+    y_true = y_calc + y_misfit
+    y_obs = y_true + numpy.random.default_rng(3).normal(size=TTHETA.size) * numpy.sqrt(y_true)
+    y_dense = sum(500. * numpy.exp(-0.5 * ((TTHETA - centre) / 0.3) ** 2) for centre in numpy.arange(100.2, 120., 0.6))
+    level = calc_residual_level(TTHETA, y_obs + y_dense, numpy.sqrt(y_true), y_calc, net)
+    assert numpy.allclose(level, y_misfit, atol=3.)  # the sigma of the counts: 13 to 17
 
 
 def test_intensity_trend_points_to_displacement_parameters():

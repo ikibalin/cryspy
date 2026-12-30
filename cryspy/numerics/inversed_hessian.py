@@ -3,7 +3,9 @@ parameters from it.
 
 Functions
 ---------
+    - calc_hessian_steps
     - estimate_inversed_hessian_matrix
+    - is_positive_definite
     - calc_sigma_by_inversed_hessian
 """
 import copy
@@ -12,12 +14,41 @@ import numpy
 from numpy.linalg import LinAlgError
 
 
-def estimate_inversed_hessian_matrix(func, param_0):
+def calc_hessian_steps(param_0, steps=None) -> numpy.ndarray:
+    """Steps of the finite differences of estimate_inversed_hessian_matrix:
+    1 % of each parameter (at least 1e-5), or the given step where it is
+    positive and smaller.
+
+    Parameters
+    ----------
+    param_0 : numpy.ndarray
+        Parameters, shape (n_parameter,).
+    steps : numpy.ndarray, optional
+        The largest steps, shape (n_parameter,), in the units of the
+        parameters; 0 for a parameter without one.
+
+    Returns
+    -------
+    numpy.ndarray
+        Steps, shape (n_parameter,).
+    """
+    step_default = numpy.maximum(0.01 * numpy.abs(numpy.asarray(param_0, dtype=float)), 1e-5)
+    if steps is None:
+        return step_default
+    steps = numpy.asarray(steps, dtype=float)
+    return numpy.where(steps > 0., numpy.minimum(steps, step_default), step_default)
+
+
+def estimate_inversed_hessian_matrix(func, param_0, steps=None):
     """Inverse of the Hessian matrix of a function by finite differences.
 
-    The second derivatives are central differences with the step 1 % of each
-    parameter (at least 1e-5). func is called once more with param_0 at the end,
-    so that an object it changes keeps the values of param_0.
+    The second derivatives are central differences with the step 1 % of
+    each parameter (at least 1e-5), or the given step where it is smaller
+    (calc_hessian_steps). The sigmas of the parameters are the best steps:
+    chi^2 is nearly quadratic over them, while 1 % of a cell length (0.06 Å
+    of 5.6 Å) gives a wrong curvature and correlations above 1. func is
+    called once more with param_0 at the end, so that an object it changes
+    keeps the values of param_0.
 
     A parameter the function does not depend on (a second derivative of
     exactly zero: a background point outside the measured range) gets a zero
@@ -32,6 +63,10 @@ def estimate_inversed_hessian_matrix(func, param_0):
         param_0 and returns a float.
     param_0 : numpy.ndarray
         Parameters at the minimum, shape (n_parameter,).
+    steps : numpy.ndarray, optional
+        The largest steps, shape (n_parameter,), in the units of the
+        parameters (the sigmas of a least-squares refinement); 0 for a
+        parameter without one.
 
     Returns
     -------
@@ -46,19 +81,11 @@ def estimate_inversed_hessian_matrix(func, param_0):
     n_param = len(param_0)
     np_hessian = numpy.zeros(shape=(n_param, n_param), dtype=float)
     np_first_der = numpy.zeros(shape=(n_param,), dtype=float)
+    np_step = calc_hessian_steps(param_0, steps)
     func(param_0)
-    perc = 0.01
 
-    for i_p_1, p_1 in enumerate(param_0):
-        delta_p_1 = perc * numpy.abs(p_1)
-        if delta_p_1 < 1e-5:
-            delta_p_1 = 1e-5
-        param_p = copy.deepcopy(param_0)
-        param_m = copy.deepcopy(param_0)
-        param_p[i_p_1] += delta_p_1
-        param_m[i_p_1] -= delta_p_1
-
-
+    for i_p_1 in range(n_param):
+        delta_p_1 = np_step[i_p_1]
         param_pp = copy.deepcopy(param_0)
         param_pm = copy.deepcopy(param_0)
         param_mp = copy.deepcopy(param_0)
@@ -68,10 +95,8 @@ def estimate_inversed_hessian_matrix(func, param_0):
         param_pm[i_p_1] += delta_p_1
         param_mp[i_p_1] -= delta_p_1
         param_mm[i_p_1] -= delta_p_1
-        for i_p_2, p_2 in enumerate(param_0[:i_p_1+1]):
-            delta_p_2 = perc * numpy.abs(p_2)
-            if delta_p_2 < 1e-5:
-                delta_p_2 = 1e-5
+        for i_p_2 in range(i_p_1 + 1):
+            delta_p_2 = np_step[i_p_2]
             param_pp[i_p_2] += delta_p_2
             param_pm[i_p_2] -= delta_p_2
             param_mp[i_p_2] += delta_p_2
@@ -102,6 +127,33 @@ def estimate_inversed_hessian_matrix(func, param_0):
     func(param_0)
     return np_hessian_inv, np_first_der
 
+
+def is_positive_definite(hessian_inv: numpy.ndarray) -> bool:
+    """The inverse Hessian of chi^2 is positive definite in the rows and
+    columns of the parameters chi^2 depends on (a nonzero diagonal), as
+    half a covariance is. A numerical estimate with too large steps may
+    not be: its correlations exceed 1 and its sigmas are of negative
+    variances.
+
+    Parameters
+    ----------
+    hessian_inv : numpy.ndarray
+        Inverse of the Hessian matrix of chi^2, shape (n_parameter,
+        n_parameter).
+
+    Returns
+    -------
+    bool
+        False also when chi^2 depends on no parameter.
+    """
+    flag_dependent = numpy.diagonal(hessian_inv) != 0.
+    if not numpy.any(flag_dependent):
+        return False
+    try:
+        numpy.linalg.cholesky(hessian_inv[numpy.ix_(flag_dependent, flag_dependent)])
+    except LinAlgError:
+        return False
+    return True
 
 
 def calc_sigma_by_inversed_hessian(hessian_inv: numpy.ndarray) -> numpy.ndarray:

@@ -1,6 +1,6 @@
 """Tables of the elements, isotopes, form factors and orbitals (DATABASE).
 
-DATABASE["Elements"][("Atomic number", "Fe")], ... The tables are kept in
+``DATABASE["Elements"][("Atomic number", "Fe")]``, ... The tables are kept in
 database.json.gz (JSON, gzip) with the types of their values: arrays and
 scalars of numpy keep their dtype (complex ones as [real, imaginary]),
 tuples stay tuples. They are read at the first access, not at the import

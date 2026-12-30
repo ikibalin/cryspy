@@ -170,10 +170,10 @@
    ]
   },
   "examples/only_for_test/Mg2Sb3Yb3O14.rcif": {
-   "chi_sq": 101.66484104964215,
+   "chi_sq": 111.59014189847927,
    "n_point": 128,
-   "chi_sq_precalculated": 101.66484104964215,
-   "chi_sq_analytical": 101.66484104964215,
+   "chi_sq_precalculated": 111.59014189847927,
+   "chi_sq_analytical": 111.59014189847927,
    "parameters": [
     "crystal_phase1.atom_para_susceptibility[0, 0]",
     "crystal_phase1.atom_para_susceptibility[1, 0]",
@@ -199,10 +199,10 @@
     "crystal_phase1.atom_para_susceptibility[4, 0]"
    ],
    "chi_sq_shifted": [
-    101.66484523265937,
-    101.6649095042948,
-    101.66496832757738,
-    101.66484090857782
+    111.5898112611191,
+    111.58603717767495,
+    111.58269348748385,
+    111.59015438977636
    ]
   },
   "examples/only_for_test/TbCo2Ni3.rcif": {
@@ -1318,101 +1318,93 @@
       0.0,
       0.5
      ],
-     "n_satellite": 14,
-     "n_chance": 2.0264582711713537
+     "n_satellite": 15,
+     "n_chance": 1.858041524335181
     }
    ],
    "unexplained": {
     "D1B": [
      [
       9.939300000000001,
-      10.588827681880721
+      13.76217430723379
      ],
      [
       13.498752736318407,
-      8.18568121973512
-     ],
-     [
-      18.46180922509225,
-      10.37440426841466
+      11.343754511488859
      ],
      [
       20.2995785440954,
-      527.8422347545635
-     ],
-     [
-      21.616314925373132,
-      6.116159163641839
+      528.6691469425684
      ],
      [
       27.429440927005917,
-      395.5261116244107
+      396.49484747789484
      ],
      [
       32.77454314083222,
-      360.59450319417346
+      361.5999480641504
      ],
      [
       37.7221882747102,
-      525.0588628083341
+      525.7648852107528
      ],
      [
-      39.22867799043062,
-      12.424358507604593
+      46.3808503875969,
+      5.986866050860439
      ],
      [
       48.8094607267645,
-      20.58831336286097
+      22.680042008060482
      ],
      [
       50.4323180894954,
-      86.49210678604275
+      88.13211376628533
      ],
      [
       59.99148459100812,
-      289.15464604161815
+      289.94745238724164
      ],
      [
       60.88192682418346,
-      139.02940193439255
+      140.20812595621837
      ],
      [
       64.10953559598786,
-      165.4882282052665
+      166.51899351521365
      ],
      [
       67.06277797393169,
-      132.1129824814897
+      133.18870883727752
      ],
      [
       70.16551789193977,
-      273.8933934009775
+      274.5745209929846
      ],
      [
       71.93793636363635,
-      13.141600421822366
+      14.586781741422897
      ],
      [
       75.52778463440481,
-      175.36701617684744
+      176.1623229223595
      ],
      [
       79.23697868051313,
-      110.76887061805994
+      111.65517053098377
      ],
      [
       87.1567182638106,
-      162.47666718305098
+      163.092609286755
      ],
      [
       89.02220314336826,
-      172.88474792182924
+      173.45171818455287
      ]
     ]
    }
   },
   "diagnose_fit_pbso4": "Diagnosed: a model calculated at the present parameters (no calculation in this session).\npd_pd:\n- BACKGROUND: the calculated background is too high at 26.85-39.15 \u00b0 (-1.4 sigma); too high at 39.2-45.15 \u00b0 (-1.5 sigma); too high at 45.2-62.55 \u00b0 (-1.1 sigma); too low at 71.2-133.6 \u00b0 (+0.9 sigma): background points or coefficients.\n- FIT: chi_sq/n = 7.222; 94 % of chi_sq is in 56 peak groups, the rest in the background regions.\n- NEXT: the profile first, without the structure: profile matching (recipe profile_matching; diagnose_fit with profile_matching true) for the zero shift, the cell, the background and the peak shape; no parameter of the intensities (atoms, B_iso, occupancy, texture, magnetic moments) before the profile is described. Here: the background points: adapt them to the calculated pattern first (call_method adapt_background_points: places them between the peaks and fits their intensities), then refine their intensities.",
-  "diagnose_fit_ho2banio5": "Diagnosed: a model calculated at the present parameters (no calculation in this session).\npd_d1b:\n- INTENSITY_SCATTER: peak groups misfit one by one (rms of log(I_obs/I_calc) = 0.25; worst: 41.61\u00b0 (0.24), 47.49\u00b0 (1.3), 79.38\u00b0 (1.3)): atomic positions, occupancies, missing atoms, texture or a wrong magnetic model.\n- BACKGROUND: the calculated background is too low at 26.81-39.61 \u00b0 (+2.9 sigma); too high at 39.81-49.41 \u00b0 (-1.0 sigma); too low at 49.61-83.21 \u00b0 (+1.5 sigma): background points or coefficients.\n- UNEXPLAINED_PEAK: measured peaks without calculated ones at 48.98\u00b0 (21 sigma), 72.11\u00b0 (13 sigma), 39.4\u00b0 (12 sigma): an impurity phase, a wrong cell or space group, or magnetic reflections.\n- FIT: chi_sq/n = 26.84; 71 % of chi_sq is in 25 peak groups, the rest in the background regions.\n- ALL_BROAD: phase ho2banio5: all reflections are broader than the instrument (mean broad part 0.64): size or strain broadening of the phase (phase igsize: size; phase x, y: strain; absent ones get a start value by set_attribute first). The procedure diagnose_peak_widths gives the table of the reflections and the layers.\n- NEXT: the profile first, without the structure: profile matching (recipe profile_matching; diagnose_fit with profile_matching true) for the zero shift, the cell, the background and the peak shape; no parameter of the intensities (atoms, B_iso, occupancy, texture, magnetic moments) before the profile is described. Here: the background points: adapt them to the calculated pattern first (call_method adapt_background_points: places them between the peaks and fits their intensities), then refine their intensities.",
+  "diagnose_fit_ho2banio5": "Diagnosed: a model calculated at the present parameters (no calculation in this session).\npd_d1b:\n- BACKGROUND: the calculated background is too low at 26.81-39.61 \u00b0 (+2.9 sigma); too high at 39.81-49.41 \u00b0 (-1.0 sigma); too low at 49.61-83.21 \u00b0 (+1.5 sigma): background points or coefficients.\n- UNEXPLAINED_PEAK: measured peaks without calculated ones at 48.98\u00b0 (23 sigma), 39.4\u00b0 (15 sigma), 72.11\u00b0 (15 sigma): an impurity phase, a wrong cell or space group, or magnetic reflections.\n- FIT: chi_sq/n = 26.84; 71 % of chi_sq is in 25 peak groups, the rest in the background regions.\n- ALL_BROAD: phase ho2banio5: all reflections are broader than the instrument (mean broad part 0.64): size or strain broadening of the phase (phase igsize: size; phase x, y: strain; absent ones get a start value by set_attribute first). The procedure diagnose_peak_widths gives the table of the reflections and the layers.\n- NEXT: the profile first, without the structure: profile matching (recipe profile_matching; diagnose_fit with profile_matching true) for the zero shift, the cell, the background and the peak shape; no parameter of the intensities (atoms, B_iso, occupancy, texture, magnetic moments) before the profile is described. Here: the background points: adapt them to the calculated pattern first (call_method adapt_background_points: places them between the peaks and fits their intensities), then refine their intensities.",
   "index_powder_lines_cubic_f": [
    {
     "system": "cubic",

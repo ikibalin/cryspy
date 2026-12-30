@@ -94,7 +94,9 @@ def calc_sigma_square(d, sigma_0_sq, sigma_1_sq, sigma_2_sq):
 
 
 def calc_h_l(d, gamma_0, gamma_1, gamma_2):
-    y = gamma_0 + gamma_1 * d + gamma_2 * numpy.square(d)
+    """Lorentzian FWHM gamma_0 + gamma_1 d + gamma_2 d^2 (microseconds, d in
+    Å); a negative one is taken as zero, as in calc_sigma_gamma."""
+    y = numpy.maximum(gamma_0 + gamma_1 * d + gamma_2 * numpy.square(d), 0.)
     return y
 
 

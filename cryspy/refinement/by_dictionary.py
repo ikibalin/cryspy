@@ -319,7 +319,9 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
         of the minimizer (``scipy.optimize.OptimizeResult``) or an empty
         dict when nothing is refined; a named tuple, unpacked as before.
         The least squares give "hess_inv", the inverse of the Gauss-Newton
-        Hessian 2 J^T J of chi_sq (the quantity BFGS approximates).
+        Hessian 2 J^T J of chi_sq (the quantity BFGS approximates), of the
+        free parameters "parameter_names_free" (those that the constraints
+        do not set).
     """
     logger.info("*********************************************")
     logger.info("Rietveld refinement by CrysPy (module RhoChi)")
@@ -490,6 +492,7 @@ def rhochi_rietveld_refinement_by_dictionary(  # noqa: C901, PLR0912, PLR0915
             res = _result_of_stopped_refinement(d_progress)
             # the last evaluation may be a finite-difference step
             tempfunc(res.x)
+    res["parameter_names_free"] = parameter_names_free  # the order of x and hess_inv
     if res["stopped"]:
         logger.info(f"Refinement is stopped by the callback after {d_progress['iteration']:} iterations.")
     else:
@@ -539,6 +542,13 @@ def minimize_least_squares(calc_residual_vector: Callable, param_0: numpy.ndarra
     Jacobian), the Jacobian by forward differences
     (calc_finite_difference_step).
 
+    A parameter the residuals do not depend on at the start (a column of
+    zeros of the Jacobian: the scale of a phase in a profile matching, a
+    background point beyond the measured range) is kept at its value: the
+    singular value of its column is a rounding error (1e-19) instead of
+    zero, and scipy.optimize.least_squares gave it steps of hundreds. When
+    it matters at the end, the minimization goes on with it.
+
     Parameters
     ----------
     calc_residual_vector : callable
@@ -564,7 +574,7 @@ def minimize_least_squares(calc_residual_vector: Callable, param_0: numpy.ndarra
     scipy.optimize.OptimizeResult
         x, fun (chi_sq: the sum of squares), nfev (calculations), nit
         (Jacobians), message, success and hess_inv (pseudo-inverse of
-        2 J^T J at x).
+        2 J^T J at x; zero in the rows and columns of the parameters kept).
     """
     if bounds is None:
         bounds = (numpy.full(len(param_0), -numpy.inf), numpy.full(len(param_0), numpy.inf))
@@ -585,32 +595,81 @@ def minimize_least_squares(calc_residual_vector: Callable, param_0: numpy.ndarra
         d_last["x"], d_last["f"] = l_param.copy(), vector
         return vector
 
-    def calc_jacobian(l_param):
-        l_param = numpy.asarray(l_param, dtype=float)
-        if d_last["n_jac"] > 0:
-            callback_iteration(l_param)
-        d_last["n_jac"] += 1
+    def calc_columns(l_param, flag_column):
+        """Columns flag_column of the Jacobian by forward differences, zero in the others."""
         vector = calc_vector(l_param)
         step = calc_finite_difference_step(l_param)
         step = numpy.where(l_param + step > upper, -step, step)
         jacobian = numpy.zeros((n_residual, l_param.size), dtype=float)
-        for index in range(l_param.size):
+        for index in numpy.flatnonzero(flag_column):
             l_param_step = l_param.copy()
             l_param_step[index] += step[index]
             jacobian[:, index] = (calc_vector(l_param_step) - vector) / step[index]
         calc_vector(l_param)  # the dictionary keeps the values of l_param
         return jacobian
 
-    param_0 = take_start_off_bounds(calc_vector, param_0, lower, upper)
-    result = scipy.optimize.least_squares(
-        calc_vector, param_0, jac=calc_jacobian, bounds=(lower, upper), method="trf", x_scale="jac",
-        ftol=LEAST_SQUARES_TOLERANCE, xtol=LEAST_SQUARES_TOLERANCE)
-    vector = calc_vector(result.x)
-    jacobian = result.jac
+    def calc_jacobian(l_param, flag_column):
+        l_param = numpy.asarray(l_param, dtype=float)
+        if d_last["n_jac"] > 0:
+            callback_iteration(l_param)
+        d_last["n_jac"] += 1
+        return calc_columns(l_param, flag_column)
+
+    param = take_start_off_bounds(calc_vector, param_0, lower, upper)
+    jacobian = calc_jacobian(param, numpy.ones(param.size, dtype=bool))
+    flag_used = numpy.any(jacobian != 0., axis=0)
+    result = None
+    while numpy.any(flag_used):
+        param, result = minimize_least_squares_of(calc_vector, calc_jacobian, param, jacobian, flag_used,
+                                                  (lower, upper))
+        flag_kept = numpy.logical_not(flag_used)
+        if not numpy.any(flag_kept):
+            break
+        jacobian_kept = calc_columns(param, flag_kept)
+        flag_now = numpy.any(jacobian_kept != 0., axis=0)
+        if not numpy.any(flag_now):
+            break
+        # a parameter kept so far matters at the new point: the columns of the two sets are apart
+        jacobian = calc_jacobian(param, flag_used) + jacobian_kept
+        flag_used = numpy.logical_or(flag_used, flag_now)
+    vector = calc_vector(param)
+    jacobian = numpy.zeros((n_residual, param.size), dtype=float)
+    if result is not None:
+        jacobian[:, flag_used] = result.jac
     return scipy.optimize.OptimizeResult(
-        x=result.x, fun=float(vector @ vector), nfev=d_last["nfev"], nit=d_last["n_jac"],
-        message=result.message, success=result.success, status=result.status,
+        x=param, fun=float(vector @ vector), nfev=d_last["nfev"], nit=d_last["n_jac"],
+        message=result.message if result is not None else "The residuals do not depend on the parameters.",
+        success=result.success if result is not None else True, status=result.status if result is not None else 0,
         hess_inv=numpy.linalg.pinv(2. * jacobian.T @ jacobian))
+
+
+def minimize_least_squares_of(calc_vector: Callable, calc_jacobian: Callable, param_start: numpy.ndarray,
+                              jacobian_start: numpy.ndarray, flag_used: numpy.ndarray, bounds: tuple) -> tuple:
+    """Least squares of the parameters flag_used, the others kept at
+    param_start; returns the parameters and the result of
+    scipy.optimize.least_squares. jacobian_start, the Jacobian at
+    param_start, is not calculated again at the start
+    (scipy.optimize.least_squares moves a start at a limit inside by 1e-10
+    of it)."""
+    lower, upper = bounds
+    tolerance = 1e-9 * numpy.maximum(numpy.abs(param_start), 1.)
+
+    def expand(l_used):
+        l_param = param_start.copy()
+        l_param[flag_used] = l_used
+        return l_param
+
+    def calc_used_jacobian(l_used):
+        l_param = expand(numpy.asarray(l_used, dtype=float))
+        if numpy.all(numpy.abs(l_param - param_start) <= tolerance):
+            return jacobian_start[:, flag_used]
+        return calc_jacobian(l_param, flag_used)[:, flag_used]
+
+    result = scipy.optimize.least_squares(
+        lambda l_used: calc_vector(expand(l_used)), param_start[flag_used], jac=calc_used_jacobian,
+        bounds=(lower[flag_used], upper[flag_used]), method="trf", x_scale="jac",
+        ftol=LEAST_SQUARES_TOLERANCE, xtol=LEAST_SQUARES_TOLERANCE)
+    return expand(result.x), result
 
 
 def take_start_off_bounds(calc_vector: Callable, param_0: numpy.ndarray, lower: numpy.ndarray,

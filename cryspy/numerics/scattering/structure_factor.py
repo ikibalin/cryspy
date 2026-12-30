@@ -523,6 +523,8 @@ def calc_f_by_scattering_length(  # noqa: C901, PLR0912, PLR0913, PLR0915
     """Structure factor of the atoms of a crystal at the reflections
     index_hkl (3, n_hkl): sum over the atoms and the symmetry elements of
     scattering length * occupancy * Debye-Waller factor * exp(2 pi i h r).
+    The arguments not listed below are those of
+    take_structure_factor_arguments_by_dictionary.
 
     Parameters
     ----------
@@ -538,8 +540,6 @@ def calc_f_by_scattering_length(  # noqa: C901, PLR0912, PLR0913, PLR0915
         parameter (flag_*) are calculated again.
     flag_scattering_length : bool
         The scattering lengths changed since the kept data.
-
-    The other arguments are those of take_structure_factor_arguments_by_dictionary.
 
     Returns
     -------

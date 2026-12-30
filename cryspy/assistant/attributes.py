@@ -288,7 +288,7 @@ def describe_item_class(item_class: type[ItemN]) -> str:
     """Text description of a category: first line of the docstring and the
     attributes with types and allowed values."""
     s_doc = (item_class.__doc__ or "").strip()
-    s_doc = s_doc.split("\n\n")[0].replace("\n", " ").strip()
+    s_doc = " ".join(s_doc.split("\n\n")[0].split())  # the lines of the paragraph without their indents
     ls_out = [f"category {item_class.PREFIX:} (class {item_class.__name__:}): {s_doc:}".rstrip(": ")]
     for d_attribute in describe_attributes(item_class):
         l_flag = [d_attribute["type"]]

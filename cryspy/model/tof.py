@@ -479,4 +479,4 @@ class TOF(DataN):
             d, *(take(profile, name) for name in ("sigma0", "sigma1", "sigma2", "gamma0", "gamma1", "gamma2")),
             size_g=take(profile, "size_g"), size_l=take(profile, "size_l"), strain_g=take(profile, "strain_g"),
             strain_l=take(profile, "strain_l"))
-        return calc_hpv_eta(2. * numpy.sqrt(2. * numpy.log(2.)) * sigma, numpy.abs(gamma))[0]
+        return calc_hpv_eta(2. * numpy.sqrt(2. * numpy.log(2.)) * sigma, gamma)[0]

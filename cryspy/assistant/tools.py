@@ -287,8 +287,12 @@ NOTHING_MARKED_TEXT = (
     "shift, then the peak width, as in the recipe profile_matching) and run it again.")
 
 
-def format_rhochi_result(result: dict, cryspy_object) -> str:
-    """Chi-square, refined parameters and strong correlations as text."""
+def format_rhochi_result(result: dict, cryspy_object, flag_refined: bool = True) -> str:
+    """Chi-square, refined parameters and strong correlations as text.
+
+    flag_refined: the parameters marked for refinement were refined; after
+    a calculation their table is not titled 'Refined parameters' (the
+    title a reader takes as the proof of a refinement)."""
     ls_out = []
     if "chi_sq" in result:
         s_chi = f"chi_sq = {float(result['chi_sq']):.5g}"
@@ -298,7 +302,8 @@ def format_rhochi_result(result: dict, cryspy_object) -> str:
         ls_out.append(s_chi)
     table = form_refined_parameter_table(cryspy_object)
     if table != "":
-        ls_out.append("Refined parameters:\n" + table)
+        s_title = "Refined parameters:" if flag_refined else "Marked for refinement, not refined by this step:"
+        ls_out.append(f"{s_title:}\n{table:}")
     names = result.get("parameter_path", result.get("parameter_name", []))
     if "parameter_name" in result and len(result["parameter_name"]) == 0:  # a refinement of nothing
         ls_out.append(NOTHING_MARKED_TEXT)
@@ -669,7 +674,8 @@ def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
     d_metrics = form_metrics(result, cryspy_object, d_previous=history.d_metrics,
                              flag_model_change=flag_model_change, fit=fit)
     keep_checkpoint(cryspy_object, d_metrics)
-    text = form_calculation_text("Calculation finished.", result, cryspy_object, d_metrics)
+    text = form_calculation_text("Calculation finished.", result, cryspy_object, d_metrics,
+                                 flag_undo_hint=False, flag_refined=False)
     for name in experiments.take_experiments_without_peaks(cryspy_object):
         text += f"\nNote: {name}: {experiments.NO_PEAKS_TEXT}"
     if flag_model_change:
@@ -678,9 +684,14 @@ def tool_calculate(cryspy_object, flag_model_change: bool = False) -> dict:
     return {"text": text, "metrics": d_metrics}
 
 
-def form_calculation_text(title: str, result: dict, cryspy_object, d_metrics: dict) -> str:
+def form_calculation_text(title: str, result: dict, cryspy_object, d_metrics: dict,
+                          flag_undo_hint: bool = True, flag_refined: bool = True) -> str:
+    """flag_undo_hint: the warnings of a refinement say that undo_refinement
+    returns the parameters before it; a calculation has none to return.
+    flag_refined: see format_rhochi_result."""
     # the change of chi_sq/n, R_F2 and the warnings first: a long table of parameters may be cut
-    ls_out = [title, format_metrics(d_metrics), format_rhochi_result(result, cryspy_object)]
+    ls_out = [title, format_metrics(d_metrics, flag_undo_hint=flag_undo_hint),
+              format_rhochi_result(result, cryspy_object, flag_refined=flag_refined)]
     return "\n".join(line for line in ls_out if line != "")
 
 
@@ -1166,7 +1177,8 @@ def tool_refine_one_by_one(cryspy_object, pattern: str, significance: float = SI
                       "to compare every candidate with the model without it give rejected_value "
                       "(e.g. 0 for magnetic moments).")
     ls_out.extend(form_step_lines(d_out["steps"]))
-    ls_out.append(form_calculation_text("Final model:", result, cryspy_object, d_metrics))
+    # its own line says what undo_refinement returns
+    ls_out.append(form_calculation_text("Final model:", result, cryspy_object, d_metrics, flag_undo_hint=False))
     ls_out.append("undo_refinement returns all parameters to the state before this action.")
     return {"text": "\n".join(ls_out), "metrics": d_metrics, "steps": d_out["steps"]}
 
@@ -1309,7 +1321,7 @@ def tool_undo_refinement(cryspy_object) -> dict:
     n_refined = sum(1 for _, flag in snapshot["flags"] if flag)
     text = (f"The parameters and their refinement flags are returned to the state before the "
             f"last refinement ({n_refined:} marked for refinement).\n"
-            + format_rhochi_result(result, cryspy_object))
+            + format_rhochi_result(result, cryspy_object, flag_refined=False))
     s_metrics = format_metrics(d_metrics, flag_undo_hint=False)
     if s_metrics != "":
         text = f"{text:}\n{s_metrics:}"
@@ -1772,11 +1784,12 @@ def tool_set_chi_type(cryspy_object, chi_type: str, atoms: str = "") -> dict:
                    for crystal in experiments.take_crystals(cryspy_object)):
             return {"text": "Error: no atom has a susceptibility tensor (atom_site_susceptibility)."}
         return {"text": f"The susceptibility tensors are {chi_type:} already."}
+    text = f"Susceptibility type {chi_type:} is set for:\n" + "\n".join(l_changed)
+    if not experiments.take_experiments(cryspy_object):  # a crystal alone: nothing to calculate
+        return {"text": text}
     # the model is changed: the next refinement is compared with this calculation
     result = tool_calculate(cryspy_object, flag_model_change=True)
-    return {"text": f"Susceptibility type {chi_type:} is set for:\n" + "\n".join(l_changed)
-                    + "\n" + result["text"],
-            "metrics": result["metrics"]}
+    return {"text": text + "\n" + result["text"], "metrics": result["metrics"]}
 
 
 def tool_estimate_absorption(cryspy_object, experiment: str = "",
@@ -1894,8 +1907,9 @@ def form_procedure_result(name: str, result, cryspy_object) -> str:
     from cryspy.cif.base.itemn import ItemN
     from cryspy.cif.base.loopn import LoopN
     if isinstance(result, dict) and "chi_sq" in result:
+        # a refinement names its parameters, a calculation (rhochi_no_refinement) does not
         return f"{name:} finished.\n" + format_rhochi_result(
-            result, cryspy_object)
+            result, cryspy_object, flag_refined="parameter_name" in result)
     if isinstance(result, (list, tuple)) and len(result) > 0 and all(
             isinstance(item, (ItemN, LoopN, DataN)) for item in result):
         result = [item for item in result if not is_hidden_from_assistant(item)] or None
@@ -1903,9 +1917,9 @@ def form_procedure_result(name: str, result, cryspy_object) -> str:
         return f"{name:} finished."
     if isinstance(result, (ItemN, LoopN, DataN, GlobalN)):
         text = take_visible_view(result).to_cif()
-    elif isinstance(result, list):
+    elif isinstance(result, list) and all(isinstance(item, (ItemN, LoopN, DataN, GlobalN)) for item in result):
         text = "\n\n".join(take_visible_view(item).to_cif() for item in result)
-    else:
+    else:  # numbers, arrays (a list of the U_ij of the magnetization ellipsoids), text
         text = str(result)
     if len(text) > 4000:
         text = text[:4000] + "\n[... the rest is cut ...]"
@@ -3091,11 +3105,37 @@ def convert_argument(value, d_param: dict):  # noqa: C901, PLR0912
     return out
 
 
+def take_leading_vector(text: str, d_missing: dict) -> str | None:
+    """The numbers of the vector an answer starts with when a comment
+    follows: '0 0 1/2' of 'k = (0, 0, 1/2), the vector of the satellites'.
+    None when the question is not of a fixed number of numbers, the answer
+    does not start with them or its comment gives another vector."""
+    s_type = d_missing.get("type")
+    if isinstance(s_type, list):  # ["array", "null"]
+        s_type = next((item for item in s_type if item != "null"), None)
+    n_number = d_missing.get("minItems")
+    if s_type != "array" or d_missing.get("items", {}).get("type") != "number" or \
+            not n_number or d_missing.get("maxItems") != n_number:
+        return None
+    s_number = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:/\d+)?"
+    # n numbers in a row, not the digits of a word (Ho3+, ho2ti2o7)
+    s_vector = rf"(?<![\w./]){s_number:}(?:[\s,;]+{s_number:}){{{n_number - 1:}}}(?![\w/])"
+    s_name = re.escape(str(d_missing.get("name", "")))
+    s_prefix = rf"(?:{s_name:}\s*(?:=|:|is)\s*)?" if s_name else ""
+    match = re.match(rf"\s*{s_prefix:}[\[(]?\s*({s_vector:})\s*[\])]?(?![\s,;]*{s_number:})",
+                     text, flags=re.IGNORECASE)
+    if match is None or re.search(s_vector, text[match.end():]):
+        return None
+    return match.group(1)
+
+
 def convert_assistant_answer(d_missing: dict, text: str):
     """Value of the answer of the user to a question of 'missing'.
 
     Raises ValueError with a message for the user when the answer does not
-    fit.
+    fit. An answer to a question of a vector of numbers may go on with a
+    comment ('0 0 0 (the Gamma point)', 'k = (0, 0, 1/2) from the
+    satellites'): the vector it starts with is taken.
 
     Parameters
     ----------
@@ -3110,10 +3150,17 @@ def convert_assistant_answer(d_missing: dict, text: str):
     try:
         return convert_argument(text.strip(), d_missing)
     except (TypeError, ValueError) as error:
-        message = str(error)
+        error_answer: Exception = error
+        s_vector = take_leading_vector(text, d_missing)
+        if s_vector is not None:
+            try:
+                return convert_argument(s_vector, d_missing)
+            except (TypeError, ValueError) as error_vector:
+                error_answer = error_vector
+        message = str(error_answer)
         if d_missing.get("hint"):
             message = f"{message:} Expected: {d_missing['hint']:}."
-        raise ValueError(message) from error
+        raise ValueError(message) from error_answer
 
 
 def form_missing(name: str, d_param: dict) -> dict:

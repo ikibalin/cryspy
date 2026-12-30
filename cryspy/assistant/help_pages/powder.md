@@ -1,6 +1,6 @@
 ---
 title: Powder experiment (pd, pd2d, tof)
-keywords: powder, pd, rietveld, profile, background, resolution, u v w, asymmetry, axial divergence, finger cox jephcoat, fcj, s_l, d_l, texture, 2theta, offset, phase scale, pd2d, tof, time of flight, ikeda carpenter, moderator, peak shape
+keywords: powder, pd, rietveld, profile, background, resolution, u v w, caglioti, fwhm, peak width, asymmetry, axial divergence, finger cox jephcoat, fcj, s_l, d_l, texture, 2theta, offset, phase scale, pd2d, tof, time of flight, ikeda carpenter, moderator, peak shape
 categories: pd_meas, pd_background, pd_instr_resolution, pd_instr_reflex_asymmetry, pd_instr_axial_divergence, phase, texture, range, exclude, setup, tof_parameters, tof_profile, tof_background, pd2d_meas
 ---
 A constant wavelength 1d powder experiment is a `pd` data block:
@@ -8,7 +8,14 @@ A constant wavelength 1d powder experiment is a `pd` data block:
 - `setup`: `wavelength` (Å), `offset_2theta` (degrees, refinable), `field` (T),
   `radiation`, `K` (0 for neutrons, 0.5 for characteristic X-rays) and
   `cthm` (cos² 2θ of the monochromator) for the Lorentz-polarization factor;
-- `pd_instr_resolution`: Caglioti `U`, `V`, `W` and Lorentz `X`, `Y`;
+- `pd_instr_resolution`: the widths of the peaks (FWHM, degrees of 2θ),
+  Gaussian H_G² = U tan²θ + V tanθ + W + I_G / cos²θ (Caglioti: `U`, `V`,
+  `W` in deg², `I_G` is `igsize` of the phase) and Lorentzian
+  H_L = X tanθ + Y / cosθ (`X`, `Y` in degrees), joined into the
+  pseudo-Voigt of Thompson, Cox and Hastings (1987). One of `U`, `V`, `W`
+  may be negative (`V` usually is) while H_G² stays positive over the
+  pattern; a negative H_G² is taken as zero, and so is a negative H_L
+  (Y < 0): there the peaks are Gaussian and `X`, `Y` do not change them;
 - `pd_instr_reflex_asymmetry`: `p1 ... p4`;
 - `pd_instr_axial_divergence`: `s_l`, `d_l` (refinable) and `ttheta_max`
   (degrees, optional): the physical asymmetry of Finger, Cox and Jephcoat
@@ -40,7 +47,8 @@ Ikeda and Carpenter convoluted with a pseudo-Voigt, FullProf Npr=13, Mantid
 IkedaCarpenterPV: `alpha0` μs and `alpha1` μs/Å give 1/α = alpha0 +
 alpha1·λ, `beta0` μs is 1/β of the slow term, `kappa` meV sets
 R = exp(−81.799/(kappa·λ²)), with λ = 2 d sin(2θ_bank/2); widths `sigma*`,
-`gamma*` as for the pseudo-Voigt).
+`gamma*` as for the pseudo-Voigt). A negative Lorentzian width
+(from `gamma*`) is taken as zero, as for `pd`.
 
 Simulated powder experiments for the crystals of the object (the
 calculated pattern becomes the measured one, on a flat background):
