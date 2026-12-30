@@ -14,8 +14,8 @@ A constant wavelength 1d powder experiment is a `pd` data block:
   H_L = X tanθ + Y / cosθ (`X`, `Y` in degrees), joined into the
   pseudo-Voigt of Thompson, Cox and Hastings (1987). One of `U`, `V`, `W`
   may be negative (`V` usually is) while H_G² stays positive over the
-  pattern; a negative H_G² is taken as zero. H_L is not clipped: a negative
-  H_L gives peaks with negative tails;
+  pattern; a negative H_G² is taken as zero, and so is a negative H_L
+  (Y < 0): there the peaks are Gaussian and `X`, `Y` do not change them;
 - `pd_instr_reflex_asymmetry`: `p1 ... p4`;
 - `pd_instr_axial_divergence`: `s_l`, `d_l` (refinable) and `ttheta_max`
   (degrees, optional): the physical asymmetry of Finger, Cox and Jephcoat

@@ -18,6 +18,7 @@ class PdInstrResolution(ItemN):
 
     The pseudo-Voigt width and mixing are those of Thompson, Cox and
     Hastings, J. Appl. Cryst. 20, 79 (1987) (calc_resolution_by_ttheta).
+    A negative H_G² or H_L is taken as zero.
 
     Attributes
     ----------

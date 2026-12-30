@@ -170,10 +170,10 @@
    ]
   },
   "examples/only_for_test/Mg2Sb3Yb3O14.rcif": {
-   "chi_sq": 101.66484104964215,
+   "chi_sq": 111.59014189847927,
    "n_point": 128,
-   "chi_sq_precalculated": 101.66484104964215,
-   "chi_sq_analytical": 101.66484104964215,
+   "chi_sq_precalculated": 111.59014189847927,
+   "chi_sq_analytical": 111.59014189847927,
    "parameters": [
     "crystal_phase1.atom_para_susceptibility[0, 0]",
     "crystal_phase1.atom_para_susceptibility[1, 0]",
@@ -199,10 +199,10 @@
     "crystal_phase1.atom_para_susceptibility[4, 0]"
    ],
    "chi_sq_shifted": [
-    101.66484523265937,
-    101.6649095042948,
-    101.66496832757738,
-    101.66484090857782
+    111.5898112611191,
+    111.58603717767495,
+    111.58269348748385,
+    111.59015438977636
    ]
   },
   "examples/only_for_test/TbCo2Ni3.rcif": {
