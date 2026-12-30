@@ -3,7 +3,7 @@ another recipe of the CookBook."""
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant import recipes
+from cryspy.assistant import recipes
 
 RCIF = """global_
 

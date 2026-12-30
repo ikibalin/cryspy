@@ -9,14 +9,14 @@ site symmetry only.
 """
 import numpy
 import pytest
+from test_magnetic_k_crystal_tools import form_crystal
 
 import cryspy
-from cryspy.D_functions_item_loop.function_1_magnetic_k import (
+from cryspy.cif.functions.magnetic_k import (
     take_irrep_candidates,
     take_k_group,
 )
 from cryspy.exceptions import CrysPyError
-from test_magnetic_k_crystal_tools import form_crystal
 
 CRYSTAL = """global_
 data_phase
@@ -113,7 +113,9 @@ def test_generating_representation_is_best(measured):
     obj = form_object(*measured)
     report = cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0)
     table = take_table(report)
-    assert [name for name, _ in table][0] == "Γ2"
+    # the sums with Γ2 fit as well as Γ2 (chi_sq zero within the tolerance
+    # of the refinement): their order among themselves is not sure
+    assert "Γ2" in table[0][0]
     assert sorted(name for name, _ in table if "⊕" not in name) == ["Γ1", "Γ2", "Γ3", "Γ4"]
     # the sums of two one-dimensional representations are tried as well
     assert len([name for name, _ in table if "⊕" in name]) == 6
@@ -132,11 +134,19 @@ def test_generating_representation_is_best(measured):
     assert not obj.crystal_phase.is_attribute("atom_site_moment_fourier")
 
 
-def test_keep_rank_1_keeps_the_best(measured):
+def test_unknown_magnetic_atoms_are_named(measured):
+    """An answer that is not a label (as 'no; Mn2') gives the labels of the
+    crystal, not an AttributeError."""
     obj = form_object(*measured)
-    report = cryspy.rhochi_rank_magnetic_representations(
-        obj, *K_VECTOR, "Mn1", 1.0, keep_rank=1)
-    assert "with Γ2 (rank 1), refined" in report
+    with pytest.raises(CrysPyError, match=r"Unknown magnetic atoms \['no', 'Mn2'\]; the atoms are \['Mn1'"):
+        cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "no; Mn2", 1.0)
+
+
+def test_keep_rank_of_the_best(measured):
+    obj = form_object(*measured)
+    table = take_table(cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0))
+    rank = [name for name, _ in table].index("Γ2") + 1
+    assert f"with Γ2 (rank {rank}), refined" in cryspy.rhochi_keep_ranked_magnetic_model(obj, rank)
     crystal = obj.crystal_phase
     assert crystal.is_attribute("atom_site_moment_fourier")
     assert cryspy.rhochi_no_refinement(obj)["chi_sq"] / TTHETA.size < 1e-2
@@ -145,9 +155,9 @@ def test_keep_rank_1_keeps_the_best(measured):
 def test_keep_rank_second(measured):
     obj = form_object(*measured)
     report = cryspy.rhochi_rank_magnetic_representations(
-        obj, *K_VECTOR, "Mn1", 1.0, keep_rank=2, try_superpositions=False)
+        obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
     table = take_table(report)
-    assert f"with {table[1][0]} (rank 2), refined" in report
+    assert f"with {table[1][0]} (rank 2), refined" in cryspy.rhochi_keep_ranked_magnetic_model(obj, 2)
     assert obj.crystal_phase.is_attribute("atom_site_moment_fourier")
     # the second model misfits the data of Γ2
     assert cryspy.rhochi_no_refinement(obj)["chi_sq"] / TTHETA.size > 0.5
@@ -155,9 +165,9 @@ def test_keep_rank_second(measured):
 
 def test_keep_rank_above_the_table(measured):
     obj = form_object(*measured)
-    report = cryspy.rhochi_rank_magnetic_representations(
-        obj, *K_VECTOR, "Mn1", 1.0, keep_rank=99, try_superpositions=False)
-    assert "keep_rank 99 is not a row of the table (1 to 4)" in report
+    cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
+    with pytest.raises(CrysPyError, match="rank must be from 1 to 4"):
+        cryspy.rhochi_keep_ranked_magnetic_model(obj, 99)
     assert not obj.crystal_phase.is_attribute("atom_site_moment_fourier")
 
 
@@ -220,9 +230,37 @@ def test_magnetic_ion_is_added():
 
 def test_lande_factors_of_rare_earths():
     """g_J of the free 4f ions (Jensen, Mackintosh, table 1.1)."""
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import calc_lande_factor
+    from cryspy.cif.functions.magnetic_k import calc_lande_factor
     expected = {"Ce3+": 6 / 7, "Nd3+": 8 / 11, "Sm3+": 2 / 7, "Gd3+": 2., "Tb3+": 1.5,
                 "Dy3+": 4 / 3, "Ho3+": 5 / 4, "Er3+": 6 / 5, "Tm3+": 7 / 6,
                 "Yb3+": 8 / 7, "Fe3+": 2.}
     for ion, value in expected.items():
         assert calc_lande_factor(ion) == pytest.approx(value, abs=1e-6), ion
+
+
+def test_chosen_row_of_the_table_is_the_model_of_the_object(measured):
+    """A row chosen after the ranking gives
+    the object the model refined for it: the chi_sq/n of the table, not a
+    new model from a start moment."""
+    obj = form_object(*measured)
+    report = cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
+    assert not obj.crystal_phase.is_attribute("atom_site_moment_fourier")
+    assert "rhochi_keep_ranked_magnetic_model with the rank of a row" in report
+    table = take_table(report)
+    text = cryspy.rhochi_keep_ranked_magnetic_model(obj, 2)
+    assert f"with {table[1][0]} (rank 2), refined" in text
+    d_out = cryspy.rhochi_no_refinement(obj)
+    assert d_out["chi_sq"] / d_out["n_point"] == pytest.approx(table[1][1], rel=1e-3)
+    with pytest.raises(CrysPyError, match="No ranking"):  # the ranking is used once
+        cryspy.rhochi_keep_ranked_magnetic_model(obj, 1)
+
+
+
+def test_powder_ranks_by_chi_sq_of_all_points(measured):
+    """The representations are compared by chi_sq/n of the satellites of k
+    on single crystals; a powder has no separate satellites, the table says
+    that its chi_sq/n is of all the points."""
+    obj = form_object(*measured)
+    report = cryspy.rhochi_rank_magnetic_representations(obj, *K_VECTOR, "Mn1", 1.0, try_superpositions=False)
+    assert "| Rank | Model | Representation | chi_sq/n all points | R_F2 satellites of k |" in report
+    assert "no single-crystal satellites of k" in report

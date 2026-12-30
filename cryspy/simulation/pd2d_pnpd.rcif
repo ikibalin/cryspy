@@ -1,0 +1,75 @@
+data_pnpd2d
+
+_setup_wavelength 1.4
+_setup_field 1.00
+_setup_offset_gamma 0.0
+_setup_offset_nu 0.0
+_setup_radiation neutrons
+_setup_K 0.0
+_setup_cthm 0.91000
+
+_pd2d_instr_resolution_U 0.0
+_pd2d_instr_resolution_V 0.0
+_pd2d_instr_resolution_W 1.0
+_pd2d_instr_resolution_X 0.0
+_pd2d_instr_resolution_Y 0.0
+_pd2d_instr_resolution_phi 0.0
+
+_diffrn_radiation_polarization 0.9
+_diffrn_radiation_efficiency 1.0
+
+_chi2_sum True
+_chi2_diff True
+_chi2_up False
+_chi2_down False
+
+_range_gamma_min 5.0
+_range_gamma_max 60.0
+_range_nu_min -5.0
+_range_nu_max 15.0
+
+_pd2d_instr_reflex_asymmetry_p1 0.0
+_pd2d_instr_reflex_asymmetry_p2 0.0
+_pd2d_instr_reflex_asymmetry_p3 0.0
+_pd2d_instr_reflex_asymmetry_p4 0.0
+
+_pd2d_background_gamma_nu_intensity
+;
+           2   0.00      180.00
+      -90.00   5.0   5.0
+       90.00   5.0   5.0
+;
+
+loop_
+_phase_label
+_phase_scale
+_phase_igsize
+  phase1   1   0.0
+
+_pd2d_meas_gamma_nu_intensity_plus
+;
+           2   5.00       60.00
+       -5.00   1.0   1.0
+       15.00   1.0   1.0
+;
+
+_pd2d_meas_gamma_nu_intensity_plus_sigma
+;
+           2   5.00       60.00
+       -5.00   1.0   1.0
+       15.00   1.0   1.0
+;
+
+_pd2d_meas_gamma_nu_intensity_minus
+;
+           2   5.00       60.00
+       -5.00   1.0   1.0
+       15.00   1.0   1.0
+;
+
+_pd2d_meas_gamma_nu_intensity_minus_sigma
+;
+           2   5.00       60.00
+       -5.00   1.0   1.0
+       15.00   1.0   1.0
+;

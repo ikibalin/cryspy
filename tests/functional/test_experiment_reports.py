@@ -1,7 +1,7 @@
 """Reports of the experiments shown in the View tab of CrysPy Editor."""
-import os
-import io
 import contextlib
+import io
+import os
 
 import cryspy
 

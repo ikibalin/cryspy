@@ -1,16 +1,30 @@
-"""Stacking faults of layers in powder (A_functions_base/stacking_faults.py,
+"""Stacking faults of layers in powder (numerics/profiles/stacking_faults.py,
 Hendricks-Teller model) and the diagnosis of the peak widths
-(A_functions_base/peak_width_diagnostics.py)."""
+(numerics/profiles/peak_width_diagnostics.py)."""
 import numpy
 import pytest
 
-from cryspy.A_functions_base.stacking_faults import (
-    calc_atoms_of_cell, calc_fault_variants, calc_flag_faulted, calc_layer_cut,
-    calc_layer_structure_factor, calc_orientations, calc_reciprocal_metric,
-    calc_rod_intensity, calc_rod_width, find_stacking_operation, select_layer, split_normal)
-from cryspy.A_functions_base.peak_width_diagnostics import (
-    calc_lorentzian_columns, describe_shift, find_fault_rule, fit_sharp_and_broad,
-    group_reflections)
+from cryspy.numerics.profiles.peak_width_diagnostics import (
+    calc_lorentzian_columns,
+    describe_shift,
+    find_fault_rule,
+    fit_sharp_and_broad,
+    group_reflections,
+)
+from cryspy.numerics.profiles.stacking_faults import (
+    calc_atoms_of_cell,
+    calc_fault_variants,
+    calc_flag_faulted,
+    calc_layer_cut,
+    calc_layer_structure_factor,
+    calc_orientations,
+    calc_reciprocal_metric,
+    calc_rod_intensity,
+    calc_rod_width,
+    find_stacking_operation,
+    select_layer,
+    split_normal,
+)
 
 UCP = numpy.array([10.36, 8.34, 13.39, 0.5 * numpy.pi, 0.5 * numpy.pi, 0.5 * numpy.pi])
 # Pbcn: x,y,z; -x+1/2,-y+1/2,z+1/2; -x,y,-z+1/2; x+1/2,-y+1/2,-z and the inversion
@@ -157,7 +171,7 @@ def test_group_reflections():
 
 def test_coherent_waves_stay_bragg_peaks():
     """A wave that no fault changes (|lambda| = 1) is a Bragg peak, not a 1/(1 - lambda) pole."""
-    from cryspy.A_functions_base.stacking_faults import calc_rod_parts
+    from cryspy.numerics.profiles.stacking_faults import calc_rod_parts
     shifts = [numpy.array([0., 0., 1.]), numpy.array([0.5, 0., 1.])]
     tau = numpy.linspace(-0.5, 0.5, 20001)
     for h, sharp_expected in ((2., 1.), (1., 0.)):

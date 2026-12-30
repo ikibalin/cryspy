@@ -5,8 +5,11 @@ import os
 import numpy
 
 import cryspy
-from cryspy.procedure_assistant.parameters import take_dict_paths, take_parameter_records
-from cryspy.procedure_rhochi.rhochi import log_refined_parameters
+from cryspy.assistant.parameters import (
+    take_dict_paths,
+    take_parameter_records,
+)
+from cryspy.refinement.rhochi import log_refined_parameters
 
 F_NAME = os.path.join(os.path.dirname(__file__), "twin_tbte3", "main.rcif")
 
@@ -39,6 +42,25 @@ def test_refinement_keeps_linear_constraint(caplog):
     # dependent parameter: sigma from the covariance of the free one
     assert atom_site["Te2"].fract_y_sigma > 0.
     assert numpy.isclose(atom_site["Te1"].fract_y_sigma, atom_site["Te2"].fract_y_sigma)
+
+
+def test_dependent_parameter_gets_the_sigma_of_the_least_squares(monkeypatch):
+    """When the numerical inverse Hessian fails (singular), the covariance
+    of the least squares is taken, mapped to the dependent parameters: the
+    sigmas of the free parameters were paired with the names of all of
+    them, and the dependent one got none."""
+    from cryspy.refinement import rhochi
+    obj = cryspy.load_file(F_NAME)
+    obj.fix_variables()
+    cryspy.add_constraint(obj, "y1 + y2 = 1.5", {
+        "y1": "tbte3.atom_site[Te1].fract_y", "y2": "tbte3.atom_site[Te2].fract_y"})
+    monkeypatch.setattr(rhochi, "estimate_inversed_hessian_matrix",
+                        lambda func, param_0, steps=None: (None, numpy.zeros(len(param_0))))
+    cryspy.rhochi_rietveld_refinement(obj)
+    atom_site = obj.crystal_tbte3.atom_site
+    assert atom_site["Te1"].fract_y_sigma > 0.
+    assert numpy.isclose(atom_site["Te1"].fract_y_sigma, atom_site["Te2"].fract_y_sigma)
+    assert obj.is_attribute("inversed_hessian")
 
 
 def test_refinement_with_soft_constraint():

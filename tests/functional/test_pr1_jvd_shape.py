@@ -2,11 +2,10 @@
 
 import numpy as np
 
-from cryspy.A_functions_base.powder_diffraction_tof import (
+from cryspy.numerics.profiles.powder_diffraction_tof import (
     tof_Jorgensen,
     tof_Jorgensen_VonDreele,
 )
-
 
 _NPTS = 401
 _TIME = np.linspace(-200.0, 200.0, _NPTS)

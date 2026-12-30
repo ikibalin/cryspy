@@ -1,11 +1,11 @@
-"""Structures from COD (cryspy.H_functions_global.cod), without network."""
+"""Structures from COD (cryspy.io.cod), without network."""
 import json
 
 import numpy
 import pytest
 
 import cryspy
-from cryspy.H_functions_global import cod
+from cryspy.io import cod
 
 CIF_COD = """#------------------------------------------------------------------------------
 data_9008460
@@ -100,3 +100,11 @@ O1 O2- 0.1 0.2 0.3 0.01
     assert atom.adp_type == "Uiso"
     assert atom.type_symbol == "O2-"
     assert len(crystal.space_group.full_space_group_symop.items) == 1
+
+
+def test_read_url_refuses_other_addresses():
+    # a COD number typed by the user ends up in the address: only COD is read
+    for url in ("file:///etc/passwd", "https://example.com/cod/1.cif",
+                "https://www.crystallography.net.example.com/1.cif"):
+        with pytest.raises(ValueError, match="not an address of COD"):
+            cod.read_url(url)

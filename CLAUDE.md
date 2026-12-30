@@ -12,7 +12,7 @@ with `pycifstar`. Runtime dependencies: `numpy`, `scipy`, `pycifstar`;
 visualization libraries are optional extras (`cryspy[plot]` = `matplotlib`,
 `cryspy[view3d]` = `py3Dmol`, `ipywidgets`; `cryspy[pdf]` = `pypdf` for
 `cryspy.search_documents`; `cryspy[all]`). Import them only through
-`cryspy.A_functions_base.optional_import.optional_module` (lazy, with a clear
+`cryspy.numerics.optional_import.optional_module` (lazy, with a clear
 message), never at module level, so `import cryspy` works without them.
 Supported Python: 3.10+ (numpy >= 2.0).
 
@@ -27,27 +27,45 @@ pixi run test              # all of the above
 
 Without pixi: `pip install -e .[dev]`, then `python -m pytest <path>`.
 Run a single test with `python -m pytest tests/path/test_x.py::test_name -v`.
+CI also runs `ruff check .` and `mypy` (the subpackages of `[tool.mypy]` in
+`pyproject.toml`); both fail the build on an error.
 
 ## Architecture
 
-The package is layered; lower letters must not import from higher ones.
+The package is layered: a subpackage imports only the ones above it in
+the table, also inside functions (`tests/basic_operations/test_layers.py`
+checks it; `refinement` and `mem` are one layer, `assistant` is the last).
 
 | Layer | Contents |
 |---|---|
-| `A_functions_base` | Pure numerical functions on numpy arrays (unit cell, symmetry, structure factor, profiles, extinction, form factors). No classes from other layers. |
-| `B_parent_classes` | Generic `ItemN`, `LoopN`, `DataN`, `GlobalN` (CIF item / loop / data block / global). |
-| `C_item_loop_classes` | Concrete CIF categories (`cl_1_cell.py`, `cl_1_atom_site.py`, ...). |
-| `D_functions_item_loop` | Functions operating on item/loop objects. |
-| `E_data_classes` | Data blocks: `Crystal`, `MagCrystal`, `Diffrn`, `Pd`, `Pd2d`, `TOF`, ... |
-| `F_functions_data`, `H_functions_global` | Functions on data blocks and on the global container. |
-| `procedure_rhochi`, `procedure_mempy`, `procedure_simulation` | Top-level procedures (refinement, MEM, simulation). |
+| `numerics` | Pure numerical functions on numpy arrays, no classes from other layers: `crystallography` (unit cell, symmetry, space groups, geometry), `scattering` (structure factors, form factors, extinction, absorption, flip ratios), `profiles` (powder profiles, intensities, indexing), `magnetism` (moments induced by the field: g-tensor, exchange, crystal field, tables; magnetization), `mem`; general helpers (`matrix_operations.py`, `strings.py`, ...) at the top. |
+| `cif.base` | Generic `ItemN`, `LoopN`, `DataN`, `GlobalN` (CIF item / loop / data block / global), parameter paths. |
+| `cif.categories` | Concrete CIF categories (`cell.py`, `atom_site.py`, ...). |
+| `cif.functions` | Functions operating on item/loop objects (reports, views, magnetic ions, multipoles). |
+| `model` | Data blocks: `Crystal`, `MagCrystal`, `Diffrn`, `Pd`, `Pd2d`, `TOF`, ... |
+| `io` | Reading and writing rcif files and strings, COD, FullProf files. |
+| `refinement`, `mem`, `simulation` | Procedures: refinement (RhoChi, with `stages` and `experiments`), MEM, simulation. |
+| `assistant` | Tools of AI assistants; `cryspy/assistant/__init__.py` is their public interface. |
 
-Refinement goes through the dictionary API (`procedure_rhochi/rhochi_by_dictionary.py`):
+The old module paths (`cryspy.A_functions_base.unit_cell`, ...) still work
+until CrysPy 0.23 with a DeprecationWarning (`cryspy/_old_paths.py`); new
+code uses the new ones.
+
+Refinement goes through the dictionary API (`refinement/by_dictionary.py`):
 objects are converted to plain dicts (`crystal_*`, `pd_*`, `diffrn_*`, ...) and
-the numerical core works on those dicts. New physics goes into `A_functions_base`
+the numerical core works on those dicts. New physics goes into `numerics`
 first, then gets wired into the dict pipeline, then into the CIF classes.
+Every key of these dicts and of the caches `dict_in_out` (the phases of an
+experiment under `"phases"`) is declared in `numerics/dictionaries.py`
+with its type, axes and unit; a new key gets its declaration there
+(`check_dictionary`, `tests/functional/test_dictionary_declarations.py`).
+Flags of refined parameters are boolean arrays of the shape of the parameter.
 
-Public API is re-exported from `cryspy/__init__.py`.
+Public API is re-exported from `cryspy/__init__.py` and named in its `__all__`;
+programs that run the AI assistant (CrysPy Editor, PyColl5) import it from
+`cryspy.assistant` (`cryspy/assistant/__init__.py`), not from its modules. A new
+public function gets a numpydoc docstring with every parameter
+(`tests/basic_operations/test_public_api.py`).
 
 ## Code conventions
 
@@ -77,7 +95,7 @@ Public API is re-exported from `cryspy/__init__.py`.
   asked from the user ("Maximal number of iterations."); give units there.
 - Public methods of the classes derived from `DataN`, `LoopN`, `ItemN`
   (`Pd.define_background_points`, `PdBackgroundL.define_points`) are called
-  by AI assistants the same way (`procedure_assistant/methods.py`, tools
+  by AI assistants the same way (`assistant/methods.py`, tools
   `list_methods`, `call_method`): give them type hints and a numpydoc
   docstring that says what they really do. A method without a docstring is
   not offered; internal steps start with `get_`, `form_`, `take_` or `_`.
@@ -90,10 +108,25 @@ Public API is re-exported from `cryspy/__init__.py`.
   one) and the classmethod `propose_values` for values found by a
   calculation or the knowledge base (`"sure": False` when the user should
   confirm). From these alone an AI assistant adds any item or loop
-  (`add_item`, `procedure_assistant/dependencies.py`): the possible keys,
+  (`add_item`, `assistant/dependencies.py`): the possible keys,
   the missing rows of the required categories, the known values, and one
   round of questions with options for the values in doubt. Give a new
   category these definitions instead of writing a method to add it.
+- Every loop declares the key of its rows, `ATTR_INDEX`, an attribute
+  unique in the loop; paths (`crystal_fe.atom_site[Fe1].fract_x`) and
+  `loop[key]` name a row only by it (`cif/base/parameter_paths.py`,
+  no other attribute is guessed). Where no column is unique by nature
+  (several rows per atom, background points), the loop is keyed by an `id`
+  with `FLAG_GIVE_MISSING_IDS = True`: rows read or made without it get
+  1, 2, ... A repeated key gives a `CrysPyWarning` on reading.
+- A category that records the analysis (the report `_report_md` of R&R)
+  and describes neither the experiment nor the model sets
+  `FLAG_HIDDEN_FROM_ASSISTANT = True` (default `False`, also for unknown
+  categories): the tools of AI assistants don't show, change or add it
+  (`cif/base/attributes.py`, `is_hidden_from_assistant`,
+  `take_visible_items`); CrysPy Editor and the file keep it. Code of
+  `assistant` that walks the object takes its items through
+  these functions, not `.items`.
 - A procedure or a method is still written when it computes rows a user
   would have to type (dummy atoms of local axes, the allowed texture
   coefficients). It names the categories it adds in the docstring section
@@ -115,20 +148,25 @@ Public API is re-exported from `cryspy/__init__.py`.
   factor through multipoles" for `atom_rho_multipole`).
 - Menus of CrysPy Editor (procedures and methods of an object) come from the
   first word of the names (`calc_` -> Calculate, `report_` -> Report;
-  `procedure_assistant/menus.py`). A line `Menu: <name>` in the docstring
+  `assistant/menus.py`). A line `Menu: <name>` in the docstring
   sets the menu by hand, `Menu: -` hides the function from the menus only
   (AI assistants and scripts still see it).
-- Tools of AI assistants (`procedure_assistant/tools.py`): only the general
+- Tools of AI assistants (`assistant/tools.py`): only the general
   ones in `CORE_TOOLS` are described in the prompt of a model; the special
   ones are given with a request whose words are in their name and
   description (`find_matching_tools`). Give a new special tool a specific
   name with the words users type (`estimate_absorption`,
   `add_crystal_from_cod`); add a tool to `CORE_TOOLS` only when almost any
-  analysis needs it.
+  analysis needs it. An argument `path` takes only paths (lower-case words
+  joined by `_` and `.`: `crystal_fe.atom_site[Fe1].fract_x`), never a class
+  name, so that a path stays unique: `run_assistant_tool` refuses a class
+  name with the paths of its blocks (`explain_class_name`, `PATH_RULE`).
+  A tool that selects blocks by class takes `class_name`; outputs label a
+  class as `(class Cell)` next to its path.
 - Physical data that people should read and correct (magnetic ions:
   usual valences, Lande factors, free-ion moments; usual ionic charges) live
   as Markdown tables in the knowledge base `cryspy/knowledge/*.md`, read by
-  `A_functions_base/knowledge_tables.py` and searched by AI assistants
+  `numerics/knowledge_tables.py` and searched by AI assistants
   (`search_knowledge`, the same BM25/embedding search as the documents of
   the user). Don't hardcode such values in the code; add a row or a file.
 

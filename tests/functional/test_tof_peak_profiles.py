@@ -2,7 +2,9 @@ import numpy
 import pytest
 import scipy.special
 
-from cryspy.A_functions_base.powder_diffraction_tof import (
+from cryspy.cif.categories.tof_parameters import TOFParameters
+from cryspy.cif.categories.tof_profile import TOFProfile
+from cryspy.numerics.profiles.powder_diffraction_tof import (
     calc_d_min_max_by_time_thermal_neutrons,
     calc_hpv_eta,
     calc_lorentz_factor,
@@ -11,8 +13,6 @@ from cryspy.A_functions_base.powder_diffraction_tof import (
     tof_Jorgensen_VonDreele,
     tof_non_convoluted_pseudo_voigt,
 )
-from cryspy.C_item_loop_classes.cl_1_tof_parameters import TOFParameters
-from cryspy.C_item_loop_classes.cl_1_tof_profile import TOFProfile
 
 
 def test_calc_d_min_max_by_time_thermal_neutrons_supports_zero_dtt2():
@@ -143,7 +143,13 @@ def test_tof_profile_dictionary_non_convoluted_pseudo_voigt_has_no_alpha_beta():
 
 @pytest.mark.parametrize("profile_peak_shape", ["Gauss", "pseudo-Voigt"], ids=["Jorgensen", "JvD"])
 def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_peak_shape):
-    from cryspy.procedure_rhochi import rhochi_tof
+    from cryspy.refinement.experiments import tof as rhochi_tof
+    from cryspy.refinement.stages import (
+        phase as rhochi_powder_phase,
+    )
+    from cryspy.refinement.stages import (
+        profile as rhochi_powder_profile,
+    )
 
     time = numpy.array([1.0, 2.0, 3.0], dtype=float)
     ttheta_bank = numpy.deg2rad(100.0)
@@ -154,7 +160,7 @@ def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_pea
     phase_scale = numpy.array([7.0], dtype=float)
 
     monkeypatch.setattr(
-        rhochi_tof,
+        rhochi_powder_phase,
         "calc_index_hkl_multiplicity_in_range",
         lambda *args, **kwargs: (
             numpy.array([[1], [0], [0]], dtype=int),
@@ -168,31 +174,17 @@ def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_pea
     )
     monkeypatch.setattr(
         rhochi_tof,
-        "calc_f_nucl_by_dictionary",
-        lambda *args, **kwargs: (numpy.array([1.0], dtype=float), {}),
+        "calc_phase_structure_factors",
+        lambda *args, **kwargs: {"f_nucl": numpy.array([1.0], dtype=float), "flag_f_nucl": False,
+                                 "flag_para": False, "flag_ordered": False},
     )
     monkeypatch.setattr(
         rhochi_tof,
-        "calc_sft_ccs_by_dictionary",
-        lambda *args, **kwargs: (numpy.zeros((3, 3, 1), dtype=float), {}),
+        "calc_powder_iint_1d_in_field_of_phase",
+        lambda *args, **kwargs: (iint_plus, iint_minus),
     )
     monkeypatch.setattr(
-        rhochi_tof,
-        "calc_matrix_t",
-        lambda *args, **kwargs: (numpy.zeros((3, 3, 1), dtype=float), {}),
-    )
-    monkeypatch.setattr(
-        rhochi_tof,
-        "calc_m1_m2_m1t",
-        lambda *args, **kwargs: (numpy.zeros((3, 3, 1), dtype=float), {}),
-    )
-    monkeypatch.setattr(
-        rhochi_tof,
-        "calc_powder_iint_1d_para",
-        lambda *args, **kwargs: (iint_plus, iint_minus, {}, {}),
-    )
-    monkeypatch.setattr(
-        rhochi_tof,
+        rhochi_powder_profile,
         "calc_peak_shape_function",
         lambda *args, **kwargs: numpy.ones((time.size, d_hkl.size), dtype=float),
     )
@@ -261,7 +253,7 @@ def test_rhochi_tof_lorentz_factor_uses_bank_half_angle(monkeypatch, profile_pea
         0.5 * phase_scale * iint_minus * multiplicity *
         numpy.power(d_hkl, 4) * numpy.sin(0.5 * ttheta_bank)
     )
-    dict_phase = dict_in_out["dict_in_out_phase"]
+    dict_phase = dict_in_out["phases"]["phase"]
 
     numpy.testing.assert_allclose(
         dict_phase["iint_plus_with_factors"], expected_plus)

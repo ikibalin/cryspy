@@ -2,10 +2,10 @@
 channels) compared with direct loops on small arrays."""
 import numpy
 
-from cryspy.A_functions_base.local_susceptibility import calc_m_r_inv_m
-from cryspy.A_functions_base.mempy import calc_mem_chi
-from cryspy.A_functions_base.symmetry_elements import calc_asymmetric_unit_cell_indexes
-from cryspy.A_functions_base.unit_cell import calc_eq_ccs_by_unit_cell_parameters
+from cryspy.numerics.crystallography.local_susceptibility import calc_m_r_inv_m
+from cryspy.numerics.crystallography.symmetry_elements import calc_asymmetric_unit_cell_indexes
+from cryspy.numerics.crystallography.unit_cell import calc_eq_ccs_by_unit_cell_parameters
+from cryspy.numerics.mem.mempy import calc_mem_chi
 
 # P 4/m: 4-fold along c, inversion, translations 0 (rows b1, b2, b3,
 # denominator, r_11 ... r_33)

@@ -5,8 +5,10 @@ import sys
 
 import pytest
 
-from cryspy.A_functions_base.optional_import import (
-    MissingOptionalDependency, optional_module)
+from cryspy.numerics.optional_import import (
+    MissingOptionalDependency,
+    optional_module,
+)
 
 # Run in a fresh interpreter where importing matplotlib and the packages
 # it brings along fails (cryspy must not use them indirectly either).
@@ -39,7 +41,7 @@ def test_import_cryspy_without_matplotlib():
 
 def test_plot_without_matplotlib_says_what_to_install():
     result = run_without_matplotlib(
-        "from cryspy.C_item_loop_classes.cl_1_diffrn_refln import "
+        "from cryspy.cif.categories.diffrn_refln import "
         "plot_scatters_with_labels\n"
         "plot_scatters_with_labels([0., 1.], [0., 1.])\n")
     assert result.returncode != 0

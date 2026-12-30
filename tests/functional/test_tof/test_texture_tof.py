@@ -9,7 +9,7 @@ F_NAME = os.path.join(os.path.dirname(__file__), "model_gauss.rcif")
 
 
 def _chi_sq_with_texture(g_1: float):
-    with open(F_NAME, "r") as fid:
+    with open(F_NAME) as fid:
         text = fid.read()
     texture = (
         "\nloop_\n_texture_label\n_texture_g_1\n_texture_g_2\n"

@@ -5,11 +5,21 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.linear_constraints import (
-    calc_dependent_parameters, calc_soft_constraint_chi_sq, parse_linear_constraint,
-    parse_soft_constraint)
+from cryspy.numerics.linear_constraints import (
+    calc_dependent_parameters,
+    calc_soft_constraint_chi_sq,
+    parse_linear_constraint,
+    parse_soft_constraint,
+)
 
 F_NAME = os.path.join(os.path.dirname(__file__), "..", "functional", "twin_tbte3", "main.rcif")
+
+
+def read_text(f_name: str) -> str:
+    with open(f_name, encoding="utf-8") as fid:
+        return fid.read()
+
+
 PATH_1 = "tbte3.atom_site[Te1].fract_y"
 PATH_2 = "tbte3.atom_site[Te2].fract_y"
 
@@ -70,7 +80,7 @@ def test_add_constraint_errors():
 
 
 def test_unknown_mark_in_constraint_loop():
-    s_cont = open(F_NAME).read().replace("global_", 'global_\n\nloop_\n_constraint_id\n'
+    s_cont = read_text(F_NAME).replace("global_", 'global_\n\nloop_\n_constraint_id\n'
                                          '_constraint_expression\n1 "q = 1"\n', 1)
     obj = cryspy.str_to_globaln(s_cont)
     with pytest.raises(cryspy.RcifFormatError):
@@ -116,11 +126,11 @@ def test_add_soft_constraint_and_dictionary():
 
 
 def test_marked_parameters_are_found_in_dictionary():
-    """Occupancies and cell lengths are not in the table of
-    transfer_cif_names_to_dict_names: their ways are found in the
-    dictionary of the data block (the refinement failed with
-    'The constrained parameter ... is not refined')."""
-    s_cont = open(F_NAME).read()
+    """Occupancies and cell lengths were not in the old table of names of
+    the dictionary: their ways are found in the dictionary of the data
+    block (the refinement failed with 'The constrained parameter ... is
+    not refined')."""
+    s_cont = read_text(F_NAME)
     s_cont = s_cont.replace("Te1     Te   0.000000   0.928930   0.250000   1.0",
                             "Te1     Te   0.000000   0.928930   0.250000   0.79()occ1")
     s_cont = s_cont.replace("Te2     Te   0.000000   0.571030   0.250000   1.0",
@@ -145,7 +155,7 @@ COEFF_B = 8. * numpy.pi ** 2
 
 
 def take_u_constraint_object(s_replace: tuple = ()):
-    s_cont = open(F_NAME).read()
+    s_cont = read_text(F_NAME)
     for old, new in s_replace:
         s_cont = s_cont.replace(old, new)
     obj = cryspy.str_to_globaln(s_cont)
@@ -169,7 +179,7 @@ def test_constraint_in_units_of_the_object():
 
 def test_cell_angle_constraint_in_degrees():
     """Cell angles are in radians in the dictionary."""
-    s_cont = open(F_NAME).read().replace("C m c m", "P -1").replace(
+    s_cont = read_text(F_NAME).replace("C m c m", "P -1").replace(
         "_cell_angle_alpha 90.000000", "_cell_angle_alpha 90.000000()al").replace(
         "_cell_angle_beta 90.000000", "_cell_angle_beta 90.000000()be")
     s_cont = s_cont.replace("global_", 'global_\n\nloop_\n_constraint_id\n_constraint_expression\n'
@@ -200,7 +210,7 @@ def test_not_refined_constrained_parameter_is_refined():
 
 
 def test_equal_marks_refine_both_parameters():
-    s_cont = open(F_NAME).read()
+    s_cont = read_text(F_NAME)
     s_cont = s_cont.replace("Te1     Te   0.000000   0.928930   0.250000   1.0   Uiso   0.0",
                             "Te1     Te   0.000000   0.928930   0.250000   1.0   Uiso   0.01()a")
     s_cont = s_cont.replace("Te2     Te   0.000000   0.571030   0.250000   1.0   Uiso   0.0",
@@ -215,14 +225,14 @@ def test_equal_marks_refine_both_parameters():
 
 
 def test_soft_constraint_in_units_of_the_object():
-    from cryspy.procedure_rhochi.rhochi_by_dictionary import calc_punishement_function
+    from cryspy.refinement.by_dictionary import calc_punishment_function
     obj = take_u_constraint_object()
     cryspy.remove_constraint(obj, "1")
     cryspy.add_constraint(obj, "u1 + u2 = 0.02", sigma=0.001)
     atom_site = obj.crystal_tbte3.atom_site
     atom_site["Te1"].u_iso_or_equiv = 0.011
     atom_site["Te2"].u_iso_or_equiv = 0.010
-    assert calc_punishement_function(obj.get_dictionary()) == pytest.approx(1.)
+    assert calc_punishment_function(obj.get_dictionary()) == pytest.approx(1.)
 
 
 def test_u_iso_without_adp_type():
@@ -248,7 +258,7 @@ def test_marks_in_data_block_with_capital_letters():
     """data_Pbcn: names of get_variable_names are in lower case, the
     parameters are found and changed by them (the calculation failed with
     'cannot unpack non-iterable NoneType object')."""
-    s_cont = open(F_NAME).read().replace("data_tbte3", "data_TbTe3")
+    s_cont = read_text(F_NAME).replace("data_tbte3", "data_TbTe3")
     s_cont = s_cont.replace("Te1     Te   0.000000   0.928930   0.250000   1.0   Uiso   0.0",
                             "Te1     Te   0.000000   0.928930   0.250000   1.0   Uiso   0.01()rr")
     s_cont = s_cont.replace("Te2     Te   0.000000   0.571030   0.250000   1.0   Uiso   0.0",
@@ -261,3 +271,54 @@ def test_marks_in_data_block_with_capital_letters():
     name = (("global", ""), ("crystal", "tbte3"), ("atom_site", ""), ("u_iso_or_equiv", 1))
     obj.set_variable_by_name(name, 0.02)
     assert obj.get_variable_by_name(name) == 0.02
+
+
+RCIF_PUNISHMENT = """global_g
+_punishment_function "{expression}"
+
+data_fe
+_cell_length_a 5.0()a
+_cell_length_b 5.0
+_cell_length_c 5.0
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt "P m -3 m"
+"""
+
+
+def test_punishment_function_is_a_formula_of_marks():
+    """_punishment_function adds a formula of the marks to chi-square;
+    (5.0 - 4.6)**2 = 0.16 for the refined cell parameter a = 5.0."""
+    from cryspy.refinement.by_dictionary import calc_punishment_function
+    obj = cryspy.str_to_globaln(RCIF_PUNISHMENT.format(expression="(a-4.6)**2"))
+    assert calc_punishment_function(obj.get_dictionary()) == pytest.approx(0.16)
+
+
+def test_punishment_function_does_not_run_code():
+    """The file of somebody else must not run code: only numbers, marks,
+    arithmetic and the functions of soft constraints are read."""
+    obj = cryspy.str_to_globaln(RCIF_PUNISHMENT.format(
+        expression="__import__('os').getcwd() and a"))
+    with pytest.raises(cryspy.RcifFormatError, match="punishment_function"):
+        obj.get_dictionary()
+
+
+def test_punishment_function_with_not_refined_mark_is_told():
+    obj = cryspy.str_to_globaln(RCIF_PUNISHMENT.format(expression="(b-4.6)**2"))
+    with pytest.warns(cryspy.CrysPyWarning, match="b"):
+        d_obj = obj.get_dictionary()
+    assert "punishment_function" not in d_obj
+
+
+def test_punishment_function_takes_the_values_of_the_object():
+    """The marks of _punishment_function are the values of the rcif file,
+    as in the soft constraints: an angle in degrees (90.5), not the radians
+    of the dictionary (1.5795)."""
+    from cryspy.refinement.by_dictionary import calc_punishment_function
+    text = RCIF_PUNISHMENT.format(expression="al").replace(
+        "_cell_angle_alpha 90", "_cell_angle_alpha 90.5()al").replace('"P m -3 m"', '"P 1"')
+    obj = cryspy.str_to_globaln(text)
+    # the slope pi/180 of the map of units has 8 significant digits
+    # (find_changed_dict_entry): 3e-8 relative
+    assert calc_punishment_function(obj.get_dictionary()) == pytest.approx(90.5, rel=1e-7)

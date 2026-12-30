@@ -1,13 +1,13 @@
 import numpy
 
-from cryspy import Cell, SpaceGroup, AtomSiteL, AtomSiteAnisoL, Crystal
-from cryspy.A_functions_base.debye_waller_factor import \
-    calc_beta_by_u_ij, \
-    calc_b_iso_beta, \
-    calc_power_dwf_iso, \
-    calc_power_dwf_aniso, \
-    calc_dwf
-
+from cryspy import AtomSiteAnisoL, AtomSiteL, Cell, Crystal, SpaceGroup
+from cryspy.numerics.crystallography.debye_waller_factor import (
+    calc_b_iso_beta,
+    calc_beta_by_u_ij,
+    calc_dwf,
+    calc_power_dwf_aniso,
+    calc_power_dwf_iso,
+)
 
 na = numpy.newaxis
 
@@ -264,7 +264,9 @@ def test_calc_power_dwf_iso():
 
 
 def test_calc_power_dwf_aniso():
-    res, dder = calc_power_dwf_aniso(index_hkl[:, :, na, na], beta[:, na, :, na], symm_elems_r[:, na, na, :], flag_beta=True)
+    res, dder = calc_power_dwf_aniso(
+        index_hkl[:, :, na, na], beta[:, na, :, na], symm_elems_r[:, na, na, :], flag_beta=True
+    )
     print("res: ", res)
     print(power_dwf_aniso)
 

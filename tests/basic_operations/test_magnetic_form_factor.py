@@ -1,10 +1,11 @@
 import numpy
 
-from cryspy.A_functions_base.magnetic_form_factor import \
-    get_j0_j2_parameters, \
-    calc_j0,\
-    calc_j2,\
-    calc_form_factor
+from cryspy.numerics.scattering.magnetic_form_factor import (
+    calc_form_factor,
+    calc_j0,
+    calc_j2,
+    get_j0_j2_parameters,
+)
 
 na = numpy.newaxis
 
@@ -84,8 +85,17 @@ def test_calc_j2():
 
 
 def test_calc_form_factor():
-    res, dder = calc_form_factor(sthovl[na, :], lande_factor[:, na], kappa[:, na], j0_parameters[:, :, na],  j2_parameters[:, :, na],
-        flag_only_orbital=False, flag_sthovl=True, flag_kappa=True, flag_lande_factor=True)
+    res, dder = calc_form_factor(
+        sthovl[na, :],
+        lande_factor[:, na],
+        kappa[:, na],
+        j0_parameters[:, :, na],
+        j2_parameters[:, :, na],
+        flag_only_orbital=False,
+        flag_sthovl=True,
+        flag_kappa=True,
+        flag_lande_factor=True,
+    )
     print("res:", res)
     print(form_factor)
 

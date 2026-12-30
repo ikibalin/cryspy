@@ -1,7 +1,7 @@
 """Laboratory axial vectors in the Cartesian system of twin domains."""
 import numpy
 
-from cryspy.A_functions_base.unit_cell import calc_axial_vector_by_twin_domains
+from cryspy.numerics.crystallography.unit_cell import calc_axial_vector_by_twin_domains
 
 
 def test_rotation_about_c():

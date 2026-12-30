@@ -2,10 +2,17 @@
 first word of the names, or by a line "Menu:" in the docstring; "Menu: -"
 hides a function from the menus."""
 import cryspy
-from cryspy.procedure_assistant.menus import (
-    MIN_METHODS_IN_SUBMENU, UNSORTED_PROCEDURES, group_methods_for_menu,
-    group_procedures_for_menu, is_hidden_in_menu, take_first_word_menu, take_menu)
-from cryspy.procedure_assistant.procedures import describe_procedure, parse_docstring
+from cryspy.assistant.menus import (
+    MIN_METHODS_IN_SUBMENU,
+    UNSORTED_PROCEDURES,
+    group_methods_for_menu,
+    group_procedures_for_menu,
+    is_hidden_in_menu,
+    split_menu_path,
+    take_first_word_menu,
+    take_menu,
+)
+from cryspy.assistant.procedures import describe_procedure, parse_docstring
 
 
 def make(name, doc="Do something."):
@@ -113,7 +120,8 @@ def test_list_methods_by_menus(monkeypatch):
     """A long list of methods for the assistant is shown by menus (no
     method is left out), and a menu name as pattern opens the menu."""
     import os
-    from cryspy.procedure_assistant import tools
+
+    from cryspy.assistant import tools
     f_rcif = os.path.join(os.path.dirname(__file__), "..", "..", "examples",
                           "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T",
                           "rhochi_polarized_powder_1d_Ho2Ti2O7_5K_1T.rcif")
@@ -126,3 +134,12 @@ def test_list_methods_by_menus(monkeypatch):
     assert "menu Calculate: " in text and "calc_hkl" in text
     assert "estimate_background: " in text  # out of menus: with its summary
     assert "a menu name" in text
+
+
+def test_menu_path_of_file_conversions():
+    """The conversions to other programs go to File > Import / Export."""
+    assert split_menu_path("File > Import > FullProf") == ["File", "Import", "FullProf"]
+    assert split_menu_path("Calculate") == ["Calculate"]
+    d_menu = group_procedures_for_menu()
+    assert [function.__name__ for function in d_menu["File > Import > FullProf"]] == ["add_fullprof_files"]
+    assert [function.__name__ for function in d_menu["File > Export > FullProf"]] == ["save_fullprof_files"]

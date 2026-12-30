@@ -1,0 +1,197 @@
+# Synthetic data of an invented compound (Yb2O4, P 42/m n m): calculated from
+# g = (3.0, 3.0, 1.5, 0.8, 0, 0) and J = 1.5 K with a fixed random seed; the
+# refinement starts from other values.
+global_synthetic
+
+data_syn
+
+_cell_length_a 4.60
+_cell_length_b 4.60
+_cell_length_c 3.10
+_cell_angle_alpha 90.0
+_cell_angle_beta 90.0
+_cell_angle_gamma 90.0
+
+_space_group_name_H-M_ref "P 42/m n m"
+_space_group_IT_coordinate_system_code 1
+
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_adp_type
+_atom_site_B_iso_or_equiv
+Yb1 Yb3+ 0.0 0.0 0.0 1.0 Biso 0.3
+O1 O2- 0.3 0.3 0.0 1.0 Biso 0.5
+
+loop_
+_atom_site_scat_label
+_atom_site_scat_Lande
+_atom_site_scat_kappa
+Yb1 1.14 1.0
+
+loop_
+_atom_site_g_tensor_label
+_atom_site_g_tensor_g_type
+_atom_site_g_tensor_g_11
+_atom_site_g_tensor_g_22
+_atom_site_g_tensor_g_33
+_atom_site_g_tensor_g_12
+_atom_site_g_tensor_g_13
+_atom_site_g_tensor_g_23
+Yb1 Gani 2.6() 2.6 1.3() 0.5() 0.0 0.0
+
+loop_
+_atom_site_exchange_label
+_atom_site_exchange_J_type
+_atom_site_exchange_J_11
+_atom_site_exchange_J_22
+_atom_site_exchange_J_33
+_atom_site_exchange_J_12
+_atom_site_exchange_J_13
+_atom_site_exchange_J_23
+Yb1 Jiso 1.0() 0. 0. 0. 0. 0.
+data_magn
+
+_setup_temperature 2.0
+
+loop_
+_phase_label
+_phase_scale
+ syn 1.0
+
+loop_
+_magnetization_meas_field
+_magnetization_meas_field_theta
+_magnetization_meas_field_phi
+_magnetization_meas_temperature
+_magnetization_meas_m_parallel
+_magnetization_meas_m_parallel_sigma
+ 0.25 0.0 0.0 . 1.1035 0.0608
+ 0.50 0.0 0.0 . 2.2186 0.0716
+ 1.00 0.0 0.0 . 4.3097 0.0928
+ 2.00 0.0 0.0 . 8.0746 0.1325
+ 3.00 0.0 0.0 . 11.8104 0.1666
+ 5.00 0.0 0.0 . 16.5121 0.2142
+ 7.00 0.0 0.0 . 18.6711 0.2380
+ 9.00 0.0 0.0 . 19.9507 0.2481
+ 0.25 90.0 0.0 . 4.6608 0.0963
+ 0.50 90.0 0.0 . 9.2001 0.1416
+ 1.00 90.0 0.0 . 17.6129 0.2261
+ 2.00 90.0 0.0 . 30.6405 0.3545
+ 3.00 90.0 0.0 . 37.1073 0.4242
+ 5.00 90.0 0.0 . 41.5473 0.4662
+ 7.00 90.0 0.0 . 41.9730 0.4720
+ 9.00 90.0 0.0 . 42.5563 0.4727
+ 0.25 90.0 45.0 . 4.6256 0.0962
+ 0.50 90.0 45.0 . 9.0871 0.1413
+ 1.00 90.0 45.0 . 17.2155 0.2239
+ 2.00 90.0 45.0 . 29.2472 0.3434
+ 3.00 90.0 45.0 . 35.5298 0.4053
+ 5.00 90.0 45.0 . 39.5852 0.4471
+ 7.00 90.0 45.0 . 41.1923 0.4560
+ 9.00 90.0 45.0 . 41.2599 0.4580
+ 0.25 45.0 0.0 . 2.6433 0.0786
+ 0.50 45.0 0.0 . 5.4755 0.1068
+ 1.00 45.0 0.0 . 11.0499 0.1608
+ 2.00 45.0 0.0 . 20.0668 0.2517
+ 3.00 45.0 0.0 . 26.4011 0.3133
+ 5.00 45.0 0.0 . 31.7396 0.3666
+ 7.00 45.0 0.0 . 33.6975 0.3789
+ 9.00 45.0 0.0 . 32.7205 0.3814
+ 1.00 0.0 30.0 . 4.2440 0.0928
+ 1.00 15.0 30.0 . 5.4138 0.1021
+ 1.00 30.0 30.0 . 7.7844 0.1270
+ 1.00 45.0 30.0 . 11.1415 0.1604
+ 1.00 60.0 30.0 . 14.1823 0.1928
+ 1.00 75.0 30.0 . 16.2489 0.2160
+ 1.00 90.0 30.0 . 17.4821 0.2244
+ 1.00 105.0 30.0 . 16.6285 0.2160
+ 1.00 120.0 30.0 . 14.0448 0.1928
+ 1.00 135.0 30.0 . 10.9256 0.1604
+ 1.00 150.0 30.0 . 7.6931 0.1270
+ 1.00 165.0 30.0 . 5.1089 0.1021
+ 1.00 180.0 30.0 . 4.2699 0.0928
+ 0.50 0.0 0.0 10.0 0.5011 0.0550
+ 2.00 0.0 0.0 10.0 1.9804 0.0698
+ 5.00 0.0 0.0 10.0 4.8177 0.0987
+
+data_flip
+
+_setup_wavelength 0.84
+_setup_field 2.0
+_setup_temperature 2.0
+_setup_radiation neutrons
+
+_diffrn_orient_matrix_ub_11 0.2174
+_diffrn_orient_matrix_ub_12 0.0
+_diffrn_orient_matrix_ub_13 0.0
+_diffrn_orient_matrix_ub_21 0.0
+_diffrn_orient_matrix_ub_22 0.0
+_diffrn_orient_matrix_ub_23 0.3226
+_diffrn_orient_matrix_ub_31 0.0
+_diffrn_orient_matrix_ub_32 -0.2174
+_diffrn_orient_matrix_ub_33 0.0
+_diffrn_orient_matrix_type CCSL
+
+_diffrn_radiation_polarization 0.95
+_diffrn_radiation_efficiency 1.0
+
+_extinction_model gauss
+_extinction_mosaicity 100.0
+_extinction_radius 10.0
+
+_phase_label syn
+_phase_scale 1.0
+
+loop_
+_diffrn_refln_index_h
+_diffrn_refln_index_k
+_diffrn_refln_index_l
+_diffrn_refln_fr
+_diffrn_refln_fr_sigma
+_diffrn_refln_excluded
+ -2 -2 0 1.17928 0.01177 False
+ -2 -2 2 1.21125 0.01218 False
+ -2 -1 1 1.50808 0.01514 False
+ -2 0 0 28.17758 0.28883 False
+ -2 0 2 10.76684 0.10576 False
+ -2 1 1 1.53166 0.01514 False
+ -2 2 0 1.17322 0.01177 False
+ -2 2 2 1.22704 0.01218 False
+ -1 -2 1 1.24033 0.01237 False
+ -1 -1 0 1.38599 0.01394 False
+ -1 -1 2 1.59816 0.01583 False
+ -1 0 1 2.96245 0.02972 False
+ -1 1 0 1.38912 0.01394 False
+ -1 1 2 1.57015 0.01583 False
+ -1 2 1 1.24248 0.01237 False
+ 0 -2 0 0.99901 0.01000 False
+ 0 -2 1 1.00545 0.01000 False
+ 0 -2 2 4.18431 0.04210 False
+ 0 -1 1 2.06526 0.02063 False
+ 0 -1 2 0.99108 0.01000 False
+ 0 0 1 1.00841 0.01000 False
+ 0 0 2 1.28166 0.01279 False
+ 0 1 1 2.06946 0.02063 False
+ 0 1 2 1.00411 0.01000 False
+ 0 2 0 0.98989 0.01000 False
+ 0 2 1 1.00783 0.01000 False
+ 0 2 2 4.29646 0.04210 False
+ 1 -2 1 1.21659 0.01237 False
+ 1 -1 0 1.36960 0.01394 False
+ 1 -1 2 1.55887 0.01583 False
+ 1 0 1 2.99669 0.02972 False
+ 1 1 0 1.39550 0.01394 False
+ 1 1 2 1.59975 0.01583 False
+ 1 2 1 1.24579 0.01237 False
+ 2 -2 0 1.17953 0.01177 False
+ 2 -2 2 1.22108 0.01218 False
+ 2 -1 1 1.51176 0.01514 False
+ 2 0 0 29.13358 0.28883 False
+ 2 0 2 10.45701 0.10576 False
+ 2 1 1 1.50795 0.01514 False
+

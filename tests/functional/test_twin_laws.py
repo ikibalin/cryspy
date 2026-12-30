@@ -5,7 +5,7 @@ import os
 import numpy
 
 import cryspy
-from cryspy.procedure_rhochi.rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
+from cryspy.refinement.experiments.diffrn import calc_chi_sq_for_diffrn_by_dictionary
 
 F_NAME = os.path.join(os.path.dirname(__file__), "twin_tbte3", "main.rcif")
 

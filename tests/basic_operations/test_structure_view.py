@@ -6,11 +6,18 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.structure_scene import (
-    calc_adp_probability_factor, calc_atoms_in_cells, calc_atoms_in_unit_cell,
-    calc_box_mesh, calc_cell_edges, calc_ellipsoid_matrix_by_adp,
-    calc_ellipsoid_matrix_by_susceptibility, calc_ellipsoid_mesh,
-    calc_flags_non_positive_definite, calc_structure_scene)
+from cryspy.numerics.crystallography.structure_scene import (
+    calc_adp_probability_factor,
+    calc_atoms_in_cells,
+    calc_atoms_in_unit_cell,
+    calc_box_mesh,
+    calc_cell_edges,
+    calc_ellipsoid_matrix_by_adp,
+    calc_ellipsoid_matrix_by_susceptibility,
+    calc_ellipsoid_mesh,
+    calc_flags_non_positive_definite,
+    calc_structure_scene,
+)
 
 DIR_EXAMPLES = os.path.join(
     os.path.dirname(__file__), os.pardir, os.pardir, "examples")
@@ -309,7 +316,9 @@ def take_density_function(fract):
 
 
 def test_density_grid_from_asymmetric_points():
-    from cryspy.A_functions_base.function_3_den_file import calc_density_grid_by_den_data
+    from cryspy.numerics.mem.den_file import (
+        calc_density_grid_by_den_data,
+    )
     n_abc = numpy.array([8, 6, 4])
     sym_elems = numpy.array([IDENTITY, [0, 1, 0, 2, -1, 0, 0, 0, 1, 0, 0, 0, -1]]).transpose()
     shift = numpy.array([[0, 0, 0, 1], [1, 1, 0, 2]]).transpose()
@@ -344,7 +353,7 @@ def test_density_grid_from_asymmetric_points():
 
 
 def test_cube_text_of_density():
-    from cryspy.A_functions_base.structure_scene import BOHR_IN_ANGSTROM, form_cube_text
+    from cryspy.numerics.crystallography.structure_scene import BOHR_IN_ANGSTROM, form_cube_text
     grid = numpy.arange(24, dtype=float).reshape(4, 3, 2)
     text = form_cube_text(numpy.diag([4., 3., 2.]), grid, n_cells=(2, 1, 1))
     lines = text.splitlines()
@@ -370,3 +379,23 @@ def test_mem_density_isosurfaces_in_view():
     html = crystal.get_structure_view_html(
         dataclasses.replace(settings, density_file_subtracted=F_YTIO3_DEN), js="3Dmol-min.js")
     assert "addVolumetricData" not in html
+
+
+def test_view_cells_show_the_magnetic_period():
+    from cryspy.cif.functions.view_structure import calc_view_cells
+    k_vectors = numpy.array([[1. / 3., 0.], [0., 0.25], [0., 0.]])
+    assert calc_view_cells((1, 1, 1), k_vectors) == (3, 4, 1)
+    assert calc_view_cells((5, 2, 2), k_vectors) == (5, 4, 2)  # the user's larger numbers are kept
+    assert calc_view_cells((1, 1, 1), numpy.array([[0.5], [0.], [1. / 8.]])) == (2, 1, 6)  # at most 6
+    assert calc_view_cells((1, 1, 1), numpy.array([[0.2817], [0.], [0.]])) == (4, 1, 1)  # incommensurate
+    assert calc_view_cells((1, 1, 1), numpy.array([[0.3333], [0.], [0.]])) == (3, 1, 1)  # typed for 1/3
+
+
+def test_uniform_moments_and_waves_add():
+    from cryspy.model.crystal import add_moments_xyz
+    uniform = numpy.array([[1., numpy.nan, numpy.nan], [0., numpy.nan, numpy.nan], [0., numpy.nan, numpy.nan]])
+    waves = numpy.array([[0.5, 2., numpy.nan], [0., 0., numpy.nan], [1., 0., numpy.nan]])
+    total = add_moments_xyz(uniform, waves)
+    numpy.testing.assert_allclose(total[:, :2], [[1.5, 2.], [0., 0.], [1., 0.]])
+    assert numpy.all(numpy.isnan(total[:, 2]))
+    assert add_moments_xyz(None, waves) is waves

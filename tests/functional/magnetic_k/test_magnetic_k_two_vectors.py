@@ -9,14 +9,14 @@ import warnings
 
 import numpy
 import pytest
+from magnetic_k_reference import calc_f_m_perp, generate_moments_multi_k
 
 import cryspy
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     calc_f_m_perp_k_by_dictionary,
     calc_moment_modulation_by_dictionary,
     calc_moments_at_positions,
 )
-from magnetic_k_reference import calc_f_m_perp, generate_moments_multi_k
 
 CELL = (4.1, 5.3, 6.2, 90., 97., 90.)
 K_VECTORS = ((1. / 3., 0., 0.), (0., 0.25, 0.))
@@ -151,7 +151,7 @@ def test_supercell_and_report_of_two_propagation_vectors():
 
 
 def test_operation_exchanging_propagation_vectors_is_refused():
-    from cryspy.A_functions_base.structure_factor_magnetic_k import parse_ssg_operation
+    from cryspy.numerics.scattering.structure_factor_magnetic_k import parse_ssg_operation
     with pytest.raises(ValueError, match="exchange"):
         parse_ssg_operation("x2,x1,x3,x5,x4,+1")
 
@@ -159,7 +159,7 @@ def test_operation_exchanging_propagation_vectors_is_refused():
 def take_waves(crystal, n_wave, rng=None):
     """{label: (position, Fourier (n_wave, 3, 2))} of the crystal; with rng,
     random values of the free symmform symbols (per atom and wave)."""
-    from cryspy.A_functions_base.magnetic_k_symmetry import parse_symmform
+    from cryspy.numerics.crystallography.magnetic_k_symmetry import parse_symmform
     d_symbol, atoms = {}, {}
     for atom in crystal.atom_site.items:
         fourier = numpy.zeros((n_wave, 3, 2))
@@ -298,3 +298,24 @@ def test_powder_pattern_of_two_propagation_vectors_equals_supercell():
     n_cell_sq = float(numpy.prod(N_CELL)) ** 2
     numpy.testing.assert_allclose(signal_s, n_cell_sq * signal_k,
                                   rtol=1e-6, atol=1e-6 * signal_s.max())
+
+
+def test_view_of_two_propagation_vectors():
+    """The 3D view shows the magnetic supercell 3 x 4 x 1 by itself, with the
+    moments of the reference at every atom."""
+    from cryspy.cif.functions.view_structure import StructureViewSettings
+    crystal = form_crystal()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        scene = crystal.get_structure_scene(StructureViewSettings(show_boundary_atoms=False))
+    assert scene["n_cells"] == tuple(N_CELL)
+    m_m_norm = numpy.array(crystal.cell.m_m_norm, dtype=float)
+    n_site = 0
+    for l_site in take_reference_sites().values():
+        for position, moment in l_site:
+            distance = numpy.abs(scene["atom_fract_xyz"] - numpy.asarray(position)[:, None]).max(axis=0)
+            i_atom = int(numpy.argmin(distance))
+            assert distance[i_atom] < 1e-6
+            numpy.testing.assert_allclose(scene["moment_xyz"][:, i_atom], m_m_norm @ moment, atol=1e-8)
+            n_site += 1
+    assert n_site == 12 * (4 + 1 + 4)

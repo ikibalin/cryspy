@@ -1,5 +1,7 @@
 import os
+
 import cryspy
+
 
 def test_calc_FR_2channel():
     dir = os.path.dirname(__file__)

@@ -16,7 +16,7 @@ DIR_CRYSPY = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__f
 SCRIPT = """
 import json, sys
 import cryspy
-from cryspy.procedure_rhochi.rhochi_by_dictionary import rhochi_calc_chi_sq_by_dictionary
+from cryspy.refinement.by_dictionary import rhochi_calc_chi_sq_by_dictionary
 global_dict = cryspy.load_file(sys.argv[1]).get_dictionary()
 # several parameters of the crystal and of the experiment, as in a refinement
 for key in ("flags_atom_b_iso", "flags_atom_fract_xyz"):

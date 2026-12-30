@@ -1,4 +1,4 @@
-"""Help pages and assistant tools (cryspy.procedure_assistant)."""
+"""Help pages and assistant tools (cryspy.assistant)."""
 import json
 import os
 import re
@@ -7,9 +7,11 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant import help as cryspy_help
-from cryspy.procedure_assistant.parameters import (
-    find_parameter_records, take_parameter_record)
+from cryspy.assistant import help as cryspy_help
+from cryspy.assistant.parameters import (
+    find_parameter_records,
+    take_parameter_record,
+)
 
 RCIF = """global_
 
@@ -41,8 +43,7 @@ def take_object():
 
 
 def take_all_cif_tags() -> set:
-    from cryspy.C_item_loop_classes.cl_1_atom_rho_multipole import \
-        AtomRhoMultipole
+    from cryspy.cif.categories.atom_rho_multipole import AtomRhoMultipole
     set_tag = set()
     for item_class in cryspy.L_ITEM_CLASS + [AtomRhoMultipole]:
         for name in item_class.ATTR_CIF:
@@ -103,6 +104,17 @@ def test_get_help_by_name_and_unknown():
     assert "Nothing is found" in cryspy.get_help("zzzz qqqq")
     # a common word of the text of a page ("else") does not find the page
     assert "Nothing is found" in cryspy.get_help("And what else do you know?")
+
+
+def test_formula_of_the_peak_widths_is_in_the_help_and_the_category():
+    """R&R asked for the formula of the widths of the powder peaks and its
+    units: the help and describe_category give it (one line, no indents)."""
+    for query in ("peak width formula of the resolution U V W", "Caglioti FWHM"):
+        text = cryspy.get_help(query)
+        assert "H_G² = U tan²θ + V tanθ + W" in text and "H_L = X tanθ + Y / cosθ" in text, query
+    text = cryspy.call_assistant_tool(None, "describe_category", {"name": "pd_instr_resolution"})["text"]
+    line = text.split("\n")[0]
+    assert "H_L = X tanθ + Y/cosθ (X Y in degrees)" in line and "  " not in line
 
 
 def test_category_pages_for_all_classes():
@@ -186,6 +198,25 @@ def test_patterns_of_requests(pattern, n_record):
     assert len(find_parameter_records(take_object(), pattern)) == n_record
 
 
+def test_unset_optional_parameter_is_named():
+    """The strain Y of a phase absent from the file is not a parameter
+    yet: the error names its path and says how to give it a value (it read
+    as the value 'y' of local axes before), then it can be refined."""
+    dir_cryspy = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    obj = cryspy.load_file(os.path.join(
+        dir_cryspy, "examples", "rhochi_unpolarized_powder_1d_PbSO4", "rhochi_unpolarized_powder_1d_PbSO4.rcif"))
+    phase = obj.pd_pd.phase.items[0]
+    assert not phase.is_attribute("y")
+    call = cryspy.call_assistant_tool
+    result = call(obj, "refine_parameters", {"pattern": "phase.y"})
+    assert result["flag_error"]
+    assert f"pd_pd.phase[{phase.label}].y is not set yet" in result["text"]
+    assert "set_attribute" in result["text"] and "atom_local_axes" not in result["text"]
+    call(obj, "set_attribute", {"path": f"pd_pd.phase[{phase.label}].y", "value": 0.})
+    result = call(obj, "refine_parameters", {"pattern": "phase.y"})
+    assert not result["flag_error"] and phase.y_refinement
+
+
 def test_no_match_is_error_with_names():
     obj = take_object()
     result = cryspy.call_assistant_tool(
@@ -247,7 +278,7 @@ def tool_plan(cryspy_object, cell: list, geometry: str,
 
 @pytest.fixture
 def plan_tool(monkeypatch):
-    from cryspy.procedure_assistant import tools
+    from cryspy.assistant import tools
     tool = tools.AssistantTool(
         "plan_measurement", "Plan of the measurement.", tool_plan,
         {"cell": {"type": "array", "items": {"type": "number"},
@@ -299,6 +330,35 @@ def test_wrong_answer_is_explained(plan_tool, text, message):
     d_cell = cryspy.call_assistant_tool(None, "plan_measurement", {})["missing"][0]
     with pytest.raises(ValueError, match=re.escape(message)):
         cryspy.convert_assistant_answer(d_cell, text)
+
+
+D_K = {"name": "k", "question": "the propagation vector k (reciprocal lattice units)",
+       "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3,
+       "hint": "three numbers or fractions, as 0 0 1/2"}
+
+
+@pytest.mark.parametrize("text, vector", [
+    # answers as R&R of a small model gave them: refused and asked again before
+    ("k = (0, 0, 0) in reciprocal lattice units (the Gamma point), on the Mn2+ sites of "
+     "crystal_mnf2, with a start moment of 5 μB.", [0., 0., 0.]),
+    ("0 0 0 (k in reciprocal lattice units, the Gamma point). Mn2+ sites, start moment 5 μB.",
+     [0., 0., 0.]),
+    ("0 0 1/2. It is the vector of the satellites.", [0., 0., 0.5]),
+    ("[0.5, 0, 0.5] from the indexing", [0.5, 0., 0.5]),
+])
+def test_vector_answer_followed_by_a_comment_is_read(text, vector):
+    assert cryspy.convert_assistant_answer(D_K, text) == pytest.approx(vector)
+
+
+@pytest.mark.parametrize("text, message", [
+    ("0 0 1/2 or 1/2 0 0", "'or' is not a number."),  # two vectors: not clear which
+    ("0 0 0 1 (a moment of 1)", "'(a' is not a number."),  # four numbers
+    ("0 0 (the Gamma point)", "'(the' is not a number."),
+    ("Use k = 0 0 0", "'Use' is not a number."),
+])
+def test_vector_answer_that_is_not_clear_is_refused(text, message):
+    with pytest.raises(ValueError, match=re.escape(message)):
+        cryspy.convert_assistant_answer(D_K, text)
 
 
 def test_answer_types():
@@ -385,7 +445,7 @@ def test_procedure_without_object_is_error():
 
 
 def test_description_from_docstring(scale_procedure):
-    from cryspy.procedure_assistant.procedures import describe_procedure
+    from cryspy.assistant.procedures import describe_procedure
     d_procedure = describe_procedure(scale_cell)
     assert d_procedure["title"] == "Scale Cell" and d_procedure["group"] == "Scale"
     assert d_procedure["summary"] == "Test procedure: a copy of the cell scaled by the factor."
@@ -398,8 +458,8 @@ def test_description_from_docstring(scale_procedure):
 
 
 def test_description_without_docstring_sections():
-    import cryspy.procedure_mempy.mempy as mempy
-    from cryspy.procedure_assistant.procedures import describe_procedure, form_title
+    import cryspy.mem.mempy as mempy
+    from cryspy.assistant.procedures import describe_procedure, form_title
     assert form_title("rhochi_no_refinement") == "RhoChi No Refinement"
     assert form_title("mempy_cycle_with_parameters") == "MEMPy Cycle With Parameters"
     d_procedure = describe_procedure(cryspy.rhochi_rietveld_refinement_with_parameters)
@@ -412,7 +472,7 @@ def test_description_without_docstring_sections():
 def test_procedures_are_documented():
     """Every procedure of the menus has a summary and a description of its
     parameters (they become the menus, the forms and the questions)."""
-    from cryspy.procedure_assistant.procedures import describe_procedures
+    from cryspy.assistant.procedures import describe_procedures
     for d_procedure in describe_procedures():
         assert d_procedure["summary"], d_procedure["name"]
         for d_param in d_procedure["parameters"]:
@@ -456,7 +516,7 @@ def test_missing_required_argument_is_asked_from_user():
 
 
 def test_cod_asks_formula(monkeypatch):
-    from cryspy.H_functions_global import cod
+    from cryspy.io import cod
     obj = take_object()
     result = cryspy.call_assistant_tool(obj, "add_crystal_from_cod", {})
     assert not result["flag_error"]
@@ -476,7 +536,7 @@ def test_cod_asks_formula(monkeypatch):
 
 
 def test_patterns_of_all_parameters_and_regular_expressions():
-    from cryspy.procedure_assistant.parameters import find_parameter_records
+    from cryspy.assistant.parameters import find_parameter_records
     obj = cryspy.str_to_globaln("""global_
 data_cell
 _cell_length_a 5.0
@@ -491,3 +551,23 @@ _cell_angle_gamma 90
         assert len(find_parameter_records(obj, pattern)) == n_all, pattern
     for pattern in ("cell.length_.*", "cell.length_*", "*.cell.length_*"):
         assert len(find_parameter_records(obj, pattern)) == 3, pattern
+
+
+def test_unforeseen_error_of_a_tool_says_where_it_happened():
+    """An error CrysPy did not foresee (not CrysPyError) names its place in
+    the code of CrysPy, kept by the book of complaints for the developers;
+    a foreseen error is only its message."""
+    from cryspy.assistant.tools import form_tool_error
+    from cryspy.refinement.stages.phase import take_crystal_of_phase, take_unit_cell_of_phase
+    try:
+        take_unit_cell_of_phase({})
+    except KeyError as error:
+        d_out = form_tool_error("calculate", error, False)
+    assert d_out["error_place"].startswith("cryspy/refinement/stages/phase.py:")
+    assert d_out["error_place"].endswith(" take_unit_cell_of_phase")
+    assert d_out["text"].startswith("Error in calculate: KeyError: 'unit_cell_parameters' (at cryspy/refinement/")
+    try:
+        take_crystal_of_phase([], "pbcn")
+    except cryspy.RefinementError as error:
+        d_out = form_tool_error("calculate", error, False)
+    assert "error_place" not in d_out and "names no crystal" in d_out["text"]

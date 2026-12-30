@@ -7,8 +7,12 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.H_functions_global.fullprof import (
-    FullProfFormatError, load_fullprof, read_prf_columns, save_fullprof_files)
+from cryspy.io.fullprof import (
+    FullProfFormatError,
+    load_fullprof,
+    read_prf_columns,
+    save_fullprof_files,
+)
 
 DIR_TESTS = os.path.dirname(os.path.abspath(__file__))
 DIR_ROOT = os.path.dirname(os.path.dirname(DIR_TESTS))
@@ -130,7 +134,7 @@ def test_magnetic_phase_is_refused():
 def test_procedures_and_tools(tmp_path):
     """add_fullprof_files and save_fullprof_files as procedures of the
     object and as tools of AI assistants."""
-    from cryspy.procedure_assistant.tools import call_assistant_tool
+    from cryspy.assistant.tools import call_assistant_tool
     rcif_object = cryspy.GlobalN.make_container((), (), "global_")
     text = call_assistant_tool(rcif_object, "add_fullprof_files", {
         "file_pcr": os.path.join(DIR_PBSO4, "fp", "pbso4.pcr")})
@@ -147,7 +151,7 @@ def test_multi_pattern_round_trip(tmp_path):
     """Two powder experiments of one crystal -> one multi-pattern .pcr file
     (NPATT 2) with two data files -> two experiments again: the same
     chi_sq and the same refined parameters (the cell and the atoms once)."""
-    with open(os.path.join(DIR_PBSO4, "main.rcif"), "r") as fid:
+    with open(os.path.join(DIR_PBSO4, "main.rcif")) as fid:
         text = fid.read()
     text_pd = text[text.index("data_pd"):]
     rcif_object = cryspy.str_to_globaln(text + "\n" + text_pd.replace("data_pd", "data_pd2", 1))

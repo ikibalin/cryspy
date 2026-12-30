@@ -3,11 +3,11 @@ generic access of the assistant tools (also for classes defined here)."""
 import os
 
 import cryspy
-from cryspy.B_parent_classes.attributes import take_item_classes
-from cryspy.B_parent_classes.cl_1_item import ItemN
-from cryspy.B_parent_classes.cl_2_loop import LoopN
-from cryspy.B_parent_classes.cl_3_data import DataN
-from cryspy.B_parent_classes.cl_4_global import GlobalN
+from cryspy.cif.base.attributes import take_item_classes
+from cryspy.cif.base.datan import DataN
+from cryspy.cif.base.globaln import GlobalN
+from cryspy.cif.base.itemn import ItemN
+from cryspy.cif.base.loopn import LoopN
 
 
 class NewMode(ItemN):
@@ -34,7 +34,7 @@ class NewMode(ItemN):
     PREFIX = "new_mode"
 
     def __init__(self, **kwargs):
-        super(NewMode, self).__init__()
+        super().__init__()
         self.__dict__["D_MIN"] = {}
         self.__dict__["D_MAX"] = {}
         for key, attr in self.D_DEFAULT.items():
@@ -48,7 +48,7 @@ class NewModeL(LoopN):
     ATTR_INDEX = "label"
 
     def __init__(self, loop_name: str = None, **kwargs):
-        super(NewModeL, self).__init__()
+        super().__init__()
         self.__dict__["items"] = form_items(kwargs)
         self.__dict__["loop_name"] = loop_name
 
@@ -170,5 +170,5 @@ def test_rcif_marks_in_paths_are_ignored():
 
 
 def test_label_with_brackets_is_kept():
-    from cryspy.procedure_assistant.parameters import remove_value_marks
+    from cryspy.assistant.parameters import remove_value_marks
     assert remove_value_marks("atom_site[O(1)].fract_x()") == "atom_site[O(1)].fract_x"

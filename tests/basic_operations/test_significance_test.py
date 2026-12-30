@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from cryspy.A_functions_base.significance_test import calc_f_test_added_parameters
+from cryspy.numerics.significance_test import calc_f_test_added_parameters
 
 
 def test_f_value_and_p_value():

@@ -4,12 +4,22 @@ and the search of the knowledge base."""
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.knowledge_tables import (
-    take_ion_charges, take_lande_factor, take_magnetic_elements, take_magnetic_ions,
-    take_usual_ion)
-from cryspy.D_functions_item_loop.function_1_magnetic_ions import (
-    guess_magnetic_atoms, guess_magnetic_ion, has_form_factor)
-from cryspy.procedure_assistant.knowledge import split_knowledge_chunks
+from cryspy.assistant.knowledge import split_knowledge_chunks
+from cryspy.assistant.proposals import propose_magnetic_atoms
+from cryspy.cif.functions.magnetic_ions import (
+    calc_balance_valence,
+    guess_magnetic_atoms,
+    guess_magnetic_ion,
+    has_form_factor,
+    is_nonmagnetic_by_balance,
+)
+from cryspy.numerics.knowledge_tables import (
+    take_ion_charges,
+    take_lande_factor,
+    take_magnetic_elements,
+    take_magnetic_ions,
+    take_usual_ion,
+)
 
 LANTHANIDES = ("Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb")
 
@@ -121,6 +131,36 @@ def test_guess_magnetic_atoms():
     assert guess_magnetic_atoms(crystal) == ["Tb1"]
 
 
+@pytest.mark.parametrize("atoms, l_label", [
+    # Ti4+ (3d0) given in the file, as in the examples of Ho2Ti2O7: Ti was proposed as magnetic
+    ("Ho1 Ho3+ 0 0 0 1\nTi1 Ti4+ 0.5 0 0 1\nO1 O2- 0 0.5 0 1", ["Ho1"]),
+    ("Cu1 Cu1+ 0 0 0 1\nCr1 Cr3+ 0.5 0 0 1\nO1 O2- 0 0.5 0 1", ["Cr1"]),  # Cu1+: 3d10
+    # Co3+ has no moment in the table (low spin), but a high spin in some compounds
+    ("La1 La3+ 0 0 0 1\nCo1 Co3+ 0.5 0.5 0.5 1\nO1 O2- 0.5 0.5 0 1", ["Co1"]),
+    ("Eu1 Eu3+ 0 0 0 1\nO1 O2- 0.5 0.5 0 1", ["Eu1"]),  # J = 0: a Van Vleck paramagnet
+])
+def test_atoms_of_closed_shell_ions_are_not_guessed_magnetic(atoms, l_label):
+    assert guess_magnetic_atoms(form_p1_crystal(atoms)) == l_label
+
+
+def test_atoms_without_moment_by_the_charge_balance_are_doubted():
+    """Ti of Ho2Ti2O7 got a negative susceptibility in a run of R&R: with
+    Ho3+ the charge balance gives Ti4+ (3d0). Ti is still proposed (the
+    comparison of the models with and without it decides), with the doubt.
+    Ti of Ti2O3 is not doubted (Ti3+)."""
+    l_atom = ["Ho1 Ho 0 0 0 1", "Ho2 Ho 0.5 0 0 1", "Ti1 Ti 0 0.5 0 1", "Ti2 Ti 0 0 0.5 1"]
+    l_atom += [f"O{i:} O 0.{i:} 0.{i:} 0.{i:} 1" for i in range(1, 8)]
+    crystal = form_p1_crystal("\n".join(l_atom))
+    assert calc_balance_valence(crystal, "Ti") == pytest.approx(4.)
+    assert guess_magnetic_atoms(crystal) == ["Ho1", "Ho2", "Ti1", "Ti2"]
+    assert is_nonmagnetic_by_balance(crystal, "Ti") and not is_nonmagnetic_by_balance(crystal, "Ho")
+    d_proposal = propose_magnetic_atoms(crystal, {})
+    assert "charge balance gives Ti an ion without a moment" in d_proposal["s_proposal"]
+    crystal = form_p1_crystal("Ti1 Ti 0 0 0 1\nTi2 Ti 0.5 0 0 1\nO1 O 0 0.5 0 1\nO2 O 0 0 0.5 1\nO3 O 0.5 0.5 0 1")
+    assert not is_nonmagnetic_by_balance(crystal, "Ti")
+    assert "without a moment" not in propose_magnetic_atoms(crystal, {})["s_proposal"]
+
+
 def test_table_rows_are_fragments():
     content = "---\ntitle: Ions\n---\nText before.\n\n| Ion | Usual |\n|---|---|\n| Tb3+ | yes |\n"
     l_chunk = split_knowledge_chunks(content)
@@ -143,7 +183,9 @@ def test_search_knowledge(query, text):
 def test_lande_written_with_its_source():
     """lande 0: the value of the knowledge base is written to atom_site_scat
     and the report says where it comes from."""
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import add_magnetic_scattering
+    from cryspy.cif.functions.magnetic_k import (
+        add_magnetic_scattering,
+    )
     crystal = form_p1_crystal("U1 U 0 0 0 1\nFe1 Fe 0.5 0.5 0.5 1")
     l_text = add_magnetic_scattering(crystal, ["U1"], "U4+", 0.)
     assert crystal.atom_site_scat["U1"].lande == pytest.approx(0.8)
@@ -159,8 +201,12 @@ def test_absorbers_agree_with_the_database():
     database (one source of numbers for people and for the calculations)."""
     import os
     import re
-    from cryspy.A_functions_base.database import DATABASE
-    from cryspy.A_functions_base.knowledge_tables import DIR_KNOWLEDGE, read_markdown_tables
+
+    from cryspy.numerics.knowledge_tables import (
+        DIR_KNOWLEDGE,
+        read_markdown_tables,
+    )
+    from cryspy.numerics.scattering.database import DATABASE
     d_isotope = DATABASE["Isotopes"]
     key = "absorption cross section for 2200 m/s neutrons (barn)"
 
@@ -209,7 +255,7 @@ Fe Fe 0 0 0
     ("P m -3 m", 90., 4., (0.3, 0., 0.), ""),  # a line, not a point
 ])
 def test_special_k_points(name_hm, gamma, c, k_vector, label):
-    from cryspy.procedure_rhochi.rhochi_magnetic_irreps import name_special_k_point
+    from cryspy.refinement.magnetic_irreps import name_special_k_point
     assert name_special_k_point(form_cubic_crystal(name_hm, gamma, c), k_vector) == label
 
 
@@ -219,11 +265,12 @@ def test_knowledge_keywords_english_only():
     program before the search."""
     import glob
     import os
-    from cryspy.A_functions_base.knowledge_tables import DIR_KNOWLEDGE
+
+    from cryspy.numerics.knowledge_tables import DIR_KNOWLEDGE
     l_file = glob.glob(os.path.join(DIR_KNOWLEDGE, "*.md"))
     assert len(l_file) > 0
     for file_name in l_file:
-        with open(file_name, "r", encoding="utf-8") as fid:
+        with open(file_name, encoding="utf-8") as fid:
             for line in fid.read().split("\n---", 1)[0].splitlines():
                 if line.startswith("keywords:"):
                     assert line.isascii(), (os.path.basename(file_name), line)

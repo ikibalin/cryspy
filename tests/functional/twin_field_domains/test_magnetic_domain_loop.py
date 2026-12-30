@@ -9,15 +9,19 @@ import warnings
 
 import numpy
 import pytest
+from test_twin_field_domains import (
+    INDEX_HKL,
+    TWIN_LAW,
+    calc_flip_ratios,
+    form_crystal_ordered,
+    form_experiment,
+    matrix_ub_first_domain,
+)
 
 import cryspy
-from cryspy.A_functions_base.twin_domains import form_domains_by_dictionary
-from cryspy.C_item_loop_classes.cl_1_magnetic_domain import parse_magnetic_operation
-from cryspy.procedure_rhochi.rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
-
-from test_twin_field_domains import (
-    INDEX_HKL, TWIN_LAW, calc_flip_ratios, form_crystal_ordered, form_experiment,
-    matrix_ub_first_domain)
+from cryspy.cif.categories.magnetic_domain import parse_magnetic_operation
+from cryspy.numerics.crystallography.twin_domains import form_domains_by_dictionary
+from cryspy.refinement.experiments.diffrn import calc_chi_sq_for_diffrn_by_dictionary
 
 MOMENT = (0.5, 1.5, -1.0)
 # direct-space operation of the twin law TWIN_LAW (h_2 = R^T h_1)
@@ -147,3 +151,23 @@ def test_define_magnetic_domains_k0_mnf2():
     assert diffrn.magnetic_domain.operation_xyz == ["x,y,z,-1"]
     assert diffrn.magnetic_domain.fraction == [0.5]
     assert "Magnetic domains: 2" in obj.crystal_mnf2.report_magnetic_domains()
+
+
+def test_fractions_written_back_without_sigmas():
+    """The refined twin and magnetic domain fractions of the dictionary come
+    back to the object also without the names and sigmas of the refined
+    parameters, as after a refinement stopped by the user."""
+    crystal = form_crystal_ordered(MOMENT)
+    text = "\n".join([
+        form_experiment("exp", matrix_ub_first_domain(), INDEX_HKL),
+        form_jana_twin([(STRUCTURAL_LAW, 0.2, 1)]),
+        form_magnetic_domain(f"{OPERATION_ROTATION},-1", 0.3)])
+    global_object = cryspy.str_to_globaln(crystal + "\n" + text)
+    global_object.diffrn_exp.jana_twin.items[0].fraction_refinement = True
+    global_object.diffrn_exp.magnetic_domain.items[0].fraction_refinement = True
+    d_global = global_object.get_dictionary()
+    d_global["diffrn_exp"]["twin_fraction"] = numpy.array([0.25])
+    d_global["diffrn_exp"]["magnetic_domain_fraction"] = numpy.array([0.35])
+    global_object.take_parameters_from_dictionary(d_global)
+    assert global_object.diffrn_exp.jana_twin.items[0].fraction == pytest.approx(0.25)
+    assert global_object.diffrn_exp.magnetic_domain.items[0].fraction == pytest.approx(0.35)

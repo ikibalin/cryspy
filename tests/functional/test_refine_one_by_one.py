@@ -4,8 +4,8 @@ import os
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant.parameters import take_parameter_record
-from cryspy.procedure_assistant.refinement import refine_one_by_one
+from cryspy.assistant.parameters import take_parameter_record
+from cryspy.assistant.refinement import refine_one_by_one
 
 DIR = os.path.dirname(__file__)
 F_MNF2 = os.path.join(DIR, "MEM_test", "mnf2_moments", "mnf2_unpol_SC.rcif")
@@ -92,7 +92,7 @@ def test_insignificant_decrease_rejects_the_parameter():
 def test_all_parameters_skip_those_the_refinement_does_not_use():
     """'.*' (as a model writes it) means every parameter; the MEM parameters
     of the file are not used by RhoChi and are not tried."""
-    from cryspy.procedure_assistant.parameters import find_parameter_records
+    from cryspy.assistant.parameters import find_parameter_records
     obj = take_mnf2()
     for pattern in (".*", "*", "all", "all parameters that can be refined"):
         assert len(find_parameter_records(obj, pattern)) == len(find_parameter_records(obj, ""))

@@ -2,9 +2,14 @@
 import numpy
 import pytest
 
-from cryspy.procedure_rhochi.rhochi_pd_matching import (
-    MatchingPhase, fit_matching_intensities, group_equal_positions,
-    solve_nonnegative, calc_matching_signal, take_matching_mode)
+from cryspy.refinement.experiments.pd_matching import (
+    MatchingPhase,
+    calc_matching_signal,
+    fit_matching_intensities,
+    group_equal_positions,
+    solve_nonnegative,
+    take_matching_mode,
+)
 
 
 def form_phase(ttheta_hkl, multiplicity, ttheta, width=0.3):
@@ -13,7 +18,7 @@ def form_phase(ttheta_hkl, multiplicity, ttheta, width=0.3):
     column = column / (width * numpy.sqrt(2. * numpy.pi))
     return MatchingPhase(
         column=column, multiplicity=numpy.asarray(multiplicity),
-        ttheta_hkl=numpy.asarray(ttheta_hkl, dtype=float), dict_in_out_phase={})
+        position_hkl=numpy.asarray(ttheta_hkl, dtype=float), dict_in_out_phase={})
 
 
 TTHETA = numpy.linspace(0., 20., 401)

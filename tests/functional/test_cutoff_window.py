@@ -9,13 +9,20 @@ They check, on small arrays, that a positive ``cutoff_fwhm``:
 """
 import numpy
 
-from cryspy.A_functions_base import powder_diffraction_tof as tof
-from cryspy.A_functions_base.powder_diffraction_tof import (
-    tof_Jorgensen, tof_Jorgensen_VonDreele, tof_non_convoluted_pseudo_voigt,
-    calc_hpv_eta)
-from cryspy.A_functions_base.powder_diffraction_const_wavelength import (
-    calc_profile_pseudo_voight, calc_h_g, calc_h_l, calc_h_pv)
-from cryspy.A_functions_base.powder_diffraction_cutoff import cutoff_select
+from cryspy.numerics.profiles import powder_diffraction_tof as tof
+from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
+    calc_h_g,
+    calc_h_l,
+    calc_h_pv,
+    calc_profile_pseudo_voigt,
+)
+from cryspy.numerics.profiles.powder_diffraction_cutoff import cutoff_select
+from cryspy.numerics.profiles.powder_diffraction_tof import (
+    calc_hpv_eta,
+    tof_Jorgensen,
+    tof_Jorgensen_VonDreele,
+    tof_non_convoluted_pseudo_voigt,
+)
 
 na = numpy.newaxis
 SQRT_8LN2 = numpy.sqrt(8. * numpy.log(2.))
@@ -87,7 +94,7 @@ def test_cwl_pseudo_voigt_cutoff_equals_full_truncated():
     mask = numpy.abs(z) <= 30.
 
     def func(cf):
-        return calc_profile_pseudo_voight(
+        return calc_profile_pseudo_voigt(
             ttheta, ttheta_hkl, u, v, w, i_g, x, y, *p, cutoff_fwhm=cf)[0]
 
     full = func(0.)

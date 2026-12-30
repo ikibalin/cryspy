@@ -1,5 +1,7 @@
 import os
+
 import cryspy
+
 
 def test_UNPD_PbSo4():
     dir = os.path.dirname(__file__)

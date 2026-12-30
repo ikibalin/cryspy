@@ -12,7 +12,6 @@ ALLOWED = {
     ("__main__.py", None),
     ("__init__.py", "functions"),
     ("__init__.py", "classes"),
-    (os.path.join("A_functions_base", "function_2_space_group.py"), "print_long_list"),
 }
 
 
@@ -31,7 +30,7 @@ def print_lines(node, rel_name):
 
 def find_print_calls():
     l_found = []
-    for dir_path, dir_names, file_names in os.walk(DIR_CRYSPY):
+    for dir_path, _dir_names, file_names in os.walk(DIR_CRYSPY):
         for file_name in file_names:
             if not file_name.endswith(".py"):
                 continue

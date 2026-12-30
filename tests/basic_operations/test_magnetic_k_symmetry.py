@@ -1,17 +1,30 @@
 """Group of k, one-dimensional representations, superspace groups, allowed
 Fourier components (symmform), orbit splitting and magnetic domains
-(A_functions_base.magnetic_k_symmetry)."""
+(numerics.crystallography.magnetic_k_symmetry)."""
 import numpy
 import pytest
 
-from cryspy.A_functions_base.magnetic_k_symmetry import (
-    calc_axial_moment_matrix, calc_domain_matrices, calc_fourier_site_projector,
-    calc_isotropy_subgroups, calc_k_group_flags, calc_minus_k_flags,
-    calc_multiplication_table, calc_one_dimensional_irreps, calc_small_irreps,
-    form_fourier_symmform, form_operation_xyz, form_superspace_group,
-    form_symmform_constraint, parse_symmform, split_atom_orbit)
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
-    calc_superspace_operation_arrays, parse_operation_xyz)
+from cryspy.numerics.crystallography.magnetic_k_symmetry import (
+    calc_axial_moment_matrix,
+    calc_domain_matrices,
+    calc_fourier_site_projector,
+    calc_isotropy_subgroups,
+    calc_k_group_flags,
+    calc_minus_k_flags,
+    calc_multiplication_table,
+    calc_one_dimensional_irreps,
+    calc_small_irreps,
+    form_fourier_symmform,
+    form_operation_xyz,
+    form_superspace_group,
+    form_symmform_constraint,
+    parse_symmform,
+    split_atom_orbit,
+)
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
+    calc_superspace_operation_arrays,
+    parse_operation_xyz,
+)
 
 NO_CENTRING = numpy.zeros((3, 1))
 
@@ -202,7 +215,7 @@ def test_split_atom_orbit():
 
 
 def test_snap_k_vector():
-    from cryspy.A_functions_base.magnetic_k_symmetry import snap_k_vector
+    from cryspy.numerics.crystallography.magnetic_k_symmetry import snap_k_vector
     k_vector, l_note = snap_k_vector([0.3333, 0.28, 0.5])
     numpy.testing.assert_allclose(k_vector, [1. / 3., 0.28, 0.5])
     assert l_note == ["0.3333 → 1/3"]
@@ -211,8 +224,10 @@ def test_snap_k_vector():
 
 
 def test_irrep_numbers_and_superposition():
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-        form_irrep_name, take_irrep_numbers)
+    from cryspy.cif.functions.magnetic_k import (
+        form_irrep_name,
+        take_irrep_numbers,
+    )
     from cryspy.exceptions import CrysPyError
     assert take_irrep_numbers(2, 4) == [2]
     assert take_irrep_numbers("Γ3, 1", 4) == [1, 3]
@@ -226,8 +241,9 @@ def test_irrep_numbers_and_superposition():
 def test_classify_moment_modulation():
     """M = Re(A exp(-i t)): A real is collinear, A = (1, -i, 0) rotates in
     the ab plane: a helix for k || c, a cycloid for k || a."""
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import (
-        classify_moment_modulation)
+    from cryspy.cif.functions.magnetic_k import (
+        classify_moment_modulation,
+    )
     cell = numpy.array([4., 4., 4., 0.5 * numpy.pi, 0.5 * numpy.pi, 0.5 * numpy.pi])
     m_min, m_max, kind = classify_moment_modulation(
         numpy.array([2., 0., 0.], dtype=complex), [0., 0., 0.2137], cell)
@@ -245,8 +261,8 @@ def test_classify_moment_modulation():
 
 
 def take_group_of_k(name_hm, k_vector):
-    from cryspy.C_item_loop_classes.cl_2_space_group import SpaceGroup
-    from cryspy.D_functions_item_loop.function_1_magnetic_k import take_k_group
+    from cryspy.cif.categories.space_group import SpaceGroup
+    from cryspy.cif.functions.magnetic_k import take_k_group
     space_group = SpaceGroup(name_hm_alt=name_hm)
     space_group.form_object()
     return take_k_group(space_group, numpy.array(k_vector, dtype=float))
@@ -318,3 +334,45 @@ def test_isotropy_subgroups_of_two_dimensional_irrep():
                     assert isotropy["flags"][index[h, g]]
                     assert isotropy["eigen"][h] * isotropy["eigen"][g] == pytest.approx(
                         omega[h, g] * isotropy["eigen"][index[h, g]])
+
+
+def calc_multiplication_table_by_definition(op_rotation, op_translation, centring):
+    """g_i g_j = {I|L_ij} g_m with the first m that fits, operation by operation."""
+    rotation = numpy.asarray(op_rotation, dtype=float).reshape(3, 3, -1)
+    translation = numpy.asarray(op_translation, dtype=float)
+    n_s = rotation.shape[2]
+    index = numpy.full((n_s, n_s), -1)
+    lattice = numpy.zeros((3, n_s, n_s))
+    for i in range(n_s):
+        for j in range(n_s):
+            r_ij = rotation[:, :, i] @ rotation[:, :, j]
+            t_ij = rotation[:, :, i] @ translation[:, j] + translation[:, i]
+            for m in range(n_s):
+                shift = t_ij - translation[:, m]
+                if numpy.allclose(r_ij, rotation[:, :, m]) and any(
+                        numpy.allclose(shift - c_shift, numpy.round(shift - c_shift), atol=1e-6)
+                        for c_shift in centring.transpose()):
+                    index[i, j], lattice[:, i, j] = m, shift
+                    break
+    return index, lattice
+
+
+@pytest.mark.parametrize("name_hm, k_vector", [
+    ("P n m a", (0.5, 0., 0.)),
+    ("I 41/a m d", (0., 0., 0.)),  # a centring and glide planes
+    ("F d -3 m", (0., 0., 0.)),  # 48 operations, 4 centrings
+])
+def test_multiplication_table_by_its_definition(name_hm, k_vector):
+    k_group = take_group_of_k(name_hm, k_vector)
+    index, lattice = calc_multiplication_table(
+        k_group["rotation"], k_group["translation"], k_group["centring"])
+    index_definition, lattice_definition = calc_multiplication_table_by_definition(
+        k_group["rotation"], k_group["translation"], k_group["centring"])
+    numpy.testing.assert_array_equal(index, index_definition)
+    numpy.testing.assert_allclose(lattice, lattice_definition, atol=1e-12)
+
+
+def test_multiplication_table_of_operations_that_are_no_group():
+    rotation, translation = take_operations(["x,y,z", "-x,-y,z", "y,-x,z"])  # no 4-fold power
+    with pytest.raises(ValueError, match="do not form a group: the product of operations 2 and 3"):
+        calc_multiplication_table(rotation, translation, NO_CENTRING)

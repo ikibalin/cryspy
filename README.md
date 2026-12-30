@@ -16,8 +16,12 @@ magnetization densities by the maximum entropy method.
 
 - Refinement (RhoChi) of single-crystal and powder data: polarized and
   unpolarized neutrons, X-rays, 1D and 2D powder patterns, time of flight.
-- Magnetic structures in magnetic space groups (`mcif`), local magnetic
-  anisotropy by the susceptibility approach.
+- Magnetic structures in magnetic space groups (`mcif`) and modulated
+  magnetic structures with one or several propagation vectors (multi-k,
+  commensurate or incommensurate, magnetic superspace groups of msCIF with
+  `cell_wave_vector`), local magnetic anisotropy by the susceptibility
+  approach.
+- Conversion to and from FullProf (`.pcr`) and Mag2Pol (`.xml`) files.
 - Spin and magnetization density reconstruction by the maximum entropy
   method (MEMPy).
 - Input and output in `.rcif`, a CIF-like format built on the IUCr Core CIF

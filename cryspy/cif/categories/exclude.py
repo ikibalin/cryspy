@@ -1,0 +1,87 @@
+"""Classes Exclude, ExcludeL."""
+
+from cryspy.cif.base.itemn import ItemN
+from cryspy.cif.base.loopn import LoopN
+from cryspy.numerics.objects import form_items_by_dictionary
+
+
+class Exclude(ItemN):
+    """
+    Excluding region in data refinement.
+
+    Attributes
+    ----------
+        - ttheta_min, ttheta_max, id, phi_min, phi_max,
+          time_min, time_max (optional)
+
+    Attributes time_min, time_max are used for TOF calculations
+    """
+
+    ATTR_MANDATORY_NAMES = ()
+    ATTR_MANDATORY_TYPES = ()
+    ATTR_MANDATORY_CIF = ()
+
+    ATTR_OPTIONAL_NAMES = ("id", "ttheta_min", "ttheta_max", "phi_min",
+                           "phi_max", "time_min", "time_max", "gamma_min", "gamma_max", "nu_min", "nu_max")
+    ATTR_OPTIONAL_TYPES = (str, float, float, float, float, float, float, float, float, float, float)
+    ATTR_OPTIONAL_CIF = ("id", "2theta_min", "2theta_max", "phi_min",
+                         "phi_max", "time_min", "time_max", "gamma_min", "gamma_max", "nu_min", "nu_max")
+
+    ATTR_NAMES = ATTR_MANDATORY_NAMES + ATTR_OPTIONAL_NAMES
+    ATTR_TYPES = ATTR_MANDATORY_TYPES + ATTR_OPTIONAL_TYPES
+    ATTR_CIF = ATTR_MANDATORY_CIF + ATTR_OPTIONAL_CIF
+
+    ATTR_INT_NAMES = ()
+    ATTR_INT_PROTECTED_NAMES = ()
+
+    # parameters considered are refined parameters
+    ATTR_REF = ()
+    ATTR_SIGMA = tuple([f"{_h:}_sigma" for _h in ATTR_REF])
+    ATTR_CONSTR_FLAG = tuple([f"{_h:}_constraint" for _h in ATTR_REF])
+    ATTR_REF_FLAG = tuple([f"{_h:}_refinement" for _h in ATTR_REF])
+    ATTR_CONSTR_MARK = tuple([f"{_h:}_mark" for _h in ATTR_REF])
+
+    # constraints on the parameters
+    D_CONSTRAINTS = {}
+
+    # default values for the parameters
+    D_DEFAULT = {}
+    for key in ATTR_SIGMA:
+        D_DEFAULT[key] = 0.
+    for key in (ATTR_CONSTR_FLAG + ATTR_REF_FLAG):
+        D_DEFAULT[key] = False
+    for key in ATTR_CONSTR_MARK:
+        D_DEFAULT[key] = ""
+
+    PREFIX = "exclude"
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__()
+
+        # defined for any integer and float parameters
+        D_MIN = {"ttheta_min": 0., "ttheta_max": 0., "phi_min": -90.,
+                 "phi_max": -90., "time_low": 0., "time_high": 0.}
+
+        # defined for ani integer and float parameters
+        D_MAX = {"ttheta_min": 180., "ttheta_max": 180., "phi_min": 90.,
+                 "phi_max": 90.}
+
+        self.__dict__["D_MIN"] = D_MIN
+        self.__dict__["D_MAX"] = D_MAX
+        for key, attr in self.D_DEFAULT.items():
+            setattr(self, key, attr)
+        for key, attr in kwargs.items():
+            setattr(self, key, attr)
+
+
+class ExcludeL(LoopN):
+    """    Excluding regions in data refinement.
+    """
+
+    ITEM_CLASS = Exclude
+    ATTR_INDEX = "id"
+
+    def __init__(self, loop_name: str = None, **kwargs) -> None:
+        super().__init__()
+        self.__dict__["items"] = form_items_by_dictionary(self.ITEM_CLASS, kwargs)
+        self.__dict__["loop_name"] = loop_name

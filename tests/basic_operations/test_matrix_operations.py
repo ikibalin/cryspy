@@ -1,11 +1,20 @@
 import math
+
 import numpy
 import numpy.linalg
 
-from cryspy.A_functions_base.matrix_operations import \
-    calc_m_q_mt, calc_m1_m2, calc_q1_q2_q1, calc_m_q_inv_m, calc_mt_m, \
-    calc_det_m, calc_inv_m, calc_m1_m2_inv_m1, calc_m1_m2_m1t, \
-    calc_vt_m_v
+from cryspy.numerics.matrix_operations import (
+    calc_det_m,
+    calc_inv_m,
+    calc_m1_m2,
+    calc_m1_m2_inv_m1,
+    calc_m1_m2_m1t,
+    calc_m_q_inv_m,
+    calc_m_q_mt,
+    calc_mt_m,
+    calc_q1_q2_q1,
+    calc_vt_m_v,
+)
 
 m_11, m_12, m_13 =  1., -1., 5.
 m_21, m_22, m_23 =  17., 8., 1.2
@@ -193,7 +202,7 @@ def test_calc_vt_m_v():
 def test_transpose_m_and_det_m_derivatives():
     """Analytical derivatives of transpose_m and calc_det_m against finite
     differences (both were zero or wrong before)."""
-    from cryspy.A_functions_base.matrix_operations import transpose_m
+    from cryspy.numerics.matrix_operations import transpose_m
     m = numpy.array([[m_11, m_12, m_13, m_21, m_22, m_23, m_31, m_32, m_33],
                      [m2_11, m2_12, m2_13, m2_21, m2_22, m2_23, m2_31, m2_32, m2_33]],
                     dtype=float).T

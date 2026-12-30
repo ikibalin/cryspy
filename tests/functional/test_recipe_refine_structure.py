@@ -2,7 +2,7 @@
 import os
 
 import cryspy
-from cryspy.procedure_assistant.parameters import take_parameter_record
+from cryspy.assistant.parameters import take_parameter_record
 
 DIR = os.path.dirname(__file__)
 F_MNF2 = os.path.join(DIR, "MEM_test", "mnf2_moments", "mnf2_unpol_SC.rcif")
@@ -63,5 +63,6 @@ def test_single_crystal_recipe_gives_extinction_start_values():
 def test_diagnose_fit_names_the_findings():
     obj = cryspy.file_to_globaln(F_MNF2)
     text = cryspy.call_assistant_tool(obj, "diagnose_fit")["text"]
-    assert text.startswith("diffrn_exp1:")
+    assert text.startswith("Diagnosed: a model calculated at the present parameters")
+    assert text.splitlines()[1] == "diffrn_exp1:"
     assert "- SCALE:" in text and "- EXTINCTION:" in text and "- WORST:" in text

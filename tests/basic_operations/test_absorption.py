@@ -5,14 +5,19 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.absorption import (
-    calc_absorption_coefficients_by_composition, calc_absorption_coefficients_by_dictionary,
+from cryspy.numerics.scattering.absorption import (
+    calc_absorption_coefficients_by_composition,
+    calc_absorption_coefficients_by_dictionary,
     calc_beam_directions_by_angles,
-    calc_beam_directions_normal_beam, calc_euler_zyz_by_rotation_matrix,
-    calc_rotation_matrix_busing_levy, calc_rotation_matrix_by_euler_zyz,
-    calc_transmission_ellipsoid, calc_transmission_sphere_zero_angle,
-    take_neutron_cross_sections)
-from cryspy.procedure_rhochi.rhochi_diffrn import calc_chi_sq_for_diffrn_by_dictionary
+    calc_beam_directions_normal_beam,
+    calc_euler_zyz_by_rotation_matrix,
+    calc_rotation_matrix_busing_levy,
+    calc_rotation_matrix_by_euler_zyz,
+    calc_transmission_ellipsoid,
+    calc_transmission_sphere_zero_angle,
+    take_neutron_cross_sections,
+)
+from cryspy.refinement.experiments.diffrn import calc_chi_sq_for_diffrn_by_dictionary
 
 DIR_FUNCTIONAL = os.path.join(os.path.dirname(os.path.dirname(__file__)), "functional")
 F_TBTE3 = os.path.join(DIR_FUNCTIONAL, "twin_tbte3", "main.rcif")
@@ -241,7 +246,14 @@ def test_derivatives_of_absorption_parameters(f_name, flag_mu):
 def test_estimate_and_apply_by_assistant():
     obj = cryspy.load_file(F_TBTE3)
     result = cryspy.call_assistant_tool(obj, "estimate_absorption", {})
-    assert result["missing"][0]["name"] == "crystal_size"
+    d_missing = result["missing"][0]
+    assert d_missing["name"] == "crystal_size" and d_missing["options"] == ["not known"]
+    # a size that is not known is an answer: the transmissions of a few sizes, no question again
+    for text in ("not known", "Not sure.", "не знаю"):
+        assert cryspy.convert_assistant_answer(d_missing, text) == 0.
+    result = cryspy.call_assistant_tool(obj, "estimate_absorption", {"crystal_size": 0.})
+    assert result["missing"] == [] and "The size of the crystal is not known" in result["text"]
+    assert "D = 2 mm" in result["text"]
     result = cryspy.call_assistant_tool(obj, "estimate_absorption", {"crystal_size": 2.})
     assert "NOT needed" in result["text"]
     assert "mu = 0.059" in result["text"]
@@ -289,7 +301,9 @@ def test_mu_from_the_phase_of_the_experiment():
     assert cryspy.rhochi_no_refinement(obj)["chi_sq"] == pytest.approx(chi_sq_phase, rel=1e-8)
     assert take_transmission(obj, diffrn).min() == pytest.approx(t_min, rel=1e-8)
     # an element starting with D is not deuterium
-    from cryspy.procedure_rhochi.rhochi_absorption import calc_absorption_coefficient_of_crystal
+    from cryspy.refinement.absorption import (
+        calc_absorption_coefficient_of_crystal,
+    )
     crystal = obj.crystal_tbte3
     crystal.atom_site.items[0].type_symbol = "Dy"
     d_mu = calc_absorption_coefficient_of_crystal(crystal, 1.)
@@ -331,7 +345,7 @@ def test_twins_of_the_laue_class_keep_equivalents():
     tetragonal orthorhombic crystal, a rotation of 90 degrees about b, a
     cyclic permutation) map the class mmm onto itself, so the equivalents
     stay equivalent; a shear does not."""
-    from cryspy.procedure_rhochi.rhochi_absorption import are_twins_laue_invariant
+    from cryspy.refinement.absorption import are_twins_laue_invariant
     l_sign = [numpy.diag([sx, sy, sz]) for sx in (1, -1) for sy in (1, -1) for sz in (1, -1)]
     rotations = numpy.array(l_sign, dtype=float)
     swap_ac = numpy.array([[0, 0, 1], [0, 1, 0], [1, 0, 0]], dtype=float)

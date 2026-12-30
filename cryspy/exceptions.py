@@ -7,7 +7,6 @@ place before, so existing ``except ValueError`` / ``except AttributeError``
 """
 
 
-from typing import List
 
 
 class CrysPyError(Exception):
@@ -29,7 +28,7 @@ class ArgumentsNeeded(Exception):
     shown as buttons; the user may type another one), "proposal" (a value
     known already, the user confirms it), "s_proposal" (its text)."""
 
-    def __init__(self, l_missing: List[dict], message: str = ""):
+    def __init__(self, l_missing: list[dict], message: str = ""):
         super().__init__(message)
         self.l_missing = l_missing
         self.message = message

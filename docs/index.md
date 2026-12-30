@@ -6,8 +6,11 @@ crystals:
 
 - refinement (RhoChi) of single-crystal and powder data: polarized and
   unpolarized neutrons, X-rays, 1D and 2D powder patterns, time of flight;
-- magnetic structures in magnetic space groups, local magnetic anisotropy by
-  the susceptibility approach;
+- magnetic structures in magnetic space groups and modulated magnetic
+  structures with one or several propagation vectors (multi-k, commensurate
+  or incommensurate, magnetic superspace groups with `cell_wave_vector`),
+  local magnetic anisotropy by the susceptibility approach;
+- conversion to and from FullProf (`.pcr`) and Mag2Pol (`.xml`) files;
 - spin and magnetization density reconstruction by the maximum entropy
   method (MEMPy).
 
@@ -44,7 +47,7 @@ with open("refined.rcif", "w") as fid:
 
 The file is one of the [examples](examples/index.md). The
 [guides](guides/refinement.md) explain each part of the model; the
-[API reference](api/procedure_rhochi.md) lists all functions and classes.
+[API reference](api/refinement.md) lists all functions and classes.
 
 ## Messages, progress and errors
 

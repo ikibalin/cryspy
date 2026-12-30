@@ -1,9 +1,9 @@
 """Recipes and the history of refinements for AI assistants."""
 import cryspy
-from cryspy.procedure_assistant import history
-from cryspy.procedure_assistant.parameters import take_parameter_record
-from cryspy.procedure_assistant.recipes import check_recipe, take_recipe, take_recipes
-from cryspy.procedure_assistant.tools import take_assistant_tool
+from cryspy.assistant import history
+from cryspy.assistant.parameters import take_parameter_record
+from cryspy.assistant.recipes import check_recipe, take_recipe, take_recipes, take_step_warnings
+from cryspy.assistant.tools import take_assistant_tool
 
 RCIF = """global_
 
@@ -50,7 +50,8 @@ def test_every_recipe_file_of_cryspy_is_read_and_used():
     only: every file of recipe_files must be a correct recipe."""
     import glob
     import os
-    from cryspy.procedure_assistant import recipes
+
+    from cryspy.assistant import recipes
     folder = os.path.join(os.path.dirname(recipes.__file__), "recipe_files")
     l_name = {recipe.name for recipe in take_recipes()}
     for path in glob.glob(os.path.join(folder, "*.txt")):
@@ -91,7 +92,7 @@ def test_snapshot_restores_values_sigmas_and_flags():
     record.set_refinement(True)  # marked after the checkpoint (refine_parameters)
     history.keep_snapshot(obj)
     record.set_value(-1.)  # as a refinement would do
-    setattr(record.item, "b_iso_or_equiv_sigma", 0.5)
+    record.item.b_iso_or_equiv_sigma = 0.5
     history.keep_checkpoint(obj, {"chi_sq_per_n": 20.})
     snapshot = history.restore_snapshot(obj)
     assert snapshot is not None
@@ -134,6 +135,29 @@ def test_warnings_negative_adp_of_refined_parameters_only():
     s_warning = " ".join(history.form_metrics({"chi_sq": 90.}, obj)["warnings"])
     assert "atom_site[O].b_iso_or_equiv" in s_warning
     assert "atom_site[Fe]" not in s_warning
+
+
+def test_unphysical_value_before_the_refinement_is_told():
+    """A negative B of Tb was negative before the refinement too: the model
+    undid the refinement, found the same value and set it to 0 by hand.
+    The warning says which values were so before, for which undo does not
+    help."""
+    obj = cryspy.str_to_globaln(RCIF)
+    path_o = "crystal_fe.atom_site[O].b_iso_or_equiv"
+    path_fe = "crystal_fe.atom_site[Fe].b_iso_or_equiv"
+    for path, value in ((path_o, -0.2), (path_fe, -0.1)):
+        record = take_parameter_record(obj, path)
+        record.set_value(value)
+        record.set_refinement(True)
+    d_before = {path_o: 0.3, path_fe: -0.1}  # O got negative now, Fe was negative before
+    l_warning = history.form_metrics({"chi_sq": 90.}, obj, d_value_before=d_before)["warnings"]
+    s_warning = " ".join(l_warning)
+    assert f"Negative isotropic thermal parameters (unphysical): {path_fe}, {path_o}." in s_warning
+    assert f"Already so before this refinement: {path_fe}" in s_warning
+    assert "undo_refinement does not change them" in s_warning
+    assert path_o not in s_warning.split("Already so")[1]
+    # without the values before (a calculation) the warning is as it was
+    assert "Already so" not in " ".join(history.form_metrics({"chi_sq": 90.}, obj)["warnings"])
 
 
 class Reflection:
@@ -181,7 +205,10 @@ def test_run_recipe_reports_each_step():
 
 
 def test_condition_with_kinds_of_experiments():
-    from cryspy.procedure_assistant.recipes import check_condition_kinds, take_condition_kinds
+    from cryspy.assistant.recipes import (
+        check_condition_kinds,
+        take_condition_kinds,
+    )
     assert take_condition_kinds("powder_1d or tof; remark") == [("powder_1d",), ("tof",)]
     assert take_condition_kinds("single_crystal, unpolarized") == [("single_crystal", "unpolarized")]
     assert take_condition_kinds("the user asks for occupancies") is None
@@ -203,9 +230,44 @@ def test_set_start_values_only_for_zero_parameters():
 
 
 def test_parameters_stuck_at_zero_are_named():
-    from cryspy.procedure_assistant.history import find_stuck_at_zero
+    from cryspy.assistant.history import find_stuck_at_zero
     obj = cryspy.str_to_globaln(RCIF)
     cryspy.call_assistant_tool(obj, "set_parameter", {"path": "atom_site[O].b_iso_or_equiv", "value": 0.})
     cryspy.call_assistant_tool(obj, "refine_parameters", {"pattern": "b_iso"})
     l_before = [("crystal_fe.atom_site[O].b_iso_or_equiv", 0.), ("crystal_fe.atom_site[Fe].b_iso_or_equiv", 0.3)]
     assert find_stuck_at_zero(l_before, obj) == ["crystal_fe.atom_site[O].b_iso_or_equiv"]
+
+
+def test_better_fit_with_warnings_points_to_one_by_one():
+    """Positions and B_iso refined together improved chi_sq/n but gave a
+    negative B_iso: the step was undone and nothing kept. With several
+    refined parameters and a better chi_sq/n the result points to
+    refine_one_by_one; with one parameter only to the undo."""
+    d_metrics = {"chi_sq_per_n": 9., "chi_sq_per_n_previous": 10., "chi_sq_per_n_change": -0.1,
+                 "n_refined": 8, "warnings": ["Negative isotropic thermal parameters (unphysical): x."]}
+    text = history.format_metrics(d_metrics)
+    assert "undo_refinement returns" in text and history.ONE_BY_ONE_HINT in text
+    assert history.ONE_BY_ONE_HINT not in history.format_metrics(dict(d_metrics, n_refined=1))
+    assert history.ONE_BY_ONE_HINT not in history.format_metrics(dict(d_metrics, chi_sq_per_n_change=0.05))
+
+
+def test_profile_matching_defines_the_background_before_the_first_fit():
+    """The start points of a file are often a guess far from the pattern:
+    the recipe finds the background from the measured pattern first."""
+    step = take_recipe("profile_matching").steps[0]
+    l_action = [action for action, _ in step.actions]
+    assert ("call_method", {"method": "define_background_points"}) in step.actions
+    assert l_action.index("call_method") < l_action.index("profile_matching")
+
+
+def test_profile_matching_accepts_not_sure_about_the_resolution():
+    step = [step for step in take_recipe("profile_matching").steps if step.name == "width"][0]
+    assert "not sure" in step.goal and "never cancelled" in step.goal
+
+
+def test_start_step_is_not_failed_by_a_worse_chi_sq():
+    l_warning = ["chi_sq/n got worse by 7.4 % since the previous calculation.", "Negative B_iso of Fe."]
+    step_start = take_recipe("profile_matching").steps[0]
+    assert take_step_warnings(step_start, l_warning) == ["Negative B_iso of Fe."]
+    step_zero = [step for step in take_recipe("profile_matching").steps if step.name == "zero"][0]
+    assert take_step_warnings(step_zero, l_warning) == l_warning

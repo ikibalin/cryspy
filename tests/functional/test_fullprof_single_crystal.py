@@ -6,8 +6,11 @@ import warnings
 import pytest
 
 import cryspy
-from cryspy.H_functions_global.fullprof import (
-    FullProfFormatError, load_fullprof, save_fullprof_files)
+from cryspy.io.fullprof import (
+    FullProfFormatError,
+    load_fullprof,
+    save_fullprof_files,
+)
 
 DIR_TESTS = os.path.dirname(os.path.abspath(__file__))
 DIR_ROOT = os.path.dirname(os.path.dirname(DIR_TESTS))
@@ -75,7 +78,8 @@ def test_nuclear_round_trip(tmp_path):
 
 def test_flipping_ratios_are_refused(tmp_path):
     """Flipping ratios (itypdata = 2) are not converted yet."""
-    text = open(FILE_HOTE3).read()
+    with open(FILE_HOTE3) as fid:
+        text = fid.read()
     with open(FILE_HOTE3.replace(".pcr", ".int")) as fid:
         l_line = fid.read().split("\n")
     l_line[2] = l_line[2].replace(" 0 ", " 2 ", 1)
@@ -98,7 +102,7 @@ def write_hote3_extinction(tmp_path, line_value: str, line_code: str) -> str:
 def calc_isotropic_q(ext_1: float):
     """q_hh, q_kk, q_ll of qani (and Ext1..Ext3 of the model 4) for the model 1
     of the HoTe3 cell: q_ii = Ext1/2 g*_ii."""
-    from cryspy.H_functions_global.fullprof_single_crystal import calc_metric_reciprocal
+    from cryspy.io.fullprof_single_crystal import calc_metric_reciprocal
     g_r = calc_metric_reciprocal([4.2645, 25.161797, 4.2799, 90., 90., 90.])
     return [ext_1 / 2. * g_r[i, i] for i in range(3)]
 
@@ -116,7 +120,9 @@ def test_extinction_model_4_as_model_1(tmp_path):
         l_file = save_fullprof_files(rcif_object, str(tmp_path / "out" / "model.pcr"))
     # the cell of the .pcr file has more digits than this test
     assert calc_chi_sq(rcif_object)[0] == pytest.approx(chi_sq_1, rel=1e-4)
-    assert open(l_file[0]).read().split("Ext-Model")[1].split("\n")[1].split()[-1] == "1"
+    with open(l_file[0]) as fid:
+        text_pcr = fid.read()
+    assert text_pcr.split("Ext-Model")[1].split("\n")[1].split()[-1] == "1"
 
 
 def test_extinction_model_4(tmp_path):

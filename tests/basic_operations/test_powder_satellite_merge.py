@@ -1,9 +1,10 @@
 """Merging equivalent magnetic satellites and their labels."""
 import numpy
 
-from cryspy.A_functions_base.plot_peak_labels import form_fractional_hkl_labels
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
-    merge_equivalent_satellites)
+from cryspy.numerics.plot_peak_labels import form_fractional_hkl_labels
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
+    merge_equivalent_satellites,
+)
 
 
 def test_merge_equivalent_satellites():

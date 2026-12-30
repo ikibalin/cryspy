@@ -15,8 +15,10 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.C_item_loop_classes.cl_1_jana_twin import JanaTwin, JanaTwinL
-from cryspy.D_functions_item_loop.function_1_magnetic_k import calc_magnetic_domain_matrices
+from cryspy.cif.categories.jana_twin import JanaTwin, JanaTwinL
+from cryspy.cif.functions.magnetic_k import (
+    calc_magnetic_domain_matrices,
+)
 
 F_RCIF = os.path.join(os.path.dirname(__file__), "cs3cr2br9_crysfml.rcif")
 S_CR = 1.12064

@@ -2,7 +2,7 @@
 import pytest
 
 import cryspy
-from cryspy.procedure_assistant import recipes
+from cryspy.assistant import recipes
 
 RECIPE = """Recipe scale_then_adp: Scale factor, then thermal parameters
 Requests: refine the scale and then the adp
@@ -80,6 +80,16 @@ def test_ask_user_asks_as_missing_and_returns_answers():
     result = call("ask_user", dict(arguments, **{d_missing["name"]: answer}))
     assert result["missing"] == []
     assert "-> atomic positions" in result["text"]
+
+
+def test_ask_user_options_given_as_objects_show_their_text():
+    """A model may write an option as {"text": ..., "action": ...}: the user
+    reads and answers its text, not the object."""
+    result = call("ask_user", {"question": "Refine lambda/2?",
+                               "options": [{"text": "yes", "action": "refine_parameters"},
+                                           {"label": "no"}, "later"]})
+    [d_missing] = result["missing"]
+    assert d_missing["options"] == ["yes", "no", "later"]
 
 
 def test_ask_user_several_questions():

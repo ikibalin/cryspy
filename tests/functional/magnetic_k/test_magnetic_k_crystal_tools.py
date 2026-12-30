@@ -9,11 +9,11 @@ import numpy
 import pytest
 
 import cryspy
-from cryspy.A_functions_base.structure_factor_magnetic_k import (
+from cryspy.exceptions import CrysPyError
+from cryspy.numerics.scattering.structure_factor_magnetic_k import (
     calc_f_m_perp_k_by_dictionary,
     warn_not_satellites,
 )
-from cryspy.exceptions import CrysPyError
 
 DIR = os.path.join(os.path.dirname(__file__), "magndata")
 
@@ -100,8 +100,11 @@ def test_parent_group_in_another_cell():
     text += ("\nloop_\n_atom_site_scat_label\n_atom_site_scat_type_symbol\n"
              f"_atom_site_scat_lande\n{label} Fe3+ 2.0\n")
     crystal = cryspy.str_to_globaln(text).items[0]
-    with pytest.warns(UserWarning, match="another cell"):
+    # other warnings of the input (k is not refined) may come too
+    with warnings.catch_warnings(record=True) as l_warning:
+        warnings.simplefilter("always")
         ddict = crystal.get_dictionary()
+    assert any("another cell" in str(warning.message) for warning in l_warning)
     assert numpy.degrees(ddict["unit_cell_parameters"][5]) == pytest.approx(122.45)
     with pytest.raises(CrysPyError, match="another cell"):
         crystal.report_magnetic_domains()
@@ -120,10 +123,27 @@ def test_rounded_satellite_index_warns():
     assert numpy.abs(f_m_perp[:, 1]).max() == 0.
 
 
+def test_satellite_of_another_arm_in_a_domain_does_not_warn():
+    """k = (1/2, 0, 0) and the magnetic domain -y, x, z (arm (0, 1/2, 0)):
+    (0, 1/2, 1) is a satellite in that domain, (0, 1/3, 1) in none."""
+    k_vectors = numpy.array([[0.5], [0.], [0.]])
+    matrix_domain = numpy.array([[0., 1., 0.], [-1., 0., 0.], [0., 0., 1.]])  # T on hkl
+    index_hkl = numpy.array([[0.5, 0.], [0., 0.5], [1., 1.]])
+    index_domain = matrix_domain @ index_hkl
+    with pytest.warns(UserWarning, match="not h ± k"):
+        warn_not_satellites(index_hkl, k_vectors)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        warn_not_satellites(index_hkl, k_vectors, index_hkl_domains=[index_domain])
+    index_hkl = numpy.array([[0.5, 0.], [0., 1. / 3.], [1., 1.]])
+    with pytest.warns(UserWarning, match="1 reflections"):
+        warn_not_satellites(index_hkl, k_vectors, index_hkl_domains=[matrix_domain @ index_hkl])
+
+
 def test_fraction_of_k_and_superposition():
     """'1/3' as k by the assistant, 0.3333 snapped to 1/3, Γ1⊕Γ2 keeps the
     operations with equal characters (half of the group of k of Pnma)."""
-    from cryspy.procedure_assistant.tools import convert_argument
+    from cryspy.assistant.tools import convert_argument
     assert convert_argument("1/3", {"type": "number"}) == pytest.approx(1. / 3.)
     crystal = form_crystal("P n m a", (5, 6, 7, 90, 90, 90), [("Mn", "Mn", 0.1, 0.2, 0.3)])
     report = crystal.report_irreps_of_k(0, 0.3333, 0, "Mn")
@@ -195,3 +215,78 @@ def test_3d_view_keeps_moments_after_conversion_to_superspace():
     l_after = take_atoms(crystal.get_structure_scene(settings))
     assert l_after == l_before
     assert max(abs(value) for row in l_after for value in row[3:]) > 0.5
+
+
+def test_components_fixed_by_symmetry_are_not_refinable():
+    """The Fourier components with symmform 0 (forbidden by the superspace
+    group) were marked for refinement and an assistant set them to 1; they
+    are constrained as a coordinate of a special position, the allowed
+    ones stay refinable."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    for item in crystal.atom_site_moment_fourier.items:
+        for part in ("cos", "sin"):
+            flag_zero = str(getattr(item, f"{part}_symmform")) == "0"
+            assert getattr(item, f"{part}_constraint") is flag_zero
+    assert any(not item.cos_constraint for item in crystal.atom_site_moment_fourier.items)
+
+
+def test_zero_start_moment_is_explained():
+    """A model added with moment 0 left the satellites of TbTe3 without
+    intensity while the rank table showed R_F2 = 4.9 %: the report says why
+    and what to give."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    report = crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 0., magnetic_ion="Tb3+")
+    assert "satellites of this k have no intensity" in report and "give moment" in report
+
+
+def test_components_of_a_second_wave_stay_refinable():
+    """The second k has the same symbols (mxc1, ...) as the first; they were
+    taken for the symbols of the first wave and constrained, so a ranking
+    of the second k of TbTe3 refined nothing (moments 0.577, R_F2 98 %)."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    crystal.add_propagation_vector(0, 0, 0.5, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    for seq_id in (1, 2):
+        l_item = [item for item in crystal.atom_site_moment_fourier.items if int(item.wave_vector_seq_id) == seq_id]
+        assert any(not item.cos_constraint for item in l_item), seq_id
+        for item in l_item:
+            assert item.cos_constraint is (str(item.cos_symmform) == "0")
+
+
+def test_moments_are_compared_with_the_free_ion():
+    """Asked whether the moments are physical, the assistant did not find
+    the answer: report_magnetic_moments compares the largest moment of
+    every magnetic atom with the free-ion moment of its ion."""
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 12.0, magnetic_ion="Tb3+")
+    assert "free ion 9 μB: larger, unphysical" in crystal.report_magnetic_moments()
+    crystal = form_crystal("C m c m", (4.28, 25.29, 4.29, 90, 90, 90), [("Tb", "Tb", 0, 0.169, 0.25)])
+    crystal.add_propagation_vector(0.5, 0.5, 0, "Tb", "1", 3.0, magnetic_ion="Tb3+")
+    assert "free ion 9 μB: physical" in crystal.report_magnetic_moments()
+
+
+def test_view_of_magndata_waves_without_form_factors():
+    """MAGNDATA 1.1.1 has a zero atom_site_moment and the wave of Cu1, and no
+    atom_site_scat: the view adds the wave (msCIF rule Mcos cos 2 pi k.r +
+    Msin sin 2 pi k.r at the atom of the file) to the uniform moment."""
+    from cryspy.cif.functions.view_structure import StructureViewSettings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        crystal = cryspy.load_file(os.path.join(DIR, "magndata_1.1.1.mcif")).items[0]
+        scene = crystal.get_structure_scene(StructureViewSettings())
+    k_vector = numpy.array([[item.x, item.y, item.z] for item in crystal.cell_wave_vector.items][0])
+    atom = [item for item in crystal.atom_site.items if item.label == "Cu1"][0]
+    d_wave = {(item.axis, part): getattr(item, part) for item in crystal.atom_site_moment_fourier.items
+              for part in ("cos", "sin")}
+    m_m_norm = numpy.array(crystal.cell.m_m_norm, dtype=float)
+    for lattice in ((0, 0, 0), (0, 1, 0), (0, 2, 0)):
+        position = numpy.array([atom.fract_x, atom.fract_y, atom.fract_z]) + numpy.array(lattice)
+        phase = 2. * numpy.pi * (k_vector @ position)
+        moment = numpy.array([d_wave[(axis, "cos")] * numpy.cos(phase) + d_wave[(axis, "sin")] * numpy.sin(phase)
+                              for axis in "xyz"])
+        distance = numpy.abs(scene["atom_fract_xyz"] - position[:, None]).max(axis=0)
+        i_atom = int(numpy.argmin(distance))
+        assert distance[i_atom] < 1e-6
+        numpy.testing.assert_allclose(scene["moment_xyz"][:, i_atom], m_m_norm @ moment, atol=1e-6)
+    assert numpy.abs(moment).max() > 0.1

@@ -1,0 +1,2 @@
+# Python sources with LF line endings (git converts CRLF of a checkout on commit)
+*.py text eol=lf

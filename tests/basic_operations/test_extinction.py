@@ -1,12 +1,12 @@
 import numpy
+import pytest
 
-from cryspy.A_functions_base.extinction import \
-    calc_extinction_sphere, \
-    calc_extinction_sphere_primary, \
-    calc_extinction_sphere_secondary_gauss, \
-    calc_extinction_sphere_secondary_lorentz
-
-
+from cryspy.numerics.scattering.extinction import (
+    calc_extinction_sphere,
+    calc_extinction_sphere_primary,
+    calc_extinction_sphere_secondary_gauss,
+    calc_extinction_sphere_secondary_lorentz,
+)
 
 f_sq = numpy.array([4, 5], dtype=float)
 radius = numpy.array([100], dtype=float)
@@ -64,7 +64,7 @@ def test_calc_extinction_sphere_primary():
 
 
 def test_calc_extinction_sphere_secondary_gauss():
-    res, dder = calc_extinction_sphere_secondary_gauss(f_sq, radius, mosaicity, volume_unit_cell, 
+    res, dder = calc_extinction_sphere_secondary_gauss(f_sq, radius, mosaicity, volume_unit_cell,
         cos_2theta, wavelength, flag_f_sq=flag_f_sq, flag_radius=flag_radius, flag_mosaicity=flag_mosaicity,
         flag_volume_unit_cell=flag_volume_unit_cell, flag_cos_2theta=flag_cos_2theta, flag_wavelength=flag_wavelength)
     print("res: ", res)
@@ -76,7 +76,7 @@ def test_calc_extinction_sphere_secondary_gauss():
 def test_calc_extinction_sphere_secondary_lorentz():
     res, dder = calc_extinction_sphere_secondary_lorentz(f_sq, radius, mosaicity, volume_unit_cell,
         cos_2theta, wavelength, flag_f_sq=flag_f_sq, flag_radius=flag_radius,
-        flag_mosaicity=flag_mosaicity, flag_volume_unit_cell=flag_volume_unit_cell, 
+        flag_mosaicity=flag_mosaicity, flag_volume_unit_cell=flag_volume_unit_cell,
         flag_cos_2theta=flag_cos_2theta, flag_wavelength=flag_wavelength)
     print("res: ", res)
     print(y_s_s_l)
@@ -88,7 +88,7 @@ def test_calc_extinction_sphere_secondary_lorentz():
 
 def test_extinction_qani_derivative_over_cos_2theta():
     """d y / d cos 2theta of the anisotropic extinction against a finite difference."""
-    from cryspy.A_functions_base.extinction import calc_extinction_qani
+    from cryspy.numerics.scattering.extinction import calc_extinction_qani
     np_hkl = numpy.array([[1, 2], [0, -1], [3, 1]], dtype=float)
     args = dict(f_sq=numpy.array([40., 15.]), q_hh=2., q_kk=1., q_ll=0.5,
                 q_hk=0.1, q_hl=-0.2, q_kl=0.05, wavelength=1.4)
@@ -99,3 +99,15 @@ def test_extinction_qani_derivative_over_cos_2theta():
                  calc_extinction_qani(np_hkl, cos_2theta=cos_2theta - delta, **args)[0]) / (2. * delta)
     assert numpy.allclose(dder["cos_2theta"], numerical, rtol=1e-5)
     assert numpy.all(numpy.abs(numerical) > 1e-6)
+
+
+@pytest.mark.parametrize("func", [calc_extinction_sphere_secondary_gauss, calc_extinction_sphere_secondary_lorentz])
+def test_negative_radius_and_mosaicity_give_no_secondary_extinction(func):
+    """A trial step of a refinement can make both negative: their product is
+    positive, but the crystal has no secondary extinction (y = 1), as for one
+    negative value, and no square root of a negative number."""
+    for radius_trial, mosaicity_trial in ((-100., -200.), (-100., 200.), (100., -200.)):
+        y, dder = func(f_sq, numpy.array([radius_trial]), numpy.array([mosaicity_trial]), volume_unit_cell,
+                       cos_2theta, wavelength, flag_radius=True, flag_mosaicity=True)
+        assert numpy.allclose(y, 1.)
+        assert numpy.allclose(dder["radius"], 0.) and numpy.allclose(dder["mosaicity"], 0.)

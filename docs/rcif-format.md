@@ -78,6 +78,27 @@ Text with spaces is put in quotes (`'...'` or `"..."`), multi-line text
 between lines that start with `;`. `#` starts a comment. Tags are not case
 sensitive.
 
+The report of the analysis, `_report_md` (an item of the whole object), is
+Markdown in a text field with the text prefix protocol of CIF 2.0: the
+opening line is `;> \` and every line of the text starts with `> `, so that
+headings (`#`), blank lines, indentation and lines starting with `;` or
+`data_` stay a part of the text. Spaces at the end of a line are not kept, so
+the Markdown hard line break of two spaces is lost; the View tab does not need
+it, every line of a paragraph stays a line there. CrysPy Editor
+shows the report as html in the View tab; images are kept in the file as
+`data:image/png;base64,...`, 20-60 kB each. CrysPy Editor keeps the images of
+the last session of R&R only (at most 4), so the report adds at most a few
+hundred kB to the file.
+
+```text
+_report_md
+;> \
+> # Analysis report
+>
+> - chi_sq/n: 2.31 -> 1.12 after the refinement of the scale
+;
+```
+
 `.` and `?` mean "no value": the attribute stays undefined.
 
 Units are those of the category description (Å and degrees for the cell,
@@ -138,19 +159,51 @@ for example `"sqrt(a**2+b**2)=2.5"` with sigma `0.05`; a hard constraint has
 has "Add constraint...", with the check box "Soft constraint" for a soft one.
 
 Marks are also the names of the parameters in a punishment function: a
-Python expression in `_punishment_function` that is added to chi-square
-(for example a soft restraint `"(a-2.0)**2"`).
+formula in `_punishment_function` that is added to chi-square (for example
+a soft restraint `"(a-2.0)**2"`). It allows the same as a soft constraint
+(numbers, marks of refined parameters, `+ - * / **`, parentheses and the
+functions above); anything else is an error, so a file cannot run code.
 
 Parameters fixed by symmetry (a coordinate on a mirror plane, `chi_22 =
 chi_11` in a cubic group, ...) cannot be refined; CrysPy applies these
 constraints itself.
+
+## Magnetic form factor from radial Slater functions
+
+The magnetic form factor of an atom is F = <j0> + (2/g - 1) <j2>, with the
+Landé factor g and the expansion kappa of `atom_site_scat` and <j0>, <j2>
+tabulated for the ion (International Tables C, 4.4.5). An atom gets them
+from the radial function of its magnetic orbital instead when the crystal has
+a loop `atom_rho_orbital_radial_slater` named by the label of the atom: its
+rows are normalized Slater functions `n0`, `zeta0` (Bohr⁻¹, as in the tables
+of Clementi & Roetti, 1974), its columns `coeff_<orbital>` their
+coefficients in the orbitals, `.` or 0 where an orbital does not use a
+function. The magnetic orbital is the only orbital of the loop or the open
+shell of the ion (3d of Mn2+). One loop per atom: a second loop with the same
+name is not read. The 3d functions of Mn below are those of Clementi &
+Roetti; the 4s function is only an illustration.
+
+```text
+loop_Mn1
+_atom_rho_orbital_radial_slater_n0
+_atom_rho_orbital_radial_slater_zeta0
+_atom_rho_orbital_radial_slater_coeff_3d
+_atom_rho_orbital_radial_slater_coeff_4s
+3  3.7239 0.23794 .
+3 11.1772 0.02837 .
+3  5.6157 0.29074 .
+3  2.4849 0.46502 .
+3  1.3718 0.13663 .
+4  1.0000 .       1.0
+```
 
 ## Magnetic structures with a propagation vector
 
 A magnetic structure with a propagation vector `k` is described as in msCIF
 (J. M. Perez-Mato et al., J. Phys.: Condens. Matter 24 (2012) 163201), the
 format of the Bilbao MAGNDATA database and of Jana2006; MAGNDATA files with
-one or several wave vectors load directly. The moment of an atom at the position `r`
+one or several wave vectors load directly (multi-k structures: see "Several
+propagation vectors" below). The moment of an atom at the position `r`
 (fractional, the lattice translation included) is
 
 `M(x4) = cos * cos(2 pi x4) + sin * sin(2 pi x4)`, `x4 = k.r`,
@@ -212,6 +265,64 @@ polarized flip ratios are calculated; magnetic satellites are not
 yet listed in the `pd_peak` loop, and time-of-flight and 2D powder
 experiments give an error.
 
+### Several propagation vectors (multi-k)
+
+CrysPy calculates structures with several propagation vectors at once
+(multi-k structures, a (3+d)-dimensional superspace group): every vector is a
+row of `cell_wave_vector`, the operations have one superspace coordinate per
+vector (`x4` for k1, `x5` for k2, ...), `atom_site_Fourier_wave_vector`
+names the wave of each vector (`q1_coeff`, `q2_coeff`) and every row of
+`atom_site_moment_Fourier` says its wave by `wave_vector_seq_id`. The moment
+of an atom is the sum of its waves,
+
+`M = sum_n (cos_n cos(2 pi x(3+n)) + sin_n sin(2 pi x(3+n)))`, `x(3+n) = k_n.r`,
+
+plus its uniform part `atom_site_moment`, when it has one.
+
+```text
+loop_
+_cell_wave_vector_seq_id
+_cell_wave_vector_x
+_cell_wave_vector_y
+_cell_wave_vector_z
+1 0.3333333333 0.0 0.0
+2 0.0 0.25 0.0
+
+loop_
+_space_group_symop_magn_ssg_operation.id
+_space_group_symop_magn_ssg_operation.algebraic
+1 x1,x2,x3,x4,x5,+1
+2 -x1,-x2,-x3,-x4,-x5,+1
+
+loop_
+_atom_site_Fourier_wave_vector.seq_id
+_atom_site_Fourier_wave_vector.q1_coeff
+_atom_site_Fourier_wave_vector.q2_coeff
+1 1 0
+2 0 1
+
+loop_
+_atom_site_moment_Fourier.atom_site_label
+_atom_site_moment_Fourier.axis
+_atom_site_moment_Fourier.wave_vector_seq_id
+_atom_site_moment_Fourier_param.cos
+_atom_site_moment_Fourier_param.sin
+Fe1 x 1 1.2 0.3
+Fe1 y 2 0.8 0.2
+```
+
+The satellites `h ± k_n` of all vectors are calculated for single crystals,
+1D powders and flip ratios (satellites of different vectors at the same
+position add coherently); `add_propagation_vector` adds a second vector to a
+crystal with a superspace group, `make_magnetic_supercell` writes a
+commensurate multi-k structure as a P1 supercell, and the 3D view
+(`view_structure`, CrysPy Editor) shows one magnetic period, for example
+3 x 4 x 1 cells for the vectors above. Limits: only the first harmonics
+(every wave is one of the vectors) and no operation exchanging the vectors
+(each `x(3+n)` goes to `+-x(3+n)`), so a multi-k structure of a star of
+equivalent arms is described with the operations of the group that keeps
+every arm.
+
 **Parameters not defined by the data.** When `2k` is integer (for example
 `(1/2, 0, 1/2)`), the atoms see only a few values of `x4`, so some
 combinations of `cos` and `sin` change no structure factor. Without
@@ -266,7 +377,7 @@ have `wave_vector_seq_id` 2 (`atom_site_fourier_wave_vector` gives
 is the sum of the waves, `M = sum_n (cos_n cos(2 pi x(3+n)) + sin_n sin(2 pi
 x(3+n)))`, `x(3+n) = k_n.r`. Superspace operations that exchange the
 propagation vectors (a non-diagonal epsilon block) are not supported.
-`Crystal.report_magnetic_models(k_1, k_2, k_3, magnetic_atoms)` lists every model of `k` without data (one-dimensional representations, modes of the multidimensional ones, sums of two one-dimensional ones), numbered, with the superspace group, the free Fourier parameters and the magnetic domains of each; `add_magnetic_model(k_1, k_2, k_3, magnetic_atoms, model)` converts the crystal to model number `model`, and `rhochi_rank_magnetic_representations` refines the same numbered models against the data.
+`Crystal.report_magnetic_models(k_1, k_2, k_3, magnetic_atoms)` lists every model of `k` without data (one-dimensional representations, modes of the multidimensional ones, sums of two one-dimensional ones), numbered, with the superspace group, the free Fourier parameters and the magnetic domains of each; `add_propagation_vector` with the representation of a model (`irrep` `1,3` for Γ1⊕Γ3) and its `mode` converts the crystal to it, `rhochi_rank_magnetic_representations` refines the same numbered models against the data, and `rhochi_keep_ranked_magnetic_model(rank)` gives the object the refined model of a row of that table.
 `Crystal.make_magnetic_supercell()` writes a commensurate structure as a
 P1 magnetic supercell with the moments of all atoms.
 `Crystal.report_magnetic_domains` and `Diffrn.define_magnetic_domains(crystal)`
