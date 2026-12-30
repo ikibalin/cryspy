@@ -22,7 +22,7 @@ class TOFProfile(ItemN):
         H_G**2 = (sigma_2+size_g)*d**4 + (sigma_1+strain_g)*d**2 + sigma_0
         H_L = (gamma_2+size_l)*d**2 + (gamma_1+strain_l)*d + gamma_0
 
-    where d is the d-spacing in angstroms.
+    where d is the d-spacing in angstroms. A negative H_L is taken as zero.
 
     Units
     -----

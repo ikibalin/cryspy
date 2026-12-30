@@ -5,10 +5,14 @@ negative for a negative Y (refined, or read from a FullProf file). The
 Thompson-Cox-Hastings pseudo-Voigt (J. Appl. Cryst. 20, 79 (1987)) then
 takes a fifth root of a negative sum (NaN profiles) or gets a negative
 mixing eta (peaks with negative tails). The width is clipped at zero, as
-H_G^2 is: the peaks are Gaussian where the formula gives H_L < 0.
+H_G^2 is: the peaks are Gaussian where the formula gives H_L < 0. The same
+holds for the Lorentzian width gamma of the time-of-flight peaks.
 """
+import os
+
 import numpy
 
+import cryspy
 from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
     calc_h_g,
     calc_h_l,
@@ -16,6 +20,13 @@ from cryspy.numerics.profiles.powder_diffraction_const_wavelength import (
     calc_profile_pseudo_voigt_extra_lorentz,
     calc_resolution_by_ttheta,
 )
+from cryspy.numerics.profiles.powder_diffraction_tof import (
+    calc_d_by_time_for_thermal_neutrons,
+    calc_peak_shape_function,
+    calc_sigma_gamma,
+)
+from cryspy.numerics.profiles.powder_diffraction_tof_zcode import calc_h_l as calc_h_l_zcode
+from cryspy.numerics.profiles.powder_diffraction_tof_zcode import calc_profile_by_zcode_parameters
 
 STEP = 1e-6
 # the resolution of the example Mg2Sb3Yb3O14 (only_for_test): H_L < 0 over its range
@@ -93,3 +104,72 @@ def test_extra_lorentzian_width_adds_to_the_clipped_one():
         ttheta, ttheta_hkl, U, V, W, 0., X_NEGATIVE, Y_NEGATIVE, numpy.array([y_hkl]), 0., 0., 0., 0.)[0]
     profile_expected = calc_profile_pseudo_voigt(ttheta, ttheta_hkl, U, V, W, 0., 0., y_hkl, 0., 0., 0., 0.)[0]
     assert numpy.allclose(profile, profile_expected, rtol=1e-10, atol=1e-14)
+
+
+# a time-of-flight pattern: points of d from 1.5 to 2.08 A (dtt1 6000 microseconds/A), two reflections
+TIME = numpy.linspace(9000., 12500., 701)
+D_POINT = TIME / 6000.
+TIME_HKL = numpy.array([9600., 12000.])
+SIGMAS = (6.196, 61.676, 0.)  # sigma^2 = sigma0 + sigma1 d^2 + sigma2 d^4, microseconds^2
+FILE_TOF = os.path.join(os.path.dirname(os.path.dirname(__file__)), "functional", "tof", "tof_sigma.rcif")
+
+
+def test_negative_lorentzian_width_of_tof_is_taken_as_zero():
+    # gamma = 3 d - 5 microseconds changes its sign at d = 5/3 A
+    gamma_formula = 3. * D_POINT - 5.
+    assert gamma_formula.min() < 0. < gamma_formula.max()
+    sigma, gamma = calc_sigma_gamma(D_POINT, *SIGMAS, -5., 3., 0.)
+    assert numpy.allclose(gamma, numpy.maximum(gamma_formula, 0.), rtol=1e-12, atol=0.)
+    assert numpy.allclose(sigma, numpy.sqrt(SIGMAS[0] + SIGMAS[1] * D_POINT**2), rtol=1e-12, atol=0.)
+    assert numpy.allclose(calc_h_l_zcode(D_POINT, -5., 3., 0.), numpy.maximum(gamma_formula, 0.), rtol=1e-12, atol=0.)
+
+
+def test_tof_profiles_with_a_negative_lorentzian_width_are_those_of_zero_width():
+    """gamma0 = -5 microseconds gave negative profiles, -40 NaN ones (the
+    Gaussian FWHM is about 30 microseconds)."""
+    sigma = numpy.sqrt(SIGMAS[0] + SIGMAS[1] * D_POINT**2)
+    h_g = numpy.sqrt(8. * numpy.log(2.)) * sigma
+    delta_time = TIME[:, None] - TIME_HKL[None, :]
+    for peak_shape, alphas, betas, d_option in (
+            ("pseudo-Voigt", (0., 0.2971), (0.04182, 0.00224), {}),
+            ("non-conv-pseudo-Voigt", None, None, {}),
+            ("Ikeda-Carpenter", (20., 0.5), (40.,), {"kappa": 30., "ttheta_bank": numpy.radians(150.)})):
+        profile_zero = calc_peak_shape_function(
+            alphas, betas, SIGMAS, D_POINT, TIME, TIME_HKL, gammas=(0., 0., 0.), peak_shape=peak_shape, **d_option)
+        for gamma0 in (-5., -40.):
+            profile = calc_peak_shape_function(
+                alphas, betas, SIGMAS, D_POINT, TIME, TIME_HKL, gammas=(gamma0, 0., 0.), peak_shape=peak_shape,
+                **d_option)
+            assert numpy.allclose(profile, profile_zero, rtol=1e-12, atol=0.), (peak_shape, gamma0)
+    # the pseudo-Voigt of zero Lorentzian width is the Gaussian one of Jorgensen
+    profile_gauss = calc_peak_shape_function(
+        (0., 0.2971), (0.04182, 0.00224), SIGMAS, D_POINT, TIME, TIME_HKL, peak_shape="Gauss")
+    profile = calc_peak_shape_function(
+        (0., 0.2971), (0.04182, 0.00224), SIGMAS, D_POINT, TIME, TIME_HKL, gammas=(-40., 0., 0.),
+        peak_shape="pseudo-Voigt")
+    assert numpy.allclose(profile, profile_gauss, rtol=1e-10, atol=1e-300)
+    # and the one without the moderator is the normalized Gaussian of the FWHM H_G
+    profile = calc_peak_shape_function(
+        None, None, SIGMAS, D_POINT, TIME, TIME_HKL, gammas=(-40., 0., 0.), peak_shape="non-conv-pseudo-Voigt")
+    assert numpy.allclose(profile, calc_gauss(delta_time, h_g[:, None]), rtol=1e-10, atol=1e-300)
+    # the Z-code profile (type0m) within 150 microseconds of a peak: farther its
+    # exponentials overflow whatever the width
+    time_z = numpy.linspace(9450., 9750., 301)
+    delta_time_z, d_z = time_z[:, None] - 9600., (time_z / 6000.)[:, None]
+    zcode = (0.5, 2., 1., 0.1, 0.01, 0.05, 0.01, 0.02)  # r_01, r_02, r_03, alpha_1, alpha_2, beta_00, beta_01, beta_10
+    profile_zero = calc_profile_by_zcode_parameters(delta_time_z, d_z, *SIGMAS, 0., 0., 0., *zcode)
+    profile = calc_profile_by_zcode_parameters(delta_time_z, d_z, *SIGMAS, -40., 0., 0., *zcode)
+    assert numpy.all(numpy.isfinite(profile)) and numpy.allclose(profile, profile_zero, rtol=1e-12, atol=0.)
+
+
+def test_tof_peak_width_is_the_one_of_the_profile():
+    """The FWHM of the peaks (indexing, unexplained peaks) is the Gaussian
+    one where the Lorentzian width is negative, not that of |gamma|."""
+    tof = cryspy.load_file(FILE_TOF).tof_tof1
+    tof.tof_profile.gamma0, tof.tof_profile.gamma1, tof.tof_profile.gamma2 = -40., 0., 0.
+    parameters, profile = tof.tof_parameters, tof.tof_profile
+    time = numpy.array([5000., 10000., 15000.])
+    d = calc_d_by_time_for_thermal_neutrons(
+        time, float(parameters.zero), float(parameters.dtt1), float(parameters.dtt2))
+    sigma_sq = float(profile.sigma0) + float(profile.sigma1) * d**2 + float(profile.sigma2) * d**4
+    assert numpy.allclose(tof.take_peak_width(time), numpy.sqrt(8. * numpy.log(2.) * sigma_sq), rtol=1e-12, atol=0.)

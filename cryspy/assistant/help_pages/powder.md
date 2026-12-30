@@ -47,7 +47,8 @@ Ikeda and Carpenter convoluted with a pseudo-Voigt, FullProf Npr=13, Mantid
 IkedaCarpenterPV: `alpha0` μs and `alpha1` μs/Å give 1/α = alpha0 +
 alpha1·λ, `beta0` μs is 1/β of the slow term, `kappa` meV sets
 R = exp(−81.799/(kappa·λ²)), with λ = 2 d sin(2θ_bank/2); widths `sigma*`,
-`gamma*` as for the pseudo-Voigt).
+`gamma*` as for the pseudo-Voigt). A negative Lorentzian width
+(from `gamma*`) is taken as zero, as for `pd`.
 
 Simulated powder experiments for the crystals of the object (the
 calculated pattern becomes the measured one, on a flat background):

@@ -330,11 +330,15 @@ def calc_sigma_gamma(  # noqa: PLR0913
     """Calculate H_G (sigma) and H_L (gamma)
 
         H_G**2 = (sigma2+size_g)*d**4 + (sigma1+strain_g)*d**2 + sigma0
-        H_L = (gamma2+size_l)*d**2 + (sigma1+strain_l)*d + sigma0
+        H_L = (gamma2+size_l)*d**2 + (gamma1+strain_l)*d + gamma0
+
+    A negative H_L is taken as zero: the pseudo-Voigt of Thompson, Cox and
+    Hastings would take a fifth root of a negative sum (NaN) or get a
+    negative mixing (peaks with negative tails).
     """
     d_sq = numpy.square(d)
     h_g = calc_sigma(d, sigma0, sigma1, sigma2, size_g, strain_g)
-    h_l = (gamma2+size_l) * d_sq + (gamma1+strain_l) * d + gamma0
+    h_l = numpy.maximum((gamma2+size_l) * d_sq + (gamma1+strain_l) * d + gamma0, 0.)
     return h_g, h_l
 
 
